@@ -35,6 +35,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     with :ok <- validate_choice_options(concept_metadata),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
          :ok <- ResourceRules.validate(nodes, concept_metadata),
+         :ok <- ResourceRules.validate_contributions(effects, concept_metadata),
          {:ok, graph} <- add_node_edges(graph, nodes),
          {:ok, graph} <- add_effect_edges(graph, nodes, effects),
          {:ok, graph} <- add_choice_contributes_edges(graph, nodes, concept_metadata),

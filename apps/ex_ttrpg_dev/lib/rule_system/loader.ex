@@ -208,7 +208,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     only on resources with `temporary = true`.
 
   These field names are reserved on resource concepts: authoring a node
-  with one of them fails the load with `{:reserved_resource_field, ref}`.
+  with one of them fails the load with `{:reserved_resource_field, ref}`,
+  and contributing to one (through `contributes`, `metadata_contributions`
+  or a choice's `contributes_field`) fails it with
+  `{:resource_field_contribution, message}`. To raise a resource's max,
+  contribute to a node its `max` formula reads.
   A missing or malformed `"max"` or `"temporary"` fails it with
   `{:invalid_resource, message}`.
 

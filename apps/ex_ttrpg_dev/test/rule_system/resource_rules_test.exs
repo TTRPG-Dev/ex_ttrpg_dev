@@ -15,6 +15,15 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRulesTest do
     Graph.build(data)
   end
 
+  defp build_core_with(from, to) do
+    {:ok, data} =
+      ResourcesFixture.load_modified(fn dir ->
+        ResourcesFixture.replace_in(dir, "concepts/core.toml", from, to)
+      end)
+
+    Graph.build(data)
+  end
+
   test "the fixture's resources, events and actions are valid" do
     {:ok, data} = Loader.load(ResourcesFixture.path())
     assert {:ok, _} = Graph.build(data)
@@ -194,6 +203,45 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRulesTest do
     test "during must be a list" do
       assert {:error, {:invalid_resource_action, _}} =
                build_with(~s|during = ["short_rest"]|, ~s|during = "short_rest"|)
+    end
+  end
+
+  describe "contributions to synthesized resource nodes" do
+    for field <- ~w(max used current temporary) do
+      @field field
+
+      test "a contributes entry targeting #{field} fails the load" do
+        assert {:error, {:resource_field_contribution, message}} =
+                 build_core_with(
+                   "[character_trait.max_hit_points]\n",
+                   "[character_trait.max_hit_points]\n" <>
+                     "contributes = [{target = \"resource('hit_points').#{@field}\", value = 5}]\n"
+                 )
+
+        assert message =~
+                 "character_trait('max_hit_points') contributes to resource('hit_points').#{@field}"
+      end
+    end
+
+    test "contributing to a node the max reads is allowed" do
+      assert {:ok, _} =
+               build_core_with(
+                 "[character_trait.character_level]\n",
+                 "[character_trait.character_level]\n" <>
+                   "contributes = [{target = \"character_trait('max_hit_points').points\", value = 5}]\n"
+               )
+    end
+
+    test "a choice contributing to a synthesized field fails the load" do
+      assert {:error, {:resource_field_contribution, message}} =
+               build_core_with(
+                 "[character_trait.max_hit_points]\n",
+                 "[character_trait.max_hit_points]\n" <>
+                   "choices.boost = {type = \"resource\", contributes_field = \"used\", " <>
+                   "contributes_value = 1}\n"
+               )
+
+      assert message =~ "character_trait('max_hit_points').choices.boost"
     end
   end
 

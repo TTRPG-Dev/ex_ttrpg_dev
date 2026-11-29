@@ -53,6 +53,58 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   end
 
   @doc """
+  Checks that no content contributes to the nodes the loader synthesizes
+  on resources (`max`, `used`, `current`, `temporary`): through a
+  `contributes` entry or `metadata_contributions` (`effects`), or a
+  choice's `contributes_field`.
+
+  Those nodes hold the character's stored usage, and spending and
+  restoring work from that usage, so a contribution would make what a
+  character sees and what it can spend disagree. Returns `:ok` or
+  `{:error, {:resource_field_contribution, message}}`.
+  """
+  @spec validate_contributions([Effect.t()], map()) :: :ok | {:error, term()}
+  def validate_contributions(effects, concept_metadata) do
+    reserved = MapSet.new(Map.values(Vocabulary.resource_fields()))
+
+    effect_error =
+      Enum.find_value(effects, fn
+        %Effect{target: {@resource_type, id, field}} = effect ->
+          if MapSet.member?(reserved, field),
+            do: contribution_error("#{@resource_type}('#{id}').#{field}", describe_source(effect))
+
+        _ ->
+          nil
+      end)
+
+    effect_error || choice_contribution_error(concept_metadata, reserved) || :ok
+  end
+
+  defp choice_contribution_error(concept_metadata, reserved) do
+    offending =
+      for {{type_id, concept_id}, meta} <- Enum.sort(concept_metadata),
+          {choice_id, %{"type" => @resource_type, "contributes_field" => field}} <-
+            Enum.sort(Map.get(meta, "choices", %{})),
+          MapSet.member?(reserved, field),
+          do: {"#{type_id}('#{concept_id}').choices.#{choice_id}", field}
+
+    case offending do
+      [{source, field} | _] -> contribution_error("#{@resource_type}(...).#{field}", source)
+      [] -> nil
+    end
+  end
+
+  defp describe_source(%Effect{source: {type_id, concept_id}}), do: "#{type_id}('#{concept_id}')"
+  defp describe_source(%Effect{source: source}), do: inspect(source)
+
+  defp contribution_error(ref, source) do
+    {:error,
+     {:resource_field_contribution,
+      "#{source} contributes to #{ref}, which holds the character's resource usage; " <>
+        "contribute to the node its max formula reads instead"}}
+  end
+
+  @doc """
   A resource's recoveries, in declaration order: `{event_id, :full}` for a
   bare event name, `{event_id, amount}` for an `{event, amount}` entry.
   """
