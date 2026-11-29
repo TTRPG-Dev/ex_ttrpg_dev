@@ -131,6 +131,10 @@ spends = {resource = "hit_dice", amount = 1}
 restores = {resource = "hit_points", amount = "dice(1, 10) + ability('constitution').modifier"}
 ```
 
+A resource's `max` and every amount formula must resolve to a whole number (or
+dice, for amounts). `/` is fractional division, so wrap it in `floor`/`ceil`;
+an unrounded one fails the event or action at the table, not the load.
+
 `Characters.resources/2`, `spend/4`, `restore/4`, `set_temporary/4`,
 `trigger_event/3`, `perform/4` (one exchange per call; rolled amounts below 0
 restore nothing).

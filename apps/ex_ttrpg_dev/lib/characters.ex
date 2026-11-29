@@ -552,7 +552,11 @@ defmodule ExTTRPGDev.Characters do
     evaluate, or evaluated to neither a boolean nor a number
   - `{:invalid_recovery_amount, resource_id, event_id, reason}` — a
     recovery amount failed to evaluate or didn't resolve to an integer or
-    dice, or the resource's max is invalid (see `spend/4`)
+    dice, or the resource's max is invalid (see `spend/4`). Nothing
+    recovers, not even the event's other resources. The usual cause is an
+    unrounded `/` in the amount formula, which gives a fraction at some
+    levels; wrap it in `floor(...)` or `ceil(...)` (see "Whole-number
+    amounts" in `ExTTRPGDev.RuleSystem.Loader`)
 
   ```elixir
   {:ok, character} = Characters.trigger_event(system, character, "long_rest")
@@ -592,7 +596,8 @@ defmodule ExTTRPGDev.Characters do
   - `{:insufficient_resource, resource_id, available}` — the spend isn't
     affordable
   - `{:invalid_restore_amount, id, reason}` — the restored amount failed to
-    evaluate, or didn't resolve to an integer or dice
+    evaluate, or didn't resolve to an integer or dice (usually an unrounded
+    `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.Loader`)
   - `{:invalid_resource_max, resource_id, value}` — see `spend/4`
 
   ```elixir

@@ -181,7 +181,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   Keys on `"resource"` concepts:
 
   - `"max"` *(formula string or non-negative integer, required)* — the
-    resource's maximum.
+    resource's maximum. A formula must resolve to a whole number (see
+    "Whole-number amounts" below).
   - `"temporary"` *(boolean, optional)* — the resource also tracks a
     temporary pool (temporary hit points), spent before the resource itself.
     Setting it replaces the old value rather than stacking.
@@ -189,6 +190,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     event is triggered. Each entry is an event ID (recover fully) or
     `{event = id, amount = formula}` (recover that much, e.g.
     `"max(1, floor(resource('hit_dice').max / 2))"`; an integer or dice).
+    A formula must resolve to a whole number or dice (see "Whole-number
+    amounts" below).
   - `"temporary_expires_on"` *(list of event IDs, optional)* — events that
     clear the temporary pool. Only on resources with `temporary = true`.
 
@@ -232,9 +235,34 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"restores"` *(`{resource = id, amount = formula}`, required)* — the
     resource restored and how much: a formula (which may produce dice, which
     are rolled, e.g. `"dice(1, 10) + ability('constitution').modifier"`) or
-    a non-negative integer.
+    a non-negative integer. A formula must resolve to a whole number or dice
+    (see "Whole-number amounts" below).
   - `"during"` *(list of event IDs, optional)* — the events the action may be
     performed in. Without it the action may be performed any time.
+
+  #### Whole-number amounts
+
+  Usage is counted in whole units, so a resource's `max` and every amount
+  formula (`recovers_on` and `restores` amounts) must resolve to a whole
+  number (or, for amounts, dice). In formulas `/` is always fractional
+  division, even between whole numbers: `3 / 2` is `1.5`. Wrap any
+  division in `floor(...)` or `ceil(...)`, whichever the rules call for:
+
+  ```toml
+  # Fails at odd levels: max(1, 3 / 2) is 1.5
+  amount = "max(1, resource('hit_dice').max / 2)"
+
+  # Rounds down, as the SRD's "half your total number of Hit Dice" does
+  amount = "max(1, floor(resource('hit_dice').max / 2))"
+  ```
+
+  A load can't always tell a formula's result type, so a fractional
+  amount surfaces when the event or action runs: `trigger_event/3`
+  returns `{:invalid_recovery_amount, ...}` and recovers nothing, and
+  `perform/4` returns `{:invalid_restore_amount, ...}`. A fractional max
+  reads as a current value of 0 (see above).
+
+  #### Other checks
 
   The resource keys (`max`, `temporary`, `recovers_on`,
   `temporary_expires_on`) and resource action keys (`during`, `spends`,
@@ -242,7 +270,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   a warning, unless the system lists it in `custom_metadata_keys`.
 
   None of these concepts is ever active (they aren't chosen), so they may
-  not declare `contributes`. Mistakes in these keys fail the load with `{:invalid_resource, message}`,
+  not declare `contributes`. Mistakes in these keys fail the load with
+  `{:invalid_resource, message}`,
   `{:invalid_event, message}`, `{:invalid_resource_action, message}`, or
   `{:undefined_ref, message}` for a formula reading a node that doesn't
   exist.
