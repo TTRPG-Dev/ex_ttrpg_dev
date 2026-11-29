@@ -3,7 +3,8 @@ defmodule ExTTRPGDevTest.ResourcesFixture do
   # Loads test/fixtures/resources, a minimal system with resources, recovery
   # events and resource actions, and builds characters for it.
 
-  alias ExTTRPGDev.RuleSystem.Loader
+  alias ExTTRPGDev.Characters.{Character, Metadata}
+  alias ExTTRPGDev.RuleSystem.{Effect, Loader}
   alias ExTTRPGDevTest.ClassLevelsFixture
 
   def path, do: Path.expand("../fixtures/resources", __DIR__)
@@ -25,4 +26,25 @@ defmodule ExTTRPGDevTest.ResourcesFixture do
   end
 
   defdelegate replace_in(dir, relative_path, from, to), to: ClassLevelsFixture
+
+  # A character with the given Constitution score, character level and
+  # resource usage. Max hit points are 20 at every level.
+  def character(opts \\ []) do
+    level = Keyword.get(opts, :level, 1)
+
+    %Character{
+      name: "Test",
+      generated_values: %{
+        {"ability", "constitution", "score"} => Keyword.get(opts, :constitution, 10)
+      },
+      effects: level_effects(level),
+      resource_usage: Keyword.get(opts, :resource_usage, %{}),
+      metadata: %Metadata{slug: "test", rule_system: "resources_test"}
+    }
+  end
+
+  defp level_effects(1), do: []
+
+  defp level_effects(level),
+    do: [%Effect{target: {"character_trait", "character_level", "level"}, value: level - 1}]
 end

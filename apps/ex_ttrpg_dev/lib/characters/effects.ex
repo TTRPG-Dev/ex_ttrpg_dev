@@ -14,6 +14,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   alias ExTTRPGDev.Characters.ClassLevels
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.InventoryItem
+  alias ExTTRPGDev.Characters.Resources
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Evaluator
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -60,6 +61,7 @@ defmodule ExTTRPGDev.Characters.Effects do
     |> Kernel.++(decision_effects)
     |> Kernel.++(inventory_effects(system, character.inventory))
     |> Kernel.++(ClassLevels.level_effects(system, character))
+    |> Kernel.++(Resources.usage_effects(system, character))
     |> Kernel.++(character.effects)
   end
 

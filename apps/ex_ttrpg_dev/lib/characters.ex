@@ -15,6 +15,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Resolution` — random resolution of pending choices
   - `ExTTRPGDev.Characters.Preparation` — preparation-managed inventory
   - `ExTTRPGDev.Characters.Rolls` — concept rolls
+  - `ExTTRPGDev.Characters.Resources` — table-time resources, recovery events and resource actions
   """
   alias ExTTRPGDev.Characters.Advancement
   alias ExTTRPGDev.Characters.ClassLevels
@@ -24,6 +25,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Preparation
   alias ExTTRPGDev.Characters.Progression
   alias ExTTRPGDev.Characters.Resolution
+  alias ExTTRPGDev.Characters.Resources
   alias ExTTRPGDev.Characters.Rolls
   alias ExTTRPGDev.Characters.Store
   alias ExTTRPGDev.Characters.Store.FileSystem
@@ -463,6 +465,23 @@ defmodule ExTTRPGDev.Characters do
   or if the roll definition's dice or bonus field cannot be resolved for the concept.
   """
   defdelegate concept_roll!(system, character, type_id, concept_id), to: Rolls
+
+  @doc """
+  Returns the character's current and max value of every resource the
+  system declares (see "Resources, events and resource actions" in
+  `ExTTRPGDev.RuleSystem.Loader`), keyed by resource ID.
+
+  Each value is `%{current: n, max: n}`, plus `:temporary` (the temporary
+  pool, e.g. temporary hit points) for a resource with `temporary = true`.
+  `current` is `max` minus what the character has used, never below 0.
+
+      Characters.resources(system, character)
+      #=> %{"hit_points" => %{current: 31, max: 44, temporary: 0}, "rage" => %{current: 2, max: 3}}
+
+  Raises if the system fails to evaluate for the character, like
+  `resolved_state/2`.
+  """
+  defdelegate resources(system, character), to: Resources
 
   @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the

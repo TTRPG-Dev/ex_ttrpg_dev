@@ -248,6 +248,25 @@ defmodule ExTTRPGDevTest.Characters.Character do
     assert {:ok, %Character{level_classes: []}} = Character.from_json(json)
   end
 
+  test "from_json/1 round-trips resource_usage" do
+    usage = %{"hit_points" => %{used: 7, temporary: 5}, "hit_dice" => %{used: 2, temporary: 0}}
+    original = %{ExTTRPGDevTest.ResourcesFixture.character() | resource_usage: usage}
+
+    json = original |> Character.to_json_map() |> Jason.encode!()
+
+    assert {:ok, %Character{resource_usage: ^usage}} = Character.from_json(json)
+  end
+
+  test "from_json/1 defaults resource_usage to no usage for characters saved without it" do
+    json =
+      ExTTRPGDevTest.ResourcesFixture.character()
+      |> Character.to_json_map()
+      |> Map.delete("resource_usage")
+      |> Jason.encode!()
+
+    assert {:ok, %Character{resource_usage: %{}}} = Character.from_json(json)
+  end
+
   test "from_json/1 returns {:error, {:invalid_character_data, _}} for malformed JSON" do
     assert {:error, {:invalid_character_data, _message}} = Character.from_json("not valid json")
   end
