@@ -234,7 +234,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   defp check_during(action_id, during, context) do
     if context in during,
       do: :ok,
-      else: {:error, {:not_available_during, action_id, context}}
+      else: {:error, {:not_available_during, action_id, during, context}}
   end
 
   defp roll_action_amount(action_id, amount, resolved) do

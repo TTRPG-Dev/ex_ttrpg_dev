@@ -586,8 +586,9 @@ defmodule ExTTRPGDev.Characters do
   before the resource's max caps it. Or `{:error, reason}`:
 
   - `{:unknown_resource_action, id}`
-  - `{:not_available_during, id, during}` — the action declares `during`,
-    and the `:during` option isn't one of its events
+  - `{:not_available_during, id, allowed, given}` — the action may only be
+    performed during the events in `allowed` (its `during`), and `given`
+    (the `:during` option, `nil` when left out) isn't one of them
   - `{:insufficient_resource, resource_id, available}` — the spend isn't
     affordable
   - `{:invalid_restore_amount, id, reason}` — the restored amount failed to

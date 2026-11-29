@@ -364,10 +364,10 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       character = Fixture.character(resource_usage: %{"hit_points" => usage(5)})
 
       assert Characters.perform(system, character, "spend_hit_die") ==
-               {:error, {:not_available_during, "spend_hit_die", nil}}
+               {:error, {:not_available_during, "spend_hit_die", ["short_rest"], nil}}
 
       assert Characters.perform(system, character, "spend_hit_die", during: "long_rest") ==
-               {:error, {:not_available_during, "spend_hit_die", "long_rest"}}
+               {:error, {:not_available_during, "spend_hit_die", ["short_rest"], "long_rest"}}
     end
 
     test "an action without during may be performed any time", %{system: system} do
