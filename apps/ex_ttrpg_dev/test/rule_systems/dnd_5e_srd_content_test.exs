@@ -522,6 +522,37 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
       assert ac(values) == 12
     end
 
+    test "Draconic Resilience and Unarmored Defense don't stack; the better applies",
+         %{system: system} do
+      sorcerer = %Decision{
+        scope: {"class", "sorcerer"},
+        choice: "subclass",
+        selection: "draconic_bloodline"
+      }
+
+      # barbarian 1 / draconic sorcerer 1, Dex +0: Con +2 loses to the +3
+      values =
+        resolve(system,
+          decisions: [root("class", "barbarian"), sorcerer],
+          scores: %{"constitution" => 14},
+          level: 2,
+          level_classes: ["sorcerer"]
+        )
+
+      assert ac(values) == 13
+
+      # with Con +4, Unarmored Defense is the better one
+      values =
+        resolve(system,
+          decisions: [root("class", "barbarian"), sorcerer],
+          scores: %{"constitution" => 18},
+          level: 2,
+          level_classes: ["sorcerer"]
+        )
+
+      assert ac(values) == 14
+    end
+
     test "a class the character doesn't have resolves its table at level 0", %{system: system} do
       values = fighter_barbarian(system)
 

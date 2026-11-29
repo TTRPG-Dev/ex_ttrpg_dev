@@ -64,10 +64,28 @@ score.base = "10 + skill('perception').modifier"
 [character_trait.armor_class]
 name = "Armor Class"
 base.type = "accumulator"
-base.base = "10"
+base.base = "10 + character_trait('unarmored_defense').bonus"
 dex_bonus.type = "accumulator"
 dex_bonus.base = "ability('dexterity').modifier"
 total.formula = "character_trait('armor_class').base + character_trait('armor_class').dex_bonus"
+
+# Alternative unarmored AC calculations, each contributed by its feature as
+# the bonus over 10 + Dex it gives in the current gear (0 when it doesn't
+# apply). A character uses one way of working out AC, so AC takes the best
+# of them rather than their sum: a barbarian/draconic sorcerer gets Con or +3,
+# not both. (Unarmored Defense from two classes is a different rule, keeping
+# the first; the monk's contribution handles that.) A negative bonus (e.g.
+# Con -1) loses to plain 10 + Dex, which is also a valid calculation.
+[character_trait.unarmored_defense]
+name = "Unarmored Defense"
+hidden = true
+barbarian.type = "accumulator"
+barbarian.base = "0"
+monk.type = "accumulator"
+monk.base = "0"
+draconic_resilience.type = "accumulator"
+draconic_resilience.base = "0"
+bonus.formula = "max(0, max(character_trait('unarmored_defense').barbarian, max(character_trait('unarmored_defense').monk, character_trait('unarmored_defense').draconic_resilience)))"
 
 # Counts of equipped armor pieces. Formulas can't inspect inventory directly,
 # so each armor item contributes here while equipped; features that apply only

@@ -312,7 +312,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + 24 synthesized class level nodes (12 classes + 12 subclasses) = 266
     # + caster_level, half_caster_level, 4 spellcasting_classes nodes
     #   + spell_save_dc / spell_attack_bonus for 8 caster classes = 22 (total: 288)
-    assert map_size(system.nodes) == 288
+    # + 4 unarmored_defense nodes (3 sources + bonus) = 292
+    assert map_size(system.nodes) == 292
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end

@@ -124,5 +124,5 @@ value = "class('sorcerer').level"
 
 [[class.draconic_bloodline.contributes]]
 # Draconic Resilience: AC = 13 + Dex while wearing no armor.
-target = "character_trait('armor_class').base"
+target = "character_trait('unarmored_defense').draconic_resilience"
 value = "3 * (1 - min(1, character_trait('armor_worn').body))"

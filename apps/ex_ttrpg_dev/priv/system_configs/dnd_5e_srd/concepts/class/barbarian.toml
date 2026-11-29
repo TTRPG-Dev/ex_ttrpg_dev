@@ -98,7 +98,7 @@ value = "class('barbarian').asi_slots"
 
 # Unarmored Defense: AC = 10 + Dex + Con while wearing no armor (a shield is allowed).
 [[class.barbarian.contributes]]
-target = "character_trait('armor_class').base"
+target = "character_trait('unarmored_defense').barbarian"
 value = "ability('constitution').modifier * (1 - min(1, character_trait('armor_worn').body))"
 
 [[class.barbarian.contributes]]
