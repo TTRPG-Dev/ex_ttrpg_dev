@@ -23,7 +23,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   ### Reserved concept type IDs
 
-  Four concept type IDs have structural meaning to the library:
+  These concept type IDs have structural meaning to the library:
 
   - `"roll"` — concepts of this type define die rolling methods. Each must have
     `target_type` and exactly one of `dice` / `dice_field` (see below).
@@ -49,6 +49,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     - `"default"` *(boolean, optional)* — marks this method as the system-wide
       default for `generated` nodes that do not declare a `"method"`. Exactly one
       method should set it; multiple defaults warn at load time.
+  - `"resource"` — concepts of this type are resources a character spends
+    and recovers; see "Resources" below.
 
   ### Universal keys (any concept type)
 
@@ -169,6 +171,36 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   when the class is the character's first (e.g. saving throw proficiencies,
   or first-level hit points).
 
+  ### Resources
+
+  Concepts of the reserved `"resource"` type are table-time quantities a
+  character spends and recovers: hit points, Hit Dice, spell slots,
+  limited-use features, item charges. The library owns no resource names;
+  a system declares the `"resource"` concept type and its resources. Keys:
+
+  - `"max"` *(formula string or non-negative integer, required)* — the
+    resource's maximum.
+  - `"temporary"` *(boolean, optional)* — the resource also tracks a
+    temporary pool (temporary hit points), spent before the resource itself.
+    Setting it replaces the old value rather than stacking.
+
+  The loader adds these nodes to each resource, so formulas can read them
+  (e.g. `resource('hit_points').current`):
+
+  - `max` — a formula node from the `"max"` key.
+  - `used` — an accumulator, base `0`, that the character's stored usage
+    contributes to.
+  - `current` — `max - used`, never below `0`. A character stores only
+    usage, so when the max drops (e.g. on level loss) the current value
+    drops with it.
+  - `temporary` — an accumulator, base `0`, holding the temporary pool;
+    only on resources with `temporary = true`.
+
+  These field names are reserved on resource concepts: authoring a node
+  with one of them fails the load with `{:reserved_resource_field, ref}`.
+  A missing or malformed `"max"` or `"temporary"` fails it with
+  `{:invalid_resource, message}`.
+
   ### Note: CLI-only keys
 
   The following keys are consumed by `ttrpg_dev_cli`, not by this library:
@@ -196,6 +228,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   # module boundary and rejects the cross-module value in MapSet.union/2.
   @rolling_method_type Vocabulary.rolling_method_type()
   @roll_type Vocabulary.roll_type()
+  @resource_type Vocabulary.resource_type()
   @structural_metadata_keys MapSet.new(Vocabulary.structural_metadata_keys())
 
   @doc """
@@ -225,6 +258,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     with {:ok, rule_module} <- build_module(source),
          {:ok, data} <- build_concepts(source.concepts, rule_module),
          {:ok, data} <- add_class_level_nodes(data, rule_module),
+         {:ok, data} <- add_resource_nodes(data),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
@@ -282,6 +316,77 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       {type_id, concept_id, field} ->
         {:error, {:reserved_class_level_field, "#{type_id}('#{concept_id}').#{field}"}}
     end
+  end
+
+  # Each resource gets a `max` formula node (from its `max` key), a `used`
+  # accumulator, base 0, that a character's stored usage contributes to (see
+  # Characters.Resources), a `current` formula clamping max - used at 0, and,
+  # for a resource with `temporary = true`, a `temporary` accumulator fed
+  # the same way. The character stores only usage, so a max that drops
+  # (e.g. on level loss) lowers the current value with it.
+  defp add_resource_nodes(data) do
+    data.concept_metadata
+    |> Enum.filter(fn {{type_id, _id}, _meta} -> type_id == @resource_type end)
+    |> Enum.sort()
+    |> Enum.reduce_while({:ok, data}, fn {{_type, id}, meta}, {:ok, data} ->
+      case resource_nodes(id, meta, data.nodes) do
+        {:ok, nodes} -> {:cont, {:ok, %{data | nodes: Map.merge(data.nodes, nodes)}}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp resource_nodes(id, meta, nodes) do
+    fields = Vocabulary.resource_fields()
+    ref = &"#{@resource_type}('#{id}').#{&1}"
+
+    reserved =
+      Enum.find(Map.values(fields), &Map.has_key?(nodes, {@resource_type, id, &1}))
+
+    with nil <- reserved,
+         {:ok, max_formula} <- resource_max_formula(meta[fields.max], ref.(fields.max)),
+         {:ok, temporary?} <- resource_temporary_flag(meta[fields.temporary], ref) do
+      resource_nodes = %{
+        {@resource_type, id, fields.max} => %Node{type: :formula, formula: max_formula},
+        {@resource_type, id, fields.used} => %Node{type: :accumulator, base: "0"},
+        {@resource_type, id, fields.current} => %Node{
+          type: :formula,
+          formula: "max(0, #{ref.(fields.max)} - #{ref.(fields.used)})"
+        }
+      }
+
+      if temporary? do
+        {:ok,
+         Map.put(resource_nodes, {@resource_type, id, fields.temporary}, %Node{
+           type: :accumulator,
+           base: "0"
+         })}
+      else
+        {:ok, resource_nodes}
+      end
+    else
+      field when is_binary(field) -> {:error, {:reserved_resource_field, ref.(field)}}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp resource_max_formula(formula, _ref) when is_binary(formula), do: {:ok, formula}
+  defp resource_max_formula(n, _ref) when is_integer(n) and n >= 0, do: {:ok, to_string(n)}
+
+  defp resource_max_formula(other, ref) do
+    {:error,
+     {:invalid_resource,
+      "#{ref} must be a formula string or a non-negative integer, got: #{inspect(other)}"}}
+  end
+
+  defp resource_temporary_flag(nil, _ref), do: {:ok, false}
+  defp resource_temporary_flag(flag, _ref) when is_boolean(flag), do: {:ok, flag}
+
+  defp resource_temporary_flag(other, ref) do
+    {:error,
+     {:invalid_resource,
+      "#{ref.(Vocabulary.resource_fields().temporary)} must be true or false, got: " <>
+        inspect(other)}}
   end
 
   # A system without inventory rules gets an empty default; a present but
