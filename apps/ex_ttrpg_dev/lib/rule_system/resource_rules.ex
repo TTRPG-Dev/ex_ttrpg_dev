@@ -1,0 +1,253 @@
+defmodule ExTTRPGDev.RuleSystem.ResourceRules do
+  @moduledoc """
+  Reads and validates a system's resources, recovery events and resource
+  actions (see "Resources, events and resource actions" in
+  `ExTTRPGDev.RuleSystem.Loader`).
+
+  `validate/2` runs when the graph is built, so a mistake in these tables
+  fails the load instead of surfacing at the table. The readers assume
+  validated metadata.
+  """
+
+  alias ExTTRPGDev.RuleSystem.{Expression, Vocabulary}
+
+  @resource_type Vocabulary.resource_type()
+  @event_type Vocabulary.event_type()
+  @action_type Vocabulary.resource_action_type()
+
+  @typedoc "How much of a resource an event recovers: all of it, or an amount formula."
+  @type recovery_amount :: :full | String.t() | non_neg_integer()
+
+  @typedoc "A parsed resource action."
+  @type action :: %{
+          spends: {resource_id :: String.t(), pos_integer()},
+          restores: {resource_id :: String.t(), String.t() | non_neg_integer()},
+          during: [String.t()] | nil
+        }
+
+  @doc """
+  Checks every resource's `recovers_on` and `temporary_expires_on`, every
+  event's `requires`, and every resource action, against the system's
+  nodes and concepts.
+
+  Returns `:ok`, or the first problem found:
+
+  - `{:invalid_resource, message}`
+  - `{:invalid_event, message}`
+  - `{:invalid_resource_action, message}`
+  - `{:undefined_ref, message}` — a formula reads a node that doesn't exist
+  """
+  @spec validate(map(), map()) :: :ok | {:error, term()}
+  def validate(nodes, concept_metadata) do
+    ids = &ids_of_type(concept_metadata, &1)
+    known = %{events: ids.(@event_type), resources: ids.(@resource_type), nodes: nodes}
+
+    concept_metadata
+    |> Enum.sort()
+    |> Enum.find_value(:ok, fn
+      {{@resource_type, id}, meta} -> check_resource(id, meta, known)
+      {{@event_type, id}, meta} -> check_event(id, meta, known)
+      {{@action_type, id}, meta} -> check_action(id, meta, known)
+      _ -> nil
+    end)
+  end
+
+  @doc """
+  A resource's recoveries, in declaration order: `{event_id, :full}` for a
+  bare event name, `{event_id, amount}` for an `{event, amount}` entry.
+  """
+  @spec recoveries(map()) :: [{String.t(), recovery_amount()}]
+  def recoveries(meta) do
+    meta
+    |> Map.get("recovers_on", [])
+    |> Enum.map(fn
+      event_id when is_binary(event_id) -> {event_id, :full}
+      %{"event" => event_id, "amount" => amount} -> {event_id, amount}
+    end)
+  end
+
+  @doc "The events that clear a resource's temporary pool."
+  @spec temporary_expires_on(map()) :: [String.t()]
+  def temporary_expires_on(meta), do: Map.get(meta, "temporary_expires_on", [])
+
+  @doc "Whether a resource has a temporary pool (`temporary = true`)."
+  @spec temporary?(map()) :: boolean()
+  def temporary?(meta), do: Map.get(meta, "temporary") == true
+
+  @doc "An event's `requires` formula, or `nil` when it has none."
+  @spec event_requirement(map()) :: String.t() | nil
+  def event_requirement(meta), do: Map.get(meta, "requires")
+
+  @doc "Parses a resource action's metadata."
+  @spec action(map()) :: action()
+  def action(meta) do
+    %{
+      spends: {meta["spends"]["resource"], meta["spends"]["amount"]},
+      restores: {meta["restores"]["resource"], meta["restores"]["amount"]},
+      during: meta["during"]
+    }
+  end
+
+  defp ids_of_type(concept_metadata, type_id),
+    do: for({{^type_id, id}, _meta} <- concept_metadata, into: MapSet.new(), do: id)
+
+  # --- Resources ---
+
+  defp check_resource(id, meta, known) do
+    path = "#{@resource_type}('#{id}')"
+
+    check_recovers_on(path, Map.get(meta, "recovers_on"), known) ||
+      check_temporary_expires_on(path, meta, known)
+  end
+
+  defp check_recovers_on(_path, nil, _known), do: nil
+
+  defp check_recovers_on(path, entries, known) when is_list(entries) do
+    Enum.find_value(entries, &check_recovery(path <> ".recovers_on", &1, known))
+  end
+
+  defp check_recovers_on(path, other, _known) do
+    resource_error("#{path}.recovers_on must be a list, got: #{inspect(other)}")
+  end
+
+  defp check_recovery(path, event_id, known) when is_binary(event_id),
+    do: check_event_ref(path, event_id, known, :invalid_resource)
+
+  defp check_recovery(path, %{"event" => event_id, "amount" => amount} = entry, known)
+       when map_size(entry) == 2 do
+    check_event_ref(path, event_id, known, :invalid_resource) ||
+      check_amount(path <> " amount", amount, known, :invalid_resource)
+  end
+
+  defp check_recovery(path, other, _known) do
+    resource_error(
+      "#{path} entries must be an event ID or {event, amount}, got: #{inspect(other)}"
+    )
+  end
+
+  defp check_temporary_expires_on(path, meta, known) do
+    case Map.get(meta, "temporary_expires_on") do
+      nil ->
+        nil
+
+      events when is_list(events) ->
+        if temporary?(meta) do
+          path = path <> ".temporary_expires_on"
+          Enum.find_value(events, &check_event_ref(path, &1, known, :invalid_resource))
+        else
+          resource_error(
+            "#{path}.temporary_expires_on is set, but the resource has no temporary pool " <>
+              "(it needs temporary = true)"
+          )
+        end
+
+      other ->
+        resource_error("#{path}.temporary_expires_on must be a list, got: #{inspect(other)}")
+    end
+  end
+
+  # --- Events ---
+
+  defp check_event(id, meta, known) do
+    case Map.get(meta, "requires") do
+      nil ->
+        nil
+
+      requires when is_binary(requires) ->
+        check_formula("#{@event_type}('#{id}').requires", requires, known, :invalid_event)
+
+      other ->
+        event_error(
+          "#{@event_type}('#{id}').requires must be a formula string, got: #{inspect(other)}"
+        )
+    end
+  end
+
+  # --- Resource actions ---
+
+  defp check_action(id, meta, known) do
+    path = "#{@action_type}('#{id}')"
+
+    check_spends(path <> ".spends", Map.get(meta, "spends"), known) ||
+      check_restores(path <> ".restores", Map.get(meta, "restores"), known) ||
+      check_during(path <> ".during", Map.get(meta, "during"), known)
+  end
+
+  defp check_spends(path, %{"resource" => resource, "amount" => amount} = spends, known)
+       when map_size(spends) == 2 do
+    if is_integer(amount) and amount >= 1,
+      do: check_resource_ref(path, resource, known),
+      else: action_error("#{path}.amount must be a positive integer, got: #{inspect(amount)}")
+  end
+
+  defp check_spends(path, other, _known) do
+    action_error("#{path} must be a table of resource and amount, got: #{inspect(other)}")
+  end
+
+  defp check_restores(path, %{"resource" => resource, "amount" => amount} = restores, known)
+       when map_size(restores) == 2 do
+    check_resource_ref(path, resource, known) ||
+      check_amount(path <> ".amount", amount, known, :invalid_resource_action)
+  end
+
+  defp check_restores(path, other, _known) do
+    action_error("#{path} must be a table of resource and amount, got: #{inspect(other)}")
+  end
+
+  defp check_during(_path, nil, _known), do: nil
+
+  defp check_during(path, events, known) when is_list(events),
+    do: Enum.find_value(events, &check_event_ref(path, &1, known, :invalid_resource_action))
+
+  defp check_during(path, other, _known),
+    do: action_error("#{path} must be a list of event IDs, got: #{inspect(other)}")
+
+  # --- Shared checks ---
+
+  defp check_event_ref(path, event_id, known, error) do
+    unless is_binary(event_id) and MapSet.member?(known.events, event_id) do
+      {:error,
+       {error, "#{path} names #{inspect(event_id)}, which isn't a declared #{@event_type}"}}
+    end
+  end
+
+  defp check_resource_ref(path, resource_id, known) do
+    unless is_binary(resource_id) and MapSet.member?(known.resources, resource_id) do
+      action_error(
+        "#{path}.resource names #{inspect(resource_id)}, which isn't a declared #{@resource_type}"
+      )
+    end
+  end
+
+  defp check_amount(_path, amount, _known, _error) when is_integer(amount) and amount >= 0,
+    do: nil
+
+  defp check_amount(path, amount, known, error) when is_binary(amount),
+    do: check_formula(path, amount, known, error)
+
+  defp check_amount(path, other, _known, error) do
+    {:error,
+     {error, "#{path} must be a formula string or a non-negative integer, got: #{inspect(other)}"}}
+  end
+
+  defp check_formula(path, formula, known, error) do
+    missing = Enum.find(Expression.extract_refs(formula), &(not Map.has_key?(known.nodes, &1)))
+
+    case {Expression.parse(formula), missing} do
+      {{:error, {:parse_error, message}}, _} ->
+        {:error, {error, "#{path}: #{message}"}}
+
+      {_, {type_id, concept_id, field}} ->
+        {:error,
+         {:undefined_ref,
+          "#{type_id}('#{concept_id}').#{field} referenced but not defined (in #{path})"}}
+
+      _ ->
+        nil
+    end
+  end
+
+  defp resource_error(message), do: {:error, {:invalid_resource, message}}
+  defp event_error(message), do: {:error, {:invalid_event, message}}
+  defp action_error(message), do: {:error, {:invalid_resource_action, message}}
+end

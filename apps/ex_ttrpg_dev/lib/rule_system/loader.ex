@@ -49,8 +49,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     - `"default"` *(boolean, optional)* — marks this method as the system-wide
       default for `generated` nodes that do not declare a `"method"`. Exactly one
       method should set it; multiple defaults warn at load time.
-  - `"resource"` — concepts of this type are resources a character spends
-    and recovers; see "Resources" below.
+  - `"resource"`, `"event"`, `"resource_action"` — resources a character
+    spends and recovers, the events that recover them, and exchanges between
+    them; see "Resources, events and resource actions" below.
 
   ### Universal keys (any concept type)
 
@@ -171,18 +172,25 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   when the class is the character's first (e.g. saving throw proficiencies,
   or first-level hit points).
 
-  ### Resources
+  ### Resources, events and resource actions
 
   Concepts of the reserved `"resource"` type are table-time quantities a
   character spends and recovers: hit points, Hit Dice, spell slots,
-  limited-use features, item charges. The library owns no resource names;
-  a system declares the `"resource"` concept type and its resources. Keys:
+  limited-use features, item charges. The library owns no resource, event
+  or action names; a system declares the concept types and their concepts.
+  Keys on `"resource"` concepts:
 
   - `"max"` *(formula string or non-negative integer, required)* — the
     resource's maximum.
   - `"temporary"` *(boolean, optional)* — the resource also tracks a
     temporary pool (temporary hit points), spent before the resource itself.
     Setting it replaces the old value rather than stacking.
+  - `"recovers_on"` *(list, optional)* — what the resource recovers when an
+    event is triggered. Each entry is an event ID (recover fully) or
+    `{event = id, amount = formula}` (recover that much, e.g.
+    `"max(1, floor(resource('hit_dice').max / 2))"`; an integer or dice).
+  - `"temporary_expires_on"` *(list of event IDs, optional)* — events that
+    clear the temporary pool. Only on resources with `temporary = true`.
 
   The loader adds these nodes to each resource, so formulas can read them
   (e.g. `resource('hit_points').current`):
@@ -200,6 +208,31 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   with one of them fails the load with `{:reserved_resource_field, ref}`.
   A missing or malformed `"max"` or `"temporary"` fails it with
   `{:invalid_resource, message}`.
+
+  Keys on `"event"` concepts (e.g. short rest, long rest, dawn), which the
+  caller triggers with `ExTTRPGDev.Characters.trigger_event/3`:
+
+  - `"requires"` *(formula string, optional)* — must evaluate truthy for the
+    event to apply (e.g. `"resource('hit_points').current >= 1"`). Unlike
+    `"requires"` on selectable concepts, this is a single formula.
+
+  Keys on `"resource_action"` concepts, exchanges the caller performs with
+  `ExTTRPGDev.Characters.perform/4` (e.g. spending a Hit Die to regain hit
+  points):
+
+  - `"spends"` *(`{resource = id, amount = n}`, required)* — the resource
+    consumed and how much, a positive integer.
+  - `"restores"` *(`{resource = id, amount = formula}`, required)* — the
+    resource restored and how much: a formula (which may produce dice, which
+    are rolled, e.g. `"dice(1, 10) + ability('constitution').modifier"`) or
+    a non-negative integer.
+  - `"during"` *(list of event IDs, optional)* — the events the action may be
+    performed in. Without it the action may be performed any time.
+
+  Mistakes in these keys fail the load with `{:invalid_resource, message}`,
+  `{:invalid_event, message}`, `{:invalid_resource_action, message}`, or
+  `{:undefined_ref, message}` for a formula reading a node that doesn't
+  exist.
 
   ### Note: CLI-only keys
 
