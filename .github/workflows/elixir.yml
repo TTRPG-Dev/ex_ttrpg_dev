@@ -45,6 +45,12 @@ jobs:
   rust:
     name: Build and lint (Rust)
     runs-on: ubuntu-latest
+    # audit-check reports advisories by creating a check run on push
+    # events, which needs checks: write. Job-level permissions replace
+    # the workflow-level block, so contents: read is restated here.
+    permissions:
+      contents: read
+      checks: write
 
     steps:
     - uses: actions/checkout@v4
