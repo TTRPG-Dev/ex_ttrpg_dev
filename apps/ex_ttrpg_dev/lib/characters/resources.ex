@@ -21,6 +21,7 @@ defmodule ExTTRPGDev.Characters.Resources do
 
   @resource_type Vocabulary.resource_type()
   @event_type Vocabulary.event_type()
+  @action_type Vocabulary.resource_action_type()
 
   @doc """
   The effects through which a character's stored usage reaches its
@@ -193,6 +194,53 @@ defmodule ExTTRPGDev.Characters.Resources do
       character ->
         usage = usage_of(character, resource_id)
         put_usage(character, resource_id, %{usage | temporary: 0})
+    end
+  end
+
+  @doc """
+  Performs a resource action: spends one resource to restore another.
+
+  See `ExTTRPGDev.Characters.perform/4` for documentation.
+  """
+  def perform(%LoadedSystem{} = system, %Character{} = character, action_id, opts \\ []) do
+    with {:ok, action} <- fetch_action(system, action_id),
+         :ok <- check_during(action_id, action.during, opts[:during]) do
+      {_effects, resolved} = Effects.resolved_state(system, character)
+      {spend_id, spend_amount} = action.spends
+      {restore_id, restore_amount} = action.restores
+      spend_meta = system.concept_metadata[{@resource_type, spend_id}]
+
+      # The spend is checked before anything is rolled, and the restored
+      # amount is computed from the state before the spend.
+      with {:ok, character} <-
+             spend_resolved(character, resolved, {spend_id, spend_meta}, spend_amount),
+           {:ok, %{rolled: rolled, amount: restored}} <-
+             roll_action_amount(action_id, restore_amount, resolved),
+           {:ok, character} <- restore_resolved(character, resolved, restore_id, restored) do
+        {:ok, character, %{rolled: rolled, restored: restored}}
+      end
+    end
+  end
+
+  defp fetch_action(system, action_id) do
+    case Map.fetch(system.concept_metadata, {@action_type, action_id}) do
+      {:ok, meta} -> {:ok, ResourceRules.action(meta)}
+      :error -> {:error, {:unknown_resource_action, action_id}}
+    end
+  end
+
+  defp check_during(_action_id, nil, _context), do: :ok
+
+  defp check_during(action_id, during, context) do
+    if context in during,
+      do: :ok,
+      else: {:error, {:not_available_during, action_id, context}}
+  end
+
+  defp roll_action_amount(action_id, amount, resolved) do
+    case roll_amount(amount, resolved) do
+      {:ok, _} = ok -> ok
+      {:error, reason} -> {:error, {:invalid_restore_amount, action_id, reason}}
     end
   end
 

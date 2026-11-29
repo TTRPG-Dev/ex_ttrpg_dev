@@ -561,6 +561,48 @@ defmodule ExTTRPGDev.Characters do
   defdelegate trigger_event(system, character, event_id), to: Resources
 
   @doc """
+  Performs a resource action: a single exchange that spends a fixed amount
+  of one resource to restore an amount, possibly rolled, of another (e.g.
+  spending a Hit Die during a short rest to regain hit points).
+
+  Each call is one exchange, so a caller can let the player decide after
+  each roll whether to go on.
+
+  Options:
+
+  - `:during` — the event the character is in the middle of (e.g.
+    `"short_rest"`). An action that declares `during` may only be performed
+    in one of those events. The library keeps no clock and can't know
+    whether a rest is under way; the caller says so.
+
+  The spend must be affordable (see `spend/4`) before anything is rolled.
+  The restored amount is computed from the character as it was before the
+  spend, then rolled if it's dice. A result below 0 (a low roll with a
+  negative modifier) restores nothing rather than dealing damage.
+
+  Returns `{:ok, updated_character, %{rolled: rolled, restored: restored}}`,
+  where `rolled` is the sum of the dice rolled before any modifier (`nil`
+  when the amount isn't dice), and `restored` is the amount restored,
+  before the resource's max caps it. Or `{:error, reason}`:
+
+  - `{:unknown_resource_action, id}`
+  - `{:not_available_during, id, during}` — the action declares `during`,
+    and the `:during` option isn't one of its events
+  - `{:insufficient_resource, resource_id, available}` — the spend isn't
+    affordable
+  - `{:invalid_restore_amount, id, reason}` — the restored amount failed to
+    evaluate, or didn't resolve to an integer or dice
+  - `{:invalid_resource_max, resource_id, value}` — see `spend/4`
+
+  ```elixir
+  {:ok, character, %{rolled: 7, restored: 9}} =
+    Characters.perform(system, character, "spend_hit_die", during: "short_rest")
+  ```
+  """
+  def perform(system, character, action_id, opts \\ []),
+    do: Resources.perform(system, character, action_id, opts)
+
+  @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the
   list of character progression choices that are currently pending or
   available.

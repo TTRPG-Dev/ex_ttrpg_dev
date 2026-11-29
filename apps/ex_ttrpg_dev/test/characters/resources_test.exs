@@ -281,6 +281,126 @@ defmodule ExTTRPGDevTest.Characters.Resources do
     end
   end
 
+  describe "perform/4" do
+    test "spends one resource and restores another by a roll", %{system: system} do
+      # Constitution 14 is a +2 modifier.
+      character =
+        Fixture.character(
+          level: 3,
+          constitution: 14,
+          resource_usage: %{"hit_points" => usage(15)}
+        )
+
+      {:ok, character, %{rolled: rolled, restored: restored}} =
+        Characters.perform(system, character, "spend_hit_die", during: "short_rest")
+
+      assert rolled in 1..10
+      assert restored == rolled + 2
+      assert character.resource_usage["hit_dice"] == usage(1)
+      assert Characters.resources(system, character)["hit_points"].current == 5 + restored
+    end
+
+    test "each call is one exchange, so a caller can loop", %{system: system} do
+      character = Fixture.character(level: 2, resource_usage: %{"hit_points" => usage(19)})
+
+      {:ok, character, _} =
+        Characters.perform(system, character, "spend_hit_die", during: "short_rest")
+
+      {:ok, character, _} =
+        Characters.perform(system, character, "spend_hit_die", during: "short_rest")
+
+      assert Characters.perform(system, character, "spend_hit_die", during: "short_rest") ==
+               {:error, {:insufficient_resource, "hit_dice", 0}}
+    end
+
+    test "restoring never exceeds the max", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(1)})
+
+      {:ok, character, %{restored: restored}} =
+        Characters.perform(system, character, "second_wind")
+
+      assert restored >= 2
+      assert Characters.resources(system, character)["hit_points"].current == 20
+    end
+
+    test "a roll below zero restores nothing", %{system: system} do
+      # Constitution 1 is a -5 modifier, so 1d10 - 5 is below zero on a 1-4.
+      character = Fixture.character(constitution: 1, resource_usage: %{"hit_points" => usage(10)})
+
+      results =
+        for _ <- 1..50 do
+          character = %{character | resource_usage: %{"hit_points" => usage(10)}}
+
+          {:ok, after_action, result} =
+            Characters.perform(system, character, "spend_hit_die", during: "short_rest")
+
+          {after_action, result}
+        end
+
+      for {after_action, %{rolled: rolled, restored: restored}} <- results do
+        assert restored == max(rolled - 5, 0)
+        assert Characters.resources(system, after_action)["hit_points"].current == 10 + restored
+      end
+    end
+
+    test "an action with during must be performed in one of its events", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(5)})
+
+      assert Characters.perform(system, character, "spend_hit_die") ==
+               {:error, {:not_available_during, "spend_hit_die", nil}}
+
+      assert Characters.perform(system, character, "spend_hit_die", during: "long_rest") ==
+               {:error, {:not_available_during, "spend_hit_die", "long_rest"}}
+    end
+
+    test "an action without during may be performed any time", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(5)})
+
+      assert {:ok, _, _} = Characters.perform(system, character, "second_wind")
+
+      assert {:ok, _, _} =
+               Characters.perform(system, character, "second_wind", during: "long_rest")
+    end
+
+    test "an unaffordable spend changes nothing", %{system: system} do
+      character = Fixture.character(resource_usage: %{"second_wind" => usage(1)})
+
+      assert Characters.perform(system, character, "second_wind") ==
+               {:error, {:insufficient_resource, "second_wind", 0}}
+    end
+
+    test "an integer amount restores exactly that, with nothing rolled" do
+      system =
+        modified_system(
+          "amount = \"dice(1, 10) + character_trait('character_level').level\"",
+          "amount = 4"
+        )
+
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(10)})
+
+      assert {:ok, character, %{rolled: nil, restored: 4}} =
+               Characters.perform(system, character, "second_wind")
+
+      assert character.resource_usage["hit_points"] == usage(6)
+    end
+
+    test "an amount that isn't an integer or dice is an error" do
+      system =
+        modified_system(
+          "amount = \"dice(1, 10) + character_trait('character_level').level\"",
+          "amount = \"0.5\""
+        )
+
+      assert Characters.perform(system, Fixture.character(), "second_wind") ==
+               {:error, {:invalid_restore_amount, "second_wind", {:not_an_amount, 0.5}}}
+    end
+
+    test "an unknown action is an error", %{system: system} do
+      assert Characters.perform(system, Fixture.character(), "fireball") ==
+               {:error, {:unknown_resource_action, "fireball"}}
+    end
+  end
+
   # The fixture system with `from` replaced by `to` in its resources file.
   defp modified_system(from, to) do
     {:ok, data} =
