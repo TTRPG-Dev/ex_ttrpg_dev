@@ -91,6 +91,17 @@ defmodule ExTTRPGDev.CLI.ConceptDisplayTest do
       refute result =~ "name: Fire Bolt"
     end
 
+    test "inspects list and map fields" do
+      spell =
+        @spell
+        |> Map.put("classes", ["wizard", "sorcerer"])
+        |> Map.put("damage", %{"dice" => "1d10"})
+
+      result = ConceptDisplay.render(nil, spell, :verbose)
+      assert result =~ ~s(classes: ["wizard", "sorcerer"])
+      assert result =~ ~s(damage: %{"dice" => "1d10"})
+    end
+
     test "verbose ignores template" do
       result = ConceptDisplay.render(@template, @spell, :verbose)
       assert result =~ "school: evocation"

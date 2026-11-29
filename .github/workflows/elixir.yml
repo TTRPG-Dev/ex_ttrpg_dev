@@ -36,15 +36,28 @@ jobs:
     - name: Install dependencies
       run: mix deps.get
     - name: Run tests
-      run: mix coveralls.github --umbrella
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: mix coveralls.lcov --umbrella
+    # Uploaded as one part of a parallel Coveralls build shared with the
+    # Rust job; the coverage job below closes it. See that job for why.
+    - name: Upload coverage to Coveralls
+      uses: coverallsapp/github-action@v2
+      with:
+        file: cover/lcov.info
+        flag-name: elixir
+        parallel: true
+        fail-on-error: false
     - name: Run dialyzer
       run: mix dialyzer --format github
 
   rust:
     name: Build and lint (Rust)
     runs-on: ubuntu-latest
+    # audit-check reports advisories by creating a check run on push
+    # events, which needs checks: write. Job-level permissions replace
+    # the workflow-level block, so contents: read is restated here.
+    permissions:
+      contents: read
+      checks: write
 
     steps:
     - uses: actions/checkout@v4
@@ -72,10 +85,7 @@ jobs:
     - name: Test and coverage
       working-directory: cli
       run: cargo llvm-cov --lcov --output-path lcov.info --bin ttrpg-dev
-    # parallel mode is deliberately NOT used: it requires a closing
-    # parallel-finished webhook (which this workflow never sent, leaving
-    # Coveralls builds dangling open), and the Elixir job reports through
-    # excoveralls' own integration, so this is the only upload here.
+    # One part of the parallel Coveralls build; see the coverage job.
     # fail-on-error keeps a Coveralls outage from blocking CI — coverage
     # is reporting, not a merge gate.
     - name: Upload coverage to Coveralls
@@ -83,11 +93,12 @@ jobs:
       with:
         file: cli/lcov.info
         flag-name: rust
+        parallel: true
         fail-on-error: false
     - name: Machete
       uses: bnjbvr/cargo-machete@main
       with:
-        directory: cli
+        args: cli
     - name: Audit
       uses: rustsec/audit-check@v2
       with:
@@ -97,6 +108,28 @@ jobs:
       uses: EmbarkStudios/cargo-deny-action@v2
       with:
         manifest-path: cli/Cargo.toml
+
+  # Closes the parallel Coveralls build that the elixir and rust jobs
+  # upload into, so each commit gets one build with both languages and
+  # one coverage/coveralls status. Separate builds used to race for that
+  # status, and the Rust-only build always read as a huge drop against
+  # main's Elixir build. always() matters: without the closing call the
+  # build is left open, which is why parallel mode was once avoided.
+  # carryforward reuses the last upload for a flag whose job failed, so
+  # one red job doesn't read as a coverage collapse.
+  coverage:
+    name: Coverage
+    needs: [elixir, rust]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Close Coveralls parallel build
+      uses: coverallsapp/github-action@v2
+      with:
+        parallel-finished: true
+        carryforward: "elixir,rust"
+        fail-on-error: false
 
   integration:
     name: Integration tests

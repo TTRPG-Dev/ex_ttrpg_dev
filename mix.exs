@@ -28,7 +28,8 @@ defmodule ExTtrpgDevUmbrella.MixProject do
         "coveralls.detail": :test,
         "coveralls.post": :test,
         "coveralls.html": :test,
-        "coveralls.github": :test
+        "coveralls.github": :test,
+        "coveralls.lcov": :test
       ]
     ]
   end

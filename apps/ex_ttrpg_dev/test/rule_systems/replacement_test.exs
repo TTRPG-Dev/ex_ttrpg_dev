@@ -1,5 +1,10 @@
 defmodule ExTTRPGDev.RuleSystems.ReplacementTest do
-  use ExUnit.Case, async: true
+  # Not async: tests here assert a captured log is empty, and capture_log
+  # records every process's log lines, so warnings that async tests log
+  # on purpose (e.g. resource_rules_test.exs) would leak in and fail them
+  # intermittently. Sync modules run after all async ones, with nothing
+  # else logging alongside.
+  use ExUnit.Case, async: false
   import ExUnit.CaptureLog
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystems.Replacement
