@@ -80,6 +80,10 @@ id = "background"
 name = "Background"
 
 [[concept_type]]
+id = "table"
+name = "Table"
+
+[[concept_type]]
 id = "class"
 name = "Class"
 

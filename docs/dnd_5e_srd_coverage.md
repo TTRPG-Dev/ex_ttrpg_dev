@@ -56,7 +56,7 @@ omitted from the encoding rather than filled in from another source.
 | Alignment | 13616–13727 | Encodable | Concept type + character choice. Nothing in the SRD keys mechanics off it for PCs. |
 | Languages | 13728–13921 | Encoded | |
 | Inspiration | 13922–13975 | Gap | G7 (play state: a boolean the GM awards and the player spends). |
-| Backgrounds (Acolyte only) | 13976–14236 | Partial | Skills (with proficiency bonus), languages, equipment encoded. Starting gold (15 gp) and the personality trait / ideal / bond / flaw d6–d8 tables are not — G13. |
+| Backgrounds (Acolyte only) | 13976–14236 | Partial | Skills (with proficiency bonus), languages, equipment, and the personality trait / ideal / bond / flaw tables (roll, pick, or write your own) encoded. Starting gold (15 gp) is not: there's no currency-holdings model. |
 | Equipment: wealth, armor, weapons, gear, tools | 14237–17540 | Partial | All armor, weapons, tools encoded. The SRD 5.0 text has no starting-wealth-by-class table (it only mentions the optional rule to spend coin on gear). Weapon damage rolls are G10. Encumbrance is Encodable (weights exist; needs a carried-weight accumulator). |
 | Mounts, vehicles, trade goods | 17541–17965 | Partial | Trade goods encoded. Mounts / tack / vehicles are Encodable as equipment. Mount stat blocks are G11. |
 | Expenses, lifestyle, food, services | 17966–18440 | Encodable | Equipment-like price lists. |
