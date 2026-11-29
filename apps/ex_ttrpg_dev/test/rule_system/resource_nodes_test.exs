@@ -11,7 +11,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceNodesTest do
              data.nodes[{"resource", "hit_dice", "max"}]
 
     assert %Node{type: :accumulator, base: "0"} = data.nodes[{"resource", "hit_dice", "used"}]
-    assert %Node{type: :formula} = data.nodes[{"resource", "hit_dice", "current"}]
+    assert %Node{type: :resource_current} = data.nodes[{"resource", "hit_dice", "current"}]
   end
 
   test "an integer max becomes a constant formula" do
@@ -40,6 +40,19 @@ defmodule ExTTRPGDev.RuleSystem.ResourceNodesTest do
 
     {:ok, resolved} = Evaluator.evaluate(built, generated, used.(25))
     assert resolved[{"resource", "hit_points", "current"}] == 0
+  end
+
+  test "current depends on the resource's max and used nodes" do
+    {:ok, data} = Loader.load(ResourcesFixture.path())
+    {:ok, built} = Graph.build(data)
+
+    for field <- ~w(max used) do
+      assert Elixir.Graph.edge(
+               built.graph,
+               {"resource", "hit_points", field},
+               {"resource", "hit_points", "current"}
+             )
+    end
   end
 
   test "current depends on the max's own dependencies" do

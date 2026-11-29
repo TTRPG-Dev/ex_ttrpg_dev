@@ -9,7 +9,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   validated metadata.
   """
 
-  alias ExTTRPGDev.RuleSystem.{Expression, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Effect, Expression, Vocabulary}
 
   @resource_type Vocabulary.resource_type()
   @event_type Vocabulary.event_type()
@@ -64,6 +64,16 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
       event_id when is_binary(event_id) -> {event_id, :full}
       %{"event" => event_id, "amount" => amount} -> {event_id, amount}
     end)
+  end
+
+  @doc """
+  The `max` and `used` node keys a resource's `current` node reads, given
+  the `current` node's key.
+  """
+  @spec current_inputs(Effect.node_key()) :: {Effect.node_key(), Effect.node_key()}
+  def current_inputs({type_id, id, _field}) do
+    fields = Vocabulary.resource_fields()
+    {{type_id, id, fields.max}, {type_id, id, fields.used}}
   end
 
   @doc "The events that clear a resource's temporary pool."

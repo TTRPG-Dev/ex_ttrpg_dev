@@ -48,6 +48,23 @@ defmodule ExTTRPGDevTest.Characters.Resources do
     end
   end
 
+  describe "a max that isn't a non-negative integer" do
+    for {label, max} <- [{"dice", "dice(1, 8)"}, {"a fraction", "1 / 2"}, {"a boolean", "1 > 0"}] do
+      @max max
+
+      test "#{label} reads current 0 without failing the character" do
+        system = modified_system("max = 1\n", "max = \"#{@max}\"\n")
+        character = Fixture.character()
+
+        assert %{current: 0} = Characters.resources(system, character)["second_wind"]
+        assert Characters.resources(system, character)["hit_points"].current == 20
+
+        assert {:error, {:invalid_resource_max, "second_wind", _}} =
+                 Characters.spend(system, character, "second_wind", 1)
+      end
+    end
+  end
+
   describe "formulas" do
     test "can read a resource's current and max", %{system: system} do
       character = Fixture.character(level: 3, resource_usage: %{"hit_dice" => usage(1)})

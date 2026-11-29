@@ -200,7 +200,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     contributes to.
   - `current` — `max - used`, never below `0`. A character stores only
     usage, so when the max drops (e.g. on level loss) the current value
-    drops with it.
+    drops with it. A max that doesn't resolve to a non-negative integer
+    (dice, a fraction) gives a current value of `0`, and spending or
+    restoring the resource returns `{:invalid_resource_max, id, value}`;
+    it doesn't fail the rest of the character's evaluation.
   - `temporary` — an accumulator, base `0`, holding the temporary pool;
     only on resources with `temporary = true`.
 
@@ -382,10 +385,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       resource_nodes = %{
         {@resource_type, id, fields.max} => %Node{type: :formula, formula: max_formula},
         {@resource_type, id, fields.used} => %Node{type: :accumulator, base: "0"},
-        {@resource_type, id, fields.current} => %Node{
-          type: :formula,
-          formula: "max(0, #{ref.(fields.max)} - #{ref.(fields.used)})"
-        }
+        {@resource_type, id, fields.current} => %Node{type: :resource_current}
       }
 
       if temporary? do

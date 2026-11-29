@@ -290,6 +290,13 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     end)
   end
 
+  defp add_node_edge(graph, _nodes, node_key, :resource_current) do
+    {max_key, used_key} = ResourceRules.current_inputs(node_key)
+
+    {:cont,
+     {:ok, graph |> Graph.add_edge(max_key, node_key) |> Graph.add_edge(used_key, node_key)}}
+  end
+
   defp add_node_edge(graph, _nodes, _node_key, nil), do: {:cont, {:ok, graph}}
 
   defp add_node_edge(graph, nodes, node_key, formula) do
@@ -302,6 +309,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   defp node_formula(%Node{type: :formula, formula: formula}), do: formula
   defp node_formula(%Node{type: :accumulator, base: base}), do: base
   defp node_formula(%Node{type: :mapping, input: input}), do: input
+  defp node_formula(%Node{type: :resource_current}), do: :resource_current
   defp node_formula(_), do: nil
 
   defp add_effect_edges(graph, nodes, effects) do
