@@ -93,7 +93,7 @@ jobs:
     - name: Machete
       uses: bnjbvr/cargo-machete@main
       with:
-        directory: cli
+        args: cli
     - name: Audit
       uses: rustsec/audit-check@v2
       with:
