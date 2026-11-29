@@ -26,6 +26,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @resource_used_field "used"
   @resource_current_field "current"
   @resource_temporary_field "temporary"
+  @table_type "table"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -37,6 +38,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores
+    entries
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -72,6 +74,9 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @doc "Reserved type ID for resource action concepts (exchanges such as spending a Hit Die)."
   def resource_action_type, do: @resource_action_type
 
+  @doc "Reserved type ID for random table concepts (personality traits, trinkets, madness)."
+  def table_type, do: @table_type
+
   @doc """
   The field names of the nodes the library synthesizes on each resource
   concept, as `%{max: ..., used: ..., current: ..., temporary: ...}`
@@ -94,7 +99,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   def type_scoped_metadata_keys do
     %{
       @resource_type => ~w(max temporary recovers_on temporary_expires_on),
-      @resource_action_type => ~w(during spends restores)
+      @resource_action_type => ~w(during spends restores),
+      @table_type => ~w(entries)
     }
   end
 

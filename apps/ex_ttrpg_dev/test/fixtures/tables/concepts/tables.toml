@@ -1,0 +1,15 @@
+[table.bond]
+name = "Bond"
+dice = "1d4"
+entries = [
+  "I owe my life to the priest who took me in.",
+  "Everything I do is for the common people.",
+  "I will protect the temple where I served.",
+  "I seek to preserve a sacred text.",
+]
+
+# Concept entries: a character who rolls one selects that concept.
+[table.boon]
+name = "Boon"
+dice = "1d2"
+entries = [{type = "feat", id = "lucky"}, "Nothing happens."]

@@ -1,0 +1,22 @@
+# A minimal system with random tables and choices answered from them, for
+# tests of table rolls and free-text character fields.
+[module]
+name = "Tables Test System"
+slug = "tables_test"
+version = "0.0.1"
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "feat"
+name = "Feat"
+
+[[concept_type]]
+id = "table"
+name = "Table"
