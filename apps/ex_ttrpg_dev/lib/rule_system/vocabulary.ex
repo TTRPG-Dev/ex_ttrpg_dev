@@ -86,6 +86,18 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     }
   end
 
+  @doc """
+  The structural metadata keys that mean something only on a concept of
+  one reserved type, by type ID. The loader warns when one turns up on a
+  concept of another type.
+  """
+  def type_scoped_metadata_keys do
+    %{
+      @resource_type => ~w(max temporary recovers_on temporary_expires_on),
+      @resource_action_type => ~w(during spends restores)
+    }
+  end
+
   @doc "The set of concept metadata keys the library reads at runtime."
   def structural_metadata_keys, do: MapSet.new(@structural_metadata_keys)
 

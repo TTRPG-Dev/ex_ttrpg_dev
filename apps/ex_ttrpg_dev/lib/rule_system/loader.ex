@@ -236,6 +236,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"during"` *(list of event IDs, optional)* — the events the action may be
     performed in. Without it the action may be performed any time.
 
+  The resource keys (`max`, `temporary`, `recovers_on`,
+  `temporary_expires_on`) and resource action keys (`during`, `spends`,
+  `restores`) mean nothing on other concept types; finding one there logs
+  a warning, unless the system lists it in `custom_metadata_keys`.
+
   None of these concepts is ever active (they aren't chosen), so they may
   not declare `contributes`. Mistakes in these keys fail the load with `{:invalid_resource, message}`,
   `{:invalid_event, message}`, `{:invalid_resource_action, message}`, or
@@ -304,6 +309,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       data = expand_metadata_contributions(data, rule_module)
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
       warn_misplaced_multiclass_tables(data.concept_metadata, rule_module)
+      warn_misplaced_type_scoped_keys(data.concept_metadata, rule_module)
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)
       {:ok, data |> Map.put(:module, rule_module) |> Map.put(:inventory_rules, inventory_rules)}
@@ -845,6 +851,32 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
         "#{inspect(key)} table on #{inspect(type_id)} concept(s) in system " <>
           "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
           "It's ignored: #{reason}."
+      )
+    end)
+  end
+
+  # Structural keys such as `max` or `during` pass the unknown-key warning
+  # on every concept, but the library reads them only on resources and
+  # resource actions. Elsewhere they're silently ignored, so a misplaced
+  # one is warned about, unless the system claims the key for its own use.
+  defp warn_misplaced_type_scoped_keys(concept_metadata, rule_module) do
+    custom = MapSet.new(rule_module.custom_metadata_keys)
+
+    for {owner_type, keys} <- Vocabulary.type_scoped_metadata_keys(),
+        key <- keys,
+        not MapSet.member?(custom, key),
+        {{type_id, id}, meta} <- concept_metadata,
+        type_id != owner_type and Map.has_key?(meta, key) do
+      {key, owner_type, type_id, id}
+    end
+    |> Enum.group_by(fn {key, owner, type_id, _id} -> {key, owner, type_id} end, &elem(&1, 3))
+    |> Enum.sort()
+    |> Enum.each(fn {{key, owner_type, type_id}, ids} ->
+      Logger.warning(
+        "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
+          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
+          "It's ignored: only #{inspect(owner_type)} concepts read it. If intentional, " <>
+          "add #{inspect(key)} to custom_metadata_keys in module.toml."
       )
     end)
   end
