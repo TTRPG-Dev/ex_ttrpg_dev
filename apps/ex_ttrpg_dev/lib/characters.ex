@@ -210,7 +210,8 @@ defmodule ExTTRPGDev.Characters do
   character choice and recursing into any sub-choices declared by the selected concept.
 
   Root concepts (those not referenced as sub-options of any other concept of the same type)
-  are the valid top-level picks. Sub-choices follow whatever options the selected concept declares.
+  are the valid top-level picks. Sub-choices follow whatever options the selected concept declares;
+  a sub-choice that rolls on a table is rolled (see `resolve_table_choice/5`).
   """
   defdelegate random_decisions(system), to: Generation
 
@@ -648,7 +649,8 @@ defmodule ExTTRPGDev.Characters do
 
   - Selection progressions (cantrips, spells known) pick a random valid option.
   - Value progressions (HP) roll the associated die.
-  - Sub-choices are picked randomly from their declared options.
+  - Sub-choices are picked randomly from their declared options, or rolled on
+    their table.
 
   Loops until `pending_choices/3` returns no resolvable level-1 entries.
   """
@@ -662,6 +664,9 @@ defmodule ExTTRPGDev.Characters do
 
   - Selection progressions: `%{name, concept_type, selection_id, rolled_value: nil, method: nil, earned_at_level}`
   - Value progressions: `%{name, concept_type: nil, selection_id: nil, rolled_value, method, earned_at_level}`
+  - Sub-choices that roll on a table: as a selection, plus `text`, which is the
+    rolled entry's text (with `concept_type` and `selection_id` `nil`), or
+    `nil` when the entry is a concept
 
   Intended for the `--random-resolve` CLI flag. Choices with no available options are skipped.
   Value progressions randomly choose between "rolled" (actual dice roll) and "average" (sides/2 + 1).

@@ -216,3 +216,57 @@ defmodule ExTTRPGDevTest.Characters.Tables do
            } = Enum.find(choices, &(&1[:scope_type] == "feat"))
   end
 end
+
+defmodule ExTTRPGDevTest.Characters.RandomTables do
+  use ExUnit.Case, async: true
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{Character, Decision, Metadata}
+  alias ExTTRPGDevTest.TablesFixture, as: Fixture
+
+  setup_all do
+    {:ok, system: Fixture.system!()}
+  end
+
+  test "random_decisions/1 rolls a background's table choices", %{system: system} do
+    for _ <- 1..20 do
+      decisions = Characters.random_decisions(system)
+      bond = Enum.find(decisions, &(&1.choice == "bond"))
+      boon = Enum.find(decisions, &(&1.choice == "boon"))
+
+      assert %Decision{scope: {"background", "acolyte"}, selection: nil, text: text} = bond
+      assert is_binary(text)
+
+      case boon do
+        %Decision{selection: "lucky", text: nil} -> :ok
+        %Decision{selection: nil, text: "Nothing happens."} -> :ok
+      end
+    end
+  end
+
+  test "random_resolve_all/2 rolls a pending table sub-choice", %{system: system} do
+    character = %Character{
+      name: "Test",
+      generated_values: %{{"ability", "strength", "score"} => 10},
+      decisions: [
+        %Decision{scope: nil, choice: "background", selection: "acolyte"},
+        %Decision{
+          scope: {"character_progression", "feat_pick"},
+          choice: "choice_1",
+          selection: "storied"
+        }
+      ],
+      metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+    }
+
+    {updated, resolutions} = Characters.random_resolve_all(system, character)
+
+    assert %Decision{scope: {"feat", "storied"}, choice: "bond", selection: nil, text: text} =
+             Enum.find(updated.decisions, &(&1.scope == {"feat", "storied"}))
+
+    assert [%{name: "bond", concept_type: nil, selection_id: nil, text: ^text}] = resolutions
+
+    assert Characters.auto_resolve_pending(system, character).decisions
+           |> Enum.any?(&(&1.scope == {"feat", "storied"} and is_binary(&1.text)))
+  end
+end
