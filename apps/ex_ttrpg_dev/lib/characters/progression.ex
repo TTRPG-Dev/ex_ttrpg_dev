@@ -22,12 +22,14 @@ defmodule ExTTRPGDev.Characters.Progression do
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   # Bound to an attribute for use in pattern-match positions; the name is
   # owned by ExTTRPGDev.RuleSystem.Vocabulary.
   @progression_type Vocabulary.progression_type()
+  @table_type Vocabulary.table_type()
 
   @doc """
   Returns the pending/available progression choices for a character, along
@@ -305,28 +307,44 @@ defmodule ExTTRPGDev.Characters.Progression do
     if pending_count > 0 do
       options = sub_choice_options(choice_def, concept_metadata)
 
-      [
-        %{
-          type: :pending,
-          id: choice_id,
-          scope_type: type,
-          scope_id: id,
-          name: choice_def["name"] || choice_id,
-          count: pending_count,
-          earned_at_level: nil,
-          options: options
-        }
-      ]
+      entry = %{
+        type: :pending,
+        id: choice_id,
+        scope_type: type,
+        scope_id: id,
+        name: choice_def["name"] || choice_id,
+        count: pending_count,
+        earned_at_level: nil,
+        options: options
+      }
+
+      [put_table(entry, choice_def)]
     else
       []
     end
   end
 
+  # A table choice is answered with Characters.resolve_table_choice/5, so
+  # its entry says which table and whether the player may write their own.
+  defp put_table(entry, choice_def) do
+    if TableRules.table_choice?(choice_def) do
+      Map.merge(entry, %{
+        table: choice_def["table"],
+        allow_custom_text: choice_def["allow_custom_text"] == true
+      })
+    else
+      entry
+    end
+  end
+
   # A choice's explicit `options` list wins; without one, every concept of
-  # the choice's type is eligible. Mirrors Advancement.sub_choice_options/2,
+  # the choice's type is eligible. A table choice has no options: it's
+  # answered from its table. Mirrors Advancement.sub_choice_options/2,
   # which resolving the choice validates against.
   defp sub_choice_options(%{"options" => options}, _concept_metadata) when is_list(options),
     do: options
+
+  defp sub_choice_options(%{"type" => @table_type}, _concept_metadata), do: []
 
   defp sub_choice_options(choice_def, concept_metadata) do
     concept_metadata

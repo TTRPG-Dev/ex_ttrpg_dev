@@ -13,6 +13,7 @@ defmodule ExTTRPGDev.Characters.Advancement do
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -202,6 +203,12 @@ defmodule ExTTRPGDev.Characters.Advancement do
   See `ExTTRPGDev.Characters.sub_choice_options/2` for documentation.
   """
   def sub_choice_options(system, choice_def) do
+    if TableRules.table_choice?(choice_def),
+      do: [],
+      else: declared_or_all_options(system, choice_def)
+  end
+
+  defp declared_or_all_options(system, choice_def) do
     case choice_def["options"] do
       options when is_list(options) ->
         options

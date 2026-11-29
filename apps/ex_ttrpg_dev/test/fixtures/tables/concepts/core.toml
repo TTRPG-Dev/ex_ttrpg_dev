@@ -14,3 +14,16 @@ name = "Lucky"
 [[feat.lucky.contributes]]
 target = "ability('strength').total"
 value = 1
+
+# A feat whose own choice rolls on a table, taken through a progression,
+# so the choice surfaces as a pending sub-choice.
+[feat.storied]
+name = "Storied"
+
+[feat.storied.choices.bond]
+type = "table"
+table = "bond"
+
+[character_progression.feat_pick]
+name = "Feat"
+type = "feat"

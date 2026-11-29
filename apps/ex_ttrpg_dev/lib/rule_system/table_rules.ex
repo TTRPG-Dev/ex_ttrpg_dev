@@ -74,6 +74,27 @@ defmodule ExTTRPGDev.RuleSystem.TableRules do
     end)
   end
 
+  @doc "Whether a choice definition is answered from a table (`type = \"table\"`)."
+  @spec table_choice?(map()) :: boolean()
+  def table_choice?(choice_def), do: choice_def["type"] == @table_type
+
+  @doc """
+  The concept a decision for a choice selects, as `{type_id, concept_id}`,
+  or `nil` when it selects none: a decision answered with text. A table
+  choice's selection is a concept entry, whose type comes from the table.
+  """
+  @spec selected_concept(map(), String.t() | nil, map()) :: {String.t(), String.t()} | nil
+  def selected_concept(_choice_def, nil, _concept_metadata), do: nil
+
+  def selected_concept(%{"type" => @table_type, "table" => table_id}, selection, concept_metadata) do
+    case concept_metadata[{@table_type, table_id}] do
+      nil -> nil
+      meta -> if type = concept_entry_type(meta, selection), do: {type, selection}
+    end
+  end
+
+  def selected_concept(%{"type" => type}, selection, _concept_metadata), do: {type, selection}
+
   defp parse_entry(text) when is_binary(text), do: {:text, text}
   defp parse_entry(%{"type" => type, "id" => id}), do: {:concept, type, id}
 

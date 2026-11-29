@@ -357,7 +357,9 @@ defmodule ExTTRPGDev.Characters do
 
   @doc """
   The raw option list for a sub-choice definition: its declared `options`
-  list, or every concept of the choice's `type` when none is declared.
+  list, or every concept of the choice's `type` when none is declared. A
+  choice that rolls on a table has no options; answer it with
+  `resolve_table_choice/5`.
   """
   def sub_choice_options(system, choice_def),
     do: Advancement.sub_choice_options(system, choice_def)
@@ -623,6 +625,8 @@ defmodule ExTTRPGDev.Characters do
   - `:roll` — the resolved roll reference (e.g. `"d8"`), or `nil` if none
 
   For `:pending` entries, `:count` is also included indicating how many choices remain.
+  A pending sub-choice that rolls on a table also has `:table` (the table ID) and
+  `:allow_custom_text`, and empty `:options`; answer it with `resolve_table_choice/5`.
 
   `errors` reports progressions whose `required_count` or `available_when`
   expression failed to evaluate (e.g. a malformed or unresolvable formula in
@@ -742,6 +746,39 @@ defmodule ExTTRPGDev.Characters do
   lowest total (1 for a d8, 2 for a 2d6).
   """
   defdelegate table_rows(system, table_id), to: Tables
+
+  @doc """
+  Answers a character's choice that rolls on a table (`type = "table"`),
+  declared by the concept at `scope` (`{concept_type, concept_id}`).
+
+  `answer` is one of:
+
+  - `:roll` — roll the table's dice
+  - `{:pick, roll}` — take the entry that `roll` lands on (see `table_rows/2`)
+  - `{:text, text}` — the player's own words, when the choice declares
+    `allow_custom_text = true`. Surrounding whitespace is trimmed.
+
+  A text entry, or the player's own text, is recorded as a decision with
+  `text` and no `selection`. A concept entry is recorded as a selection of
+  that concept, which becomes active like any chosen concept: its
+  `contributes` apply and its own choices are followed.
+
+  Returns `{:ok, character, %{roll: roll, entry: entry}}` (`roll` is `nil`
+  for text; see `roll_table/2` for `entry`), or `{:error, reason}`:
+
+  - `{:unknown_choice, scope, choice_id}`
+  - `{:not_a_table_choice, choice_id}` — answer it as a concept selection
+  - `{:choice_already_made, choice_id}`
+  - `{:no_table_entry, table_id, roll}` — no entry for the picked roll
+  - `:custom_text_not_allowed` / `:blank_text`
+  - `{:invalid_answer, answer}`
+
+  ```elixir
+  {:ok, character, %{roll: 3, entry: {:text, bond}}} =
+    Characters.resolve_table_choice(system, character, {"background", "acolyte"}, "bond", :roll)
+  ```
+  """
+  defdelegate resolve_table_choice(system, character, scope, choice_id, answer), to: Tables
 
   @doc """
   Returns the IDs of root (non-sub) concepts of `type_id` from `concept_metadata`.

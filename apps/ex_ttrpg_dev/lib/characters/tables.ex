@@ -8,6 +8,7 @@ defmodule ExTTRPGDev.Characters.Tables do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.RuleSystem.{Dice, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -35,6 +36,72 @@ defmodule ExTTRPGDev.Characters.Tables do
       {:ok, TableRules.rows(meta)}
     end
   end
+
+  @doc """
+  Answers a choice that rolls on a table.
+
+  See `ExTTRPGDev.Characters.resolve_table_choice/5` for documentation.
+  """
+  def resolve_table_choice(
+        %LoadedSystem{} = system,
+        %Character{} = character,
+        {_type, _id} = scope,
+        choice_id,
+        answer
+      ) do
+    with {:ok, choice_def} <- fetch_table_choice(system, scope, choice_id),
+         :ok <- check_not_made(character, scope, choice_id),
+         {:ok, result} <- answer(system, choice_def, answer) do
+      decision = decision(scope, choice_id, result.entry)
+      {:ok, %{character | decisions: character.decisions ++ [decision]}, result}
+    end
+  end
+
+  defp fetch_table_choice(system, {type, id}, choice_id) do
+    case get_in(system.concept_metadata, [{type, id}, "choices", choice_id]) do
+      nil -> {:error, {:unknown_choice, {type, id}, choice_id}}
+      choice_def -> table_choice(choice_def, choice_id)
+    end
+  end
+
+  defp table_choice(choice_def, choice_id) do
+    if TableRules.table_choice?(choice_def),
+      do: {:ok, choice_def},
+      else: {:error, {:not_a_table_choice, choice_id}}
+  end
+
+  defp check_not_made(character, scope, choice_id) do
+    if Enum.any?(character.decisions, &(&1.scope == scope and &1.choice == choice_id)),
+      do: {:error, {:choice_already_made, choice_id}},
+      else: :ok
+  end
+
+  defp answer(system, choice_def, :roll), do: roll_table(system, choice_def["table"])
+
+  defp answer(system, choice_def, {:pick, roll}) when is_integer(roll) do
+    {:ok, meta} = fetch_table(system, choice_def["table"])
+
+    case TableRules.entry_for_roll(meta, roll) do
+      nil -> {:error, {:no_table_entry, choice_def["table"], roll}}
+      entry -> {:ok, %{roll: roll, entry: entry}}
+    end
+  end
+
+  defp answer(_system, choice_def, {:text, text}) when is_binary(text) do
+    cond do
+      choice_def["allow_custom_text"] != true -> {:error, :custom_text_not_allowed}
+      String.trim(text) == "" -> {:error, :blank_text}
+      true -> {:ok, %{roll: nil, entry: {:text, String.trim(text)}}}
+    end
+  end
+
+  defp answer(_system, _choice_def, other), do: {:error, {:invalid_answer, other}}
+
+  defp decision(scope, choice_id, {:text, text}),
+    do: %Decision{scope: scope, choice: choice_id, selection: nil, text: text}
+
+  defp decision(scope, choice_id, {:concept, _type, id}),
+    do: %Decision{scope: scope, choice: choice_id, selection: id}
 
   defp fetch_table(system, table_id) do
     case Map.fetch(system.concept_metadata, {@table_type, table_id}) do

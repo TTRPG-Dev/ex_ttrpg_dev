@@ -17,6 +17,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   alias ExTTRPGDev.Characters.Resources
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Evaluator
+  alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -82,16 +83,13 @@ defmodule ExTTRPGDev.Characters.Effects do
     Enum.reduce(choices, acc, fn {choice_id, choice_def}, acc ->
       decision = Enum.find(decisions, &(&1.scope == key and &1.choice == choice_id))
 
-      if decision && choice_def["grants_to"] != "inventory" do
-        collect_active_concepts(
-          {choice_def["type"], decision.selection},
-          decisions,
-          concept_metadata,
-          acc
-        )
-      else
-        acc
-      end
+      selected =
+        decision && choice_def["grants_to"] != "inventory" &&
+          TableRules.selected_concept(choice_def, decision.selection, concept_metadata)
+
+      if selected,
+        do: collect_active_concepts(selected, decisions, concept_metadata, acc),
+        else: acc
     end)
   end
 

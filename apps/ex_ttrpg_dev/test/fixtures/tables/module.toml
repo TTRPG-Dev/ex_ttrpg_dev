@@ -24,3 +24,7 @@ name = "Table"
 [[concept_type]]
 id = "background"
 name = "Background"
+
+[[concept_type]]
+id = "character_progression"
+name = "Character Progression"
