@@ -56,6 +56,9 @@ pub(crate) fn handle_characters(
         ["level-up", slug, class] => {
             handle_characters_level_up(slug, Some(class), display_mode, engine)
         }
+        ["level-up", ..] => Err(fail(
+            "Expected a character and an optional class. Try `characters level-up --help`.",
+        )),
         ["copy", slug] => handle_characters_copy(slug, None, engine),
         ["copy", slug, new_slug] => handle_characters_copy(slug, Some(new_slug), engine),
         ["copy", ..] => Err(fail(
