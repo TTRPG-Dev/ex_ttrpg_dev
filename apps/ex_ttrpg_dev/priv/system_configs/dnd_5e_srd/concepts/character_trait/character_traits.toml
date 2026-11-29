@@ -101,17 +101,24 @@ heavy.base = "0"
 shield.type = "accumulator"
 shield.base = "0"
 
+# Character-wide spellcasting values, kept for formulas that read them. They
+# are hidden: each caster class shows its own spell_save_dc and
+# spell_attack_bonus, and with more than one spellcasting class there is no
+# single right value here (see #222).
 [character_trait.spellcasting_ability_modifier]
 name = "Spellcasting Ability Modifier"
+hidden = true
 value.type = "accumulator"
 value.base = "0"
 
 [character_trait.spell_save_dc]
 name = "Spell Save DC"
+hidden = true
 score.formula = "8 + character_trait('proficiency_bonus').bonus + character_trait('spellcasting_ability_modifier').value"
 
 [character_trait.spell_attack_bonus]
 name = "Spell Attack Bonus"
+hidden = true
 bonus.formula = "character_trait('proficiency_bonus').bonus + character_trait('spellcasting_ability_modifier').value"
 
 # Caster level for spell slots (SRD 5.0 Multiclassing): full caster levels

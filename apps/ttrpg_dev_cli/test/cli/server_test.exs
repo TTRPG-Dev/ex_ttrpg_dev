@@ -1215,6 +1215,33 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       refute "Rapier" in list_items(data, "Weapon Proficiencies")
     end
 
+    test "the sheet shows spell DCs per class, not character-wide" do
+      system = RuleSystems.load_system!("dnd_5e_srd")
+      cleric = %Decision{scope: nil, choice: "class", selection: "cleric"}
+      xp = %Effect{target: {"character_trait", "experience_points", "total"}, value: 300}
+
+      character = %{
+        Character.gen_character!(system, [cleric])
+        | effects: [xp],
+          level_classes: ["wizard"]
+      }
+
+      data = Serializer.serialize_character(system, character, "x", :default)
+      by_type = Map.new(data.concept_types, &{&1.id, &1.concepts})
+
+      trait_ids = Enum.map(by_type["character_trait"], & &1.id)
+      refute "spell_save_dc" in trait_ids
+      refute "spellcasting_ability_modifier" in trait_ids
+
+      class_fields =
+        for c <- by_type["class"], c.id in ~w(cleric wizard), into: %{} do
+          {c.id, Enum.map(c.fields, & &1.name)}
+        end
+
+      assert "spell_save_dc" in class_fields["cleric"]
+      assert "spell_save_dc" in class_fields["wizard"]
+    end
+
     test "the sheet lists class levels, first class first" do
       system = RuleSystems.load_system!("dnd_5e_srd")
       data = Serializer.serialize_character(system, wizard_rogue(system), "x", :default)
