@@ -242,8 +242,24 @@ defmodule ExTTRPGDev.Characters.Character do
 
   defp parse_resource_usage(usage) do
     Map.new(usage, fn {id, entry} ->
-      {id, %{used: entry["used"] || 0, temporary: entry["temporary"] || 0}}
+      {id,
+       %{used: usage_count!(id, entry, "used"), temporary: usage_count!(id, entry, "temporary")}}
     end)
+  end
+
+  # Usage counts whole units spent, so a negative or fractional count
+  # (a hand-edited file) is malformed data, not something to clamp: a
+  # negative `used` would put a resource above its max.
+  defp usage_count!(id, entry, key) do
+    case Map.get(entry, key, 0) do
+      n when is_integer(n) and n >= 0 ->
+        n
+
+      other ->
+        raise ArgumentError,
+              "resource_usage #{inspect(id)} #{key} must be a non-negative integer, " <>
+                "got: #{inspect(other)}"
+    end
   end
 
   @doc """
