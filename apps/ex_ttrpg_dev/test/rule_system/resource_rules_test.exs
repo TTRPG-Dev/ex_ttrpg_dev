@@ -1,6 +1,8 @@
 defmodule ExTTRPGDev.RuleSystem.ResourceRulesTest do
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureLog
+
   alias ExTTRPGDev.RuleSystem.{Graph, Loader, ResourceRules}
   alias ExTTRPGDevTest.ResourcesFixture
 
@@ -263,6 +265,51 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRulesTest do
                )
 
       assert message =~ "character_trait('max_hit_points').choices.boost"
+    end
+  end
+
+  describe "unrounded division" do
+    test "in a recovery amount warns" do
+      log =
+        capture_log(fn ->
+          assert {:ok, _} =
+                   build_with(
+                     "max(1, floor(resource('hit_dice').max / 2))",
+                     "max(1, resource('hit_dice').max / 2)"
+                   )
+        end)
+
+      assert log =~ "resource('hit_dice').recovers_on long_rest amount divides outside floor"
+    end
+
+    test "in a restored amount warns" do
+      log =
+        capture_log(fn ->
+          build_with(
+            "dice(1, 10) + character_trait('character_level').level",
+            "dice(1, 10) + character_trait('character_level').level / 2"
+          )
+        end)
+
+      assert log =~ "resource_action('second_wind').restores.amount divides outside floor"
+    end
+
+    test "in a max warns" do
+      log =
+        capture_log(fn ->
+          build_with(
+            "max = \"character_trait('character_level').level\"",
+            "max = \"character_trait('character_level').level / 2\""
+          )
+        end)
+
+      assert log =~ "resource('hit_dice').max divides outside floor"
+    end
+
+    test "rounded division doesn't warn" do
+      log = capture_log(fn -> Graph.build(elem(Loader.load(ResourcesFixture.path()), 1)) end)
+
+      refute log =~ "divides outside floor"
     end
   end
 

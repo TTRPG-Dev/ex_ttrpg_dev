@@ -9,6 +9,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   validated metadata.
   """
 
+  require Logger
+
   alias ExTTRPGDev.RuleSystem.{Effect, Expression, Vocabulary}
 
   @resource_type Vocabulary.resource_type()
@@ -50,6 +52,44 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
       {{@action_type, id}, meta} -> check_action(id, meta, known)
       _ -> nil
     end)
+    |> tap(fn result -> if result == :ok, do: warn_unrounded_division(concept_metadata) end)
+  end
+
+  # Maxes and amounts must resolve to whole numbers, and `/` is fractional
+  # division, so an unrounded one fails at the table at some levels (e.g.
+  # half of 3 Hit Dice). A formula's result type isn't known until it's
+  # evaluated, so this warns rather than fails.
+  defp warn_unrounded_division(concept_metadata) do
+    for {path, formula} <- Enum.sort(whole_number_formulas(concept_metadata)),
+        Expression.unrounded_division?(formula) do
+      Logger.warning(
+        "#{path} divides outside floor/ceil/trunc: #{inspect(formula)}. `/` gives a " <>
+          "fraction (3 / 2 is 1.5), and this must resolve to a whole number, so it will " <>
+          "fail when the division isn't exact. Wrap the division in floor(...) or ceil(...)."
+      )
+    end
+
+    :ok
+  end
+
+  defp whole_number_formulas(concept_metadata) do
+    Enum.flat_map(concept_metadata, fn
+      {{@resource_type, id}, meta} ->
+        path = "#{@resource_type}('#{id}')"
+
+        recoveries =
+          for {event, amount} <- recoveries(meta),
+              do: {"#{path}.recovers_on #{event} amount", amount}
+
+        [{path <> ".max", meta["max"]} | recoveries]
+
+      {{@action_type, id}, meta} ->
+        [{"#{@action_type}('#{id}').restores.amount", meta["restores"]["amount"]}]
+
+      _ ->
+        []
+    end)
+    |> Enum.filter(fn {_path, formula} -> is_binary(formula) end)
   end
 
   @doc """

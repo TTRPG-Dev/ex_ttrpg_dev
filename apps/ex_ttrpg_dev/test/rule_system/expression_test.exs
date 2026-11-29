@@ -250,4 +250,26 @@ defmodule ExTTRPGDev.RuleSystem.ExpressionTest do
       assert {:error, {:parse_error, _}} = Expression.parse("1 +")
     end
   end
+
+  describe "unrounded_division?/1" do
+    for {formula, expected} <- [
+          {"a('x').y / 2", true},
+          {"max(1, a('x').y / 2)", true},
+          {"-(a('x').y / 2)", true},
+          {"a('x').y / 2 > 1", true},
+          {"floor(a('x').y / 2)", false},
+          {"max(1, ceil(a('x').y / 2))", false},
+          {"trunc(a('x').y / 3) + 1", false},
+          {"a('x').y * 2", false},
+          {"dice(1, 10) + 2", false},
+          {"max(1,", false}
+        ] do
+      @formula formula
+      @expected expected
+
+      test "#{inspect(formula)} is #{expected}" do
+        assert Expression.unrounded_division?(@formula) == @expected
+      end
+    end
+  end
 end
