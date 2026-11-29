@@ -1,0 +1,13 @@
+[background.acolyte]
+name = "Acolyte"
+
+# Rolled, picked, or written by the player.
+[background.acolyte.choices.bond]
+type = "table"
+table = "bond"
+allow_custom_text = true
+
+# Rolled or picked only; one entry is a concept.
+[background.acolyte.choices.boon]
+type = "table"
+table = "boon"

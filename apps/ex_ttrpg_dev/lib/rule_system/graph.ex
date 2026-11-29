@@ -14,6 +14,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
+  @table_type Vocabulary.table_type()
+
   @doc """
   Builds a validated DAG from loader output.
 
@@ -235,16 +237,54 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     Enum.find_value(choices, fn {choice_id, choice_def} ->
       choice_path = {type_id, concept_id, choice_id}
 
-      if is_map(choice_def) do
-        check_choice(choice_path, choice_def, valid_type_ids, concept_metadata) ||
-          check_contributes_value(choice_path, choice_def)
-      else
-        {:error,
-         {:invalid_choices,
-          "#{type_id}('#{concept_id}').choices.#{choice_id} must be a table, got: " <>
-            inspect(choice_def)}}
+      cond do
+        not is_map(choice_def) ->
+          {:error,
+           {:invalid_choices,
+            "#{type_id}('#{concept_id}').choices.#{choice_id} must be a table, got: " <>
+              inspect(choice_def)}}
+
+        choice_def["type"] == @table_type ->
+          check_table_choice(choice_path, choice_def, concept_metadata)
+
+        true ->
+          check_choice(choice_path, choice_def, valid_type_ids, concept_metadata) ||
+            check_contributes_value(choice_path, choice_def)
       end
     end)
+  end
+
+  # A choice answered from a table records an entry's text or concept, not
+  # an option, so the keys that shape option lists and what a selection
+  # grants mean nothing on it.
+  @table_choice_excluded_keys ~w(options grants_to contributes_field contributes_value)
+
+  defp check_table_choice({type_id, concept_id, choice_id}, choice_def, concept_metadata) do
+    path = "#{type_id}('#{concept_id}').choices.#{choice_id}"
+    table_id = choice_def["table"]
+
+    cond do
+      not is_binary(table_id) ->
+        {:error,
+         {:invalid_table_choice, "#{path} needs the table to roll on, e.g. table = \"bonds\""}}
+
+      not Map.has_key?(concept_metadata, {@table_type, table_id}) ->
+        {:error,
+         {:invalid_table_choice, "#{path} names table #{inspect(table_id)}, which isn't defined"}}
+
+      key = Enum.find(@table_choice_excluded_keys, &Map.has_key?(choice_def, &1)) ->
+        {:error,
+         {:invalid_table_choice, "#{path} rolls on a table, so it can't have #{inspect(key)}"}}
+
+      not is_boolean(Map.get(choice_def, "allow_custom_text", false)) ->
+        {:error,
+         {:invalid_table_choice,
+          "#{path}.allow_custom_text must be true or false, got: " <>
+            inspect(choice_def["allow_custom_text"])}}
+
+      true ->
+        nil
+    end
   end
 
   defp check_choice(

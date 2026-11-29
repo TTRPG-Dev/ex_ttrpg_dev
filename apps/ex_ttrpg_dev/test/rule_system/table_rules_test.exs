@@ -115,6 +115,49 @@ defmodule ExTTRPGDev.RuleSystem.TableRulesTest do
     end
   end
 
+  describe "a choice answered from a table" do
+    defp build_backgrounds_with(from, to) do
+      {:ok, data} =
+        TablesFixture.load_modified(fn dir ->
+          TablesFixture.replace_in(dir, "concepts/backgrounds.toml", from, to)
+        end)
+
+      Graph.build(data)
+    end
+
+    test "must name its table" do
+      assert {:error, {:invalid_table_choice, message}} =
+               build_backgrounds_with(~s|table = "bond"\n|, "")
+
+      assert message =~ "background('acolyte').choices.bond needs the table to roll on"
+    end
+
+    test "must name a defined table" do
+      assert {:error, {:invalid_table_choice, message}} =
+               build_backgrounds_with(~s|table = "bond"|, ~s|table = "flaw"|)
+
+      assert message =~ ~s|names table "flaw", which isn't defined|
+    end
+
+    for key <- ~w(options grants_to contributes_field contributes_value) do
+      @key key
+
+      test "can't have #{@key}" do
+        assert {:error, {:invalid_table_choice, message}} =
+                 build_backgrounds_with(~s|table = "boon"|, ~s|table = "boon"\n#{@key} = "x"|)
+
+        assert message =~ "rolls on a table, so it can't have #{inspect(@key)}"
+      end
+    end
+
+    test "allow_custom_text must be a boolean" do
+      assert {:error, {:invalid_table_choice, message}} =
+               build_backgrounds_with("allow_custom_text = true", ~s|allow_custom_text = "yes"|)
+
+      assert message =~ "allow_custom_text must be true or false"
+    end
+  end
+
   test "entries on a concept that isn't a table are warned about" do
     log =
       capture_log(fn ->
