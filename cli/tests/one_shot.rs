@@ -102,6 +102,22 @@ fn an_unknown_command_exits_1() {
 }
 
 #[test]
+fn level_up_without_a_character_points_at_its_help() {
+    for args in [
+        &["characters", "level-up"][..],
+        &["characters", "level-up", "aria", "wizard", "extra"][..],
+    ] {
+        let o = run(args);
+        assert_eq!(o.status.code(), Some(1));
+        assert!(
+            stderr(&o).contains("characters level-up --help"),
+            "stderr: {}",
+            stderr(&o)
+        );
+    }
+}
+
+#[test]
 fn bad_arguments_exit_1() {
     let o = run(&["characters", "copy"]);
     assert_eq!(o.status.code(), Some(1));
