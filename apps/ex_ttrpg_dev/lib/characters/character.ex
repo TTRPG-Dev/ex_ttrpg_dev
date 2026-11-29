@@ -14,8 +14,9 @@ defmodule ExTTRPGDev.Characters.Character do
   - `generated_values` — map of `{type_id, concept_id, field_name} => integer` for leaf nodes
   - `effects` — list of `%Effect{target: {type_id, concept_id, field_name}, value: integer}`
     for currently active items, feats, statuses etc. (defaults to [])
-  - `decisions` — list of `%Decision{scope: nil | {type_id, concept_id}, choice: string, selection: string}`
-    recording each concept selection made during character creation (defaults to [])
+  - `decisions` — list of `%Decision{scope: nil | {type_id, concept_id}, choice: string,
+    selection: string | nil, text: string | nil}` recording each choice made for the character:
+    a concept selection, or text (a table entry or the player's own words) (defaults to [])
   - `inventory` — list of `%InventoryItem{}` representing items the character is carrying
     (defaults to [])
   - `pending_choice_slots` — list of `%{progression_id: string, earned_at_level: integer, max_level_cap: integer}`
