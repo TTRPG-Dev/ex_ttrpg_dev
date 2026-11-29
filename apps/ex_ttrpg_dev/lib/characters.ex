@@ -16,6 +16,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Preparation` — preparation-managed inventory
   - `ExTTRPGDev.Characters.Rolls` — concept rolls
   - `ExTTRPGDev.Characters.Resources` — table-time resources, recovery events and resource actions
+  - `ExTTRPGDev.Characters.Tables` — random tables and the choices answered from them
   """
   alias ExTTRPGDev.Characters.Advancement
   alias ExTTRPGDev.Characters.ClassLevels
@@ -29,6 +30,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Rolls
   alias ExTTRPGDev.Characters.Store
   alias ExTTRPGDev.Characters.Store.FileSystem
+  alias ExTTRPGDev.Characters.Tables
 
   @doc """
   Get the file path for a character.
@@ -719,6 +721,27 @@ defmodule ExTTRPGDev.Characters do
   decision map for `progression_id`.
   """
   defdelegate next_progression_decision(decisions, progression_id, selection), to: Progression
+
+  @doc """
+  Rolls on a random table (a concept of the reserved `"table"` type).
+
+  Returns `{:ok, %{roll: roll, entry: entry}}`, where `entry` is the one the
+  roll lands on: `{:text, text}`, or `{:concept, type_id, concept_id}` for an
+  entry that names a concept. Returns `{:error, {:unknown_table, table_id}}`
+  when the system has no such table.
+  """
+  defdelegate roll_table(system, table_id), to: Tables
+
+  @doc """
+  Lists a random table's rows in roll order, for picking an entry instead of
+  rolling.
+
+  Returns `{:ok, rows}`, each row `%{roll: roll, entry: entry}` (see
+  `roll_table/2` for `entry`), or `{:error, {:unknown_table, table_id}}`.
+  `roll` is the total that lands on the entry; the first row is the dice's
+  lowest total (1 for a d8, 2 for a 2d6).
+  """
+  defdelegate table_rows(system, table_id), to: Tables
 
   @doc """
   Returns the IDs of root (non-sub) concepts of `type_id` from `concept_metadata`.
