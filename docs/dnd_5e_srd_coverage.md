@@ -57,7 +57,7 @@ omitted from the encoding rather than filled in from another source.
 | Languages | 13728–13921 | Encoded | |
 | Inspiration | 13922–13975 | Gap | G7 (play state: a boolean the GM awards and the player spends). |
 | Backgrounds (Acolyte only) | 13976–14236 | Partial | Skills (with proficiency bonus), languages, equipment encoded. Starting gold (15 gp) and the personality trait / ideal / bond / flaw d6–d8 tables are not — G13. |
-| Equipment: wealth, armor, weapons, gear, tools | 14237–17540 | Partial | All armor, weapons, tools encoded. Starting wealth by class (e.g. `5d4 × 10 gp`) is G13. Weapon damage rolls are G10. Encumbrance is Encodable (weights exist; needs a carried-weight accumulator). |
+| Equipment: wealth, armor, weapons, gear, tools | 14237–17540 | Partial | All armor, weapons, tools encoded. The SRD 5.0 text has no starting-wealth-by-class table (it only mentions the optional rule to spend coin on gear). Weapon damage rolls are G10. Encumbrance is Encodable (weights exist; needs a carried-weight accumulator). |
 | Mounts, vehicles, trade goods | 17541–17965 | Partial | Trade goods encoded. Mounts / tack / vehicles are Encodable as equipment. Mount stat blocks are G11. |
 | Expenses, lifestyle, food, services | 17966–18440 | Encodable | Equipment-like price lists. |
 | Feats (Grappler only) | 18441–18492 | Encoded | Prerequisite (Str 13) encoded; the feat's benefits (advantage vs grappled, pin) are G5. |
@@ -74,7 +74,7 @@ omitted from the encoding rather than filled in from another source.
 | Appendix: Planes of existence | 37115–37399 | Reference | |
 | Traps | 37400–38021 | Reference | |
 | Diseases | 38022–38189 | Reference / Gap | Effects on a character (e.g. sewer plague exhaustion) are G7. |
-| Madness | 38190–38557 | Reference / Gap | Random tables G13; applied effects G7. |
+| Madness | 38190–38557 | Reference / Gap | Random tables Encodable, though their ranged entries must be repeated (G13); applied effects G7. |
 | Objects | 38558–38723 | Reference | Object AC/HP tables. |
 | Poisons | 38724–39040 | Encodable / Gap | Purchasable as equipment (Encodable); effects G7. |
 | Magic items A–Z (~240) | 39041–46959 | Encodable / Gap | Name, type, rarity, attunement Encodable as equipment metadata. Flat bonuses (`+1` armor, Ring/Cloak of Protection) Encodable via `when = "item.equipped"`. "Set a score to N" items (Gauntlets of Ogre Power, Belt of Giant Strength, Amulet of Health) Encodable via an intermediate node: `total_score = max(score_before_items, set_score)`, with items contributing N to `set_score`. Contributing `max(0, N - total_score)` to `total_score` directly would be a cycle. Exact for one set-score item per ability; two would sum, which needs a max-combining accumulator. Attunement limit is G9. Charges are G7. |
@@ -343,15 +343,26 @@ by `when`, but there is no character-owned toggle for `when` to read.
 **Wanted.** Character toggles (booleans owned by the character, set by the
 caller) addressable from `when` expressions. Overlaps G7.
 
-### G13. Random tables and free-text character fields
+### G13. Random tables and free-text character fields — fixed (#221)
 
 **Problem.** Backgrounds carry d6/d8 personality trait, ideal, bond and flaw
-tables; classes have starting-wealth dice (`5d4 × 10 gp`); madness and trinket
-tables are random tables. There's no random-table concept and no free-text
-field on a character.
+tables; madness and trinket tables are random tables. There was no
+random-table concept and no free-text field on a character.
 
-**Wanted.** A table concept (`dice`, `entries`) that a choice can roll on or
-pick from, and string-valued character fields.
+**Now.** `table` is a reserved concept type with `dice` and `entries` (text,
+or `{type, id}` concept references, one entry per possible total). A choice
+with `type = "table"` is answered by rolling, picking an entry, or (with
+`allow_custom_text = true`) the player's own words, through
+`Characters.resolve_table_choice/5`. Text is stored on the character's
+`Decision` (`text`); a concept entry is selected and becomes active. Random
+generation and auto-resolution roll table choices. Remaining limits:
+
+- Ranged entries (the madness tables' `01–20`) aren't supported: a table
+  needs one entry per total. A d100 table with ranges has to repeat entries.
+- Starting wealth by class isn't a table. It's encodable as a dice-valued node
+  on the class (`dice(5, 4) * 10`, via G6), but the SRD 5.0 text has no
+  starting-wealth table, so this system doesn't encode it, and nothing rolls
+  it into a character's coins (there's no currency-holdings model).
 
 ### G14. Per-source spellcasting ability
 

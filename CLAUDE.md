@@ -139,6 +139,27 @@ an unrounded one fails the event or action at the table, not the load.
 `trigger_event/3`, `perform/4` (one exchange per call; rolled amounts below 0
 restore nothing).
 
+### Random tables and free text
+
+`table` is a reserved concept type (declare it in `module.toml` to use it). A
+choice with `type = "table"` rolls on one. Answers are stored on the
+`Decision`: text entries and the player's own words go in `text` (with
+`selection` nil); a concept entry is a normal `selection` and becomes active.
+
+```toml
+[table.acolyte_bond]
+dice = "1d6"                                  # one entry per total, lowest first; no multiplier
+entries = ["I would die to recover...", {type = "feat", id = "lucky"}]
+
+[background.acolyte.choices.bond]
+type = "table"
+table = "acolyte_bond"
+allow_custom_text = true                      # roll, pick, or write your own
+```
+
+`Characters.roll_table/2`, `table_rows/2`, `resolve_table_choice/5`
+(`:roll | {:pick, roll} | {:text, text}`).
+
 ## Library vs. System Configuration Boundary
 
 `apps/ex_ttrpg_dev/` is a generic TTRPG library. It owns two categories of names:

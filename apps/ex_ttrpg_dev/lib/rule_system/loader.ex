@@ -120,6 +120,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"choices"` *(map: string → choice_def, optional)* — named choice definitions.
     Each value is a map with:
     - `"type"` *(string: concept type ID)* — concept type to choose from.
+      `"table"` makes the choice roll on a table instead (see "Random
+      tables" below).
     - `"options"` *(list of strings, optional)* — explicit allowed concept IDs. If
       absent, all concepts of `type` satisfying the filter are eligible.
     - `"grants_to"` *(`"inventory"`, optional)* — if present, the selection creates
@@ -275,6 +277,52 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   `{:invalid_event, message}`, `{:invalid_resource_action, message}`, or
   `{:undefined_ref, message}` for a formula reading a node that doesn't
   exist.
+
+  ### Random tables
+
+  Concepts of the reserved `"table"` type are random tables: a
+  background's personality traits, ideals, bonds and flaws, trinkets,
+  madness. Keys:
+
+  - `"dice"` *(dice notation, required)* — what to roll, e.g. `"1d8"`. No
+    multiplier: a multiplied roll skips totals, so some entries could
+    never come up.
+  - `"entries"` *(list, required)* — one entry per possible total, in
+    order from the dice's lowest total (a d8 table has 8 entries, the
+    first for a 1; a 2d6 table has 11, the first for a 2). An entry is
+    text, or `{type = type_id, id = concept_id}` naming a concept. Within
+    one table, a concept ID may name only one type.
+
+  ```toml
+  [table.acolyte_bond]
+  dice = "1d6"
+  entries = ["I would die to recover an ancient relic of my faith...", "..."]
+  ```
+
+  A concept's choice rolls on a table when its `type` is `"table"`:
+
+  - `"table"` *(string: table concept ID, required)* — the table to roll on.
+  - `"allow_custom_text"` *(boolean, optional)* — the player may answer
+    with their own words instead of an entry. Defaults to `false`.
+
+  ```toml
+  [background.acolyte.choices.bond]
+  type = "table"
+  table = "acolyte_bond"
+  allow_custom_text = true
+  ```
+
+  A table choice may not have `options`, `grants_to`, `contributes_field`
+  or `contributes_value`. It's answered with
+  `ExTTRPGDev.Characters.resolve_table_choice/5` (roll, pick an entry, or
+  write text). A text answer is stored on the character's decision
+  verbatim; a concept entry is selected like any chosen concept, so its
+  `contributes` apply and its own choices are followed.
+
+  `"entries"` means nothing on other concept types; finding it there logs
+  a warning, unless the system lists it in `custom_metadata_keys`.
+  Mistakes in a table fail the load with `{:invalid_table, message}`, and
+  in a table choice with `{:invalid_table_choice, message}`.
 
   ### Note: CLI-only keys
 
