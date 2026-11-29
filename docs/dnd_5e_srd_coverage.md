@@ -63,7 +63,7 @@ omitted from the encoding rather than filled in from another source.
 | Feats (Grappler only) | 18441–18492 | Encoded | Prerequisite (Str 13) encoded; the feat's benefits (advantage vs grappled, pin) are G5. |
 | Using Ability Scores | 18493–19682 | Encoded | Modifiers, proficiency bonus, checks, saves, passive checks, carrying capacity formula is Encodable. Advantage/disadvantage is G5. |
 | Adventuring: time, movement, environment | 19683–20210 | Reference / Gap | Travel pace, falling, suffocation, vision — procedure. Exhaustion-producing hazards are G7. |
-| Resting | 20211–20278 | Gap | G7 (spending hit dice, recovering resources). |
+| Resting | 20211–20278 | Encodable | Resources, rest events and Hit Dice spending (G7, #215). Song of Rest's bonus die is still G7. |
 | Between adventures (downtime) | 20279–20470 | Reference | |
 | Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack/damage rolls G10; HP/death saves/temp HP G7; conditions G7; cover and two-weapon fighting G5/G10. |
 | Spellcasting rules | 21882–22487 | Encoded | Slots, known/prepared, save DC, attack bonus, multiclass slot table, per-class DC and attack bonus. Per-class spell lists and per-source ability for non-class sources G14. |
@@ -256,7 +256,7 @@ definition rolls a dice-valued field with `dice_field`. Dice show as notation
 (`2d6+3`) on the sheet and in JSON. This system's content still encodes these
 features numerically; moving it onto dice values is content work.
 
-### G7. Play state and resources
+### G7. Play state and resources — resources fixed (#215)
 
 **Problem.** A character is a build (decisions, inventory, rolled values,
 effects). The SRD's table-time state has nowhere to live: current and
@@ -272,6 +272,21 @@ are active while applied.
 
 **Note.** This may belong in a host application rather than the library; the
 issue should decide that boundary explicitly.
+
+**Now (resources).** Concepts of the reserved `resource` type declare a `max`
+and optionally `temporary = true` (temporary hit points); the character stores
+only usage, and formulas read `resource('id').current` / `.max`. `event`
+concepts (short rest, long rest, dawn) are triggered by the caller and recover
+resources through their `recovers_on` (fully, or by a formula amount), gated by
+an optional `requires`. `resource_action` concepts are the choices made during
+a rest: spend a fixed amount of one resource to restore a (possibly rolled)
+amount of another, e.g. a Hit Die for hit points. Direct spend / restore covers
+everything else (damage, potions). Timekeeping (rest length, one long rest per
+24 hours) is the host's. This system's content doesn't declare resources yet;
+encoding hit points, Hit Dice per die size, spell slots and limited-use
+features is content work. Still open: death saves, conditions, exhaustion,
+inspiration, toggled states, and event-scoped bonuses to actions (Song of
+Rest's extra die when Hit Dice are spent during a short rest).
 
 ### G8. Conditional expressions
 

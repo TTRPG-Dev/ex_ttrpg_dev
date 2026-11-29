@@ -102,6 +102,43 @@ A non-first class has to meet its own prerequisite and the prerequisite of every
 the character already has. "Granted lists" are the metadata keys that a
 `character_list` or a class `metadata_contributions` entry reads.
 
+### Resources (table-time state)
+
+`resource`, `event` and `resource_action` are reserved concept types (declare
+them in `module.toml` to use them). A character stores only usage
+(`Character.resource_usage`); the loader synthesizes `max`, `used`, `current`
+(and `temporary`) nodes per resource, so formulas read
+`resource('hit_points').current`. The library has no clock: the caller triggers
+events and says which one an action is `during`.
+
+```toml
+[event.long_rest]
+requires = "resource('hit_points').current >= 1"
+
+[resource.hit_points]
+max = "character_trait('max_hit_points').points"
+temporary = true                              # temp HP pool, spent first
+recovers_on = ["long_rest"]                   # bare event = full recovery
+temporary_expires_on = ["long_rest"]
+
+[resource.hit_dice]
+max = "character_trait('character_level').level"
+recovers_on = [{event = "long_rest", amount = "max(1, floor(resource('hit_dice').max / 2))"}]
+
+[resource_action.spend_hit_die]
+during = ["short_rest"]
+spends = {resource = "hit_dice", amount = 1}
+restores = {resource = "hit_points", amount = "dice(1, 10) + ability('constitution').modifier"}
+```
+
+A resource's `max` and every amount formula must resolve to a whole number (or
+dice, for amounts). `/` is fractional division, so wrap it in `floor`/`ceil`;
+an unrounded one fails the event or action at the table, not the load.
+
+`Characters.resources/2`, `spend/4`, `restore/4`, `set_temporary/4`,
+`trigger_event/3`, `perform/4` (one exchange per call; rolled amounts below 0
+restore nothing).
+
 ## Library vs. System Configuration Boundary
 
 `apps/ex_ttrpg_dev/` is a generic TTRPG library. It owns two categories of names:

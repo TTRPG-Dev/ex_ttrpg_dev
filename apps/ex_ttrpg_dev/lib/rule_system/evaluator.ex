@@ -7,7 +7,7 @@ defmodule ExTTRPGDev.RuleSystem.Evaluator do
   and produces a fully-resolved map of all node values.
   """
 
-  alias ExTTRPGDev.RuleSystem.{Dice, Effect, Expression, Graph, Node}
+  alias ExTTRPGDev.RuleSystem.{Dice, Effect, Expression, Graph, Node, ResourceRules}
 
   @doc """
   Evaluates all nodes in the DAG in topological order.
@@ -66,10 +66,27 @@ defmodule ExTTRPGDev.RuleSystem.Evaluator do
       {:ok, %Node{type: :mapping, input: input_formula, steps: steps}} ->
         evaluate_mapping(input_formula, steps, resolved)
 
+      {:ok, %Node{type: :resource_current}} ->
+        {:ok, resource_current(node_key, resolved)}
+
       :error ->
         {:error, {:unknown_node, node_key}}
     end
   end
+
+  # A resource's max comes from content and may resolve to anything; a max
+  # that can't be counted down reads as nothing left, rather than failing
+  # every other node of the character. Spending reports the bad max.
+  defp resource_current(node_key, resolved) do
+    {max_key, used_key} = ResourceRules.current_inputs(node_key)
+
+    clamped_remainder(resolved[max_key], resolved[used_key])
+  end
+
+  defp clamped_remainder(max, used) when is_integer(max) and is_number(used),
+    do: max(0, max - used)
+
+  defp clamped_remainder(_max, _used), do: 0
 
   defp evaluate_accumulator(base_formula, node_key, resolved, effects) do
     with {:ok, base_value} <- Expression.evaluate(base_formula, resolved) do

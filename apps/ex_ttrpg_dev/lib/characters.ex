@@ -15,6 +15,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Resolution` — random resolution of pending choices
   - `ExTTRPGDev.Characters.Preparation` — preparation-managed inventory
   - `ExTTRPGDev.Characters.Rolls` — concept rolls
+  - `ExTTRPGDev.Characters.Resources` — table-time resources, recovery events and resource actions
   """
   alias ExTTRPGDev.Characters.Advancement
   alias ExTTRPGDev.Characters.ClassLevels
@@ -24,6 +25,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Preparation
   alias ExTTRPGDev.Characters.Progression
   alias ExTTRPGDev.Characters.Resolution
+  alias ExTTRPGDev.Characters.Resources
   alias ExTTRPGDev.Characters.Rolls
   alias ExTTRPGDev.Characters.Store
   alias ExTTRPGDev.Characters.Store.FileSystem
@@ -463,6 +465,148 @@ defmodule ExTTRPGDev.Characters do
   or if the roll definition's dice or bonus field cannot be resolved for the concept.
   """
   defdelegate concept_roll!(system, character, type_id, concept_id), to: Rolls
+
+  @doc """
+  Returns the character's current and max value of every resource the
+  system declares (see "Resources, events and resource actions" in
+  `ExTTRPGDev.RuleSystem.Loader`), keyed by resource ID.
+
+  Each value is `%{current: n, max: n}`, plus `:temporary` (the temporary
+  pool, e.g. temporary hit points) for a resource with `temporary = true`.
+  `current` is `max` minus what the character has used, never below 0.
+
+      Characters.resources(system, character)
+      #=> %{"hit_points" => %{current: 31, max: 44, temporary: 0}, "rage" => %{current: 2, max: 3}}
+
+  Raises if the system fails to evaluate for the character, like
+  `resolved_state/2`.
+  """
+  defdelegate resources(system, character), to: Resources
+
+  @doc """
+  Spends `amount` (a non-negative integer) of a resource: taking damage,
+  casting a spell, using a limited-use feature.
+
+  A resource with a temporary pool (temporary hit points) spends that pool
+  first and the resource after. Spending more than the character has
+  (current plus temporary) changes nothing and returns an error; a caller
+  that wants damage to stop at 0 spends `min(amount, available)`.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:unknown_resource, id}`
+  - `{:invalid_amount, amount}` — not a non-negative integer
+  - `{:insufficient_resource, id, available}`
+  - `{:invalid_resource_max, id, value}` — the resource's max didn't
+    resolve to a non-negative integer
+
+  ```elixir
+  {:ok, character} = Characters.spend(system, character, "hit_points", 12)
+  ```
+  """
+  defdelegate spend(system, character, resource_id, amount), to: Resources
+
+  @doc """
+  Restores `amount` (a non-negative integer) of a resource, never past its
+  max: a potion of healing, *cure wounds*. Restoring never touches the
+  temporary pool.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`, with the same
+  reasons as `spend/4` except `:insufficient_resource`.
+  """
+  defdelegate restore(system, character, resource_id, amount), to: Resources
+
+  @doc """
+  Sets a resource's temporary pool (temporary hit points) to `amount`. The
+  new value replaces the old one rather than stacking; a caller applying
+  the SRD's choice between the two passes whichever the player keeps.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:unknown_resource, id}`
+  - `{:invalid_amount, amount}`
+  - `{:no_temporary_pool, id}` — the resource doesn't declare `temporary = true`
+  """
+  defdelegate set_temporary(system, character, resource_id, amount), to: Resources
+
+  @doc """
+  Triggers a recovery event (a short rest, a long rest, dawn) and applies
+  its automatic recoveries: every resource whose `recovers_on` names the
+  event recovers fully, or by its `amount` (rolled if it's dice, and never
+  below 0). Resources whose `temporary_expires_on` names the event lose
+  their temporary pool.
+
+  The event's `requires` must hold first; if it doesn't, nothing changes.
+  Every amount is computed from the character as it was before the event.
+
+  The library keeps no clock. It doesn't know how long a rest lasts or
+  whether the character already had a long rest today; enforcing that is
+  the caller's. Choices made during a rest (spending Hit Dice) are
+  resource actions; see `perform/4`.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:unknown_event, id}`
+  - `{:event_requirement_failed, id}`
+  - `{:invalid_event_requirement, id, reason}` — `requires` failed to
+    evaluate, or evaluated to neither a boolean nor a number
+  - `{:invalid_recovery_amount, resource_id, event_id, reason}` — a
+    recovery amount failed to evaluate or didn't resolve to an integer or
+    dice, or the resource's max is invalid (see `spend/4`). Nothing
+    recovers, not even the event's other resources. The usual cause is an
+    unrounded `/` in the amount formula, which gives a fraction at some
+    levels; wrap it in `floor(...)` or `ceil(...)` (see "Whole-number
+    amounts" in `ExTTRPGDev.RuleSystem.Loader`)
+
+  ```elixir
+  {:ok, character} = Characters.trigger_event(system, character, "long_rest")
+  ```
+  """
+  defdelegate trigger_event(system, character, event_id), to: Resources
+
+  @doc """
+  Performs a resource action: a single exchange that spends a fixed amount
+  of one resource to restore an amount, possibly rolled, of another (e.g.
+  spending a Hit Die during a short rest to regain hit points).
+
+  Each call is one exchange, so a caller can let the player decide after
+  each roll whether to go on.
+
+  Options:
+
+  - `:during` — the event the character is in the middle of (e.g.
+    `"short_rest"`). An action that declares `during` may only be performed
+    in one of those events. The library keeps no clock and can't know
+    whether a rest is under way; the caller says so.
+
+  The spend must be affordable (see `spend/4`) before anything is rolled.
+  The restored amount is computed from the character as it was before the
+  spend, then rolled if it's dice. A result below 0 (a low roll with a
+  negative modifier) restores nothing rather than dealing damage.
+
+  Returns `{:ok, updated_character, %{rolled: rolled, restored: restored}}`,
+  where `rolled` is the sum of the dice rolled before any modifier (`nil`
+  when the amount isn't dice), and `restored` is the amount restored,
+  before the resource's max caps it. Or `{:error, reason}`:
+
+  - `{:unknown_resource_action, id}`
+  - `{:not_available_during, id, allowed, given}` — the action may only be
+    performed during the events in `allowed` (its `during`), and `given`
+    (the `:during` option, `nil` when left out) isn't one of them
+  - `{:insufficient_resource, resource_id, available}` — the spend isn't
+    affordable
+  - `{:invalid_restore_amount, id, reason}` — the restored amount failed to
+    evaluate, or didn't resolve to an integer or dice (usually an unrounded
+    `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.Loader`)
+  - `{:invalid_resource_max, resource_id, value}` — see `spend/4`
+
+  ```elixir
+  {:ok, character, %{rolled: 7, restored: 9}} =
+    Characters.perform(system, character, "spend_hit_die", during: "short_rest")
+  ```
+  """
+  def perform(system, character, action_id, opts \\ []),
+    do: Resources.perform(system, character, action_id, opts)
 
   @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the

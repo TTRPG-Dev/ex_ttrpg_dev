@@ -26,12 +26,19 @@ defmodule ExTTRPGDev.Characters.Character do
     the class chosen at creation. Levels the character has but this list doesn't reach went to
     that first class. Only meaningful in systems that declare a `class_concept_type`
     (defaults to [])
+  - `resource_usage` — table-time usage of the system's resources, as
+    `%{resource_id => %{used: n, temporary: n}}`: how much of each resource is spent, and
+    its temporary pool (e.g. temporary hit points). Only usage is stored; the current value
+    is derived from the resource's max (see `ExTTRPGDev.Characters.resources/2`). A
+    resource without an entry is unused (defaults to %{})
   """
   @type pending_choice_slot :: %{
           progression_id: String.t(),
           earned_at_level: integer(),
           max_level_cap: integer() | nil
         }
+
+  @type resource_usage :: %{used: non_neg_integer(), temporary: non_neg_integer()}
 
   @type t :: %__MODULE__{
           name: String.t() | nil,
@@ -47,7 +54,8 @@ defmodule ExTTRPGDev.Characters.Character do
             }
           ],
           pending_choice_slots: [pending_choice_slot()],
-          level_classes: [String.t()]
+          level_classes: [String.t()],
+          resource_usage: %{optional(String.t()) => resource_usage()}
         }
 
   defstruct [
@@ -58,7 +66,8 @@ defmodule ExTTRPGDev.Characters.Character do
     decisions: [],
     inventory: [],
     pending_choice_slots: [],
-    level_classes: []
+    level_classes: [],
+    resource_usage: %{}
   ]
 
   @doc """
@@ -139,6 +148,10 @@ defmodule ExTTRPGDev.Characters.Character do
           %{"progression_id" => pid, "earned_at_level" => level, "max_level_cap" => cap}
         end),
       "level_classes" => char.level_classes,
+      "resource_usage" =>
+        Map.new(char.resource_usage, fn {id, %{used: used, temporary: temporary}} ->
+          {id, %{"used" => used, "temporary" => temporary}}
+        end),
       "metadata" => %{
         "slug" => char.metadata.slug,
         "rule_system" => char.metadata.rule_system,
@@ -215,12 +228,38 @@ defmodule ExTTRPGDev.Characters.Character do
       decisions: decisions,
       pending_choice_slots: pending_choice_slots,
       level_classes: map["level_classes"] || [],
+      resource_usage: parse_resource_usage(map["resource_usage"]),
       metadata: %Metadata{
         slug: map["metadata"]["slug"],
         rule_system: map["metadata"]["rule_system"],
         rule_system_version: map["metadata"]["rule_system_version"]
       }
     }
+  end
+
+  # Characters saved before resources were tracked have no usage.
+  defp parse_resource_usage(nil), do: %{}
+
+  defp parse_resource_usage(usage) do
+    Map.new(usage, fn {id, entry} ->
+      {id,
+       %{used: usage_count!(id, entry, "used"), temporary: usage_count!(id, entry, "temporary")}}
+    end)
+  end
+
+  # Usage counts whole units spent, so a negative or fractional count
+  # (a hand-edited file) is malformed data, not something to clamp: a
+  # negative `used` would put a resource above its max.
+  defp usage_count!(id, entry, key) do
+    case Map.get(entry, key, 0) do
+      n when is_integer(n) and n >= 0 ->
+        n
+
+      other ->
+        raise ArgumentError,
+              "resource_usage #{inspect(id)} #{key} must be a non-negative integer, " <>
+                "got: #{inspect(other)}"
+    end
   end
 
   @doc """

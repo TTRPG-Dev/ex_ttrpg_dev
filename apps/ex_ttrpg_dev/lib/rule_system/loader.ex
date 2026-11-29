@@ -23,7 +23,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   ### Reserved concept type IDs
 
-  Four concept type IDs have structural meaning to the library:
+  These concept type IDs have structural meaning to the library:
 
   - `"roll"` — concepts of this type define die rolling methods. Each must have
     `target_type` and exactly one of `dice` / `dice_field` (see below).
@@ -49,6 +49,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     - `"default"` *(boolean, optional)* — marks this method as the system-wide
       default for `generated` nodes that do not declare a `"method"`. Exactly one
       method should set it; multiple defaults warn at load time.
+  - `"resource"`, `"event"`, `"resource_action"` — resources a character
+    spends and recovers, the events that recover them, and exchanges between
+    them; see "Resources, events and resource actions" below.
 
   ### Universal keys (any concept type)
 
@@ -169,6 +172,110 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   when the class is the character's first (e.g. saving throw proficiencies,
   or first-level hit points).
 
+  ### Resources, events and resource actions
+
+  Concepts of the reserved `"resource"` type are table-time quantities a
+  character spends and recovers: hit points, Hit Dice, spell slots,
+  limited-use features, item charges. The library owns no resource, event
+  or action names; a system declares the concept types and their concepts.
+  Keys on `"resource"` concepts:
+
+  - `"max"` *(formula string or non-negative integer, required)* — the
+    resource's maximum. A formula must resolve to a whole number (see
+    "Whole-number amounts" below).
+  - `"temporary"` *(boolean, optional)* — the resource also tracks a
+    temporary pool (temporary hit points), spent before the resource itself.
+    Setting it replaces the old value rather than stacking.
+  - `"recovers_on"` *(list, optional)* — what the resource recovers when an
+    event is triggered. Each entry is an event ID (recover fully) or
+    `{event = id, amount = formula}` (recover that much, e.g.
+    `"max(1, floor(resource('hit_dice').max / 2))"`; an integer or dice).
+    A formula must resolve to a whole number or dice (see "Whole-number
+    amounts" below).
+  - `"temporary_expires_on"` *(list of event IDs, optional)* — events that
+    clear the temporary pool. Only on resources with `temporary = true`.
+
+  The loader adds these nodes to each resource, so formulas can read them
+  (e.g. `resource('hit_points').current`):
+
+  - `max` — a formula node from the `"max"` key.
+  - `used` — an accumulator, base `0`, that the character's stored usage
+    contributes to.
+  - `current` — `max - used`, never below `0`. A character stores only
+    usage, so when the max drops (e.g. on level loss) the current value
+    drops with it. A max that doesn't resolve to a non-negative integer
+    (dice, a fraction) gives a current value of `0`, and spending or
+    restoring the resource returns `{:invalid_resource_max, id, value}`;
+    it doesn't fail the rest of the character's evaluation.
+  - `temporary` — an accumulator, base `0`, holding the temporary pool;
+    only on resources with `temporary = true`.
+
+  These field names are reserved on resource concepts: authoring a node
+  with one of them fails the load with `{:reserved_resource_field, ref}`,
+  and contributing to one (through `contributes`, `metadata_contributions`
+  or a choice's `contributes_field`) fails it with
+  `{:resource_field_contribution, message}`. To raise a resource's max,
+  contribute to a node its `max` formula reads.
+  A missing or malformed `"max"` or `"temporary"` fails it with
+  `{:invalid_resource, message}`.
+
+  Keys on `"event"` concepts (e.g. short rest, long rest, dawn), which the
+  caller triggers with `ExTTRPGDev.Characters.trigger_event/3`:
+
+  - `"requires"` *(formula string, optional)* — must evaluate truthy for the
+    event to apply (e.g. `"resource('hit_points').current >= 1"`). Unlike
+    `"requires"` on selectable concepts, this is a single formula.
+
+  Keys on `"resource_action"` concepts, exchanges the caller performs with
+  `ExTTRPGDev.Characters.perform/4` (e.g. spending a Hit Die to regain hit
+  points):
+
+  - `"spends"` *(`{resource = id, amount = n}`, required)* — the resource
+    consumed and how much, a positive integer.
+  - `"restores"` *(`{resource = id, amount = formula}`, required)* — the
+    resource restored and how much: a formula (which may produce dice, which
+    are rolled, e.g. `"dice(1, 10) + ability('constitution').modifier"`) or
+    a non-negative integer. A formula must resolve to a whole number or dice
+    (see "Whole-number amounts" below).
+  - `"during"` *(list of event IDs, optional)* — the events the action may be
+    performed in. Without it the action may be performed any time.
+
+  #### Whole-number amounts
+
+  Usage is counted in whole units, so a resource's `max` and every amount
+  formula (`recovers_on` and `restores` amounts) must resolve to a whole
+  number (or, for amounts, dice). In formulas `/` is always fractional
+  division, even between whole numbers: `3 / 2` is `1.5`. Wrap any
+  division in `floor(...)` or `ceil(...)`, whichever the rules call for:
+
+  ```toml
+  # Fails at odd levels: max(1, 3 / 2) is 1.5
+  amount = "max(1, resource('hit_dice').max / 2)"
+
+  # Rounds down, as the SRD's "half your total number of Hit Dice" does
+  amount = "max(1, floor(resource('hit_dice').max / 2))"
+  ```
+
+  A load can't always tell a formula's result type, so a fractional
+  amount surfaces when the event or action runs: `trigger_event/3`
+  returns `{:invalid_recovery_amount, ...}` and recovers nothing, and
+  `perform/4` returns `{:invalid_restore_amount, ...}`. A fractional max
+  reads as a current value of 0 (see above).
+
+  #### Other checks
+
+  The resource keys (`max`, `temporary`, `recovers_on`,
+  `temporary_expires_on`) and resource action keys (`during`, `spends`,
+  `restores`) mean nothing on other concept types; finding one there logs
+  a warning, unless the system lists it in `custom_metadata_keys`.
+
+  None of these concepts is ever active (they aren't chosen), so they may
+  not declare `contributes`. Mistakes in these keys fail the load with
+  `{:invalid_resource, message}`,
+  `{:invalid_event, message}`, `{:invalid_resource_action, message}`, or
+  `{:undefined_ref, message}` for a formula reading a node that doesn't
+  exist.
+
   ### Note: CLI-only keys
 
   The following keys are consumed by `ttrpg_dev_cli`, not by this library:
@@ -196,6 +303,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   # module boundary and rejects the cross-module value in MapSet.union/2.
   @rolling_method_type Vocabulary.rolling_method_type()
   @roll_type Vocabulary.roll_type()
+  @resource_type Vocabulary.resource_type()
   @structural_metadata_keys MapSet.new(Vocabulary.structural_metadata_keys())
 
   @doc """
@@ -225,10 +333,12 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     with {:ok, rule_module} <- build_module(source),
          {:ok, data} <- build_concepts(source.concepts, rule_module),
          {:ok, data} <- add_class_level_nodes(data, rule_module),
+         {:ok, data} <- add_resource_nodes(data),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
       warn_misplaced_multiclass_tables(data.concept_metadata, rule_module)
+      warn_misplaced_type_scoped_keys(data.concept_metadata, rule_module)
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)
       {:ok, data |> Map.put(:module, rule_module) |> Map.put(:inventory_rules, inventory_rules)}
@@ -282,6 +392,74 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       {type_id, concept_id, field} ->
         {:error, {:reserved_class_level_field, "#{type_id}('#{concept_id}').#{field}"}}
     end
+  end
+
+  # Each resource gets a `max` formula node (from its `max` key), a `used`
+  # accumulator, base 0, that a character's stored usage contributes to (see
+  # Characters.Resources), a `current` formula clamping max - used at 0, and,
+  # for a resource with `temporary = true`, a `temporary` accumulator fed
+  # the same way. The character stores only usage, so a max that drops
+  # (e.g. on level loss) lowers the current value with it.
+  defp add_resource_nodes(data) do
+    data.concept_metadata
+    |> Enum.filter(fn {{type_id, _id}, _meta} -> type_id == @resource_type end)
+    |> Enum.sort()
+    |> Enum.reduce_while({:ok, data}, fn {{_type, id}, meta}, {:ok, data} ->
+      case resource_nodes(id, meta, data.nodes) do
+        {:ok, nodes} -> {:cont, {:ok, %{data | nodes: Map.merge(data.nodes, nodes)}}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp resource_nodes(id, meta, nodes) do
+    fields = Vocabulary.resource_fields()
+    ref = &"#{@resource_type}('#{id}').#{&1}"
+
+    reserved =
+      Enum.find(Map.values(fields), &Map.has_key?(nodes, {@resource_type, id, &1}))
+
+    with nil <- reserved,
+         {:ok, max_formula} <- resource_max_formula(meta[fields.max], ref.(fields.max)),
+         {:ok, temporary?} <- resource_temporary_flag(meta[fields.temporary], ref) do
+      resource_nodes = %{
+        {@resource_type, id, fields.max} => %Node{type: :formula, formula: max_formula},
+        {@resource_type, id, fields.used} => %Node{type: :accumulator, base: "0"},
+        {@resource_type, id, fields.current} => %Node{type: :resource_current}
+      }
+
+      if temporary? do
+        {:ok,
+         Map.put(resource_nodes, {@resource_type, id, fields.temporary}, %Node{
+           type: :accumulator,
+           base: "0"
+         })}
+      else
+        {:ok, resource_nodes}
+      end
+    else
+      field when is_binary(field) -> {:error, {:reserved_resource_field, ref.(field)}}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp resource_max_formula(formula, _ref) when is_binary(formula), do: {:ok, formula}
+  defp resource_max_formula(n, _ref) when is_integer(n) and n >= 0, do: {:ok, to_string(n)}
+
+  defp resource_max_formula(other, ref) do
+    {:error,
+     {:invalid_resource,
+      "#{ref} must be a formula string or a non-negative integer, got: #{inspect(other)}"}}
+  end
+
+  defp resource_temporary_flag(nil, _ref), do: {:ok, false}
+  defp resource_temporary_flag(flag, _ref) when is_boolean(flag), do: {:ok, flag}
+
+  defp resource_temporary_flag(other, ref) do
+    {:error,
+     {:invalid_resource,
+      "#{ref.(Vocabulary.resource_fields().temporary)} must be true or false, got: " <>
+        inspect(other)}}
   end
 
   # A system without inventory rules gets an empty default; a present but
@@ -702,6 +880,32 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
         "#{inspect(key)} table on #{inspect(type_id)} concept(s) in system " <>
           "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
           "It's ignored: #{reason}."
+      )
+    end)
+  end
+
+  # Structural keys such as `max` or `during` pass the unknown-key warning
+  # on every concept, but the library reads them only on resources and
+  # resource actions. Elsewhere they're silently ignored, so a misplaced
+  # one is warned about, unless the system claims the key for its own use.
+  defp warn_misplaced_type_scoped_keys(concept_metadata, rule_module) do
+    custom = MapSet.new(rule_module.custom_metadata_keys)
+
+    for {owner_type, keys} <- Vocabulary.type_scoped_metadata_keys(),
+        key <- keys,
+        not MapSet.member?(custom, key),
+        {{type_id, id}, meta} <- concept_metadata,
+        type_id != owner_type and Map.has_key?(meta, key) do
+      {key, owner_type, type_id, id}
+    end
+    |> Enum.group_by(fn {key, owner, type_id, _id} -> {key, owner, type_id} end, &elem(&1, 3))
+    |> Enum.sort()
+    |> Enum.each(fn {{key, owner_type, type_id}, ids} ->
+      Logger.warning(
+        "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
+          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
+          "It's ignored: only #{inspect(owner_type)} concepts read it. If intentional, " <>
+          "add #{inspect(key)} to custom_metadata_keys in module.toml."
       )
     end)
   end

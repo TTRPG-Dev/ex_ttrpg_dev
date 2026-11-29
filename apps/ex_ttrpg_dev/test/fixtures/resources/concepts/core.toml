@@ -1,0 +1,18 @@
+[rolling_method.flat]
+dice = "3d6"
+default = true
+
+[ability.constitution]
+name = "Constitution"
+score.type = "generated"
+modifier.formula = "floor((ability('constitution').score - 10) / 2)"
+
+[character_trait.character_level]
+name = "Character Level"
+level.type = "accumulator"
+level.base = "1"
+
+[character_trait.max_hit_points]
+name = "Max Hit Points"
+points.type = "accumulator"
+points.base = "20"

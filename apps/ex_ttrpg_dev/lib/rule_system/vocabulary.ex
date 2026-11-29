@@ -19,6 +19,13 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @rolling_method_type "rolling_method"
   @class_level_field "level"
   @multiclass_key "multiclass"
+  @resource_type "resource"
+  @event_type "event"
+  @resource_action_type "resource_action"
+  @resource_max_field "max"
+  @resource_used_field "used"
+  @resource_current_field "current"
+  @resource_temporary_field "temporary"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -29,6 +36,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     name type required_count available_when effect_target roll_reference roll
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
+    max temporary recovers_on temporary_expires_on during spends restores
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -54,6 +62,41 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   class as a character's second or later class.
   """
   def multiclass_key, do: @multiclass_key
+
+  @doc "Reserved type ID for resource concepts (hit points, spell slots, limited-use features)."
+  def resource_type, do: @resource_type
+
+  @doc "Reserved type ID for recovery event concepts (short rest, long rest, dawn)."
+  def event_type, do: @event_type
+
+  @doc "Reserved type ID for resource action concepts (exchanges such as spending a Hit Die)."
+  def resource_action_type, do: @resource_action_type
+
+  @doc """
+  The field names of the nodes the library synthesizes on each resource
+  concept, as `%{max: ..., used: ..., current: ..., temporary: ...}`
+  (e.g. `resource('hit_points').current`).
+  """
+  def resource_fields do
+    %{
+      max: @resource_max_field,
+      used: @resource_used_field,
+      current: @resource_current_field,
+      temporary: @resource_temporary_field
+    }
+  end
+
+  @doc """
+  The structural metadata keys that mean something only on a concept of
+  one reserved type, by type ID. The loader warns when one turns up on a
+  concept of another type.
+  """
+  def type_scoped_metadata_keys do
+    %{
+      @resource_type => ~w(max temporary recovers_on temporary_expires_on),
+      @resource_action_type => ~w(during spends restores)
+    }
+  end
 
   @doc "The set of concept metadata keys the library reads at runtime."
   def structural_metadata_keys, do: MapSet.new(@structural_metadata_keys)

@@ -1,0 +1,30 @@
+# A minimal system with resources, recovery events and resource actions,
+# for tests of table-time character state.
+[module]
+name = "Resources Test System"
+slug = "resources_test"
+version = "0.0.1"
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "character_trait"
+name = "Character Trait"
+
+[[concept_type]]
+id = "resource"
+name = "Resource"
+
+[[concept_type]]
+id = "event"
+name = "Event"
+
+[[concept_type]]
+id = "resource_action"
+name = "Resource Action"

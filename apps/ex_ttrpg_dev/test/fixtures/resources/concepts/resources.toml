@@ -1,0 +1,34 @@
+[event.short_rest]
+name = "Short Rest"
+
+[event.long_rest]
+name = "Long Rest"
+requires = "resource('hit_points').current >= 1"
+
+[resource.hit_points]
+name = "Hit Points"
+max = "character_trait('max_hit_points').points"
+temporary = true
+recovers_on = ["long_rest"]
+temporary_expires_on = ["long_rest"]
+
+[resource.hit_dice]
+name = "Hit Dice"
+max = "character_trait('character_level').level"
+recovers_on = [{event = "long_rest", amount = "max(1, floor(resource('hit_dice').max / 2))"}]
+
+[resource.second_wind]
+name = "Second Wind"
+max = 1
+recovers_on = ["short_rest", "long_rest"]
+
+[resource_action.spend_hit_die]
+name = "Spend a Hit Die"
+during = ["short_rest"]
+spends = {resource = "hit_dice", amount = 1}
+restores = {resource = "hit_points", amount = "dice(1, 10) + ability('constitution').modifier"}
+
+[resource_action.second_wind]
+name = "Second Wind"
+spends = {resource = "second_wind", amount = 1}
+restores = {resource = "hit_points", amount = "dice(1, 10) + character_trait('character_level').level"}

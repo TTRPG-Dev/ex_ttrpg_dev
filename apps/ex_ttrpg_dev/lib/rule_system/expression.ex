@@ -152,6 +152,35 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
     end
   end
 
+  @doc false
+  # Whether `formula` divides (`/`, always fractional) anywhere outside a
+  # floor/ceil/trunc call, so its result can be a fraction even when every
+  # node it reads is whole. A heuristic for load-time warnings: `abs(x / 2)`
+  # counts, and a fraction that's rounded by a comparison doesn't matter
+  # but is still reported. An unparseable formula reports false; parse
+  # errors are reported elsewhere.
+  @spec unrounded_division?(String.t()) :: boolean()
+  def unrounded_division?(formula) do
+    case parse(formula) do
+      {:ok, ast} -> unrounded_division_in?(ast)
+      {:error, _} -> false
+    end
+  end
+
+  defp unrounded_division_in?({:arith, "/", _left, _right}), do: true
+  defp unrounded_division_in?({:call, name, _args}) when name in ~w[floor ceil trunc], do: false
+
+  defp unrounded_division_in?({:call, _name, args}),
+    do: Enum.any?(args, &unrounded_division_in?/1)
+
+  defp unrounded_division_in?({:negate, operand}), do: unrounded_division_in?(operand)
+  defp unrounded_division_in?({:not, operand}), do: unrounded_division_in?(operand)
+
+  defp unrounded_division_in?({tag, _op, left, right}) when tag in [:arith, :logic, :compare],
+    do: unrounded_division_in?(left) or unrounded_division_in?(right)
+
+  defp unrounded_division_in?(_leaf), do: false
+
   @doc """
   Parses a formula string into an AST, without evaluating it.
 

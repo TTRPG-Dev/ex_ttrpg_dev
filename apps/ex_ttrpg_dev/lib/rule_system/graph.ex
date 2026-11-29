@@ -9,6 +9,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.Node
+  alias ExTTRPGDev.RuleSystem.ResourceRules
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
@@ -33,6 +34,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
 
     with :ok <- validate_choice_options(concept_metadata),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
+         :ok <- ResourceRules.validate(nodes, concept_metadata),
+         :ok <- ResourceRules.validate_contributions(effects, concept_metadata),
          {:ok, graph} <- add_node_edges(graph, nodes),
          {:ok, graph} <- add_effect_edges(graph, nodes, effects),
          {:ok, graph} <- add_choice_contributes_edges(graph, nodes, concept_metadata),
@@ -288,6 +291,13 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     end)
   end
 
+  defp add_node_edge(graph, _nodes, node_key, :resource_current) do
+    {max_key, used_key} = ResourceRules.current_inputs(node_key)
+
+    {:cont,
+     {:ok, graph |> Graph.add_edge(max_key, node_key) |> Graph.add_edge(used_key, node_key)}}
+  end
+
   defp add_node_edge(graph, _nodes, _node_key, nil), do: {:cont, {:ok, graph}}
 
   defp add_node_edge(graph, nodes, node_key, formula) do
@@ -300,6 +310,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   defp node_formula(%Node{type: :formula, formula: formula}), do: formula
   defp node_formula(%Node{type: :accumulator, base: base}), do: base
   defp node_formula(%Node{type: :mapping, input: input}), do: input
+  defp node_formula(%Node{type: :resource_current}), do: :resource_current
   defp node_formula(_), do: nil
 
   defp add_effect_edges(graph, nodes, effects) do
