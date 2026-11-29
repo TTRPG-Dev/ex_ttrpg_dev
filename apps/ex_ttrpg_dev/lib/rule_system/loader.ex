@@ -236,7 +236,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"during"` *(list of event IDs, optional)* — the events the action may be
     performed in. Without it the action may be performed any time.
 
-  Mistakes in these keys fail the load with `{:invalid_resource, message}`,
+  None of these concepts is ever active (they aren't chosen), so they may
+  not declare `contributes`. Mistakes in these keys fail the load with `{:invalid_resource, message}`,
   `{:invalid_event, message}`, `{:invalid_resource_action, message}`, or
   `{:undefined_ref, message}` for a formula reading a node that doesn't
   exist.

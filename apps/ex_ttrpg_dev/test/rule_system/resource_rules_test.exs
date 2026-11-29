@@ -206,6 +206,27 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRulesTest do
     end
   end
 
+  describe "contributes on resources, events and actions" do
+    for {header, tag} <- [
+          {"[resource.second_wind]", :invalid_resource},
+          {"[event.short_rest]", :invalid_event},
+          {"[resource_action.second_wind]", :invalid_resource_action}
+        ] do
+      @header header
+      @tag_name tag
+
+      test "#{header} with contributes fails the load" do
+        contributes =
+          "contributes = [{target = \"character_trait('max_hit_points').points\", value = 1}]"
+
+        assert {:error, {@tag_name, message}} =
+                 build_with(@header <> "\n", @header <> "\n" <> contributes <> "\n")
+
+        assert message =~ "contributes would never apply"
+      end
+    end
+  end
+
   describe "contributions to synthesized resource nodes" do
     for field <- ~w(max used current temporary) do
       @field field

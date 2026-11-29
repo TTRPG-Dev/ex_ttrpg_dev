@@ -158,7 +158,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   defp check_resource(id, meta, known) do
     path = "#{@resource_type}('#{id}')"
 
-    check_recovers_on(path, Map.get(meta, "recovers_on"), known) ||
+    check_no_contributes(path, meta, :invalid_resource) ||
+      check_recovers_on(path, Map.get(meta, "recovers_on"), known) ||
       check_temporary_expires_on(path, meta, known)
   end
 
@@ -211,6 +212,11 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   # --- Events ---
 
   defp check_event(id, meta, known) do
+    check_no_contributes("#{@event_type}('#{id}')", meta, :invalid_event) ||
+      check_event_requires(id, meta, known)
+  end
+
+  defp check_event_requires(id, meta, known) do
     case Map.get(meta, "requires") do
       nil ->
         nil
@@ -230,7 +236,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   defp check_action(id, meta, known) do
     path = "#{@action_type}('#{id}')"
 
-    check_spends(path <> ".spends", Map.get(meta, "spends"), known) ||
+    check_no_contributes(path, meta, :invalid_resource_action) ||
+      check_spends(path <> ".spends", Map.get(meta, "spends"), known) ||
       check_restores(path <> ".restores", Map.get(meta, "restores"), known) ||
       check_during(path <> ".during", Map.get(meta, "during"), known)
   end
@@ -265,6 +272,18 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     do: action_error("#{path} must be a list of event IDs, got: #{inspect(other)}")
 
   # --- Shared checks ---
+
+  # Effects apply only while their source concept is active, and resources,
+  # events and actions are never chosen, so their contributions would never
+  # apply.
+  defp check_no_contributes(path, meta, error) do
+    if Map.has_key?(meta, "contributes") do
+      {:error,
+       {error,
+        "#{path}.contributes would never apply: #{path} is never an active concept. " <>
+          "Put the contribution on the concept that grants the resource"}}
+    end
+  end
 
   defp check_event_ref(path, event_id, known, error) do
     unless is_binary(event_id) and MapSet.member?(known.events, event_id) do
