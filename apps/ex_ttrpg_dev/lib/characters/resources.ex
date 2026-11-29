@@ -16,10 +16,11 @@ defmodule ExTTRPGDev.Characters.Resources do
 
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
-  alias ExTTRPGDev.RuleSystem.{Effect, ResourceRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Dice, Effect, Expression, ResourceRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @resource_type Vocabulary.resource_type()
+  @event_type Vocabulary.event_type()
 
   @doc """
   The effects through which a character's stored usage reaches its
@@ -105,6 +106,116 @@ defmodule ExTTRPGDev.Characters.Resources do
          :ok <- check_temporary_pool(resource_id, meta) do
       usage = usage_of(character, resource_id)
       {:ok, put_usage(character, resource_id, %{usage | temporary: amount})}
+    end
+  end
+
+  @doc """
+  Applies a recovery event's automatic recoveries.
+
+  See `ExTTRPGDev.Characters.trigger_event/3` for documentation.
+  """
+  def trigger_event(%LoadedSystem{} = system, %Character{} = character, event_id) do
+    with {:ok, event_meta} <- fetch_event(system, event_id) do
+      {_effects, resolved} = Effects.resolved_state(system, character)
+
+      with :ok <- check_event_requirement(event_id, event_meta, resolved),
+           {:ok, character} <- apply_recoveries(system, character, resolved, event_id) do
+        {:ok, expire_temporary_pools(system, character, event_id)}
+      end
+    end
+  end
+
+  defp fetch_event(system, event_id) do
+    case Map.fetch(system.concept_metadata, {@event_type, event_id}) do
+      {:ok, meta} -> {:ok, meta}
+      :error -> {:error, {:unknown_event, event_id}}
+    end
+  end
+
+  defp check_event_requirement(event_id, meta, resolved) do
+    case ResourceRules.event_requirement(meta) do
+      nil -> :ok
+      requires -> evaluate_event_requirement(event_id, requires, resolved)
+    end
+  end
+
+  defp evaluate_event_requirement(event_id, requires, resolved) do
+    with {:ok, value} <- Expression.evaluate(requires, resolved),
+         {:ok, met?} <- condition_met(value) do
+      if met?, do: :ok, else: {:error, {:event_requirement_failed, event_id}}
+    else
+      {:error, reason} -> {:error, {:invalid_event_requirement, event_id, reason}}
+    end
+  end
+
+  # As with effect `when` conditions, a number is met when it isn't zero.
+  defp condition_met(value) when is_boolean(value), do: {:ok, value}
+  defp condition_met(value) when is_number(value), do: {:ok, value != 0}
+  defp condition_met(value), do: {:error, {:not_a_condition, value}}
+
+  # Every amount is computed from the character as it was before the
+  # event, so the order resources recover in can't change the result.
+  defp apply_recoveries(system, character, resolved, event_id) do
+    system
+    |> recoveries_on(event_id)
+    |> Enum.reduce_while({:ok, character}, fn {resource_id, amount}, {:ok, character} ->
+      case recover(character, resolved, resource_id, amount) do
+        {:ok, character} ->
+          {:cont, {:ok, character}}
+
+        {:error, reason} ->
+          {:halt, {:error, {:invalid_recovery_amount, resource_id, event_id, reason}}}
+      end
+    end)
+  end
+
+  defp recoveries_on(system, event_id) do
+    for {{@resource_type, resource_id}, meta} <- Enum.sort(system.concept_metadata),
+        {^event_id, amount} <- ResourceRules.recoveries(meta),
+        do: {resource_id, amount}
+  end
+
+  defp recover(character, _resolved, resource_id, :full) do
+    usage = usage_of(character, resource_id)
+    {:ok, put_usage(character, resource_id, %{usage | used: 0})}
+  end
+
+  defp recover(character, resolved, resource_id, amount) do
+    with {:ok, %{amount: n}} <- roll_amount(amount, resolved) do
+      restore_resolved(character, resolved, resource_id, n)
+    end
+  end
+
+  defp expire_temporary_pools(system, character, event_id) do
+    for {{@resource_type, resource_id}, meta} <- system.concept_metadata,
+        event_id in ResourceRules.temporary_expires_on(meta),
+        reduce: character do
+      character ->
+        usage = usage_of(character, resource_id)
+        put_usage(character, resource_id, %{usage | temporary: 0})
+    end
+  end
+
+  # An amount is an integer, or a formula resolving to an integer or to
+  # dice, which are rolled. `rolled` is the dice's sum before any modifier,
+  # or nil when nothing was rolled. A result below zero (a low roll with a
+  # negative modifier) is clamped to 0, so a recovery never costs anything.
+  defp roll_amount(n, _resolved) when is_integer(n), do: {:ok, %{rolled: nil, amount: max(n, 0)}}
+
+  defp roll_amount(formula, resolved) when is_binary(formula) do
+    case Expression.evaluate(formula, resolved) do
+      {:ok, n} when is_integer(n) ->
+        {:ok, %{rolled: nil, amount: max(n, 0)}}
+
+      {:ok, %Dice{} = dice} ->
+        %{rolls: rolls, total: total} = Dice.roll(dice)
+        {:ok, %{rolled: Enum.sum(rolls), amount: max(total, 0)}}
+
+      {:ok, other} ->
+        {:error, {:not_an_amount, other}}
+
+      {:error, _} = error ->
+        error
     end
   end
 

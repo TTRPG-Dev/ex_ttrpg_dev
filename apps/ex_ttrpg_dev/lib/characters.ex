@@ -530,6 +530,37 @@ defmodule ExTTRPGDev.Characters do
   defdelegate set_temporary(system, character, resource_id, amount), to: Resources
 
   @doc """
+  Triggers a recovery event (a short rest, a long rest, dawn) and applies
+  its automatic recoveries: every resource whose `recovers_on` names the
+  event recovers fully, or by its `amount` (rolled if it's dice, and never
+  below 0). Resources whose `temporary_expires_on` names the event lose
+  their temporary pool.
+
+  The event's `requires` must hold first; if it doesn't, nothing changes.
+  Every amount is computed from the character as it was before the event.
+
+  The library keeps no clock. It doesn't know how long a rest lasts or
+  whether the character already had a long rest today; enforcing that is
+  the caller's. Choices made during a rest (spending Hit Dice) are
+  resource actions; see `perform/4`.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:unknown_event, id}`
+  - `{:event_requirement_failed, id}`
+  - `{:invalid_event_requirement, id, reason}` — `requires` failed to
+    evaluate, or evaluated to neither a boolean nor a number
+  - `{:invalid_recovery_amount, resource_id, event_id, reason}` — a
+    recovery amount failed to evaluate or didn't resolve to an integer or
+    dice, or the resource's max is invalid (see `spend/4`)
+
+  ```elixir
+  {:ok, character} = Characters.trigger_event(system, character, "long_rest")
+  ```
+  """
+  defdelegate trigger_event(system, character, event_id), to: Resources
+
+  @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the
   list of character progression choices that are currently pending or
   available.

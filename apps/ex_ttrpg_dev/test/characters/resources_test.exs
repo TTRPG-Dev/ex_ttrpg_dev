@@ -183,4 +183,111 @@ defmodule ExTTRPGDevTest.Characters.Resources do
                {:error, {:no_temporary_pool, "hit_dice"}}
     end
   end
+
+  describe "trigger_event/3" do
+    test "fully recovers resources that recover on the event", %{system: system} do
+      character =
+        Fixture.character(resource_usage: %{"hit_points" => usage(12), "second_wind" => usage(1)})
+
+      {:ok, character} = Characters.trigger_event(system, character, "long_rest")
+
+      assert character.resource_usage == %{}
+    end
+
+    test "leaves resources that don't recover on the event", %{system: system} do
+      character =
+        Fixture.character(resource_usage: %{"hit_points" => usage(12), "second_wind" => usage(1)})
+
+      {:ok, character} = Characters.trigger_event(system, character, "short_rest")
+
+      assert character.resource_usage == %{"hit_points" => usage(12)}
+    end
+
+    test "recovers a partial amount from the formula", %{system: system} do
+      # Half the max of 5 Hit Dice, rounded down: 2.
+      character = Fixture.character(level: 5, resource_usage: %{"hit_dice" => usage(5)})
+
+      {:ok, character} = Characters.trigger_event(system, character, "long_rest")
+      assert Characters.resources(system, character)["hit_dice"] == %{current: 2, max: 5}
+
+      # At level 1 the formula's minimum of 1 applies.
+      character = Fixture.character(level: 1, resource_usage: %{"hit_dice" => usage(1)})
+
+      {:ok, character} = Characters.trigger_event(system, character, "long_rest")
+      assert Characters.resources(system, character)["hit_dice"].current == 1
+    end
+
+    test "a partial recovery never exceeds the max", %{system: system} do
+      character = Fixture.character(level: 6, resource_usage: %{"hit_dice" => usage(1)})
+
+      {:ok, character} = Characters.trigger_event(system, character, "long_rest")
+
+      assert Characters.resources(system, character)["hit_dice"] == %{current: 6, max: 6}
+    end
+
+    test "clears temporary pools that expire on the event", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(0, 5)})
+
+      {:ok, rested} = Characters.trigger_event(system, character, "short_rest")
+      assert rested.resource_usage["hit_points"] == usage(0, 5)
+
+      {:ok, rested} = Characters.trigger_event(system, character, "long_rest")
+      assert rested.resource_usage == %{}
+    end
+
+    test "a failed requirement is an error and changes nothing", %{system: system} do
+      character =
+        Fixture.character(resource_usage: %{"hit_points" => usage(20), "second_wind" => usage(1)})
+
+      assert Characters.trigger_event(system, character, "long_rest") ==
+               {:error, {:event_requirement_failed, "long_rest"}}
+    end
+
+    test "an unknown event is an error", %{system: system} do
+      assert Characters.trigger_event(system, Fixture.character(), "nap") ==
+               {:error, {:unknown_event, "nap"}}
+    end
+
+    test "a requirement that isn't a condition is an error" do
+      system = modified_system("\"resource('hit_points').current >= 1\"", "\"dice(1, 6)\"")
+
+      assert {:error, {:invalid_event_requirement, "long_rest", {:not_a_condition, _}}} =
+               Characters.trigger_event(system, Fixture.character(), "long_rest")
+    end
+
+    test "a rolled recovery amount is never below zero" do
+      # 1d4 - 10 always rolls below zero.
+      system =
+        modified_system(
+          "\"max(1, floor(resource('hit_dice').max / 2))\"",
+          "\"dice(1, 4) - 10\""
+        )
+
+      character = Fixture.character(level: 3, resource_usage: %{"hit_dice" => usage(2)})
+
+      {:ok, character} = Characters.trigger_event(system, character, "long_rest")
+      assert character.resource_usage["hit_dice"] == usage(2)
+    end
+
+    test "a recovery amount that isn't an integer or dice is an error" do
+      system =
+        modified_system("\"max(1, floor(resource('hit_dice').max / 2))\"", "\"1.5\"")
+
+      character = Fixture.character(resource_usage: %{"hit_dice" => usage(1)})
+
+      assert Characters.trigger_event(system, character, "long_rest") ==
+               {:error,
+                {:invalid_recovery_amount, "hit_dice", "long_rest", {:not_an_amount, 1.5}}}
+    end
+  end
+
+  # The fixture system with `from` replaced by `to` in its resources file.
+  defp modified_system(from, to) do
+    {:ok, data} =
+      Fixture.load_modified(fn dir ->
+        Fixture.replace_in(dir, "concepts/resources.toml", from, to)
+      end)
+
+    ExTTRPGDevTest.ClassLevelsFixture.build_system!(data)
+  end
 end
