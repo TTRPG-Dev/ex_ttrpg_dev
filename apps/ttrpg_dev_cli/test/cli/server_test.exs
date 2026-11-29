@@ -1299,6 +1299,13 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       assert response.message =~ "multiclass prerequisite"
     end
 
+    test "characters.level_up refuses a class that isn't a string" do
+      response = run(%{"command" => "characters.level_up", "character" => "x", "class" => 5})
+
+      assert response.status == "error"
+      assert response.message =~ "invalid arguments"
+    end
+
     test "the sheet shows a multiclassed class's values" do
       system = RuleSystems.load_system!("dnd_5e_srd")
       data = Serializer.serialize_character(system, wizard_rogue(system), "x", :default)

@@ -104,25 +104,19 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     end
   end
 
-  def handle(%{"command" => "characters.level_up", "character" => slug} = msg, state) do
-    character = Characters.load_character!(slug)
-    system = RuleSystems.load_system_for!(character)
+  # Without a "class" (or with null), the first class gains the level. Any
+  # other non-string "class" matches neither clause, so it's refused as
+  # invalid arguments rather than silently levelling the first class.
+  def handle(
+        %{"command" => "characters.level_up", "character" => slug, "class" => class_id} = msg,
+        state
+      )
+      when is_binary(slug) and is_optional_string(class_id),
+      do: level_up(slug, class_id, msg, state)
 
-    opts =
-      case msg do
-        %{"class" => class_id} when is_binary(class_id) -> [class: class_id]
-        _ -> []
-      end
-
-    case Characters.level_up(system, character, opts) do
-      {:ok, updated} ->
-        Characters.save_character!(updated, true)
-        {:ok, Common.character_with_choices_response(system, updated, slug, msg), state}
-
-      {:error, reason} ->
-        {:error, Errors.message(reason)}
-    end
-  end
+  def handle(%{"command" => "characters.level_up", "character" => slug} = msg, state)
+      when is_binary(slug) and not is_map_key(msg, "class"),
+      do: level_up(slug, nil, msg, state)
 
   def handle(%{"command" => "characters.choices", "character" => slug} = msg, state) do
     character = Characters.load_character!(slug)
@@ -362,4 +356,19 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
 
   defp copy_error_message(source, _new_slug, reason),
     do: "cannot copy character #{inspect(source)}: #{inspect(reason)}"
+
+  defp level_up(slug, class_id, msg, state) do
+    character = Characters.load_character!(slug)
+    system = RuleSystems.load_system_for!(character)
+    opts = if class_id, do: [class: class_id], else: []
+
+    case Characters.level_up(system, character, opts) do
+      {:ok, updated} ->
+        Characters.save_character!(updated, true)
+        {:ok, Common.character_with_choices_response(system, updated, slug, msg), state}
+
+      {:error, reason} ->
+        {:error, Errors.message(reason)}
+    end
+  end
 end
