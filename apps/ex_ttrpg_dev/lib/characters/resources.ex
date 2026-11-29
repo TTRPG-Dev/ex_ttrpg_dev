@@ -67,4 +67,111 @@ defmodule ExTTRPGDev.Characters.Resources do
       {id, state}
     end
   end
+
+  @doc """
+  Spends `amount` of a resource, temporary pool first.
+
+  See `ExTTRPGDev.Characters.spend/4` for documentation.
+  """
+  def spend(%LoadedSystem{} = system, %Character{} = character, resource_id, amount) do
+    with :ok <- check_amount(amount),
+         {:ok, meta} <- fetch_resource(system, resource_id) do
+      {_effects, resolved} = Effects.resolved_state(system, character)
+      spend_resolved(character, resolved, {resource_id, meta}, amount)
+    end
+  end
+
+  @doc """
+  Restores `amount` of a resource, up to its max.
+
+  See `ExTTRPGDev.Characters.restore/4` for documentation.
+  """
+  def restore(%LoadedSystem{} = system, %Character{} = character, resource_id, amount) do
+    with :ok <- check_amount(amount),
+         {:ok, _meta} <- fetch_resource(system, resource_id) do
+      {_effects, resolved} = Effects.resolved_state(system, character)
+      restore_resolved(character, resolved, resource_id, amount)
+    end
+  end
+
+  @doc """
+  Replaces a resource's temporary pool with `amount`.
+
+  See `ExTTRPGDev.Characters.set_temporary/4` for documentation.
+  """
+  def set_temporary(%LoadedSystem{} = system, %Character{} = character, resource_id, amount) do
+    with :ok <- check_amount(amount),
+         {:ok, meta} <- fetch_resource(system, resource_id),
+         :ok <- check_temporary_pool(resource_id, meta) do
+      usage = usage_of(character, resource_id)
+      {:ok, put_usage(character, resource_id, %{usage | temporary: amount})}
+    end
+  end
+
+  # Spending takes from the temporary pool first and the resource after.
+  # Stored usage above the max (the max dropped since) counts as the max,
+  # so the character can't spend into a debt.
+  defp spend_resolved(character, resolved, {id, meta}, amount) do
+    with {:ok, max} <- resolved_max(resolved, id) do
+      %{used: used} = usage = usage_of(character, id)
+      temporary = if ResourceRules.temporary?(meta), do: usage.temporary, else: 0
+      used = min(used, max)
+      available = max - used + temporary
+
+      if amount > available do
+        {:error, {:insufficient_resource, id, available}}
+      else
+        absorbed = min(temporary, amount)
+
+        {:ok,
+         put_usage(character, id, %{
+           used: used + amount - absorbed,
+           temporary: temporary - absorbed
+         })}
+      end
+    end
+  end
+
+  defp restore_resolved(character, resolved, id, amount) do
+    with {:ok, max} <- resolved_max(resolved, id) do
+      usage = usage_of(character, id)
+      {:ok, put_usage(character, id, %{usage | used: max(0, min(usage.used, max) - amount)})}
+    end
+  end
+
+  defp check_amount(amount) when is_integer(amount) and amount >= 0, do: :ok
+  defp check_amount(amount), do: {:error, {:invalid_amount, amount}}
+
+  defp fetch_resource(system, resource_id) do
+    case Map.fetch(system.concept_metadata, {@resource_type, resource_id}) do
+      {:ok, meta} -> {:ok, meta}
+      :error -> {:error, {:unknown_resource, resource_id}}
+    end
+  end
+
+  defp check_temporary_pool(resource_id, meta) do
+    if ResourceRules.temporary?(meta),
+      do: :ok,
+      else: {:error, {:no_temporary_pool, resource_id}}
+  end
+
+  # Usage is counted in whole units, so a max a formula resolves to a
+  # fraction (an unfloored `/`) or dice can't be spent against.
+  defp resolved_max(resolved, id) do
+    case resolved[{@resource_type, id, Vocabulary.resource_fields().max}] do
+      max when is_integer(max) and max >= 0 -> {:ok, max}
+      other -> {:error, {:invalid_resource_max, id, other}}
+    end
+  end
+
+  defp usage_of(%Character{resource_usage: usage}, id),
+    do: Map.get(usage, id, %{used: 0, temporary: 0})
+
+  # An unused resource has no entry, so a fully recovered character
+  # serializes the same as one that never spent anything.
+  defp put_usage(%Character{resource_usage: usage} = character, id, %{used: 0, temporary: 0}),
+    do: %{character | resource_usage: Map.delete(usage, id)}
+
+  defp put_usage(%Character{resource_usage: usage} = character, id, entry),
+    do: %{character | resource_usage: Map.put(usage, id, entry)}
 end

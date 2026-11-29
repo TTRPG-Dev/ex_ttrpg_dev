@@ -484,6 +484,52 @@ defmodule ExTTRPGDev.Characters do
   defdelegate resources(system, character), to: Resources
 
   @doc """
+  Spends `amount` (a non-negative integer) of a resource: taking damage,
+  casting a spell, using a limited-use feature.
+
+  A resource with a temporary pool (temporary hit points) spends that pool
+  first and the resource after. Spending more than the character has
+  (current plus temporary) changes nothing and returns an error; a caller
+  that wants damage to stop at 0 spends `min(amount, available)`.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:unknown_resource, id}`
+  - `{:invalid_amount, amount}` — not a non-negative integer
+  - `{:insufficient_resource, id, available}`
+  - `{:invalid_resource_max, id, value}` — the resource's max didn't
+    resolve to a non-negative integer
+
+  ```elixir
+  {:ok, character} = Characters.spend(system, character, "hit_points", 12)
+  ```
+  """
+  defdelegate spend(system, character, resource_id, amount), to: Resources
+
+  @doc """
+  Restores `amount` (a non-negative integer) of a resource, never past its
+  max: a potion of healing, *cure wounds*. Restoring never touches the
+  temporary pool.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`, with the same
+  reasons as `spend/4` except `:insufficient_resource`.
+  """
+  defdelegate restore(system, character, resource_id, amount), to: Resources
+
+  @doc """
+  Sets a resource's temporary pool (temporary hit points) to `amount`. The
+  new value replaces the old one rather than stacking; a caller applying
+  the SRD's choice between the two passes whichever the player keeps.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:unknown_resource, id}`
+  - `{:invalid_amount, amount}`
+  - `{:no_temporary_pool, id}` — the resource doesn't declare `temporary = true`
+  """
+  defdelegate set_temporary(system, character, resource_id, amount), to: Resources
+
+  @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the
   list of character progression choices that are currently pending or
   available.

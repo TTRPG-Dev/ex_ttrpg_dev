@@ -74,4 +74,113 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       refute Enum.any?(effects, &match?(%Effect{target: {"resource", _, _}}, &1))
     end
   end
+
+  describe "spend/4" do
+    test "uses up the resource", %{system: system} do
+      {:ok, character} = Characters.spend(system, Fixture.character(), "hit_points", 12)
+
+      assert character.resource_usage == %{"hit_points" => usage(12)}
+      assert Characters.resources(system, character)["hit_points"].current == 8
+    end
+
+    test "spends the temporary pool before the resource", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(0, 5)})
+
+      {:ok, character} = Characters.spend(system, character, "hit_points", 3)
+      assert character.resource_usage["hit_points"] == usage(0, 2)
+
+      {:ok, character} = Characters.spend(system, character, "hit_points", 6)
+      assert character.resource_usage["hit_points"] == usage(4, 0)
+    end
+
+    test "spending past the current value is an error and changes nothing", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(15, 2)})
+
+      assert Characters.spend(system, character, "hit_points", 8) ==
+               {:error, {:insufficient_resource, "hit_points", 7}}
+
+      assert {:ok, _} = Characters.spend(system, character, "hit_points", 7)
+    end
+
+    test "usage stored above a lowered max counts as the max", %{system: system} do
+      # 3 Hit Dice used at level 4, then the character drops to level 2.
+      character = Fixture.character(level: 2, resource_usage: %{"hit_dice" => usage(3)})
+
+      assert Characters.spend(system, character, "hit_dice", 1) ==
+               {:error, {:insufficient_resource, "hit_dice", 0}}
+    end
+
+    test "rejects unknown resources and invalid amounts", %{system: system} do
+      character = Fixture.character()
+
+      assert Characters.spend(system, character, "mana", 1) ==
+               {:error, {:unknown_resource, "mana"}}
+
+      for amount <- [-1, 1.5, "1"] do
+        assert Characters.spend(system, character, "hit_points", amount) ==
+                 {:error, {:invalid_amount, amount}}
+      end
+    end
+  end
+
+  describe "restore/4" do
+    test "restores used amounts", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(10)})
+
+      {:ok, character} = Characters.restore(system, character, "hit_points", 8)
+
+      assert Characters.resources(system, character)["hit_points"].current == 18
+    end
+
+    test "never exceeds the max", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(3, 4)})
+
+      {:ok, character} = Characters.restore(system, character, "hit_points", 50)
+
+      assert Characters.resources(system, character)["hit_points"] ==
+               %{current: 20, max: 20, temporary: 4}
+    end
+
+    test "after a lowered max, restores from the max rather than the stored usage",
+         %{system: system} do
+      character = Fixture.character(level: 2, resource_usage: %{"hit_dice" => usage(3)})
+
+      {:ok, character} = Characters.restore(system, character, "hit_dice", 1)
+
+      assert Characters.resources(system, character)["hit_dice"] == %{current: 1, max: 2}
+    end
+
+    test "a fully restored resource leaves no usage entry", %{system: system} do
+      character = Fixture.character(resource_usage: %{"second_wind" => usage(1)})
+
+      {:ok, character} = Characters.restore(system, character, "second_wind", 1)
+
+      assert character.resource_usage == %{}
+    end
+
+    test "rejects unknown resources and invalid amounts", %{system: system} do
+      character = Fixture.character()
+
+      assert Characters.restore(system, character, "mana", 1) ==
+               {:error, {:unknown_resource, "mana"}}
+
+      assert Characters.restore(system, character, "hit_points", -2) ==
+               {:error, {:invalid_amount, -2}}
+    end
+  end
+
+  describe "set_temporary/4" do
+    test "replaces the temporary pool rather than stacking", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(2, 5)})
+
+      {:ok, character} = Characters.set_temporary(system, character, "hit_points", 3)
+
+      assert character.resource_usage["hit_points"] == usage(2, 3)
+    end
+
+    test "is only allowed on resources with a temporary pool", %{system: system} do
+      assert Characters.set_temporary(system, Fixture.character(), "hit_dice", 3) ==
+               {:error, {:no_temporary_pool, "hit_dice"}}
+    end
+  end
 end
