@@ -76,8 +76,16 @@ defmodule ExTTRPGDev.Characters.Effects do
     {effects, Evaluator.evaluate!(system, character.generated_values, effects)}
   end
 
+  # A concept already collected has had its choices followed, so it's
+  # skipped. Otherwise a choice that leads back to a concept already on
+  # the path (a feat whose choice selects itself) would recurse forever.
   defp collect_active_concepts({_type, _id} = key, decisions, concept_metadata, acc) do
-    acc = MapSet.put(acc, key)
+    if MapSet.member?(acc, key),
+      do: acc,
+      else: collect_choices(key, decisions, concept_metadata, MapSet.put(acc, key))
+  end
+
+  defp collect_choices(key, decisions, concept_metadata, acc) do
     choices = concept_metadata |> Map.get(key, %{}) |> Map.get("choices", %{})
 
     Enum.reduce(choices, acc, fn {choice_id, choice_def}, acc ->
