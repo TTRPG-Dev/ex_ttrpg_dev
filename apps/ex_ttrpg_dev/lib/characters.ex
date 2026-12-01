@@ -652,7 +652,9 @@ defmodule ExTTRPGDev.Characters do
   - Sub-choices are picked randomly from their declared options, or rolled on
     their table.
 
-  Loops until `pending_choices/3` returns no resolvable level-1 entries.
+  Loops until `pending_choices/3` returns no resolvable level-1 entries. A
+  table choice that can't be answered (see `resolve_table_choice/5`) is left
+  pending.
   """
   defdelegate auto_resolve_pending(system, character), to: Resolution
 
@@ -668,7 +670,8 @@ defmodule ExTTRPGDev.Characters do
     rolled entry's text (with `concept_type` and `selection_id` `nil`), or
     `nil` when the entry is a concept
 
-  Intended for the `--random-resolve` CLI flag. Choices with no available options are skipped.
+  Intended for the `--random-resolve` CLI flag. Choices with no available options are skipped,
+  as are table choices that can't be answered (see `resolve_table_choice/5`).
   Value progressions randomly choose between "rolled" (actual dice roll) and "average" (sides/2 + 1).
   """
   defdelegate random_resolve_all(system, character), to: Resolution

@@ -295,4 +295,25 @@ defmodule ExTTRPGDevTest.Characters.RandomTables do
     assert Characters.auto_resolve_pending(system, character).decisions
            |> Enum.any?(&(&1.scope == {"feat", "storied"} and is_binary(&1.text)))
   end
+
+  test "random_resolve_all/2 leaves a table choice it can't roll pending", %{system: system} do
+    # The choice still names the table, so it's pending, but rolling fails.
+    system = %{system | concept_metadata: Map.delete(system.concept_metadata, {"table", "bond"})}
+
+    character = %Character{
+      name: "Test",
+      generated_values: %{{"ability", "strength", "score"} => 10},
+      decisions: [
+        %Decision{
+          scope: {"character_progression", "feat_pick"},
+          choice: "choice_1",
+          selection: "storied"
+        }
+      ],
+      metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+    }
+
+    assert Characters.random_resolve_all(system, character) == {character, []}
+    assert Characters.auto_resolve_pending(system, character) == character
+  end
 end
