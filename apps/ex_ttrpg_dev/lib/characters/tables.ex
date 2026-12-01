@@ -8,7 +8,7 @@ defmodule ExTTRPGDev.Characters.Tables do
   implementation.
   """
 
-  alias ExTTRPGDev.Characters.{Character, Decision}
+  alias ExTTRPGDev.Characters.{Character, Decision, Progression}
   alias ExTTRPGDev.RuleSystem.{Dice, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -50,7 +50,7 @@ defmodule ExTTRPGDev.Characters.Tables do
         answer
       ) do
     with {:ok, choice_def} <- fetch_table_choice(system, scope, choice_id),
-         :ok <- check_not_made(character, scope, choice_id),
+         :ok <- check_answers_left(system, character, scope, choice_id),
          {:ok, result} <- answer(system, choice_def, answer) do
       decision = decision(scope, choice_id, result.entry)
       {:ok, %{character | decisions: character.decisions ++ [decision]}, result}
@@ -70,10 +70,21 @@ defmodule ExTTRPGDev.Characters.Tables do
       else: {:error, {:not_a_table_choice, choice_id}}
   end
 
-  defp check_not_made(character, scope, choice_id) do
-    if Enum.any?(character.decisions, &(&1.scope == scope and &1.choice == choice_id)),
-      do: {:error, {:choice_already_made, choice_id}},
-      else: :ok
+  # A concept makes its choices once per time it's selected: once for a
+  # root or additional-class concept, once per progression pick otherwise
+  # (two picks of the same feat make its choices twice), matching how
+  # pending choices are counted.
+  defp check_answers_left(system, character, scope, choice_id) do
+    allowed =
+      character.decisions
+      |> Progression.progression_selection_counts(system.concept_metadata)
+      |> Map.get(scope, 1)
+
+    made = Enum.count(character.decisions, &(&1.scope == scope and &1.choice == choice_id))
+
+    if made < allowed,
+      do: :ok,
+      else: {:error, {:choice_already_made, choice_id}}
   end
 
   defp answer(system, choice_def, :roll), do: roll_table(system, choice_def["table"])

@@ -773,7 +773,8 @@ defmodule ExTTRPGDev.Characters do
 
   - `{:unknown_choice, scope, choice_id}`
   - `{:not_a_table_choice, choice_id}` — answer it as a concept selection
-  - `{:choice_already_made, choice_id}`
+  - `{:choice_already_made, choice_id}` — answered once per time its concept
+    was selected (a feat picked twice answers its choices twice)
   - `{:no_table_entry, table_id, roll}` — no entry for the picked roll
   - `:custom_text_not_allowed` / `:blank_text`
   - `{:invalid_answer, answer}`

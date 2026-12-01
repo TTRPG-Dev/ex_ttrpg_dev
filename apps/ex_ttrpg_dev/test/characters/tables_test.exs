@@ -165,6 +165,32 @@ defmodule ExTTRPGDevTest.Characters.Tables do
       refute Enum.any?(choices, &(&1[:scope_type] == "feat"))
     end
 
+    test "a concept picked twice answers its choice twice", %{system: system} do
+      picks =
+        for n <- 1..2 do
+          %Decision{
+            scope: {"character_progression", "feat_pick"},
+            choice: "choice_#{n}",
+            selection: "storied"
+          }
+        end
+
+      scope = {"feat", "storied"}
+
+      {:ok, character, _} =
+        Characters.resolve_table_choice(system, acolyte(picks), scope, "bond", :roll)
+
+      {:ok, character, _} =
+        Characters.resolve_table_choice(system, character, scope, "bond", :roll)
+
+      assert Characters.resolve_table_choice(system, character, scope, "bond", :roll) ==
+               {:error, {:choice_already_made, "bond"}}
+
+      {_effects, resolved} = Characters.resolved_state(system, character)
+      {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
+      refute Enum.any?(choices, &(&1[:scope_type] == "feat"))
+    end
+
     test "an unknown choice is an error", %{system: system} do
       assert Characters.resolve_table_choice(system, acolyte(), @acolyte, "ideal", :roll) ==
                {:error, {:unknown_choice, @acolyte, "ideal"}}
