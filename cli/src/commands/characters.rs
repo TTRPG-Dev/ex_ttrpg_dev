@@ -1,6 +1,8 @@
 use serde_json::json;
 
-use super::build::{ChoiceResolution, handle_characters_build, prompt_choice_value};
+use super::build::{
+    ChoiceResolution, handle_characters_build, prompt_choice_value, report_table_result,
+};
 use super::inventory::handle_inventory;
 use super::table::{self, COMMAND_TABLE};
 use super::{
@@ -408,20 +410,21 @@ fn format_resolution_line(r: &crate::protocol::ResolutionEntry) -> String {
         .earned_at_level
         .map(|l| format!(" (level {l})"))
         .unwrap_or_default();
-    let detail = if let Some(name) = &r.selection_name {
-        name.clone()
-    } else if let Some(id) = &r.selection_id {
-        id.clone()
-    } else if let (Some(v), Some(m)) = (r.rolled_value, &r.method) {
-        format!("{v} ({m})")
-    } else {
-        String::new()
-    };
-    if detail.is_empty() {
-        format!("  • {}{}", r.name, level_str)
-    } else {
-        format!("  • {}: {}{}", r.name, detail, level_str)
+    match resolution_detail(r) {
+        Some(detail) => format!("  • {}: {}{}", r.name, detail, level_str),
+        None => format!("  • {}{}", r.name, level_str),
     }
+}
+
+/// What a choice was resolved to: a concept (by name, else ID), a table's
+/// text, or a value with its method.
+fn resolution_detail(r: &crate::protocol::ResolutionEntry) -> Option<String> {
+    let value = || Some(format!("{} ({})", r.rolled_value?, r.method.as_deref()?));
+    r.selection_name
+        .clone()
+        .or_else(|| r.selection_id.clone())
+        .or_else(|| r.text.clone())
+        .or_else(value)
 }
 
 fn handle_characters_random_resolve(
@@ -471,15 +474,24 @@ pub(crate) fn build_resolve_choice_request<'a>(
     choice: &'a PendingChoice,
     resolution: &'a ChoiceResolution,
 ) -> Request<'a> {
-    let (value, selection): (i64, &str) = match resolution {
-        ChoiceResolution::Option(selection) => (0, selection),
-        ChoiceResolution::Value { value, method } => (*value, method),
-    };
     match (&choice.scope_type, &choice.scope_id) {
-        (Some(scope_type), Some(scope_id)) => {
-            Request::resolve_choice_scope(slug, (scope_type, scope_id), &choice.id, selection)
+        (Some(scope_type), Some(scope_id)) => Request::resolve_choice_scope(
+            slug,
+            (scope_type, scope_id),
+            &choice.id,
+            resolution.choice_answer(),
+        ),
+        _ => {
+            // The engine sends a table choice with its scope, so only an
+            // option or a value reaches a progression. A table answer here
+            // would be sent as an empty selection, which the engine refuses.
+            let (value, selection): (i64, &str) = match resolution {
+                ChoiceResolution::Option(selection) => (0, selection),
+                ChoiceResolution::Value { value, method } => (*value, method),
+                ChoiceResolution::Table(_) => (0, ""),
+            };
+            Request::resolve_choice_progression(slug, &choice.id, value, selection)
         }
-        _ => Request::resolve_choice_progression(slug, &choice.id, value, selection),
     }
 }
 
@@ -529,6 +541,7 @@ fn handle_characters_resolve_choice(
 
     let req = build_resolve_choice_request(slug, choice, &resolution);
     let c = call_or_report::<CharacterData>(engine, &req)?;
+    report_table_result(&resolution, c.table_result.as_ref());
     display::print_character(&c);
     if !c.pending_choices.is_empty() {
         display::print_pending_choices(&c.pending_choices);
