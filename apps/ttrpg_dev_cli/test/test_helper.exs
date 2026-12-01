@@ -13,3 +13,5 @@ Application.put_env(:ex_ttrpg_dev, :local_system_configs_path, test_systems_root
 ExUnit.after_suite(fn _ -> File.rm_rf(Path.dirname(test_systems_root)) end)
 
 ExUnit.start()
+
+Code.require_file("support/tables_system.exs", __DIR__)

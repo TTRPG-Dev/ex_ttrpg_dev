@@ -1,7 +1,9 @@
 defmodule ExTTRPGDev.CLI.SerializerTest do
   use ExUnit.Case, async: true
 
+  alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.Serializer
+  alias ExTTRPGDev.CLI.Test.TablesSystem
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @system %LoadedSystem{
@@ -43,6 +45,20 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
 
       assert [%{selection_name: nil, rolled_value: 7, method: "roll"}] =
                Serializer.serialize_resolutions([resolution], @system)
+    end
+  end
+
+  describe "serialize_character/4 with table choices" do
+    setup do
+      {:ok, system: TablesSystem.system!()}
+    end
+
+    test "lists a concept a table granted with the concepts of its type", %{system: system} do
+      boon = %Decision{scope: {"background", "acolyte"}, choice: "boon", selection: "lucky"}
+      character = TablesSystem.acolyte([boon])
+
+      assert %{character_lists: [%{label: "Feats", items: ["Lucky"]}]} =
+               Serializer.serialize_character(system, character, nil, :default)
     end
   end
 end

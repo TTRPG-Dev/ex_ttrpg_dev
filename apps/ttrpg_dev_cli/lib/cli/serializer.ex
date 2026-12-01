@@ -10,7 +10,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
   alias ExTTRPGDev.CLI.ConceptDisplay
-  alias ExTTRPGDev.RuleSystem.InventoryRules
+  alias ExTTRPGDev.RuleSystem.{InventoryRules, TableRules}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   def serialize_system(%LoadedSystem{module: mod}) do
@@ -279,15 +279,12 @@ defmodule ExTTRPGDev.CLI.Serializer do
          concept_id,
          {choice_id, choice_def}
        ) do
-    if choice_def["type"] == type_id do
-      decision =
-        Enum.find(decisions, &(&1.scope == {type_id, concept_id} and &1.choice == choice_id))
+    decision =
+      Enum.find(decisions, &(&1.scope == {type_id, concept_id} and &1.choice == choice_id))
 
-      if decision,
-        do: concept_name_chain(decisions, concept_metadata, type_id, decision.selection),
-        else: []
-    else
-      []
+    case decision && selected_concept(choice_def, decision.selection, concept_metadata) do
+      {^type_id, selected} -> concept_name_chain(decisions, concept_metadata, type_id, selected)
+      _ -> []
     end
   end
 
@@ -345,20 +342,31 @@ defmodule ExTTRPGDev.CLI.Serializer do
     |> Enum.sort()
   end
 
+  # A table choice's selection is one of the table's concept entries, so
+  # its type comes from the table, not the choice (whose type is "table").
   defp chosen_by_type(decisions, concept_metadata, type) do
-    decisions
-    |> Enum.filter(fn
-      %Decision{scope: {scope_type, scope_id}, choice: choice_id} ->
+    Enum.flat_map(decisions, fn
+      %Decision{scope: {scope_type, scope_id}, choice: choice_id, selection: selection} ->
         choice_def =
           get_in(concept_metadata, [{scope_type, scope_id}, "choices", choice_id]) || %{}
 
-        choice_def["type"] == type and choice_def["grants_to"] != "inventory"
+        case choice_def["grants_to"] != "inventory" &&
+               selected_concept(choice_def, selection, concept_metadata) do
+          {^type, id} -> [id]
+          _ -> []
+        end
 
       _ ->
-        false
+        []
     end)
-    |> Enum.map(& &1.selection)
   end
+
+  # A decision whose choice is no longer defined (or has no type) selects
+  # nothing the sheet can name.
+  defp selected_concept(%{"type" => _} = choice_def, selection, concept_metadata),
+    do: TableRules.selected_concept(choice_def, selection, concept_metadata)
+
+  defp selected_concept(_choice_def, _selection, _concept_metadata), do: nil
 
   defp serialize_concept_type_values(
          %LoadedSystem{} = system,
