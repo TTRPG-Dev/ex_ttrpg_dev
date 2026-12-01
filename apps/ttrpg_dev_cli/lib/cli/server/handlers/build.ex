@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Common
+  alias ExTTRPGDev.CLI.Server.Errors
   alias ExTTRPGDev.RuleSystems
 
   def handle(
@@ -53,6 +54,48 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
 
     new_state = %{state | pending: Map.put(state.pending, temp_id, updated)}
     {:ok, %{sub_choices: sub_choices}, new_state}
+  end
+
+  # A table choice is answered (roll, pick or text) instead of selected.
+  def handle(
+        %{
+          "command" => "characters.build_resolve_sub",
+          "temp_id" => temp_id,
+          "scope_type" => scope_type,
+          "scope_id" => scope_id,
+          "choice" => choice_id,
+          "answer" => answer
+        },
+        state
+      ) do
+    character = Common.fetch_pending!(state, temp_id)
+    system = RuleSystems.load_system_for!(character)
+    scope = {scope_type, scope_id}
+
+    case Characters.resolve_table_choice(
+           system,
+           character,
+           scope,
+           choice_id,
+           Common.parse_table_answer(answer)
+         ) do
+      {:ok, updated, result} ->
+        sub_choices =
+          Serializer.serialize_concept_sub_choices(
+            scope_type,
+            scope_id,
+            updated.decisions,
+            system
+          )
+
+        new_state = %{state | pending: Map.put(state.pending, temp_id, updated)}
+
+        {:ok, %{sub_choices: sub_choices, table_result: Common.table_result(system, result)},
+         new_state}
+
+      {:error, reason} ->
+        {:error, Errors.message(reason)}
+    end
   end
 
   def handle(

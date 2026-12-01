@@ -158,7 +158,10 @@ allow_custom_text = true                      # roll, pick, or write your own
 ```
 
 `Characters.roll_table/2`, `table_rows/2`, `resolve_table_choice/5`
-(`:roll | {:pick, roll} | {:text, text}`).
+(`:roll | {:pick, roll} | {:text, text}`). Over the engine protocol, a pending
+table choice has `table`, `rows` and `allow_custom_text` instead of `options`,
+and `build_resolve_sub` / `resolve_choice` take `answer` (`"roll"`,
+`{"pick": n}`, `{"text": "..."}`) in place of `selection`.
 
 ## Library vs. System Configuration Boundary
 

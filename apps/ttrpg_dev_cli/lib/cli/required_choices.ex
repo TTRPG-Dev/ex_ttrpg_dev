@@ -1,0 +1,110 @@
+defmodule ExTTRPGDev.CLI.RequiredChoices do
+  @moduledoc """
+  Unanswered `required = true` choices of a character's root concepts
+  (its race, class, background, and the concepts chosen through their
+  choices).
+
+  The builder asks these as it goes, but a saved character can still lack
+  one: it was built before its system added the choice (the Acolyte's
+  characteristics, in dnd_5e_srd 2.2.0), or by a client that skipped it.
+  `ExTTRPGDev.Characters.pending_choices/3` doesn't list them, because the
+  library doesn't read `required`; this module adds them to the CLI's
+  pending choices and to its random resolution.
+  """
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{Character, Decision}
+  alias ExTTRPGDev.CLI.Serializer
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @doc """
+  The unanswered required choices, serialized like the builder's pending
+  sub-choices. A concept choice with no options left is dropped, as the
+  builder skips it: nothing could answer it.
+  """
+  def pending(%LoadedSystem{} = system, %Character{} = character) do
+    character.decisions
+    |> Characters.active_concepts(system.concept_metadata)
+    |> Enum.sort()
+    |> Enum.flat_map(fn {type, id} ->
+      Serializer.serialize_concept_sub_choices(type, id, character.decisions, system)
+    end)
+    |> Enum.filter(&answerable?/1)
+  end
+
+  @doc """
+  `serialized` pending choices plus the required ones not among them.
+  """
+  def merge_into(serialized, %LoadedSystem{} = system, %Character{} = character) do
+    listed = MapSet.new(serialized, &key/1)
+    serialized ++ Enum.reject(pending(system, character), &MapSet.member?(listed, key(&1)))
+  end
+
+  @doc """
+  Answers each unanswered required choice at random: a table choice is
+  rolled, a concept choice picks one of its options. Repeats until none
+  is left, since an answer can make a concept with its own required
+  choices active. Returns `{character, resolutions}`, with resolutions
+  shaped like `ExTTRPGDev.Characters.random_resolve_all/2`'s.
+  """
+  def random_resolve(%LoadedSystem{} = system, %Character{} = character),
+    do: random_resolve(system, character, [])
+
+  defp random_resolve(system, character, acc) do
+    case pending(system, character) do
+      [] ->
+        {character, Enum.reverse(acc)}
+
+      [choice | _] ->
+        {updated, resolution} = answer(system, character, choice)
+        random_resolve(system, updated, [resolution | acc])
+    end
+  end
+
+  defp answer(system, character, %{table: _} = choice) do
+    {:ok, updated, %{entry: entry}} =
+      Characters.resolve_table_choice(
+        system,
+        character,
+        {choice.scope_type, choice.scope_id},
+        choice.id,
+        :roll
+      )
+
+    {concept_type, selection, text} =
+      case entry do
+        {:text, text} -> {nil, nil, text}
+        {:concept, type, id} -> {type, id, nil}
+      end
+
+    {updated, resolution(choice, concept_type, selection, text)}
+  end
+
+  defp answer(system, character, choice) do
+    scope = {choice.scope_type, choice.scope_id}
+    %{id: selection} = Enum.random(choice.options)
+    decision = %Decision{scope: scope, choice: choice.id, selection: selection}
+    concept_type = Characters.fetch_choice_def!(system, scope, choice.id)["type"]
+
+    {%{character | decisions: character.decisions ++ [decision]},
+     resolution(choice, concept_type, selection, nil)}
+  end
+
+  defp resolution(choice, concept_type, selection, text) do
+    %{
+      name: choice.name,
+      concept_type: concept_type,
+      selection_id: selection,
+      text: text,
+      rolled_value: nil,
+      method: nil,
+      earned_at_level: nil
+    }
+  end
+
+  defp answerable?(%{table: _}), do: true
+  defp answerable?(%{options: [_ | _]}), do: true
+  defp answerable?(_choice), do: false
+
+  defp key(choice), do: {Map.get(choice, :scope_type), Map.get(choice, :scope_id), choice.id}
+end

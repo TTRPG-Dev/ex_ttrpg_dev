@@ -9,6 +9,8 @@ defmodule TtrpgDevCli.MixProject do
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       escript: escript(),
+      # Support files are required by test_helper.exs, not run as tests.
+      test_ignore_filters: [~r{^test/support/}],
       test_coverage: [tool: ExCoveralls]
     ]
   end

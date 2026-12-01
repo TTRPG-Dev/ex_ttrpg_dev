@@ -54,6 +54,7 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "progression": "hp_per_level", "value": 7, "selection": "rolled"}
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "progression": "cantrips", "selection": "fire_bolt"}
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "scope_type": "feat", "scope_id": "ability_score_improvement", "choice": "asi_point_1", "selection": "strength"}
+      {"command": "characters.resolve_choice", "character": "thorin-stoneback", "scope_type": "background", "scope_id": "acolyte", "choice": "bond", "answer": "roll"}
       {"command": "characters.random_resolve", "character": "thorin-stoneback"}
 
   ### Character builder
@@ -64,9 +65,17 @@ defmodule ExTTRPGDev.CLI.Server do
   answers one sub-choice. `build_finish` derives starting inventory and
   pending choice slots, saves the character, and releases the `temp_id`.
 
+  A choice that rolls on a table (its pending entry has `table` and `rows`
+  instead of `options`) is answered with `answer` in place of `selection`,
+  in `build_resolve_sub` and `resolve_choice` alike: `"roll"`,
+  `{"pick": roll}` (a row's `roll`), or `{"text": "..."}` when the entry
+  has `allow_custom_text`. The response adds `table_result: {roll, label}`,
+  where `roll` is `null` for the player's own text.
+
       {"command": "characters.build_start", "system": "dnd_5e_srd", "name": "Thorin Stoneback"}
       {"command": "characters.build_select", "temp_id": "1", "concept_type": "class", "concept_id": "cleric"}
       {"command": "characters.build_resolve_sub", "temp_id": "1", "scope_type": "class", "scope_id": "cleric", "choice": "skill_proficiency_1", "selection": "history"}
+      {"command": "characters.build_resolve_sub", "temp_id": "1", "scope_type": "background", "scope_id": "acolyte", "choice": "bond", "answer": {"pick": 3}}
       {"command": "characters.build_finish", "temp_id": "1"}
 
   ### Inventory and preparation

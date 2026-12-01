@@ -2,8 +2,9 @@ defmodule ExTTRPGDev.CLI.ServerTest do
   use ExUnit.Case, async: false
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{Character, Metadata}
+  alias ExTTRPGDev.Characters.{Character, Decision, Metadata}
   alias ExTTRPGDev.CLI.Server
+  alias ExTTRPGDev.CLI.Test.TablesSystem
   alias ExTTRPGDev.RuleSystems
 
   @initial_state %{pending: %{}, next_id: 1}
@@ -1347,6 +1348,155 @@ defmodule ExTTRPGDev.CLI.ServerTest do
 
       assert %{"status" => "error", "message" => message} = Jason.decode!(json)
       assert message =~ "not JSON-encodable"
+    end
+  end
+
+  # ── table choices ─────────────────────────────────────────────────────────────
+
+  describe "table choices" do
+    setup do
+      TablesSystem.install!()
+      on_exit(fn -> RuleSystems.delete_system(TablesSystem.slug()) end)
+      :ok
+    end
+
+    defp start_acolyte_build do
+      {start, state} =
+        Server.handle_command(
+          %{
+            "command" => "characters.build_start",
+            "system" => TablesSystem.slug(),
+            "name" => "A"
+          },
+          @initial_state
+        )
+
+      temp_id = start.data.temp_id
+
+      {select, state} =
+        Server.handle_command(
+          %{
+            "command" => "characters.build_select",
+            "temp_id" => temp_id,
+            "concept_type" => "background",
+            "concept_id" => "acolyte"
+          },
+          state
+        )
+
+      {temp_id, select.data.sub_choices, state}
+    end
+
+    defp answer_sub(state, temp_id, choice, answer) do
+      Server.handle_command(
+        %{
+          "command" => "characters.build_resolve_sub",
+          "temp_id" => temp_id,
+          "scope_type" => "background",
+          "scope_id" => "acolyte",
+          "choice" => choice,
+          "answer" => answer
+        },
+        state
+      )
+    end
+
+    test "the builder answers a table choice by picking a row" do
+      {temp_id, sub_choices, state} = start_acolyte_build()
+      assert Enum.map(sub_choices, & &1.table) == ["bond", "boon"]
+
+      {resp, state} = answer_sub(state, temp_id, "bond", %{"pick" => 3})
+
+      assert resp.data.table_result == %{
+               roll: 3,
+               label: "I will protect the temple where I served."
+             }
+
+      assert Enum.map(resp.data.sub_choices, & &1.id) == ["boon"]
+
+      assert [%Decision{choice: "bond", selection: nil, text: "I will protect" <> _} | _] =
+               Enum.filter(state.pending[temp_id].decisions, & &1.scope)
+    end
+
+    test "the builder takes the player's own text when the choice allows it" do
+      {temp_id, _sub_choices, state} = start_acolyte_build()
+
+      {resp, _state} = answer_sub(state, temp_id, "bond", %{"text" => "  My own words.  "})
+      assert resp.data.table_result == %{roll: nil, label: "My own words."}
+
+      {resp, _state} = answer_sub(state, temp_id, "boon", %{"text" => "Nope."})
+      assert resp.status == "error"
+      assert resp.message =~ "can't be answered with your own text"
+    end
+
+    test "a malformed answer is refused with what's expected" do
+      {temp_id, _sub_choices, state} = start_acolyte_build()
+
+      {resp, _state} = answer_sub(state, temp_id, "bond", %{"pick" => "three"})
+      assert resp.status == "error"
+      assert resp.message =~ "invalid answer"
+
+      {resp, _state} = answer_sub(state, temp_id, "bond", %{"pick" => 9})
+      assert resp.message == ~s|table "bond" has no entry for a roll of 9|
+    end
+
+    test "resolve_choice rolls a saved character's pending table choice" do
+      pick = %Decision{
+        scope: {"character_progression", "feat_pick"},
+        choice: "choice_1",
+        selection: "storied"
+      }
+
+      character = TablesSystem.acolyte([pick], "tables-resolve")
+      Characters.save_character!(character, true)
+      on_exit(fn -> Characters.delete_character("tables-resolve") end)
+
+      resp =
+        run(%{
+          "command" => "characters.resolve_choice",
+          "character" => "tables-resolve",
+          "scope_type" => "feat",
+          "scope_id" => "storied",
+          "choice" => "bond",
+          "answer" => "roll"
+        })
+
+      assert %{roll: roll, label: label} = resp.data.table_result
+      assert roll in 1..4
+      assert is_binary(label)
+      refute Enum.any?(resp.data.pending_choices, &(&1[:scope_type] == "feat"))
+
+      assert Enum.any?(
+               Characters.load_character!("tables-resolve").decisions,
+               &(&1.scope == {"feat", "storied"} and &1.text == label)
+             )
+    end
+
+    test "a saved character's unanswered required choices are pending" do
+      Characters.save_character!(TablesSystem.acolyte([], "tables-unanswered"), true)
+      on_exit(fn -> Characters.delete_character("tables-unanswered") end)
+
+      pending =
+        run(%{"command" => "characters.choices", "character" => "tables-unanswered"}).data.pending_choices
+
+      assert Enum.map(pending, &{&1.scope_id, &1.id, &1.table}) == [
+               {"acolyte", "bond", "bond"},
+               {"acolyte", "boon", "boon"}
+             ]
+    end
+
+    test "random_resolve answers a saved character's required table choices" do
+      Characters.save_character!(TablesSystem.acolyte([], "tables-random"), true)
+      on_exit(fn -> Characters.delete_character("tables-random") end)
+
+      data = run(%{"command" => "characters.random_resolve", "character" => "tables-random"}).data
+      assert data.resolutions |> Enum.map(& &1.name) |> Enum.sort() == ["bond", "boon"]
+
+      bond = Enum.find(data.resolutions, &(&1.name == "bond"))
+      assert is_binary(bond.text)
+
+      assert run(%{"command" => "characters.choices", "character" => "tables-random"}).data.pending_choices ==
+               []
     end
   end
 end

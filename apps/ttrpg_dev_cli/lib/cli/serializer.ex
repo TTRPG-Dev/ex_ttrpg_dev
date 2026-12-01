@@ -10,8 +10,10 @@ defmodule ExTTRPGDev.CLI.Serializer do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
   alias ExTTRPGDev.CLI.ConceptDisplay
-  alias ExTTRPGDev.RuleSystem.InventoryRules
+  alias ExTTRPGDev.RuleSystem.{InventoryRules, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @table_type Vocabulary.table_type()
 
   def serialize_system(%LoadedSystem{module: mod}) do
     %{
@@ -54,7 +56,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
       rule_system: character.metadata.rule_system,
       slug: slug,
       class_levels: serialize_class_levels(system, character),
-      choices: serialize_choices(system, character),
+      choices: serialize_choices(system, character, active),
       character_lists: serialize_character_lists(system, character, active, display_mode),
       concept_types:
         serialize_concept_type_values(system, resolved_by_concept, inventory_ids, active),
@@ -91,6 +93,18 @@ defmodule ExTTRPGDev.CLI.Serializer do
 
   def serialize_choices_list(choices, system, display_mode) do
     Enum.map(choices, fn
+      %{type: :pending, table: table_id} = c ->
+        %{
+          type: "pending",
+          id: c.id,
+          name: c.name,
+          count: c.count,
+          earned_at_level: Map.get(c, :earned_at_level),
+          scope_type: c.scope_type,
+          scope_id: c.scope_id
+        }
+        |> Map.merge(table_choice_fields(system, table_id, c.allow_custom_text))
+
       %{type: :pending, options: options} = c ->
         concept_type = pending_choice_concept_type(c, system)
         template = find_display_template(system, concept_type)
@@ -133,6 +147,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
         name: r.name,
         selection_id: r.selection_id,
         selection_name: selection_name,
+        text: Map.get(r, :text),
         rolled_value: r.rolled_value,
         method: r.method,
         earned_at_level: r.earned_at_level
@@ -239,9 +254,26 @@ defmodule ExTTRPGDev.CLI.Serializer do
     |> Enum.sort_by(fn %{progression: prog, label: label} -> {prog, label} end)
   end
 
-  defp serialize_choices(%LoadedSystem{} = system, %Character{} = character) do
-    system.module.character_building_choices
-    |> Enum.flat_map(&serialize_choice_entry(system, character, &1))
+  # The root building choices, then each choice answered with text (a
+  # bond, a personality trait) on an active concept, in the order they
+  # were made.
+  defp serialize_choices(%LoadedSystem{} = system, %Character{} = character, active) do
+    building =
+      Enum.flat_map(
+        system.module.character_building_choices,
+        &serialize_choice_entry(system, character, &1)
+      )
+
+    building ++ text_answers(system, character, active)
+  end
+
+  defp text_answers(system, character, active) do
+    for %Decision{scope: {_type, _id} = scope, choice: choice_id, text: text}
+        when is_binary(text) <- character.decisions,
+        MapSet.member?(active, scope) do
+      name = get_in(system.concept_metadata, [scope, "choices", choice_id, "name"]) || choice_id
+      %{type_name: name, value: text}
+    end
   end
 
   defp serialize_choice_entry(system, character, %{concept_type: type_id}) do
@@ -279,15 +311,12 @@ defmodule ExTTRPGDev.CLI.Serializer do
          concept_id,
          {choice_id, choice_def}
        ) do
-    if choice_def["type"] == type_id do
-      decision =
-        Enum.find(decisions, &(&1.scope == {type_id, concept_id} and &1.choice == choice_id))
+    decision =
+      Enum.find(decisions, &(&1.scope == {type_id, concept_id} and &1.choice == choice_id))
 
-      if decision,
-        do: concept_name_chain(decisions, concept_metadata, type_id, decision.selection),
-        else: []
-    else
-      []
+    case decision && selected_concept(choice_def, decision.selection, concept_metadata) do
+      {^type_id, selected} -> concept_name_chain(decisions, concept_metadata, type_id, selected)
+      _ -> []
     end
   end
 
@@ -345,20 +374,31 @@ defmodule ExTTRPGDev.CLI.Serializer do
     |> Enum.sort()
   end
 
+  # A table choice's selection is one of the table's concept entries, so
+  # its type comes from the table, not the choice (whose type is "table").
   defp chosen_by_type(decisions, concept_metadata, type) do
-    decisions
-    |> Enum.filter(fn
-      %Decision{scope: {scope_type, scope_id}, choice: choice_id} ->
+    Enum.flat_map(decisions, fn
+      %Decision{scope: {scope_type, scope_id}, choice: choice_id, selection: selection} ->
         choice_def =
           get_in(concept_metadata, [{scope_type, scope_id}, "choices", choice_id]) || %{}
 
-        choice_def["type"] == type and choice_def["grants_to"] != "inventory"
+        case choice_def["grants_to"] != "inventory" &&
+               selected_concept(choice_def, selection, concept_metadata) do
+          {^type, id} -> [id]
+          _ -> []
+        end
 
       _ ->
-        false
+        []
     end)
-    |> Enum.map(& &1.selection)
   end
+
+  # A decision whose choice is no longer defined (or has no type) selects
+  # nothing the sheet can name.
+  defp selected_concept(%{"type" => _} = choice_def, selection, concept_metadata),
+    do: TableRules.selected_concept(choice_def, selection, concept_metadata)
+
+  defp selected_concept(_choice_def, _selection, _concept_metadata), do: nil
 
   defp serialize_concept_type_values(
          %LoadedSystem{} = system,
@@ -439,6 +479,27 @@ defmodule ExTTRPGDev.CLI.Serializer do
     get_in(system.concept_metadata, [{"character_progression", id}, "type"])
   end
 
+  # A table choice has no options: it's answered by rolling, picking one
+  # of `rows` by its roll, or (when `allow_custom_text`) writing text. A
+  # concept entry's row shows the concept's name.
+  defp table_choice_fields(system, table_id, allow_custom_text) do
+    {:ok, rows} = Characters.table_rows(system, table_id)
+
+    %{
+      table: table_id,
+      allow_custom_text: allow_custom_text,
+      rows: Enum.map(rows, &%{roll: &1.roll, label: table_entry_label(system, &1.entry)})
+    }
+  end
+
+  @doc """
+  How a table entry reads: its text, or the name of the concept it names.
+  """
+  def table_entry_label(_system, {:text, text}), do: text
+
+  def table_entry_label(system, {:concept, type, id}),
+    do: get_in(system.concept_metadata, [{type, id}, "name"]) || id
+
   defp find_display_template(system, concept_type) do
     Enum.find_value(system.module.concept_types, fn ct ->
       if ct.id == concept_type, do: ct.display_template
@@ -446,6 +507,30 @@ defmodule ExTTRPGDev.CLI.Serializer do
   end
 
   defp render_pending_sub_choice_entry(_, _, _, _, 0, _, _), do: []
+
+  defp render_pending_sub_choice_entry(
+         choice_id,
+         %{"type" => @table_type} = choice_def,
+         concept_type,
+         concept_id,
+         pending_count,
+         _already_chosen_by_type,
+         system
+       ) do
+    [
+      %{
+        type: "pending",
+        id: choice_id,
+        scope_type: concept_type,
+        scope_id: concept_id,
+        name: choice_def["name"] || choice_id,
+        count: pending_count
+      }
+      |> Map.merge(
+        table_choice_fields(system, choice_def["table"], choice_def["allow_custom_text"] == true)
+      )
+    ]
+  end
 
   defp render_pending_sub_choice_entry(
          choice_id,
