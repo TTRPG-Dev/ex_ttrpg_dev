@@ -238,28 +238,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   end
 
   defp pending_sub_choices(decisions, concept_metadata) do
-    # Collect all selections made via character_progression decisions, grouped by {type, id}.
-    # The progression's "type" field tells us which concept type was selected.
-    progression_type_map =
-      concept_metadata
-      |> Enum.filter(fn {{type, _id}, meta} ->
-        type == @progression_type and Map.has_key?(meta, "type")
-      end)
-      |> Map.new(fn {{_type, id}, meta} -> {id, meta["type"]} end)
-
-    selection_counts =
-      decisions
-      |> Enum.filter(fn d ->
-        case d.scope do
-          {@progression_type, prog_id} -> Map.has_key?(progression_type_map, prog_id)
-          _ -> false
-        end
-      end)
-      |> Enum.reduce(%{}, fn d, acc ->
-        {@progression_type, prog_id} = d.scope
-        concept_type = Map.fetch!(progression_type_map, prog_id)
-        Map.update(acc, {concept_type, d.selection}, 1, &(&1 + 1))
-      end)
+    selection_counts = progression_selection_counts(decisions, concept_metadata)
 
     Enum.flat_map(selection_counts, fn {{type, id}, selected_count} ->
       choices = get_in(concept_metadata, [{type, id}, "choices"]) || %{}
@@ -268,6 +247,38 @@ defmodule ExTTRPGDev.Characters.Progression do
         choices,
         &pending_choice_entry(&1, decisions, concept_metadata, type, id, selected_count)
       )
+    end)
+  end
+
+  @doc """
+  How many times each concept has been selected through a
+  character_progression, as `%{{type_id, concept_id} => count}`. A concept
+  makes its sub-choices once per selection (two feat picks of the same
+  feat make its choices twice).
+  """
+  @spec progression_selection_counts([Decision.t()], map()) :: %{
+          {String.t(), String.t()} => pos_integer()
+        }
+  def progression_selection_counts(decisions, concept_metadata) do
+    # The progression's "type" field tells us which concept type was selected.
+    progression_type_map =
+      concept_metadata
+      |> Enum.filter(fn {{type, _id}, meta} ->
+        type == @progression_type and Map.has_key?(meta, "type")
+      end)
+      |> Map.new(fn {{_type, id}, meta} -> {id, meta["type"]} end)
+
+    decisions
+    |> Enum.filter(fn d ->
+      case d.scope do
+        {@progression_type, prog_id} -> Map.has_key?(progression_type_map, prog_id)
+        _ -> false
+      end
+    end)
+    |> Enum.reduce(%{}, fn d, acc ->
+      {@progression_type, prog_id} = d.scope
+      concept_type = Map.fetch!(progression_type_map, prog_id)
+      Map.update(acc, {concept_type, d.selection}, 1, &(&1 + 1))
     end)
   end
 
