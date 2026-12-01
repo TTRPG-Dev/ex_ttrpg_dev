@@ -355,7 +355,11 @@ with `type = "table"` is answered by rolling, picking an entry, or (with
 `allow_custom_text = true`) the player's own words, through
 `Characters.resolve_table_choice/5`. Text is stored on the character's
 `Decision` (`text`); a concept entry is selected and becomes active. Random
-generation and auto-resolution roll table choices. Remaining limits:
+generation and auto-resolution roll table choices. In the CLI, the builder and
+`characters resolve_choice` list a table's rows and ask to roll, pick a row,
+or write your own, and text answers appear on the character sheet. A saved
+character missing a required choice (an Acolyte saved before 2.2.0) gets it
+offered as a pending choice. Remaining limits:
 
 - Ranged entries (the madness tables' `01–20`) aren't supported: a table
   needs one entry per total. A d100 table with ranges has to repeat entries.
