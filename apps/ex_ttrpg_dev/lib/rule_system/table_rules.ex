@@ -95,6 +95,73 @@ defmodule ExTTRPGDev.RuleSystem.TableRules do
 
   def selected_concept(%{"type" => type}, selection, _concept_metadata), do: {type, selection}
 
+  @doc """
+  The first concept entry of table `table_id` that leads back to `scope`,
+  either because it is `scope` or because `scope` can be selected again
+  through the choices of the concepts it reaches. Returns
+  `{type_id, concept_id}`, or `nil` when no entry does.
+
+  A choice on `scope` that rolls on such a table could select its own
+  concept again, so `ExTTRPGDev.RuleSystem.Graph` rejects it. The
+  metadata doesn't have to be validated yet: malformed choices and
+  unknown tables just lead nowhere.
+  """
+  @spec entry_leading_back(map(), String.t(), {String.t(), String.t()}) ::
+          {String.t(), String.t()} | nil
+  def entry_leading_back(concept_metadata, table_id, scope) do
+    concept_metadata
+    |> Map.get({@table_type, table_id})
+    |> concept_entries()
+    |> Enum.find(&reaches?(concept_metadata, [&1], scope, %{}))
+  end
+
+  # Breadth-first over the concepts each choice can select. `seen` (keys
+  # of a map) makes a cycle that doesn't pass through `target` still end.
+  defp reaches?(_metadata, [], _target, _seen), do: false
+  defp reaches?(_metadata, [target | _], target, _seen), do: true
+
+  defp reaches?(metadata, [key | rest], target, seen) do
+    if Map.has_key?(seen, key),
+      do: reaches?(metadata, rest, target, seen),
+      else:
+        reaches?(
+          metadata,
+          rest ++ choice_targets(metadata, key),
+          target,
+          Map.put(seen, key, true)
+        )
+  end
+
+  defp choice_targets(metadata, key) do
+    case metadata[key] do
+      %{"choices" => choices} when is_map(choices) ->
+        Enum.flat_map(choices, fn {_id, choice_def} -> targets(choice_def, metadata) end)
+
+      _ ->
+        []
+    end
+  end
+
+  defp targets(%{"type" => @table_type, "table" => table_id}, metadata),
+    do: concept_entries(metadata[{@table_type, table_id}])
+
+  # Inventory grants are items, which make no choices.
+  defp targets(%{"grants_to" => "inventory"}, _metadata), do: []
+
+  defp targets(%{"type" => type, "options" => options}, _metadata) when is_list(options),
+    do: for(id <- options, is_binary(id), do: {type, id})
+
+  # No declared options: any concept of the type can be chosen.
+  defp targets(%{"type" => type}, metadata) when is_binary(type),
+    do: for({{^type, id}, _meta} <- metadata, do: {type, id})
+
+  defp targets(_choice_def, _metadata), do: []
+
+  defp concept_entries(%{"entries" => entries}) when is_list(entries),
+    do: for(%{"type" => type, "id" => id} <- entries, do: {type, id})
+
+  defp concept_entries(_meta), do: []
+
   defp parse_entry(text) when is_binary(text), do: {:text, text}
   defp parse_entry(%{"type" => type, "id" => id}), do: {:concept, type, id}
 

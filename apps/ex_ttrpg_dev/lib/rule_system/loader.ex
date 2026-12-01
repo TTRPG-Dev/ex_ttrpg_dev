@@ -317,7 +317,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   `ExTTRPGDev.Characters.resolve_table_choice/5` (roll, pick an entry, or
   write text). A text answer is stored on the character's decision
   verbatim; a concept entry is selected like any chosen concept, so its
-  `contributes` apply and its own choices are followed.
+  `contributes` apply and its own choices are followed. So a table may not
+  have a concept entry that leads back to the concept rolling on it,
+  whether directly or through that entry's own choices.
 
   `"entries"` means nothing on other concept types; finding it there logs
   a warning, unless the system lists it in `custom_metadata_keys`.

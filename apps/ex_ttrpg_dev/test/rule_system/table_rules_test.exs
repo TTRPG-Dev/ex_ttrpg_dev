@@ -150,6 +150,56 @@ defmodule ExTTRPGDev.RuleSystem.TableRulesTest do
       end
     end
 
+    # Storied's own choice rolls on boon instead of bond.
+    defp build_storied_rolling_boon(edit) do
+      {:ok, data} =
+        TablesFixture.load_modified(fn dir ->
+          TablesFixture.replace_in(
+            dir,
+            "concepts/core.toml",
+            ~s|table = "bond"|,
+            ~s|table = "boon"|
+          )
+
+          edit.(dir)
+        end)
+
+      Graph.build(data)
+    end
+
+    test "can't roll on a table that grants its own concept" do
+      assert {:error, {:invalid_table_choice, message}} =
+               build_storied_rolling_boon(fn dir ->
+                 TablesFixture.replace_in(
+                   dir,
+                   "concepts/tables.toml",
+                   ~s|id = "lucky"|,
+                   ~s|id = "storied"|
+                 )
+               end)
+
+      assert message =~
+               ~s|feat('storied').choices.bond rolls on table "boon", whose entry | <>
+                 "feat('storied') leads back to feat('storied')"
+    end
+
+    test "can't roll on a table whose entry leads back through other choices" do
+      assert {:error, {:invalid_table_choice, message}} =
+               build_storied_rolling_boon(fn dir ->
+                 File.write!(
+                   Path.join(dir, "concepts/core.toml"),
+                   ~s|\n[feat.lucky.choices.next]\ntype = "feat"\noptions = ["storied"]\n|,
+                   [:append]
+                 )
+               end)
+
+      assert message =~ "whose entry feat('lucky') leads back to feat('storied')"
+    end
+
+    test "may roll on a table whose entries lead elsewhere" do
+      assert {:ok, _} = build_storied_rolling_boon(fn _dir -> :ok end)
+    end
+
     test "allow_custom_text must be a boolean" do
       assert {:error, {:invalid_table_choice, message}} =
                build_backgrounds_with("allow_custom_text = true", ~s|allow_custom_text = "yes"|)

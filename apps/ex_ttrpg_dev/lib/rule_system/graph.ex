@@ -283,7 +283,25 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
             inspect(choice_def["allow_custom_text"])}}
 
       true ->
+        check_table_cycle(path, table_id, {type_id, concept_id}, concept_metadata)
+    end
+  end
+
+  # A table entry that leads back to the concept rolling on it would let a
+  # concept select itself, making a character's choices endless.
+  defp check_table_cycle(path, table_id, scope, concept_metadata) do
+    case TableRules.entry_leading_back(concept_metadata, table_id, scope) do
+      nil ->
         nil
+
+      {entry_type, entry_id} ->
+        {scope_type, scope_id} = scope
+
+        {:error,
+         {:invalid_table_choice,
+          "#{path} rolls on table #{inspect(table_id)}, whose entry " <>
+            "#{entry_type}('#{entry_id}') leads back to #{scope_type}('#{scope_id}'); " <>
+            "a table can't grant the concept that rolls on it"}}
     end
   end
 
