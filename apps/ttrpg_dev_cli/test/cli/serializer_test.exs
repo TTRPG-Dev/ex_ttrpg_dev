@@ -118,4 +118,46 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
       refute Map.has_key?(entry, :options)
     end
   end
+
+  describe "text answers" do
+    setup do
+      {:ok, system: TablesSystem.system!()}
+    end
+
+    test "follow the building choices on the sheet, named by their choice", %{system: system} do
+      bond = %Decision{
+        scope: {"background", "acolyte"},
+        choice: "bond",
+        selection: nil,
+        text: "I seek to preserve a sacred text."
+      }
+
+      # Its concept isn't active, so this one isn't shown.
+      stray = %Decision{scope: {"feat", "storied"}, choice: "bond", selection: nil, text: "x"}
+
+      character = TablesSystem.acolyte([bond, stray])
+
+      assert %{
+               choices: [
+                 %{type_name: "Background", value: "Acolyte"},
+                 %{type_name: "bond", value: "I seek to preserve a sacred text."}
+               ]
+             } = Serializer.serialize_character(system, character, nil, :default)
+    end
+
+    test "are reported by random resolution" do
+      resolution = %{
+        name: "Bond",
+        concept_type: nil,
+        selection_id: nil,
+        text: "I seek to preserve a sacred text.",
+        rolled_value: nil,
+        method: nil,
+        earned_at_level: nil
+      }
+
+      assert [%{text: "I seek to preserve a sacred text.", selection_name: nil}] =
+               Serializer.serialize_resolutions([resolution], @system)
+    end
+  end
 end

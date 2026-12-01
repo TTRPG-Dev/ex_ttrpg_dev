@@ -56,7 +56,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
       rule_system: character.metadata.rule_system,
       slug: slug,
       class_levels: serialize_class_levels(system, character),
-      choices: serialize_choices(system, character),
+      choices: serialize_choices(system, character, active),
       character_lists: serialize_character_lists(system, character, active, display_mode),
       concept_types:
         serialize_concept_type_values(system, resolved_by_concept, inventory_ids, active),
@@ -147,6 +147,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
         name: r.name,
         selection_id: r.selection_id,
         selection_name: selection_name,
+        text: Map.get(r, :text),
         rolled_value: r.rolled_value,
         method: r.method,
         earned_at_level: r.earned_at_level
@@ -253,9 +254,26 @@ defmodule ExTTRPGDev.CLI.Serializer do
     |> Enum.sort_by(fn %{progression: prog, label: label} -> {prog, label} end)
   end
 
-  defp serialize_choices(%LoadedSystem{} = system, %Character{} = character) do
-    system.module.character_building_choices
-    |> Enum.flat_map(&serialize_choice_entry(system, character, &1))
+  # The root building choices, then each choice answered with text (a
+  # bond, a personality trait) on an active concept, in the order they
+  # were made.
+  defp serialize_choices(%LoadedSystem{} = system, %Character{} = character, active) do
+    building =
+      Enum.flat_map(
+        system.module.character_building_choices,
+        &serialize_choice_entry(system, character, &1)
+      )
+
+    building ++ text_answers(system, character, active)
+  end
+
+  defp text_answers(system, character, active) do
+    for %Decision{scope: {_type, _id} = scope, choice: choice_id, text: text}
+        when is_binary(text) <- character.decisions,
+        MapSet.member?(active, scope) do
+      name = get_in(system.concept_metadata, [scope, "choices", choice_id, "name"]) || choice_id
+      %{type_name: name, value: text}
+    end
   end
 
   defp serialize_choice_entry(system, character, %{concept_type: type_id}) do
