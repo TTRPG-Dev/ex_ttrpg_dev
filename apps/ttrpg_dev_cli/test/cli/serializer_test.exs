@@ -1,6 +1,7 @@
 defmodule ExTTRPGDev.CLI.SerializerTest do
   use ExUnit.Case, async: true
 
+  alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Test.TablesSystem
@@ -59,6 +60,62 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
 
       assert %{character_lists: [%{label: "Feats", items: ["Lucky"]}]} =
                Serializer.serialize_character(system, character, nil, :default)
+    end
+  end
+
+  describe "pending table choices" do
+    setup do
+      {:ok, system: TablesSystem.system!()}
+    end
+
+    test "a builder sub-choice lists its table's rows instead of options", %{system: system} do
+      %{decisions: decisions} = TablesSystem.acolyte()
+
+      assert [bond, boon] =
+               Serializer.serialize_concept_sub_choices(
+                 "background",
+                 "acolyte",
+                 decisions,
+                 system
+               )
+
+      assert %{id: "bond", table: "bond", allow_custom_text: true, count: 1} = bond
+      refute Map.has_key?(bond, :options)
+
+      # A concept entry reads as the concept's name.
+      assert %{
+               table: "boon",
+               allow_custom_text: false,
+               rows: [%{roll: 1, label: "Lucky"}, %{roll: 2, label: "Nothing happens."}]
+             } = boon
+    end
+
+    test "a pending table choice names its table and rows", %{system: system} do
+      pick = %Decision{
+        scope: {"character_progression", "feat_pick"},
+        choice: "choice_1",
+        selection: "storied"
+      }
+
+      character = TablesSystem.acolyte([pick])
+      {_effects, resolved} = Characters.resolved_state(system, character)
+      {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
+
+      assert [entry] = Serializer.serialize_choices_list(choices, system, :default)
+
+      assert %{
+               id: "bond",
+               scope_type: "feat",
+               scope_id: "storied",
+               table: "bond",
+               allow_custom_text: false,
+               rows: [
+                 %{roll: 1, label: "I owe my life to the priest who took me in."} | _
+               ]
+             } = entry
+
+      assert length(entry.rows) == 4
+      refute Map.has_key?(entry, :options)
     end
   end
 end
