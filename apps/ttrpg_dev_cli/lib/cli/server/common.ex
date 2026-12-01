@@ -60,4 +60,22 @@ defmodule ExTTRPGDev.CLI.Server.Common do
       raise("#{inspect(selection)} is not available for this character and progression")
     end
   end
+
+  @doc """
+  Parses the `answer` to a table choice: `"roll"`, `{"pick": roll}` or
+  `{"text": text}`. Anything else is passed on as is, which
+  `ExTTRPGDev.Characters.resolve_table_choice/5` refuses as
+  `{:invalid_answer, answer}`.
+  """
+  def parse_table_answer("roll"), do: :roll
+  def parse_table_answer(%{"pick" => roll}), do: {:pick, roll}
+  def parse_table_answer(%{"text" => text}), do: {:text, text}
+  def parse_table_answer(other), do: other
+
+  @doc """
+  What answering a table choice gave: the roll (`nil` for the player's own
+  text) and how the entry reads.
+  """
+  def table_result(system, %{roll: roll, entry: entry}),
+    do: %{roll: roll, label: Serializer.table_entry_label(system, entry)}
 end

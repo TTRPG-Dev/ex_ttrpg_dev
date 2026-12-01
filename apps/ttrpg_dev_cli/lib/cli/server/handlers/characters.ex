@@ -163,6 +163,43 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     end
   end
 
+  # A table choice is answered (roll, pick or text) instead of selected.
+  def handle(
+        %{
+          "command" => "characters.resolve_choice",
+          "character" => slug,
+          "scope_type" => scope_type,
+          "scope_id" => scope_id,
+          "choice" => choice_id,
+          "answer" => answer
+        } = msg,
+        state
+      ) do
+    character = Characters.load_character!(slug)
+    system = RuleSystems.load_system_for!(character)
+
+    case Characters.resolve_table_choice(
+           system,
+           character,
+           {scope_type, scope_id},
+           choice_id,
+           Common.parse_table_answer(answer)
+         ) do
+      {:ok, updated, result} ->
+        Characters.save_character!(updated, true)
+
+        data =
+          system
+          |> Common.character_with_choices_response(updated, slug, msg)
+          |> Map.put(:table_result, Common.table_result(system, result))
+
+        {:ok, data, state}
+
+      {:error, reason} ->
+        {:error, Errors.message(reason)}
+    end
+  end
+
   def handle(
         %{
           "command" => "characters.resolve_choice",
