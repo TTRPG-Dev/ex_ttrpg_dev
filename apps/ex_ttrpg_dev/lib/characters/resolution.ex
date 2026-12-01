@@ -15,6 +15,7 @@ defmodule ExTTRPGDev.Characters.Resolution do
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Progression
+  alias ExTTRPGDev.Characters.Tables
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.Vocabulary
@@ -31,7 +32,7 @@ defmodule ExTTRPGDev.Characters.Resolution do
   """
   def auto_resolve_pending(%LoadedSystem{} = system, %Character{} = character) do
     {resolved, _resolutions} =
-      resolve_all(system, character, &resolvable_at_level_1?/1, &rolled_value_method/1, [])
+      resolve_all(system, character, &resolvable_at_level_1?/1, &rolled_value_method/1)
 
     resolved
   end
@@ -42,8 +43,12 @@ defmodule ExTTRPGDev.Characters.Resolution do
   See `ExTTRPGDev.Characters.random_resolve_all/2` for documentation.
   """
   def random_resolve_all(%LoadedSystem{} = system, %Character{} = character) do
-    resolve_all(system, character, &resolvable?/1, &random_value_method/1, [])
+    resolve_all(system, character, &resolvable?/1, &random_value_method/1)
   end
+
+  defp resolvable_at_level_1?(%{type: :pending, table: _, earned_at_level: level})
+       when level in [nil, 1],
+       do: true
 
   defp resolvable_at_level_1?(%{type: :pending, options: [], earned_at_level: level})
        when level in [nil, 1],
@@ -55,33 +60,53 @@ defmodule ExTTRPGDev.Characters.Resolution do
 
   defp resolvable_at_level_1?(_), do: false
 
+  defp resolvable?(%{type: :pending, table: _}), do: true
   defp resolvable?(%{type: :pending, options: [_ | _]}), do: true
   defp resolvable?(%{type: :pending, options: []}), do: false
   defp resolvable?(%{type: :pending, roll: roll}) when is_binary(roll), do: true
   defp resolvable?(_), do: false
 
+  defp resolve_all(system, character, resolvable?, value_method),
+    do: resolve_all(system, character, resolvable?, value_method, [], %{})
+
+  # `skipped` holds entries that couldn't be resolved, as map keys. They stay pending,
+  # so without it the loop would pick them again forever.
   defp resolve_all(
          %LoadedSystem{} = system,
          %Character{} = character,
          resolvable?,
          value_method,
-         acc
+         acc,
+         skipped
        ) do
     {_effects, resolved} = Effects.resolved_state(system, character)
     {:ok, %{choices: choices}} = Progression.pending_choices(system, character, resolved)
 
-    case Enum.find(choices, resolvable?) do
+    case Enum.find(choices, &(resolvable?.(&1) and not Map.has_key?(skipped, &1))) do
       nil ->
         {character, Enum.reverse(acc)}
 
       entry ->
-        {updated, resolution} = apply_resolution(system, entry, character, value_method)
-        resolve_all(system, updated, resolvable?, value_method, [resolution | acc])
+        case apply_resolution(system, entry, character, value_method) do
+          {updated, resolution} ->
+            resolve_all(system, updated, resolvable?, value_method, [resolution | acc], skipped)
+
+          :skip ->
+            resolve_all(
+              system,
+              character,
+              resolvable?,
+              value_method,
+              acc,
+              Map.put(skipped, entry, true)
+            )
+        end
     end
   end
 
   defp apply_resolution(system, %{type: :pending} = entry, character, value_method) do
     cond do
+      Map.has_key?(entry, :table) -> resolve_table_choice(system, entry, character)
       Map.has_key?(entry, :scope_type) -> resolve_sub_choice(system, entry, character)
       Map.has_key?(entry, :options) -> resolve_selection(system, entry, character)
       true -> resolve_value(entry, character, value_method)
@@ -117,6 +142,38 @@ defmodule ExTTRPGDev.Characters.Resolution do
     }
 
     {updated, resolution}
+  end
+
+  defp resolve_table_choice(system, entry, character) do
+    case Tables.resolve_table_choice(
+           system,
+           character,
+           {entry.scope_type, entry.scope_id},
+           entry.id,
+           :roll
+         ) do
+      {:ok, updated, %{entry: answer}} -> {updated, table_resolution(entry, answer)}
+      # Left pending for the caller, who can see why by answering it.
+      {:error, _reason} -> :skip
+    end
+  end
+
+  defp table_resolution(entry, answer) do
+    {concept_type, selection, text} =
+      case answer do
+        {:text, text} -> {nil, nil, text}
+        {:concept, type, id} -> {type, id, nil}
+      end
+
+    %{
+      name: entry.name,
+      concept_type: concept_type,
+      selection_id: selection,
+      text: text,
+      rolled_value: nil,
+      method: nil,
+      earned_at_level: Map.get(entry, :earned_at_level)
+    }
   end
 
   defp resolve_selection(system, entry, character) do

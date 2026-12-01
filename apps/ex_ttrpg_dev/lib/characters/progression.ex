@@ -22,12 +22,14 @@ defmodule ExTTRPGDev.Characters.Progression do
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   # Bound to an attribute for use in pattern-match positions; the name is
   # owned by ExTTRPGDev.RuleSystem.Vocabulary.
   @progression_type Vocabulary.progression_type()
+  @table_type Vocabulary.table_type()
 
   @doc """
   Returns the pending/available progression choices for a character, along
@@ -236,28 +238,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   end
 
   defp pending_sub_choices(decisions, concept_metadata) do
-    # Collect all selections made via character_progression decisions, grouped by {type, id}.
-    # The progression's "type" field tells us which concept type was selected.
-    progression_type_map =
-      concept_metadata
-      |> Enum.filter(fn {{type, _id}, meta} ->
-        type == @progression_type and Map.has_key?(meta, "type")
-      end)
-      |> Map.new(fn {{_type, id}, meta} -> {id, meta["type"]} end)
-
-    selection_counts =
-      decisions
-      |> Enum.filter(fn d ->
-        case d.scope do
-          {@progression_type, prog_id} -> Map.has_key?(progression_type_map, prog_id)
-          _ -> false
-        end
-      end)
-      |> Enum.reduce(%{}, fn d, acc ->
-        {@progression_type, prog_id} = d.scope
-        concept_type = Map.fetch!(progression_type_map, prog_id)
-        Map.update(acc, {concept_type, d.selection}, 1, &(&1 + 1))
-      end)
+    selection_counts = progression_selection_counts(decisions, concept_metadata)
 
     Enum.flat_map(selection_counts, fn {{type, id}, selected_count} ->
       choices = get_in(concept_metadata, [{type, id}, "choices"]) || %{}
@@ -266,6 +247,38 @@ defmodule ExTTRPGDev.Characters.Progression do
         choices,
         &pending_choice_entry(&1, decisions, concept_metadata, type, id, selected_count)
       )
+    end)
+  end
+
+  @doc """
+  How many times each concept has been selected through a
+  character_progression, as `%{{type_id, concept_id} => count}`. A concept
+  makes its sub-choices once per selection (two feat picks of the same
+  feat make its choices twice).
+  """
+  @spec progression_selection_counts([Decision.t()], map()) :: %{
+          {String.t(), String.t()} => pos_integer()
+        }
+  def progression_selection_counts(decisions, concept_metadata) do
+    # The progression's "type" field tells us which concept type was selected.
+    progression_type_map =
+      concept_metadata
+      |> Enum.filter(fn {{type, _id}, meta} ->
+        type == @progression_type and Map.has_key?(meta, "type")
+      end)
+      |> Map.new(fn {{_type, id}, meta} -> {id, meta["type"]} end)
+
+    decisions
+    |> Enum.filter(fn d ->
+      case d.scope do
+        {@progression_type, prog_id} -> Map.has_key?(progression_type_map, prog_id)
+        _ -> false
+      end
+    end)
+    |> Enum.reduce(%{}, fn d, acc ->
+      {@progression_type, prog_id} = d.scope
+      concept_type = Map.fetch!(progression_type_map, prog_id)
+      Map.update(acc, {concept_type, d.selection}, 1, &(&1 + 1))
     end)
   end
 
@@ -305,28 +318,44 @@ defmodule ExTTRPGDev.Characters.Progression do
     if pending_count > 0 do
       options = sub_choice_options(choice_def, concept_metadata)
 
-      [
-        %{
-          type: :pending,
-          id: choice_id,
-          scope_type: type,
-          scope_id: id,
-          name: choice_def["name"] || choice_id,
-          count: pending_count,
-          earned_at_level: nil,
-          options: options
-        }
-      ]
+      entry = %{
+        type: :pending,
+        id: choice_id,
+        scope_type: type,
+        scope_id: id,
+        name: choice_def["name"] || choice_id,
+        count: pending_count,
+        earned_at_level: nil,
+        options: options
+      }
+
+      [put_table(entry, choice_def)]
     else
       []
     end
   end
 
+  # A table choice is answered with Characters.resolve_table_choice/5, so
+  # its entry says which table and whether the player may write their own.
+  defp put_table(entry, choice_def) do
+    if TableRules.table_choice?(choice_def) do
+      Map.merge(entry, %{
+        table: choice_def["table"],
+        allow_custom_text: choice_def["allow_custom_text"] == true
+      })
+    else
+      entry
+    end
+  end
+
   # A choice's explicit `options` list wins; without one, every concept of
-  # the choice's type is eligible. Mirrors Advancement.sub_choice_options/2,
+  # the choice's type is eligible. A table choice has no options: it's
+  # answered from its table. Mirrors Advancement.sub_choice_options/2,
   # which resolving the choice validates against.
   defp sub_choice_options(%{"options" => options}, _concept_metadata) when is_list(options),
     do: options
+
+  defp sub_choice_options(%{"type" => @table_type}, _concept_metadata), do: []
 
   defp sub_choice_options(choice_def, concept_metadata) do
     concept_metadata

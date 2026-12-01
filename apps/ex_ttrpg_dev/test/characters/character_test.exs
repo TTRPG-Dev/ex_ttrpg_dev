@@ -377,6 +377,49 @@ defmodule ExTTRPGDevTest.Characters.Character do
     assert restored.decisions == decisions
   end
 
+  test "to_json_map/1 and from_json!/1 round-trip free-text decisions" do
+    system = RuleSystems.load_system!("dnd_5e_srd")
+
+    decisions = [
+      %Decision{scope: nil, choice: "background", selection: "acolyte"},
+      %Decision{
+        scope: {"background", "acolyte"},
+        choice: "bond",
+        selection: nil,
+        text: "I owe my life to the priest who took me in."
+      }
+    ]
+
+    original = Character.gen_character!(system, decisions)
+    json_map = Character.to_json_map(original)
+
+    assert %{
+             "scope" => "background:acolyte",
+             "choice" => "bond",
+             "selection" => nil,
+             "text" => "I owe my life to the priest who took me in."
+           } in json_map["decisions"]
+
+    # A concept selection has no text, and its JSON shape is unchanged.
+    refute Enum.any?(
+             json_map["decisions"],
+             &(&1["choice"] == "background" and Map.has_key?(&1, "text"))
+           )
+
+    assert Character.from_json!(Jason.encode!(json_map)).decisions == decisions
+  end
+
+  test "from_json!/1 reads decisions saved without text as having none" do
+    json =
+      Jason.encode!(%{
+        "name" => "Old",
+        "decisions" => [%{"scope" => nil, "choice" => "race", "selection" => "dwarf"}],
+        "metadata" => %{"slug" => "old", "rule_system" => "dnd_5e_srd"}
+      })
+
+    assert [%Decision{selection: "dwarf", text: nil}] = Character.from_json!(json).decisions
+  end
+
   test "to_json_map/1 keeps the stable saved-character JSON shape" do
     system = RuleSystems.load_system!("dnd_5e_srd")
 

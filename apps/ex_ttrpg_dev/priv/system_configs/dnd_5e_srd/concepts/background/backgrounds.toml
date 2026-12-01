@@ -52,6 +52,42 @@ options = [
   "undercommon",
 ]
 
+# Suggested characteristics: roll, pick, or write your own.
+[background.acolyte.choices.personality_trait_1]
+name = "Personality Trait"
+required = true
+type = "table"
+table = "acolyte_personality_trait"
+allow_custom_text = true
+
+[background.acolyte.choices.personality_trait_2]
+name = "Personality Trait"
+required = true
+type = "table"
+table = "acolyte_personality_trait"
+allow_custom_text = true
+
+[background.acolyte.choices.ideal]
+name = "Ideal"
+required = true
+type = "table"
+table = "acolyte_ideal"
+allow_custom_text = true
+
+[background.acolyte.choices.bond]
+name = "Bond"
+required = true
+type = "table"
+table = "acolyte_bond"
+allow_custom_text = true
+
+[background.acolyte.choices.flaw]
+name = "Flaw"
+required = true
+type = "table"
+table = "acolyte_flaw"
+allow_custom_text = true
+
 # skill_proficiencies above only lists the skills on the sheet; the
 # proficiency bonus itself is contributed here.
 [[background.acolyte.contributes]]

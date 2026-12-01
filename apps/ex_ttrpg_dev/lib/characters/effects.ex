@@ -17,6 +17,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   alias ExTTRPGDev.Characters.Resources
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Evaluator
+  alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -75,23 +76,28 @@ defmodule ExTTRPGDev.Characters.Effects do
     {effects, Evaluator.evaluate!(system, character.generated_values, effects)}
   end
 
+  # A concept already collected has had its choices followed, so it's
+  # skipped. Otherwise a choice that leads back to a concept already on
+  # the path (a feat whose choice selects itself) would recurse forever.
   defp collect_active_concepts({_type, _id} = key, decisions, concept_metadata, acc) do
-    acc = MapSet.put(acc, key)
+    if MapSet.member?(acc, key),
+      do: acc,
+      else: collect_choices(key, decisions, concept_metadata, MapSet.put(acc, key))
+  end
+
+  defp collect_choices(key, decisions, concept_metadata, acc) do
     choices = concept_metadata |> Map.get(key, %{}) |> Map.get("choices", %{})
 
     Enum.reduce(choices, acc, fn {choice_id, choice_def}, acc ->
       decision = Enum.find(decisions, &(&1.scope == key and &1.choice == choice_id))
 
-      if decision && choice_def["grants_to"] != "inventory" do
-        collect_active_concepts(
-          {choice_def["type"], decision.selection},
-          decisions,
-          concept_metadata,
-          acc
-        )
-      else
-        acc
-      end
+      selected =
+        decision && choice_def["grants_to"] != "inventory" &&
+          TableRules.selected_concept(choice_def, decision.selection, concept_metadata)
+
+      if selected,
+        do: collect_active_concepts(selected, decisions, concept_metadata, acc),
+        else: acc
     end)
   end
 

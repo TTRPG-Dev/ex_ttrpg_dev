@@ -829,4 +829,28 @@ defmodule ExTTRPGDev.RuleSystem.EvaluatorTest do
     assert {:error, {:mapping_non_numeric_input, %Dice{terms: [{1, 6}]}}} =
              Evaluator.evaluate(system, %{})
   end
+
+  # Starting wealth by class (#221), e.g. the fighter's 5d4 x 10 gp, is a
+  # dice-valued node on the class, not a stored value.
+  test "a class's starting wealth resolves to multiplied dice that can be rolled" do
+    {:ok, system} =
+      Graph.build(%{
+        nodes: %{
+          {"class", "fighter", "starting_wealth"} => %Node{
+            type: :formula,
+            formula: "dice(5, 4) * 10"
+          }
+        },
+        rolling_methods: %{},
+        concept_metadata: %{},
+        effects: []
+      })
+
+    {:ok, resolved} = Evaluator.evaluate(system, %{})
+    wealth = resolved[{"class", "fighter", "starting_wealth"}]
+
+    assert to_string(wealth) == "5d4*10"
+    assert %{total: total} = Dice.roll(wealth)
+    assert total in 50..200 and rem(total, 10) == 0
+  end
 end

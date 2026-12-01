@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.Characters.Generation do
   """
 
   alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.RuleSystem.{Dice, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -46,21 +47,42 @@ defmodule ExTTRPGDev.Characters.Generation do
     Enum.reject(all_ids, &MapSet.member?(sub_ids, &1))
   end
 
-  defp random_sub_decisions(concept_metadata, {type_id, concept_id} = key) do
+  defp random_sub_decisions(concept_metadata, key) do
     concept_metadata
     |> Map.get(key, %{})
     |> Map.get("choices", %{})
     |> Enum.flat_map(fn {choice_id, choice_def} ->
-      sub_type = choice_def["type"]
-      selected = Enum.random(choice_def["options"])
-      decision = %Decision{scope: {type_id, concept_id}, choice: choice_id, selection: selected}
-
-      if Map.get(choice_def, "grants_to") == "inventory" do
-        [decision]
-      else
-        [decision | random_sub_decisions(concept_metadata, {sub_type, selected})]
-      end
+      if TableRules.table_choice?(choice_def),
+        do: random_table_decisions(concept_metadata, key, choice_id, choice_def),
+        else: random_option_decisions(concept_metadata, key, choice_id, choice_def)
     end)
+  end
+
+  defp random_option_decisions(concept_metadata, scope, choice_id, choice_def) do
+    selected = Enum.random(choice_def["options"])
+    decision = %Decision{scope: scope, choice: choice_id, selection: selected}
+
+    if Map.get(choice_def, "grants_to") == "inventory" do
+      [decision]
+    else
+      [decision | random_sub_decisions(concept_metadata, {choice_def["type"], selected})]
+    end
+  end
+
+  # A table choice is rolled. A concept entry is selected and followed
+  # into its own choices, like any selected concept.
+  defp random_table_decisions(concept_metadata, scope, choice_id, choice_def) do
+    meta = Map.fetch!(concept_metadata, {Vocabulary.table_type(), choice_def["table"]})
+    %{total: roll} = Dice.roll(TableRules.dice(meta))
+
+    case TableRules.entry_for_roll(meta, roll) do
+      {:text, text} ->
+        [%Decision{scope: scope, choice: choice_id, selection: nil, text: text}]
+
+      {:concept, type, id} ->
+        decision = %Decision{scope: scope, choice: choice_id, selection: id}
+        [decision | random_sub_decisions(concept_metadata, {type, id})]
+    end
   end
 
   defp sub_option_ids(meta, type_id) do

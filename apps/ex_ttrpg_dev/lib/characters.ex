@@ -16,6 +16,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Preparation` — preparation-managed inventory
   - `ExTTRPGDev.Characters.Rolls` — concept rolls
   - `ExTTRPGDev.Characters.Resources` — table-time resources, recovery events and resource actions
+  - `ExTTRPGDev.Characters.Tables` — random tables and the choices answered from them
   """
   alias ExTTRPGDev.Characters.Advancement
   alias ExTTRPGDev.Characters.ClassLevels
@@ -29,6 +30,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Rolls
   alias ExTTRPGDev.Characters.Store
   alias ExTTRPGDev.Characters.Store.FileSystem
+  alias ExTTRPGDev.Characters.Tables
 
   @doc """
   Get the file path for a character.
@@ -208,7 +210,8 @@ defmodule ExTTRPGDev.Characters do
   character choice and recursing into any sub-choices declared by the selected concept.
 
   Root concepts (those not referenced as sub-options of any other concept of the same type)
-  are the valid top-level picks. Sub-choices follow whatever options the selected concept declares.
+  are the valid top-level picks. Sub-choices follow whatever options the selected concept declares;
+  a sub-choice that rolls on a table is rolled (see `resolve_table_choice/5`).
   """
   defdelegate random_decisions(system), to: Generation
 
@@ -355,7 +358,9 @@ defmodule ExTTRPGDev.Characters do
 
   @doc """
   The raw option list for a sub-choice definition: its declared `options`
-  list, or every concept of the choice's `type` when none is declared.
+  list, or every concept of the choice's `type` when none is declared. A
+  choice that rolls on a table has no options; answer it with
+  `resolve_table_choice/5`.
   """
   def sub_choice_options(system, choice_def),
     do: Advancement.sub_choice_options(system, choice_def)
@@ -621,6 +626,8 @@ defmodule ExTTRPGDev.Characters do
   - `:roll` — the resolved roll reference (e.g. `"d8"`), or `nil` if none
 
   For `:pending` entries, `:count` is also included indicating how many choices remain.
+  A pending sub-choice that rolls on a table also has `:table` (the table ID) and
+  `:allow_custom_text`, and empty `:options`; answer it with `resolve_table_choice/5`.
 
   `errors` reports progressions whose `required_count` or `available_when`
   expression failed to evaluate (e.g. a malformed or unresolvable formula in
@@ -642,9 +649,12 @@ defmodule ExTTRPGDev.Characters do
 
   - Selection progressions (cantrips, spells known) pick a random valid option.
   - Value progressions (HP) roll the associated die.
-  - Sub-choices are picked randomly from their declared options.
+  - Sub-choices are picked randomly from their declared options, or rolled on
+    their table.
 
-  Loops until `pending_choices/3` returns no resolvable level-1 entries.
+  Loops until `pending_choices/3` returns no resolvable level-1 entries. A
+  table choice that can't be answered (see `resolve_table_choice/5`) is left
+  pending.
   """
   defdelegate auto_resolve_pending(system, character), to: Resolution
 
@@ -656,8 +666,12 @@ defmodule ExTTRPGDev.Characters do
 
   - Selection progressions: `%{name, concept_type, selection_id, rolled_value: nil, method: nil, earned_at_level}`
   - Value progressions: `%{name, concept_type: nil, selection_id: nil, rolled_value, method, earned_at_level}`
+  - Sub-choices that roll on a table: as a selection, plus `text`, which is the
+    rolled entry's text (with `concept_type` and `selection_id` `nil`), or
+    `nil` when the entry is a concept
 
-  Intended for the `--random-resolve` CLI flag. Choices with no available options are skipped.
+  Intended for the `--random-resolve` CLI flag. Choices with no available options are skipped,
+  as are table choices that can't be answered (see `resolve_table_choice/5`).
   Value progressions randomly choose between "rolled" (actual dice roll) and "average" (sides/2 + 1).
   """
   defdelegate random_resolve_all(system, character), to: Resolution
@@ -719,6 +733,61 @@ defmodule ExTTRPGDev.Characters do
   decision map for `progression_id`.
   """
   defdelegate next_progression_decision(decisions, progression_id, selection), to: Progression
+
+  @doc """
+  Rolls on a random table (a concept of the reserved `"table"` type).
+
+  Returns `{:ok, %{roll: roll, entry: entry}}`, where `entry` is the one the
+  roll lands on: `{:text, text}`, or `{:concept, type_id, concept_id}` for an
+  entry that names a concept. Returns `{:error, {:unknown_table, table_id}}`
+  when the system has no such table.
+  """
+  defdelegate roll_table(system, table_id), to: Tables
+
+  @doc """
+  Lists a random table's rows in roll order, for picking an entry instead of
+  rolling.
+
+  Returns `{:ok, rows}`, each row `%{roll: roll, entry: entry}` (see
+  `roll_table/2` for `entry`), or `{:error, {:unknown_table, table_id}}`.
+  `roll` is the total that lands on the entry; the first row is the dice's
+  lowest total (1 for a d8, 2 for a 2d6).
+  """
+  defdelegate table_rows(system, table_id), to: Tables
+
+  @doc """
+  Answers a character's choice that rolls on a table (`type = "table"`),
+  declared by the concept at `scope` (`{concept_type, concept_id}`).
+
+  `answer` is one of:
+
+  - `:roll` — roll the table's dice
+  - `{:pick, roll}` — take the entry that `roll` lands on (see `table_rows/2`)
+  - `{:text, text}` — the player's own words, when the choice declares
+    `allow_custom_text = true`. Surrounding whitespace is trimmed.
+
+  A text entry, or the player's own text, is recorded as a decision with
+  `text` and no `selection`. A concept entry is recorded as a selection of
+  that concept, which becomes active like any chosen concept: its
+  `contributes` apply and its own choices are followed.
+
+  Returns `{:ok, character, %{roll: roll, entry: entry}}` (`roll` is `nil`
+  for text; see `roll_table/2` for `entry`), or `{:error, reason}`:
+
+  - `{:unknown_choice, scope, choice_id}`
+  - `{:not_a_table_choice, choice_id}` — answer it as a concept selection
+  - `{:choice_already_made, choice_id}` — answered once per time its concept
+    was selected (a feat picked twice answers its choices twice)
+  - `{:no_table_entry, table_id, roll}` — no entry for the picked roll
+  - `:custom_text_not_allowed` / `:blank_text`
+  - `{:invalid_answer, answer}`
+
+  ```elixir
+  {:ok, character, %{roll: 3, entry: {:text, bond}}} =
+    Characters.resolve_table_choice(system, character, {"background", "acolyte"}, "bond", :roll)
+  ```
+  """
+  defdelegate resolve_table_choice(system, character, scope, choice_id, answer), to: Tables
 
   @doc """
   Returns the IDs of root (non-sub) concepts of `type_id` from `concept_metadata`.

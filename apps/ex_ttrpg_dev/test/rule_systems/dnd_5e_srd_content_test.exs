@@ -691,4 +691,59 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
                ["fire"]
     end
   end
+
+  describe "Acolyte suggested characteristics" do
+    setup do
+      {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
+    end
+
+    test "has the SRD's d8 personality trait and d6 ideal, bond and flaw tables",
+         %{system: system} do
+      for {table, size} <- [
+            {"acolyte_personality_trait", 8},
+            {"acolyte_ideal", 6},
+            {"acolyte_bond", 6},
+            {"acolyte_flaw", 6}
+          ] do
+        assert {:ok, rows} = Characters.table_rows(system, table)
+        assert Enum.map(rows, & &1.roll) == Enum.to_list(1..size)
+      end
+
+      assert {:ok, [%{entry: {:text, "Tradition." <> _}} | _]} =
+               Characters.table_rows(system, "acolyte_ideal")
+    end
+
+    test "a random acolyte gets two personality traits, an ideal, a bond and a flaw",
+         %{system: system} do
+      decisions =
+        Stream.repeatedly(fn -> Characters.random_decisions(system) end)
+        |> Enum.find(&Enum.any?(&1, fn d -> d.selection == "acolyte" end))
+
+      characteristics =
+        decisions
+        |> Enum.filter(&(&1.scope == {"background", "acolyte"} and is_binary(&1.text)))
+        |> Enum.map(& &1.choice)
+        |> Enum.sort()
+
+      assert characteristics == ~w(bond flaw ideal personality_trait_1 personality_trait_2)
+    end
+
+    test "the player may write their own bond", %{system: system} do
+      character =
+        Character.gen_character!(system, [
+          %Decision{scope: nil, choice: "background", selection: "acolyte"}
+        ])
+
+      assert {:ok, character, _} =
+               Characters.resolve_table_choice(
+                 system,
+                 character,
+                 {"background", "acolyte"},
+                 "bond",
+                 {:text, "I protect my little brother."}
+               )
+
+      assert List.last(character.decisions).text == "I protect my little brother."
+    end
+  end
 end

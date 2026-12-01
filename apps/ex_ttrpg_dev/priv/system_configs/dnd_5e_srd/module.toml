@@ -1,7 +1,7 @@
 [module]
 name = "Dungeons and Dragons 5th Edition SRD"
 slug = "dnd_5e_srd"
-version = "2.1.0"
+version = "2.2.0"
 library_requirement = "~> 0.16.0"
 family = "dungeons_and_dragons"
 series = "dungeons_and_dragons_5e"
@@ -78,6 +78,10 @@ name = "Race"
 [[concept_type]]
 id = "background"
 name = "Background"
+
+[[concept_type]]
+id = "table"
+name = "Table"
 
 [[concept_type]]
 id = "class"

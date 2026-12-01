@@ -53,6 +53,21 @@ defmodule ExTTRPGDevTest.Characters.Effects do
       assert MapSet.member?(result, {"race", "hill_dwarf"})
     end
 
+    test "stops at a choice that leads back to a concept already active" do
+      metadata = %{
+        {"feat", "echo"} => %{
+          "choices" => %{"again" => %{"type" => "feat", "options" => ["echo"]}}
+        }
+      }
+
+      decisions = [
+        %Decision{scope: nil, choice: "feat", selection: "echo"},
+        %Decision{scope: {"feat", "echo"}, choice: "again", selection: "echo"}
+      ]
+
+      assert Characters.active_concepts(decisions, metadata) == MapSet.new([{"feat", "echo"}])
+    end
+
     test "does not activate sub-concept when no decision is made for a choice" do
       decisions = [%Decision{scope: nil, choice: "race", selection: "dwarf"}]
       result = Characters.active_concepts(decisions, @dwarf_metadata)
