@@ -1471,5 +1471,32 @@ defmodule ExTTRPGDev.CLI.ServerTest do
                &(&1.scope == {"feat", "storied"} and &1.text == label)
              )
     end
+
+    test "a saved character's unanswered required choices are pending" do
+      Characters.save_character!(TablesSystem.acolyte([], "tables-unanswered"), true)
+      on_exit(fn -> Characters.delete_character("tables-unanswered") end)
+
+      pending =
+        run(%{"command" => "characters.choices", "character" => "tables-unanswered"}).data.pending_choices
+
+      assert Enum.map(pending, &{&1.scope_id, &1.id, &1.table}) == [
+               {"acolyte", "bond", "bond"},
+               {"acolyte", "boon", "boon"}
+             ]
+    end
+
+    test "random_resolve answers a saved character's required table choices" do
+      Characters.save_character!(TablesSystem.acolyte([], "tables-random"), true)
+      on_exit(fn -> Characters.delete_character("tables-random") end)
+
+      data = run(%{"command" => "characters.random_resolve", "character" => "tables-random"}).data
+      assert data.resolutions |> Enum.map(& &1.name) |> Enum.sort() == ["bond", "boon"]
+
+      bond = Enum.find(data.resolutions, &(&1.name == "bond"))
+      assert is_binary(bond.text)
+
+      assert run(%{"command" => "characters.choices", "character" => "tables-random"}).data.pending_choices ==
+               []
+    end
   end
 end

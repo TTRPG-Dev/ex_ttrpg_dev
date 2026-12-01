@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.CLI.RequiredChoices
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Common
   alias ExTTRPGDev.CLI.Server.Errors
@@ -130,7 +131,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     {:ok,
      %{
        pending_choices:
-         Serializer.serialize_choices_list(choices, system, Common.parse_display_mode(msg)),
+         Common.serialize_pending(choices, system, character, Common.parse_display_mode(msg)),
        pending_choice_errors: errors
      }, state}
   end
@@ -238,6 +239,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     character = %{character | pending_choice_slots: slots}
 
     {updated, resolutions} = Characters.random_resolve_all(system, character)
+    {updated, required_resolutions} = RequiredChoices.random_resolve(system, updated)
+    resolutions = resolutions ++ required_resolutions
     Characters.save_character!(updated, true)
 
     data =
