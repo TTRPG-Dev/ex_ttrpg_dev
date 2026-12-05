@@ -1,5 +1,6 @@
 [race.halfling]
 name = "Halfling"
+size = "Small"
 languages = ["common", "halfling"]
 
 [race.halfling.choices.subrace]
@@ -17,6 +18,7 @@ value = 2
 
 [race.lightfoot_halfling]
 name = "Lightfoot Halfling"
+size = "Small"
 
 [[race.lightfoot_halfling.contributes]]
 target = "ability('charisma').total_score"

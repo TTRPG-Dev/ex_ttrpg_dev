@@ -1,5 +1,6 @@
 [race.elf]
 name = "Elf"
+size = "Medium"
 languages = ["common", "elvish"]
 # Keen Senses
 skill_proficiencies = ["perception"]
@@ -28,6 +29,7 @@ value = "character_trait('proficiency_bonus').bonus"
 
 [race.high_elf]
 name = "High Elf"
+size = "Medium"
 weapon_proficiencies = ["Longsword", "Shortsword", "Shortbow", "Longbow"]
 
 [race.high_elf.choices.extra_language]

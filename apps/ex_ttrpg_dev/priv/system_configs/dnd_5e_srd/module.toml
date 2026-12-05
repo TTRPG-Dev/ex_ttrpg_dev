@@ -1,7 +1,7 @@
 [module]
 name = "Dungeons and Dragons 5th Edition SRD"
 slug = "dnd_5e_srd"
-version = "2.2.0"
+version = "2.3.0"
 library_requirement = "~> 0.16.0"
 family = "dungeons_and_dragons"
 series = "dungeons_and_dragons_5e"
@@ -12,7 +12,7 @@ custom_metadata_keys = [
   # ability / skill display
   "abbreviation", "description",
   # background / race
-  "skill_proficiencies", "damage_resistances", "languages",
+  "skill_proficiencies", "damage_resistances", "languages", "size",
   # character_trait
   "unit",
   # class / race
@@ -74,6 +74,10 @@ name = "Character Trait"
 [[concept_type]]
 id = "race"
 name = "Race"
+
+[[concept_type]]
+id = "alignment"
+name = "Alignment"
 
 [[concept_type]]
 id = "background"

@@ -1,5 +1,6 @@
 [race.half_orc]
 name = "Half-Orc"
+size = "Medium"
 languages = ["common", "orc"]
 # Menacing
 skill_proficiencies = ["intimidation"]

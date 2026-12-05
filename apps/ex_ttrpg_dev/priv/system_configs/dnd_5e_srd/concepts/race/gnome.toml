@@ -1,5 +1,6 @@
 [race.gnome]
 name = "Gnome"
+size = "Small"
 languages = ["common", "gnomish"]
 
 [race.gnome.choices.subrace]
@@ -21,6 +22,7 @@ value = 2
 
 [race.rock_gnome]
 name = "Rock Gnome"
+size = "Small"
 tool_proficiencies = ["Tinkers' Tools"]
 
 [[race.rock_gnome.contributes]]
