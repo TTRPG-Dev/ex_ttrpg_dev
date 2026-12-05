@@ -1,5 +1,6 @@
 [race.human]
 name = "Human"
+size = "Medium"
 languages = ["common"]
 
 [race.human.choices.extra_language]

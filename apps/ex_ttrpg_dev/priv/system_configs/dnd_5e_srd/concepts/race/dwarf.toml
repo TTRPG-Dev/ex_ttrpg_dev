@@ -1,5 +1,6 @@
 [race.dwarf]
 name = "Dwarf"
+size = "Medium"
 languages = ["common", "dwarvish"]
 weapon_proficiencies = ["Battleaxe", "Handaxe", "Light Hammer", "Warhammer"]
 damage_resistances = ["poison"]
@@ -28,6 +29,7 @@ value = 60
 
 [race.hill_dwarf]
 name = "Hill Dwarf"
+size = "Medium"
 
 [[race.hill_dwarf.contributes]]
 target = "ability('wisdom').total_score"

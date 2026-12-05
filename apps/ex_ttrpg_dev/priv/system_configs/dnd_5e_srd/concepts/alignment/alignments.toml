@@ -1,0 +1,29 @@
+[alignment.lawful_good]
+name = "Lawful Good"
+
+[alignment.neutral_good]
+name = "Neutral Good"
+
+[alignment.chaotic_good]
+name = "Chaotic Good"
+
+[alignment.lawful_neutral]
+name = "Lawful Neutral"
+
+[alignment.true_neutral]
+name = "True Neutral"
+
+[alignment.chaotic_neutral]
+name = "Chaotic Neutral"
+
+[alignment.lawful_evil]
+name = "Lawful Evil"
+
+[alignment.neutral_evil]
+name = "Neutral Evil"
+
+[alignment.chaotic_evil]
+name = "Chaotic Evil"
+
+[alignment.unaligned]
+name = "Unaligned"

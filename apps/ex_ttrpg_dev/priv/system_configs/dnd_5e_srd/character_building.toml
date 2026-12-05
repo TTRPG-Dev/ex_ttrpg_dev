@@ -3,6 +3,10 @@ concept_type = "race"
 required = true
 
 [[character_choice]]
+concept_type = "alignment"
+required = true
+
+[[character_choice]]
 concept_type = "background"
 required = true
 

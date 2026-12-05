@@ -626,6 +626,49 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
     end
   end
 
+  describe "alignment and race size" do
+    test "all ten alignments exist and alignment is a required character choice", %{
+      system: system
+    } do
+      alignments = ~w(
+        lawful_good neutral_good chaotic_good
+        lawful_neutral true_neutral chaotic_neutral
+        lawful_evil neutral_evil chaotic_evil unaligned
+      )
+
+      for alignment <- alignments do
+        assert system.concept_metadata[{"alignment", alignment}]["name"]
+      end
+
+      choice =
+        Enum.find(system.module.character_building_choices, &(&1.concept_type == "alignment"))
+
+      assert choice.required
+    end
+
+    test "every race and subrace carries its size metadata", %{system: system} do
+      sizes = %{
+        "dragonborn" => "Medium",
+        "dwarf" => "Medium",
+        "hill_dwarf" => "Medium",
+        "elf" => "Medium",
+        "high_elf" => "Medium",
+        "gnome" => "Small",
+        "rock_gnome" => "Small",
+        "half_elf" => "Medium",
+        "half_orc" => "Medium",
+        "halfling" => "Small",
+        "lightfoot_halfling" => "Small",
+        "human" => "Medium",
+        "tiefling" => "Medium"
+      }
+
+      for {race, size} <- sizes do
+        assert system.concept_metadata[{"race", race}]["size"] == size
+      end
+    end
+  end
+
   describe "races" do
     test "Elf Keen Senses grants Perception proficiency", %{system: system} do
       values = resolve(system, decisions: [root("race", "elf")])
