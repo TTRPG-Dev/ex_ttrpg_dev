@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.CLI.RequiredChoices
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Common
   alias ExTTRPGDev.CLI.Server.Errors
@@ -130,7 +131,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     {:ok,
      %{
        pending_choices:
-         Serializer.serialize_choices_list(choices, system, Common.parse_display_mode(msg)),
+         Common.serialize_pending(choices, system, character, Common.parse_display_mode(msg)),
        pending_choice_errors: errors
      }, state}
   end
@@ -163,6 +164,43 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     end
   end
 
+  # A table choice is answered (roll, pick or text) instead of selected.
+  def handle(
+        %{
+          "command" => "characters.resolve_choice",
+          "character" => slug,
+          "scope_type" => scope_type,
+          "scope_id" => scope_id,
+          "choice" => choice_id,
+          "answer" => answer
+        } = msg,
+        state
+      ) do
+    character = Characters.load_character!(slug)
+    system = RuleSystems.load_system_for!(character)
+
+    case Characters.resolve_table_choice(
+           system,
+           character,
+           {scope_type, scope_id},
+           choice_id,
+           Common.parse_table_answer(answer)
+         ) do
+      {:ok, updated, result} ->
+        Characters.save_character!(updated, true)
+
+        data =
+          system
+          |> Common.character_with_choices_response(updated, slug, msg)
+          |> Map.put(:table_result, Common.table_result(system, result))
+
+        {:ok, data, state}
+
+      {:error, reason} ->
+        {:error, Errors.message(reason)}
+    end
+  end
+
   def handle(
         %{
           "command" => "characters.resolve_choice",
@@ -183,10 +221,13 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     Common.validate_concept_selection!(selection, valid)
 
     decision = %Decision{scope: scope, choice: choice_id, selection: selection}
-    updated = %{character | decisions: character.decisions ++ [decision]}
+    {updated, inventory_errors} = Common.record_decision(system, character, decision)
     Characters.save_character!(updated, true)
 
-    data = Common.character_with_choices_response(system, updated, slug, msg)
+    data =
+      system
+      |> Common.character_with_choices_response(updated, slug, msg)
+      |> Map.put(:inventory_errors, inventory_errors)
 
     {:ok, data, state}
   end
@@ -200,7 +241,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
 
     character = %{character | pending_choice_slots: slots}
 
-    {updated, resolutions} = Characters.random_resolve_all(system, character)
+    {updated, resolutions} = RequiredChoices.random_resolve_all(system, character)
     Characters.save_character!(updated, true)
 
     data =

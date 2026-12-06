@@ -121,11 +121,28 @@ fn build_show_detail_displays_concept_metadata() {
     // Background picker (one option: Acolyte).
     s.exp_string("Select Background").unwrap();
     s.send_line("1").unwrap();
-    // Acolyte requires two language sub-choices.
+    // Acolyte's sub-choices come in ID order: bond, flaw and ideal roll
+    // on tables, then two languages, then two personality traits.
+    s.exp_string("Bond: 'r' to roll, a number (1-6) to pick, or 'w' to write your own")
+        .unwrap();
+    s.send_line("r").unwrap();
+    s.exp_string("Rolled ").unwrap();
+    // Pick a row by its roll.
+    s.exp_string("Flaw: ").unwrap();
+    s.send_line("2").unwrap();
+    // Write their own.
+    s.exp_string("Ideal: ").unwrap();
+    s.send_line("w").unwrap();
+    s.exp_string("Your Ideal:").unwrap();
+    s.send_line("Always help a stranger.").unwrap();
     s.exp_string("Select language_1").unwrap();
     s.send_line("1").unwrap();
     s.exp_string("Select language_2").unwrap();
     s.send_line("1").unwrap();
+    s.exp_string("Personality Trait: ").unwrap();
+    s.send_line("r").unwrap();
+    s.exp_string("Personality Trait: ").unwrap();
+    s.send_line("r").unwrap();
 
     // Class picker appears — session ends here; no need to complete the full build.
     s.exp_string("Select Class").unwrap();

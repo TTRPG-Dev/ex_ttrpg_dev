@@ -1,6 +1,8 @@
 use serde_json::json;
 
-use super::build::{ChoiceResolution, handle_characters_build, prompt_choice_value};
+use super::build::{
+    ChoiceResolution, handle_characters_build, prompt_choice_value, report_table_result,
+};
 use super::inventory::handle_inventory;
 use super::table::{self, COMMAND_TABLE};
 use super::{
@@ -408,20 +410,21 @@ fn format_resolution_line(r: &crate::protocol::ResolutionEntry) -> String {
         .earned_at_level
         .map(|l| format!(" (level {l})"))
         .unwrap_or_default();
-    let detail = if let Some(name) = &r.selection_name {
-        name.clone()
-    } else if let Some(id) = &r.selection_id {
-        id.clone()
-    } else if let (Some(v), Some(m)) = (r.rolled_value, &r.method) {
-        format!("{v} ({m})")
-    } else {
-        String::new()
-    };
-    if detail.is_empty() {
-        format!("  • {}{}", r.name, level_str)
-    } else {
-        format!("  • {}: {}{}", r.name, detail, level_str)
+    match resolution_detail(r) {
+        Some(detail) => format!("  • {}: {}{}", r.name, detail, level_str),
+        None => format!("  • {}{}", r.name, level_str),
     }
+}
+
+/// What a choice was resolved to: a concept (by name, else ID), a table's
+/// text, or a value with its method.
+fn resolution_detail(r: &crate::protocol::ResolutionEntry) -> Option<String> {
+    let value = || Some(format!("{} ({})", r.rolled_value?, r.method.as_deref()?));
+    r.selection_name
+        .clone()
+        .or_else(|| r.selection_id.clone())
+        .or_else(|| r.text.clone())
+        .or_else(value)
 }
 
 fn handle_characters_random_resolve(
@@ -466,21 +469,38 @@ fn handle_characters_choices(
     Ok(())
 }
 
+/// The `resolve_choice` request for a pending choice and its answer. A
+/// choice with a scope (a sub-choice) takes a selection or table answer;
+/// one without is a progression, which takes a selection or value. A
+/// table answer can't go to a progression, so it fails here, with the
+/// choice's name, rather than reach the engine as an empty selection.
 pub(crate) fn build_resolve_choice_request<'a>(
     slug: &'a str,
     choice: &'a PendingChoice,
     resolution: &'a ChoiceResolution,
-) -> Request<'a> {
+) -> Result<Request<'a>, Failed> {
+    if let (Some(scope_type), Some(scope_id)) = (&choice.scope_type, &choice.scope_id) {
+        return Ok(Request::resolve_choice_scope(
+            slug,
+            (scope_type, scope_id),
+            &choice.id,
+            resolution.choice_answer(),
+        ));
+    }
     let (value, selection): (i64, &str) = match resolution {
         ChoiceResolution::Option(selection) => (0, selection),
         ChoiceResolution::Value { value, method } => (*value, method),
-    };
-    match (&choice.scope_type, &choice.scope_id) {
-        (Some(scope_type), Some(scope_id)) => {
-            Request::resolve_choice_scope(slug, (scope_type, scope_id), &choice.id, selection)
+        ChoiceResolution::Table(_) => {
+            return Err(fail(format!(
+                "Error: '{}' rolls on a table but names no concept it belongs to, \
+                 so it can't be answered.",
+                choice.name
+            )));
         }
-        _ => Request::resolve_choice_progression(slug, &choice.id, value, selection),
-    }
+    };
+    Ok(Request::resolve_choice_progression(
+        slug, &choice.id, value, selection,
+    ))
 }
 
 fn dispatch_resolve_choice(
@@ -527,8 +547,9 @@ fn handle_characters_resolve_choice(
         return Ok(());
     };
 
-    let req = build_resolve_choice_request(slug, choice, &resolution);
+    let req = build_resolve_choice_request(slug, choice, &resolution)?;
     let c = call_or_report::<CharacterData>(engine, &req)?;
+    report_table_result(&resolution, c.table_result.as_ref());
     display::print_character(&c);
     if !c.pending_choices.is_empty() {
         display::print_pending_choices(&c.pending_choices);
@@ -591,7 +612,43 @@ fn handle_activate(verb: &str, slug: &str, items: &[&str], engine: &mut Engine) 
 
 #[cfg(test)]
 mod tests {
-    use super::{GenArgs, parse_gen_args, selection_index};
+    use super::{
+        ChoiceResolution, GenArgs, PendingChoice, build_resolve_choice_request, parse_gen_args,
+        selection_index,
+    };
+    use crate::protocol::TableAnswer;
+
+    fn table_choice(scope: Option<(&str, &str)>) -> PendingChoice {
+        PendingChoice {
+            choice_type: "pending".to_string(),
+            id: "bond".to_string(),
+            name: "Bond".to_string(),
+            count: Some(1),
+            roll: None,
+            options: None,
+            earned_at_level: None,
+            scope_type: scope.map(|(t, _)| t.to_string()),
+            scope_id: scope.map(|(_, id)| id.to_string()),
+            table: Some("acolyte_bond".to_string()),
+            allow_custom_text: true,
+            rows: Some(vec![]),
+        }
+    }
+
+    #[test]
+    fn a_table_answer_goes_to_its_scope() {
+        let choice = table_choice(Some(("background", "acolyte")));
+        let roll = ChoiceResolution::Table(TableAnswer::Roll);
+        assert!(build_resolve_choice_request("aria", &choice, &roll).is_ok());
+    }
+
+    #[test]
+    fn a_table_answer_without_a_scope_is_refused() {
+        // `fail` prints the message and returns a bare `Failed`.
+        let choice = table_choice(None);
+        let roll = ChoiceResolution::Table(TableAnswer::Roll);
+        assert!(build_resolve_choice_request("aria", &choice, &roll).is_err());
+    }
 
     #[test]
     fn gen_takes_a_system_and_an_optional_save_flag_in_any_position() {

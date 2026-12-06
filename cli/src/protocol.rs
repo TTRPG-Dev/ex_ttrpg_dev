@@ -126,6 +126,9 @@ pub(crate) struct CharacterData {
     pub(crate) pending_choices: Vec<PendingChoice>,
     #[serde(default)]
     pub(crate) awarded_xp: Option<i64>,
+    /// Set by `resolve_choice` when it answered a table choice.
+    #[serde(default)]
+    pub(crate) table_result: Option<TableResult>,
 }
 
 /// One class a character has levels in; the engine lists the first class first.
@@ -163,6 +166,35 @@ pub(crate) struct PendingChoice {
     pub(crate) earned_at_level: Option<i64>,
     pub(crate) scope_type: Option<String>,
     pub(crate) scope_id: Option<String>,
+    /// Set for a choice that rolls on a table: it's answered with a
+    /// [`TableAnswer`] instead of one of `options` (which it doesn't have).
+    pub(crate) table: Option<String>,
+    #[serde(default)]
+    pub(crate) allow_custom_text: bool,
+    pub(crate) rows: Option<Vec<TableRow>>,
+}
+
+impl PendingChoice {
+    /// Whether the choice can be answered: it rolls on a table, or has
+    /// options left to pick from.
+    pub(crate) fn answerable(&self) -> bool {
+        self.table.is_some() || self.options.as_ref().is_some_and(|o| !o.is_empty())
+    }
+}
+
+/// One entry of a table, with the roll that lands on it.
+#[derive(Deserialize, Clone)]
+pub(crate) struct TableRow {
+    pub(crate) roll: i64,
+    pub(crate) label: String,
+}
+
+/// What answering a table choice gave. `roll` is `None` for the player's
+/// own text.
+#[derive(Deserialize)]
+pub(crate) struct TableResult {
+    pub(crate) roll: Option<i64>,
+    pub(crate) label: String,
 }
 
 #[derive(Deserialize)]
@@ -239,6 +271,9 @@ pub(crate) struct ResolutionEntry {
     pub(crate) name: String,
     pub(crate) selection_id: Option<String>,
     pub(crate) selection_name: Option<String>,
+    /// A table choice's text answer.
+    #[serde(default)]
+    pub(crate) text: Option<String>,
     pub(crate) rolled_value: Option<i64>,
     pub(crate) method: Option<String>,
     pub(crate) earned_at_level: Option<i64>,
@@ -260,6 +295,8 @@ pub(crate) struct BuildingChoiceGroup {
 #[derive(Deserialize)]
 pub(crate) struct BuildSubChoiceResult {
     pub(crate) sub_choices: Vec<PendingChoice>,
+    #[serde(default)]
+    pub(crate) table_result: Option<TableResult>,
 }
 
 #[derive(Deserialize)]
@@ -322,6 +359,27 @@ pub(crate) struct PreparationStateResponse {
 }
 
 // ── Requests ───────────────────────────────────────────────────────────────
+
+/// How a table choice is answered: `"roll"`, `{"pick": roll}`, or
+/// `{"text": "..."}`.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum TableAnswer {
+    Roll,
+    Pick(i64),
+    Text(String),
+}
+
+/// What a sub-choice is answered with: a concept `selection`, or a table
+/// `answer`. Flattened into the request, so exactly one of the two keys
+/// is sent.
+#[derive(Serialize, Debug, PartialEq)]
+pub(crate) enum ChoiceAnswer<'a> {
+    #[serde(rename = "selection")]
+    Selection(&'a str),
+    #[serde(rename = "answer")]
+    Table(&'a TableAnswer),
+}
 //
 // One `Request` variant per command the engine's dispatcher understands (see
 // `apps/ttrpg_dev_cli/lib/cli/server.ex`), tagged by the `command` field via
@@ -331,7 +389,8 @@ pub(crate) struct PreparationStateResponse {
 // `characters.resolve_choice` has two argument shapes depending on whether
 // the choice is scope-based (a feat/sub-choice) or progression-based (a
 // leveling slot); both are modeled by one variant with the irrelevant fields
-// skipped, built through the `resolve_choice_scope`/`resolve_choice_progression`
+// skipped (a scope-based one is answered with a selection or, for a table
+// choice, an `answer`; see [`ChoiceAnswer`]), built through the `resolve_choice_scope`/`resolve_choice_progression`
 // constructors rather than two tags sharing the same rename string.
 #[derive(Serialize)]
 #[serde(tag = "command")]
@@ -459,7 +518,8 @@ pub(crate) enum Request<'a> {
         progression: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
         value: Option<i64>,
-        selection: &'a str,
+        #[serde(flatten)]
+        answer: ChoiceAnswer<'a>,
     },
 
     #[serde(rename = "characters.random_resolve")]
@@ -484,7 +544,8 @@ pub(crate) enum Request<'a> {
         scope_type: &'a str,
         scope_id: &'a str,
         choice: &'a str,
-        selection: &'a str,
+        #[serde(flatten)]
+        answer: ChoiceAnswer<'a>,
     },
 
     #[serde(rename = "characters.build_finish")]
@@ -528,7 +589,7 @@ impl<'a> Request<'a> {
         character: &'a str,
         scope: (&'a str, &'a str),
         choice: &'a str,
-        selection: &'a str,
+        answer: ChoiceAnswer<'a>,
     ) -> Self {
         let (scope_type, scope_id) = scope;
         Request::CharactersResolveChoice {
@@ -538,7 +599,7 @@ impl<'a> Request<'a> {
             choice: Some(choice),
             progression: None,
             value: None,
-            selection,
+            answer,
         }
     }
 
@@ -557,7 +618,7 @@ impl<'a> Request<'a> {
             choice: None,
             progression: Some(progression),
             value: Some(value),
-            selection,
+            answer: ChoiceAnswer::Selection(selection),
         }
     }
 }
@@ -880,7 +941,7 @@ mod tests {
                 "thorin-stoneback",
                 ("feat", "ability_score_improvement"),
                 "asi_point_1",
-                "strength"
+                ChoiceAnswer::Selection("strength")
             )),
             serde_json::json!({
                 "command": "characters.resolve_choice",
@@ -889,6 +950,55 @@ mod tests {
                 "scope_id": "ability_score_improvement",
                 "choice": "asi_point_1",
                 "selection": "strength"
+            })
+        );
+    }
+
+    #[test]
+    fn serializes_build_resolve_sub_table_answers() {
+        for (answer, json) in [
+            (TableAnswer::Pick(3), serde_json::json!({"pick": 3})),
+            (
+                TableAnswer::Text("My own words.".to_string()),
+                serde_json::json!({"text": "My own words."}),
+            ),
+        ] {
+            assert_eq!(
+                to_value(&Request::CharactersBuildResolveSub {
+                    temp_id: "1",
+                    scope_type: "background",
+                    scope_id: "acolyte",
+                    choice: "bond",
+                    answer: ChoiceAnswer::Table(&answer)
+                }),
+                serde_json::json!({
+                    "command": "characters.build_resolve_sub",
+                    "temp_id": "1",
+                    "scope_type": "background",
+                    "scope_id": "acolyte",
+                    "choice": "bond",
+                    "answer": json
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn serializes_a_table_answer_in_place_of_a_selection() {
+        assert_eq!(
+            to_value(&Request::resolve_choice_scope(
+                "thorin-stoneback",
+                ("background", "acolyte"),
+                "bond",
+                ChoiceAnswer::Table(&TableAnswer::Roll)
+            )),
+            serde_json::json!({
+                "command": "characters.resolve_choice",
+                "character": "thorin-stoneback",
+                "scope_type": "background",
+                "scope_id": "acolyte",
+                "choice": "bond",
+                "answer": "roll"
             })
         );
     }
@@ -940,7 +1050,7 @@ mod tests {
                 scope_type: "class",
                 scope_id: "cleric",
                 choice: "skill_proficiency_1",
-                selection: "history"
+                answer: ChoiceAnswer::Selection("history")
             }),
             serde_json::json!({
                 "command": "characters.build_resolve_sub",

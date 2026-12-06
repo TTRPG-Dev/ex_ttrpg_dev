@@ -8,19 +8,48 @@ use crate::display;
 use crate::engine::Engine;
 use crate::prompts::{
     EntryAction, prompt_from_option_entries, prompt_from_option_entries_or_detail, prompt_integer,
-    prompt_nonempty_string, prompt_yes_no,
+    prompt_nonempty_string, prompt_table_answer, prompt_yes_no,
 };
 use crate::protocol::{
-    BuildStartResult, BuildSubChoiceResult, BuildingChoiceGroup, CharacterData, ConceptDetail,
-    OptionEntry, PendingChoice, Request, RollResult,
+    BuildStartResult, BuildSubChoiceResult, BuildingChoiceGroup, CharacterData, ChoiceAnswer,
+    ConceptDetail, PendingChoice, Request, RollResult, TableAnswer, TableResult,
 };
 
-/// How a pending choice was resolved: by picking from its `options`, or by
-/// arriving at a numeric value (manual entry, a die roll, or taking the
-/// average) along with the method name the engine records.
+/// How a pending choice was resolved: by picking from its `options`, by
+/// answering its table (roll, pick or own text), or by arriving at a
+/// numeric value (manual entry, a die roll, or taking the average) along
+/// with the method name the engine records.
 pub(crate) enum ChoiceResolution {
     Option(String),
+    Table(TableAnswer),
     Value { value: i64, method: String },
+}
+
+impl ChoiceResolution {
+    /// What a scope-based choice (a sub-choice) is answered with. A value
+    /// resolves a progression, not a sub-choice, and goes by its method.
+    pub(crate) fn choice_answer(&self) -> ChoiceAnswer<'_> {
+        match self {
+            ChoiceResolution::Option(selection) => ChoiceAnswer::Selection(selection),
+            ChoiceResolution::Table(answer) => ChoiceAnswer::Table(answer),
+            ChoiceResolution::Value { method, .. } => ChoiceAnswer::Selection(method),
+        }
+    }
+}
+
+/// Prints what a table roll landed on. A pick or the player's own text is
+/// what they just chose, so it isn't repeated back.
+pub(crate) fn report_table_result(resolution: &ChoiceResolution, result: Option<&TableResult>) {
+    if let (
+        ChoiceResolution::Table(TableAnswer::Roll),
+        Some(TableResult {
+            roll: Some(roll),
+            label,
+        }),
+    ) = (resolution, result)
+    {
+        println!("Rolled {roll}: {label}");
+    }
 }
 
 /// Ending input at any prompt cancels the build without it being a
@@ -106,27 +135,25 @@ fn resolve_sub_choices(
     engine: &mut Engine,
 ) -> Result<bool, Failed> {
     while let Some(choice) = sub_choices.first() {
-        let options: Vec<OptionEntry> = match &choice.options {
-            Some(opts) if !opts.is_empty() => opts.clone(),
-            _ => {
-                sub_choices.remove(0);
-                continue;
-            }
+        // Nothing left to choose from.
+        if !choice.answerable() {
+            sub_choices.remove(0);
+            continue;
+        }
+        let Some(resolution) = prompt_choice_value(choice, engine)? else {
+            return Ok(false);
         };
         let scope_type = choice.scope_type.clone().unwrap_or_default();
         let scope_id = choice.scope_id.clone().unwrap_or_default();
-        let choice_id = choice.id.clone();
-        let Some(selection) = prompt_from_option_entries(&choice.name, &options) else {
-            return Ok(false);
-        };
         let req = Request::CharactersBuildResolveSub {
             temp_id,
             scope_type: &scope_type,
             scope_id: &scope_id,
-            choice: &choice_id,
-            selection: &selection,
+            choice: &choice.id,
+            answer: resolution.choice_answer(),
         };
         let r = call_or_report::<BuildSubChoiceResult>(engine, &req)?;
+        report_table_result(&resolution, r.table_result.as_ref());
         sub_choices = r.sub_choices;
     }
     Ok(true)
@@ -149,18 +176,29 @@ fn resolve_build_progressions(
         let Some(resolution) = prompt_choice_value(&choice, engine)? else {
             return Ok(None);
         };
-        let req = build_resolve_choice_request(slug, &choice, &resolution);
+        let req = build_resolve_choice_request(slug, &choice, &resolution)?;
         character = call_or_report::<CharacterData>(engine, &req)?;
+        report_table_result(&resolution, character.table_result.as_ref());
     }
 }
 
+/// Asks for a table choice's answer (roll, pick, or own text). `None` if
+/// input ended at the prompt.
+fn prompt_table_choice(choice: &PendingChoice) -> Option<ChoiceResolution> {
+    prompt_table_answer(choice).map(ChoiceResolution::Table)
+}
+
 /// Resolves a single pending choice to a [`ChoiceResolution`]: a selected
-/// option, a manually-entered value, or a hit-die roll/average. `Ok(None)`
-/// if input ended at a prompt.
+/// option, a table answer, a manually-entered value, or a hit-die
+/// roll/average. `Ok(None)` if input ended at a prompt.
 pub(crate) fn prompt_choice_value(
     choice: &PendingChoice,
     engine: &mut Engine,
 ) -> Result<Option<ChoiceResolution>, Failed> {
+    if choice.table.is_some() {
+        return Ok(prompt_table_choice(choice));
+    }
+
     if let Some(options) = &choice.options {
         let selection = prompt_from_option_entries(&choice.name, options);
         return Ok(selection.map(ChoiceResolution::Option));

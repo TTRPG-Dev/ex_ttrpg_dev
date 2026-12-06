@@ -4,7 +4,8 @@ defmodule ExTTRPGDev.CLI.Server.Common do
   """
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.CLI.Serializer
+  alias ExTTRPGDev.Characters.Character
+  alias ExTTRPGDev.CLI.{RequiredChoices, Serializer}
 
   @doc """
   Parses the optional `display_mode` field of a request into the atom the
@@ -22,7 +23,8 @@ defmodule ExTTRPGDev.CLI.Server.Common do
   @doc """
   The standard response body for mutate-then-report handlers: the character
   serialized against a single DAG evaluation, plus its recomputed pending
-  choices rendered in the request's display mode.
+  choices rendered in the request's display mode (see
+  `serialize_pending/4`).
 
   Includes `:pending_choice_errors` — a (usually empty) list of progressions
   whose `required_count`/`available_when` expression failed to evaluate, so
@@ -39,8 +41,18 @@ defmodule ExTTRPGDev.CLI.Server.Common do
 
     system
     |> Serializer.serialize_character(character, slug, mode, resolved)
-    |> Map.put(:pending_choices, Serializer.serialize_choices_list(choices, system, mode))
+    |> Map.put(:pending_choices, serialize_pending(choices, system, character, mode))
     |> Map.put(:pending_choice_errors, errors)
+  end
+
+  @doc """
+  Serializes the library's pending choices, plus the character's
+  unanswered required choices (see `ExTTRPGDev.CLI.RequiredChoices`).
+  """
+  def serialize_pending(choices, system, character, mode) do
+    choices
+    |> Serializer.serialize_choices_list(system, mode)
+    |> RequiredChoices.merge_into(system, character)
   end
 
   @doc """
@@ -59,5 +71,45 @@ defmodule ExTTRPGDev.CLI.Server.Common do
     unless selection in valid_options do
       raise("#{inspect(selection)} is not available for this character and progression")
     end
+  end
+
+  @doc """
+  Parses the `answer` to a table choice: `"roll"`, `{"pick": roll}` with
+  a whole number, or `{"text": text}` with a string. Anything else is
+  passed on as the JSON value it arrived as, which
+  `ExTTRPGDev.Characters.resolve_table_choice/5` refuses as
+  `{:invalid_answer, answer}`, so the error quotes what the client sent.
+  """
+  def parse_table_answer("roll"), do: :roll
+  def parse_table_answer(%{"pick" => roll}) when is_integer(roll), do: {:pick, roll}
+  def parse_table_answer(%{"text" => text}) when is_binary(text), do: {:text, text}
+  def parse_table_answer(other), do: other
+
+  @doc """
+  What answering a table choice gave: the roll (`nil` for the player's own
+  text) and how the entry reads.
+  """
+  def table_result(system, %{roll: roll, entry: entry}),
+    do: %{roll: roll, label: Serializer.table_entry_label(system, entry)}
+
+  @doc """
+  Adds a decision to a saved character. If its choice grants an item
+  (`grants_to = "inventory"`, e.g. starting armor), the item is added too:
+  a saved character's inventory was built at `build_finish`, so a choice
+  answered after it would otherwise grant nothing.
+
+  Returns `{character, inventory_errors}`. Don't use this while building:
+  `build_finish` derives inventory from every decision, so the item would
+  be added twice.
+  """
+  def record_decision(system, character, decision) do
+    {:ok, %{items: items, errors: errors}} =
+      Character.inventory_from_decisions([decision], system)
+
+    {%{
+       character
+       | decisions: character.decisions ++ [decision],
+         inventory: character.inventory ++ items
+     }, errors}
   end
 end

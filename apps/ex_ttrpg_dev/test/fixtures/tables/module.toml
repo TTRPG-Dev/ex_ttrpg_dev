@@ -28,3 +28,10 @@ name = "Background"
 [[concept_type]]
 id = "character_progression"
 name = "Character Progression"
+
+# Lists feats chosen through any choice, including a table's concept
+# entries, for the CLI's character sheet tests.
+[[character_list]]
+label = "Feats"
+metadata_key = "feats"
+choice_concept_type = "feat"

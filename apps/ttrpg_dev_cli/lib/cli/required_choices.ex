@@ -1,0 +1,156 @@
+defmodule ExTTRPGDev.CLI.RequiredChoices do
+  @moduledoc """
+  Unanswered `required = true` choices of a character's root concepts
+  (its race, class, background, and the concepts chosen through their
+  choices).
+
+  The builder asks these as it goes, but a saved character can still lack
+  one: it was built before its system added the choice (the Acolyte's
+  characteristics, in dnd_5e_srd 2.2.0), or by a client that skipped it.
+  `ExTTRPGDev.Characters.pending_choices/3` doesn't list them, because the
+  library doesn't read `required`; this module adds them to the CLI's
+  pending choices and to its random resolution.
+  """
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{Character, Decision}
+  alias ExTTRPGDev.CLI.Serializer
+  alias ExTTRPGDev.CLI.Server.Common
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @doc """
+  The unanswered required choices, serialized like the builder's pending
+  sub-choices. A concept choice with no options left is dropped, as the
+  builder skips it: nothing could answer it.
+  """
+  def pending(%LoadedSystem{} = system, %Character{} = character) do
+    # Only root decisions and what their choices reach, on purpose (this
+    # is active_concepts/2, not the sheet's active_concepts(system,
+    # character)). The library already lists the choices of everything
+    # else: a class taken by multiclassing makes only its `multiclass`
+    # table's `choices`, and a concept picked through a progression makes
+    # its choices once per pick. Listing their required choices here would
+    # ask for choices those rules leave out.
+    character.decisions
+    |> Characters.active_concepts(system.concept_metadata)
+    |> Enum.sort()
+    |> Enum.flat_map(fn {type, id} ->
+      Serializer.serialize_concept_sub_choices(type, id, character.decisions, system)
+    end)
+    |> Enum.filter(&answerable?/1)
+  end
+
+  @doc """
+  `serialized` pending choices plus the required ones not among them.
+  """
+  def merge_into(serialized, %LoadedSystem{} = system, %Character{} = character) do
+    listed = MapSet.new(serialized, &key/1)
+    serialized ++ Enum.reject(pending(system, character), &MapSet.member?(listed, key(&1)))
+  end
+
+  @doc """
+  Randomly answers everything pending: the library's choices
+  (`ExTTRPGDev.Characters.random_resolve_all/2`) and the required ones
+  (`random_resolve/2`), in turn, until neither answers anything. Either
+  can make the other's choices pending: a required table can roll a
+  concept that raises what a progression requires, and a progression can
+  pick a concept with required choices of its own.
+
+  Returns `{character, resolutions}` in the order they were made.
+  """
+  def random_resolve_all(%LoadedSystem{} = system, %Character{} = character),
+    do: random_resolve_all(system, character, [])
+
+  defp random_resolve_all(system, character, acc) do
+    {character, library} = Characters.random_resolve_all(system, character)
+    {character, required} = random_resolve(system, character)
+
+    case library ++ required do
+      [] -> {character, acc}
+      resolutions -> random_resolve_all(system, character, acc ++ resolutions)
+    end
+  end
+
+  @doc """
+  Answers each unanswered required choice at random: a table choice is
+  rolled, a concept choice picks one of its options (adding the item, for
+  a choice that grants one). Repeats until none is left, since an answer
+  can make a concept with its own required choices active. Returns `{character, resolutions}`, with resolutions
+  shaped like `ExTTRPGDev.Characters.random_resolve_all/2`'s.
+  """
+  def random_resolve(%LoadedSystem{} = system, %Character{} = character),
+    do: random_resolve(system, character, [], %{})
+
+  # `skipped` holds the keys of choices that couldn't be answered, as map
+  # keys. They
+  # stay pending, so without it the loop would pick them again forever.
+  defp random_resolve(system, character, acc, skipped) do
+    pending = Enum.reject(pending(system, character), &Map.has_key?(skipped, key(&1)))
+
+    case pending do
+      [] ->
+        {character, Enum.reverse(acc)}
+
+      [choice | _] ->
+        case answer(system, character, choice) do
+          {updated, resolution} ->
+            random_resolve(system, updated, [resolution | acc], skipped)
+
+          :skip ->
+            random_resolve(system, character, acc, Map.put(skipped, key(choice), true))
+        end
+    end
+  end
+
+  # A roll the library refuses is left pending for the player, as the
+  # library's own random resolution does: the player sees why when they
+  # answer it.
+  defp answer(system, character, %{table: _} = choice) do
+    case Characters.resolve_table_choice(
+           system,
+           character,
+           {choice.scope_type, choice.scope_id},
+           choice.id,
+           :roll
+         ) do
+      {:ok, updated, %{entry: entry}} -> {updated, table_resolution(choice, entry)}
+      {:error, _reason} -> :skip
+    end
+  end
+
+  defp answer(system, character, choice) do
+    scope = {choice.scope_type, choice.scope_id}
+    %{id: selection} = Enum.random(choice.options)
+    decision = %Decision{scope: scope, choice: choice.id, selection: selection}
+    concept_type = Characters.fetch_choice_def!(system, scope, choice.id)["type"]
+
+    # An item it grants is added now, as resolve_choice does. Inventory
+    # errors (a malformed item spec) are the system's, and build_finish
+    # would have hit them too, so they don't stop the resolution.
+    {updated, _inventory_errors} = Common.record_decision(system, character, decision)
+    {updated, resolution(choice, concept_type, selection, nil)}
+  end
+
+  defp table_resolution(choice, {:text, text}), do: resolution(choice, nil, nil, text)
+
+  defp table_resolution(choice, {:concept, type, id}),
+    do: resolution(choice, type, id, nil)
+
+  defp resolution(choice, concept_type, selection, text) do
+    %{
+      name: choice.name,
+      concept_type: concept_type,
+      selection_id: selection,
+      text: text,
+      rolled_value: nil,
+      method: nil,
+      earned_at_level: nil
+    }
+  end
+
+  defp answerable?(%{table: _}), do: true
+  defp answerable?(%{options: [_ | _]}), do: true
+  defp answerable?(_choice), do: false
+
+  defp key(choice), do: {Map.get(choice, :scope_type), Map.get(choice, :scope_id), choice.id}
+end

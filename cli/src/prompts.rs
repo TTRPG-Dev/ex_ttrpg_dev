@@ -5,6 +5,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::protocol::OptionEntry;
 
+mod table;
+pub(crate) use table::prompt_table_answer;
+
 /// Set when nobody can answer a prompt: one-shot mode with no terminal on
 /// stdin. The REPL never sets it, even reading from a pipe, where answers
 /// come from the next lines of input.

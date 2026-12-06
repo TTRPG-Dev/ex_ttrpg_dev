@@ -1,7 +1,10 @@
 defmodule ExTTRPGDev.CLI.SerializerTest do
   use ExUnit.Case, async: true
 
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.Serializer
+  alias ExTTRPGDev.CLI.Test.TablesSystem
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @system %LoadedSystem{
@@ -42,6 +45,118 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
       }
 
       assert [%{selection_name: nil, rolled_value: 7, method: "roll"}] =
+               Serializer.serialize_resolutions([resolution], @system)
+    end
+  end
+
+  describe "serialize_character/4 with table choices" do
+    setup do
+      {:ok, system: TablesSystem.system!()}
+    end
+
+    test "lists a concept a table granted with the concepts of its type", %{system: system} do
+      boon = %Decision{scope: {"background", "acolyte"}, choice: "boon", selection: "lucky"}
+      character = TablesSystem.acolyte([boon])
+
+      assert %{character_lists: [%{label: "Feats", items: ["Lucky"]}]} =
+               Serializer.serialize_character(system, character, nil, :default)
+    end
+  end
+
+  describe "pending table choices" do
+    setup do
+      {:ok, system: TablesSystem.system!()}
+    end
+
+    test "a builder sub-choice lists its table's rows instead of options", %{system: system} do
+      %{decisions: decisions} = TablesSystem.acolyte()
+
+      assert [bond, boon] =
+               Serializer.serialize_concept_sub_choices(
+                 "background",
+                 "acolyte",
+                 decisions,
+                 system
+               )
+
+      assert %{id: "bond", table: "bond", allow_custom_text: true, count: 1} = bond
+      refute Map.has_key?(bond, :options)
+
+      # A concept entry reads as the concept's name.
+      assert %{
+               table: "boon",
+               allow_custom_text: false,
+               rows: [%{roll: 1, label: "Lucky"}, %{roll: 2, label: "Nothing happens."}]
+             } = boon
+    end
+
+    test "a pending table choice names its table and rows", %{system: system} do
+      pick = %Decision{
+        scope: {"character_progression", "feat_pick"},
+        choice: "choice_1",
+        selection: "storied"
+      }
+
+      character = TablesSystem.acolyte([pick])
+      {_effects, resolved} = Characters.resolved_state(system, character)
+      {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
+
+      assert [entry] = Serializer.serialize_choices_list(choices, system, :default)
+
+      assert %{
+               id: "bond",
+               scope_type: "feat",
+               scope_id: "storied",
+               table: "bond",
+               allow_custom_text: false,
+               rows: [
+                 %{roll: 1, label: "I owe my life to the priest who took me in."} | _
+               ]
+             } = entry
+
+      assert length(entry.rows) == 4
+      refute Map.has_key?(entry, :options)
+    end
+  end
+
+  describe "text answers" do
+    setup do
+      {:ok, system: TablesSystem.system!()}
+    end
+
+    test "follow the building choices on the sheet, named by their choice", %{system: system} do
+      bond = %Decision{
+        scope: {"background", "acolyte"},
+        choice: "bond",
+        selection: nil,
+        text: "I seek to preserve a sacred text."
+      }
+
+      # Its concept isn't active, so this one isn't shown.
+      stray = %Decision{scope: {"feat", "storied"}, choice: "bond", selection: nil, text: "x"}
+
+      character = TablesSystem.acolyte([bond, stray])
+
+      assert %{
+               choices: [
+                 %{type_name: "Background", value: "Acolyte"},
+                 %{type_name: "bond", value: "I seek to preserve a sacred text."}
+               ]
+             } = Serializer.serialize_character(system, character, nil, :default)
+    end
+
+    test "are reported by random resolution" do
+      resolution = %{
+        name: "Bond",
+        concept_type: nil,
+        selection_id: nil,
+        text: "I seek to preserve a sacred text.",
+        rolled_value: nil,
+        method: nil,
+        earned_at_level: nil
+      }
+
+      assert [%{text: "I seek to preserve a sacred text.", selection_name: nil}] =
                Serializer.serialize_resolutions([resolution], @system)
     end
   end

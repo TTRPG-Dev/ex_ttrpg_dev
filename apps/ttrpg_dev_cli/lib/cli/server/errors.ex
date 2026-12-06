@@ -98,7 +98,40 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:below_minimum, value, min}), do: "#{value} is below the minimum of #{min}"
   def message({:above_maximum, value, max}), do: "#{value} is above the maximum of #{max}"
 
+  # --- random tables ---
+
+  def message({:unknown_table, id}), do: "unknown table: #{inspect(id)}"
+
+  def message({:unknown_choice, {type, id}, choice_id}),
+    do: "#{type}('#{id}') has no choice #{inspect(choice_id)}"
+
+  def message({:not_a_table_choice, choice_id}),
+    do: "#{inspect(choice_id)} isn't answered from a table; give a selection instead"
+
+  def message({:choice_already_made, choice_id}),
+    do: "#{inspect(choice_id)} has already been answered"
+
+  def message({:no_table_entry, table_id, roll}),
+    do: "table #{inspect(table_id)} has no entry for a roll of #{inspect(roll)}"
+
+  def message(:custom_text_not_allowed),
+    do: "this choice can't be answered with your own text; roll or pick an entry"
+
+  def message(:blank_text), do: "text can't be blank"
+
+  # The answer is the JSON value the client sent (Common.parse_table_answer/1
+  # passes on anything it can't read), so it's quoted as JSON.
+  def message({:invalid_answer, answer}),
+    do: ~s|invalid answer #{as_json(answer)}: expected "roll", {"pick": N} or {"text": "..."}|
+
   # Defensive fallback for reasons not yet given a clause; should stay
   # unreachable for every reason the library documents.
   def message(reason), do: inspect(reason)
+
+  defp as_json(value) do
+    case Jason.encode(value) do
+      {:ok, json} -> json
+      {:error, _reason} -> inspect(value)
+    end
+  end
 end

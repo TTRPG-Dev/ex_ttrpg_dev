@@ -331,6 +331,7 @@ mod tests {
             selected_concepts: vec![],
             pending_choices: vec![],
             awarded_xp: None,
+            table_result: None,
         }
     }
 
