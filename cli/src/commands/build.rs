@@ -176,7 +176,7 @@ fn resolve_build_progressions(
         let Some(resolution) = prompt_choice_value(&choice, engine)? else {
             return Ok(None);
         };
-        let req = build_resolve_choice_request(slug, &choice, &resolution);
+        let req = build_resolve_choice_request(slug, &choice, &resolution)?;
         character = call_or_report::<CharacterData>(engine, &req)?;
         report_table_result(&resolution, character.table_result.as_ref());
     }

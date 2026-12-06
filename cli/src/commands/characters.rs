@@ -469,30 +469,38 @@ fn handle_characters_choices(
     Ok(())
 }
 
+/// The `resolve_choice` request for a pending choice and its answer. A
+/// choice with a scope (a sub-choice) takes a selection or table answer;
+/// one without is a progression, which takes a selection or value. A
+/// table answer can't go to a progression, so it fails here, with the
+/// choice's name, rather than reach the engine as an empty selection.
 pub(crate) fn build_resolve_choice_request<'a>(
     slug: &'a str,
     choice: &'a PendingChoice,
     resolution: &'a ChoiceResolution,
-) -> Request<'a> {
-    match (&choice.scope_type, &choice.scope_id) {
-        (Some(scope_type), Some(scope_id)) => Request::resolve_choice_scope(
+) -> Result<Request<'a>, Failed> {
+    if let (Some(scope_type), Some(scope_id)) = (&choice.scope_type, &choice.scope_id) {
+        return Ok(Request::resolve_choice_scope(
             slug,
             (scope_type, scope_id),
             &choice.id,
             resolution.choice_answer(),
-        ),
-        _ => {
-            // The engine sends a table choice with its scope, so only an
-            // option or a value reaches a progression. A table answer here
-            // would be sent as an empty selection, which the engine refuses.
-            let (value, selection): (i64, &str) = match resolution {
-                ChoiceResolution::Option(selection) => (0, selection),
-                ChoiceResolution::Value { value, method } => (*value, method),
-                ChoiceResolution::Table(_) => (0, ""),
-            };
-            Request::resolve_choice_progression(slug, &choice.id, value, selection)
-        }
+        ));
     }
+    let (value, selection): (i64, &str) = match resolution {
+        ChoiceResolution::Option(selection) => (0, selection),
+        ChoiceResolution::Value { value, method } => (*value, method),
+        ChoiceResolution::Table(_) => {
+            return Err(fail(format!(
+                "Error: '{}' rolls on a table but names no concept it belongs to, \
+                 so it can't be answered.",
+                choice.name
+            )));
+        }
+    };
+    Ok(Request::resolve_choice_progression(
+        slug, &choice.id, value, selection,
+    ))
 }
 
 fn dispatch_resolve_choice(
@@ -539,7 +547,7 @@ fn handle_characters_resolve_choice(
         return Ok(());
     };
 
-    let req = build_resolve_choice_request(slug, choice, &resolution);
+    let req = build_resolve_choice_request(slug, choice, &resolution)?;
     let c = call_or_report::<CharacterData>(engine, &req)?;
     report_table_result(&resolution, c.table_result.as_ref());
     display::print_character(&c);
@@ -604,7 +612,43 @@ fn handle_activate(verb: &str, slug: &str, items: &[&str], engine: &mut Engine) 
 
 #[cfg(test)]
 mod tests {
-    use super::{GenArgs, parse_gen_args, selection_index};
+    use super::{
+        ChoiceResolution, GenArgs, PendingChoice, build_resolve_choice_request, parse_gen_args,
+        selection_index,
+    };
+    use crate::protocol::TableAnswer;
+
+    fn table_choice(scope: Option<(&str, &str)>) -> PendingChoice {
+        PendingChoice {
+            choice_type: "pending".to_string(),
+            id: "bond".to_string(),
+            name: "Bond".to_string(),
+            count: Some(1),
+            roll: None,
+            options: None,
+            earned_at_level: None,
+            scope_type: scope.map(|(t, _)| t.to_string()),
+            scope_id: scope.map(|(_, id)| id.to_string()),
+            table: Some("acolyte_bond".to_string()),
+            allow_custom_text: true,
+            rows: Some(vec![]),
+        }
+    }
+
+    #[test]
+    fn a_table_answer_goes_to_its_scope() {
+        let choice = table_choice(Some(("background", "acolyte")));
+        let roll = ChoiceResolution::Table(TableAnswer::Roll);
+        assert!(build_resolve_choice_request("aria", &choice, &roll).is_ok());
+    }
+
+    #[test]
+    fn a_table_answer_without_a_scope_is_refused() {
+        // `fail` prints the message and returns a bare `Failed`.
+        let choice = table_choice(None);
+        let roll = ChoiceResolution::Table(TableAnswer::Roll);
+        assert!(build_resolve_choice_request("aria", &choice, &roll).is_err());
+    }
 
     #[test]
     fn gen_takes_a_system_and_an_optional_save_flag_in_any_position() {
