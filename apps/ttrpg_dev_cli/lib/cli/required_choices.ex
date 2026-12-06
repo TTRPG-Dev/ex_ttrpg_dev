@@ -42,6 +42,29 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   end
 
   @doc """
+  Randomly answers everything pending: the library's choices
+  (`ExTTRPGDev.Characters.random_resolve_all/2`) and the required ones
+  (`random_resolve/2`), in turn, until neither answers anything. Either
+  can make the other's choices pending: a required table can roll a
+  concept that raises what a progression requires, and a progression can
+  pick a concept with required choices of its own.
+
+  Returns `{character, resolutions}` in the order they were made.
+  """
+  def random_resolve_all(%LoadedSystem{} = system, %Character{} = character),
+    do: random_resolve_all(system, character, [])
+
+  defp random_resolve_all(system, character, acc) do
+    {character, library} = Characters.random_resolve_all(system, character)
+    {character, required} = random_resolve(system, character)
+
+    case library ++ required do
+      [] -> {character, acc}
+      resolutions -> random_resolve_all(system, character, acc ++ resolutions)
+    end
+  end
+
+  @doc """
   Answers each unanswered required choice at random: a table choice is
   rolled, a concept choice picks one of its options (adding the item, for
   a choice that grants one). Repeats until none is left, since an answer

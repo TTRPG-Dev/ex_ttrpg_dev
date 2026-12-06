@@ -241,9 +241,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
 
     character = %{character | pending_choice_slots: slots}
 
-    {updated, resolutions} = Characters.random_resolve_all(system, character)
-    {updated, required_resolutions} = RequiredChoices.random_resolve(system, updated)
-    resolutions = resolutions ++ required_resolutions
+    {updated, resolutions} = RequiredChoices.random_resolve_all(system, character)
     Characters.save_character!(updated, true)
 
     data =
