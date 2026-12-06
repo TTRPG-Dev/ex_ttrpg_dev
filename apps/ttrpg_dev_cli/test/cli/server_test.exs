@@ -1484,9 +1484,12 @@ defmodule ExTTRPGDev.CLI.ServerTest do
     test "a malformed answer is refused with what's expected" do
       {temp_id, _sub_choices, state} = start_acolyte_build()
 
-      {resp, _state} = answer_sub(state, temp_id, "bond", %{"pick" => "three"})
+      {resp, _state} = answer_sub(state, temp_id, "bond", %{"pick" => "3"})
       assert resp.status == "error"
-      assert resp.message =~ "invalid answer"
+      assert resp.message =~ ~s|invalid answer {"pick":"3"}: expected "roll"|
+
+      {resp, _state} = answer_sub(state, temp_id, "bond", %{"text" => 7})
+      assert resp.message =~ ~s|invalid answer {"text":7}|
 
       {resp, _state} = answer_sub(state, temp_id, "bond", %{"pick" => 9})
       assert resp.message == ~s|table "bond" has no entry for a roll of 9|

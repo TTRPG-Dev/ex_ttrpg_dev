@@ -119,10 +119,19 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
 
   def message(:blank_text), do: "text can't be blank"
 
+  # The answer is the JSON value the client sent (Common.parse_table_answer/1
+  # passes on anything it can't read), so it's quoted as JSON.
   def message({:invalid_answer, answer}),
-    do: ~s|invalid answer #{inspect(answer)}: expected "roll", {"pick": N} or {"text": "..."}|
+    do: ~s|invalid answer #{as_json(answer)}: expected "roll", {"pick": N} or {"text": "..."}|
 
   # Defensive fallback for reasons not yet given a clause; should stay
   # unreachable for every reason the library documents.
   def message(reason), do: inspect(reason)
+
+  defp as_json(value) do
+    case Jason.encode(value) do
+      {:ok, json} -> json
+      {:error, _reason} -> inspect(value)
+    end
+  end
 end

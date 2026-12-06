@@ -74,14 +74,15 @@ defmodule ExTTRPGDev.CLI.Server.Common do
   end
 
   @doc """
-  Parses the `answer` to a table choice: `"roll"`, `{"pick": roll}` or
-  `{"text": text}`. Anything else is passed on as is, which
+  Parses the `answer` to a table choice: `"roll"`, `{"pick": roll}` with
+  a whole number, or `{"text": text}` with a string. Anything else is
+  passed on as the JSON value it arrived as, which
   `ExTTRPGDev.Characters.resolve_table_choice/5` refuses as
-  `{:invalid_answer, answer}`.
+  `{:invalid_answer, answer}`, so the error quotes what the client sent.
   """
   def parse_table_answer("roll"), do: :roll
-  def parse_table_answer(%{"pick" => roll}), do: {:pick, roll}
-  def parse_table_answer(%{"text" => text}), do: {:text, text}
+  def parse_table_answer(%{"pick" => roll}) when is_integer(roll), do: {:pick, roll}
+  def parse_table_answer(%{"text" => text}) when is_binary(text), do: {:text, text}
   def parse_table_answer(other), do: other
 
   @doc """
