@@ -1351,6 +1351,58 @@ defmodule ExTTRPGDev.CLI.ServerTest do
     end
   end
 
+  # ── choices answered after the build ──────────────────────────────────────────
+
+  describe "an item choice answered after the build" do
+    # A saved fighter that never answered its starting equipment choices,
+    # as one saved by a client that skipped them would be.
+    setup do
+      system = RuleSystems.load_system!("dnd_5e_srd")
+      decisions = [%Decision{scope: nil, choice: "class", selection: "fighter"}]
+
+      character = %{
+        Character.gen_character!(system, decisions)
+        | name: "Late Fighter",
+          metadata: %Metadata{slug: "late-fighter", rule_system: "dnd_5e_srd"}
+      }
+
+      Characters.save_character!(character, true)
+      on_exit(fn -> Characters.delete_character("late-fighter") end)
+      :ok
+    end
+
+    defp armor_ids(slug) do
+      for %{concept_id: id} <- Characters.load_character!(slug).inventory,
+          id in ["chain_mail", "leather_armor"],
+          do: id
+    end
+
+    test "resolve_choice adds the item it grants" do
+      pending =
+        run(%{"command" => "characters.choices", "character" => "late-fighter"}).data.pending_choices
+
+      assert Enum.any?(pending, &(&1.id == "starting_armor"))
+
+      resp =
+        run(%{
+          "command" => "characters.resolve_choice",
+          "character" => "late-fighter",
+          "scope_type" => "class",
+          "scope_id" => "fighter",
+          "choice" => "starting_armor",
+          "selection" => "chain_mail"
+        })
+
+      assert resp.data.inventory_errors == []
+      assert armor_ids("late-fighter") == ["chain_mail"]
+    end
+
+    test "random_resolve adds the item it picks" do
+      run(%{"command" => "characters.random_resolve", "character" => "late-fighter"})
+      assert [_armor] = armor_ids("late-fighter")
+    end
+  end
+
   # ── table choices ─────────────────────────────────────────────────────────────
 
   describe "table choices" do

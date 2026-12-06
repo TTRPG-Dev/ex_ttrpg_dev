@@ -4,6 +4,7 @@ defmodule ExTTRPGDev.CLI.Server.Common do
   """
 
   alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.CLI.{RequiredChoices, Serializer}
 
   @doc """
@@ -89,4 +90,25 @@ defmodule ExTTRPGDev.CLI.Server.Common do
   """
   def table_result(system, %{roll: roll, entry: entry}),
     do: %{roll: roll, label: Serializer.table_entry_label(system, entry)}
+
+  @doc """
+  Adds a decision to a saved character. If its choice grants an item
+  (`grants_to = "inventory"`, e.g. starting armor), the item is added too:
+  a saved character's inventory was built at `build_finish`, so a choice
+  answered after it would otherwise grant nothing.
+
+  Returns `{character, inventory_errors}`. Don't use this while building:
+  `build_finish` derives inventory from every decision, so the item would
+  be added twice.
+  """
+  def record_decision(system, character, decision) do
+    {:ok, %{items: items, errors: errors}} =
+      Character.inventory_from_decisions([decision], system)
+
+    {%{
+       character
+       | decisions: character.decisions ++ [decision],
+         inventory: character.inventory ++ items
+     }, errors}
+  end
 end

@@ -221,10 +221,13 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     Common.validate_concept_selection!(selection, valid)
 
     decision = %Decision{scope: scope, choice: choice_id, selection: selection}
-    updated = %{character | decisions: character.decisions ++ [decision]}
+    {updated, inventory_errors} = Common.record_decision(system, character, decision)
     Characters.save_character!(updated, true)
 
-    data = Common.character_with_choices_response(system, updated, slug, msg)
+    data =
+      system
+      |> Common.character_with_choices_response(updated, slug, msg)
+      |> Map.put(:inventory_errors, inventory_errors)
 
     {:ok, data, state}
   end

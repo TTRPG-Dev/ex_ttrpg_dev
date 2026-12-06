@@ -15,6 +15,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.CLI.Serializer
+  alias ExTTRPGDev.CLI.Server.Common
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -42,9 +43,9 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
 
   @doc """
   Answers each unanswered required choice at random: a table choice is
-  rolled, a concept choice picks one of its options. Repeats until none
-  is left, since an answer can make a concept with its own required
-  choices active. Returns `{character, resolutions}`, with resolutions
+  rolled, a concept choice picks one of its options (adding the item, for
+  a choice that grants one). Repeats until none is left, since an answer
+  can make a concept with its own required choices active. Returns `{character, resolutions}`, with resolutions
   shaped like `ExTTRPGDev.Characters.random_resolve_all/2`'s.
   """
   def random_resolve(%LoadedSystem{} = system, %Character{} = character),
@@ -86,8 +87,11 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
     decision = %Decision{scope: scope, choice: choice.id, selection: selection}
     concept_type = Characters.fetch_choice_def!(system, scope, choice.id)["type"]
 
-    {%{character | decisions: character.decisions ++ [decision]},
-     resolution(choice, concept_type, selection, nil)}
+    # An item it grants is added now, as resolve_choice does. Inventory
+    # errors (a malformed item spec) are the system's, and build_finish
+    # would have hit them too, so they don't stop the resolution.
+    {updated, _inventory_errors} = Common.record_decision(system, character, decision)
+    {updated, resolution(choice, concept_type, selection, nil)}
   end
 
   defp resolution(choice, concept_type, selection, text) do
