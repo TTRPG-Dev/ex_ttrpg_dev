@@ -24,6 +24,13 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   builder skips it: nothing could answer it.
   """
   def pending(%LoadedSystem{} = system, %Character{} = character) do
+    # Only root decisions and what their choices reach, on purpose (this
+    # is active_concepts/2, not the sheet's active_concepts(system,
+    # character)). The library already lists the choices of everything
+    # else: a class taken by multiclassing makes only its `multiclass`
+    # table's `choices`, and a concept picked through a progression makes
+    # its choices once per pick. Listing their required choices here would
+    # ask for choices those rules leave out.
     character.decisions
     |> Characters.active_concepts(system.concept_metadata)
     |> Enum.sort()
