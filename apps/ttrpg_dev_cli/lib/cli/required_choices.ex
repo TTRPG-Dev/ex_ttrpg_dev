@@ -49,36 +49,43 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   shaped like `ExTTRPGDev.Characters.random_resolve_all/2`'s.
   """
   def random_resolve(%LoadedSystem{} = system, %Character{} = character),
-    do: random_resolve(system, character, [])
+    do: random_resolve(system, character, [], %{})
 
-  defp random_resolve(system, character, acc) do
-    case pending(system, character) do
+  # `skipped` holds the keys of choices that couldn't be answered, as map
+  # keys. They
+  # stay pending, so without it the loop would pick them again forever.
+  defp random_resolve(system, character, acc, skipped) do
+    pending = Enum.reject(pending(system, character), &Map.has_key?(skipped, key(&1)))
+
+    case pending do
       [] ->
         {character, Enum.reverse(acc)}
 
       [choice | _] ->
-        {updated, resolution} = answer(system, character, choice)
-        random_resolve(system, updated, [resolution | acc])
+        case answer(system, character, choice) do
+          {updated, resolution} ->
+            random_resolve(system, updated, [resolution | acc], skipped)
+
+          :skip ->
+            random_resolve(system, character, acc, Map.put(skipped, key(choice), true))
+        end
     end
   end
 
+  # A roll the library refuses is left pending for the player, as the
+  # library's own random resolution does: the player sees why when they
+  # answer it.
   defp answer(system, character, %{table: _} = choice) do
-    {:ok, updated, %{entry: entry}} =
-      Characters.resolve_table_choice(
-        system,
-        character,
-        {choice.scope_type, choice.scope_id},
-        choice.id,
-        :roll
-      )
-
-    {concept_type, selection, text} =
-      case entry do
-        {:text, text} -> {nil, nil, text}
-        {:concept, type, id} -> {type, id, nil}
-      end
-
-    {updated, resolution(choice, concept_type, selection, text)}
+    case Characters.resolve_table_choice(
+           system,
+           character,
+           {choice.scope_type, choice.scope_id},
+           choice.id,
+           :roll
+         ) do
+      {:ok, updated, %{entry: entry}} -> {updated, table_resolution(choice, entry)}
+      {:error, _reason} -> :skip
+    end
   end
 
   defp answer(system, character, choice) do
@@ -93,6 +100,11 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
     {updated, _inventory_errors} = Common.record_decision(system, character, decision)
     {updated, resolution(choice, concept_type, selection, nil)}
   end
+
+  defp table_resolution(choice, {:text, text}), do: resolution(choice, nil, nil, text)
+
+  defp table_resolution(choice, {:concept, type, id}),
+    do: resolution(choice, type, id, nil)
 
   defp resolution(choice, concept_type, selection, text) do
     %{

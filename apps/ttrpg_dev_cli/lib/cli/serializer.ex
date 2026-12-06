@@ -481,9 +481,15 @@ defmodule ExTTRPGDev.CLI.Serializer do
 
   # A table choice has no options: it's answered by rolling, picking one
   # of `rows` by its roll, or (when `allow_custom_text`) writing text. A
-  # concept entry's row shows the concept's name.
+  # concept entry's row shows the concept's name. The loader rejects a
+  # choice naming an undefined table, so `rows` is empty only for a
+  # system changed under the caller; answering then reports the table.
   defp table_choice_fields(system, table_id, allow_custom_text) do
-    {:ok, rows} = Characters.table_rows(system, table_id)
+    rows =
+      case Characters.table_rows(system, table_id) do
+        {:ok, rows} -> rows
+        {:error, {:unknown_table, _id}} -> []
+      end
 
     %{
       table: table_id,
