@@ -5,6 +5,10 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  # Run by hand on any branch ("Run workflow" in the Actions tab, or
+  # `gh workflow run CI --ref <branch>`), e.g. when a pull_request run
+  # fails to start and can't be re-run.
+  workflow_dispatch:
 
 permissions:
   contents: read
