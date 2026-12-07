@@ -1,5 +1,9 @@
 defmodule ExTTRPGDev.RuleSystem.InstanceRulesTest do
-  use ExUnit.Case, async: true
+  # Not async: tests here assert what a captured log does or doesn't
+  # contain, and capture_log records every process's log lines, so lines
+  # other async tests log would leak in and fail them intermittently (as
+  # in loader_test.exs).
+  use ExUnit.Case, async: false
 
   import ExUnit.CaptureLog
 
