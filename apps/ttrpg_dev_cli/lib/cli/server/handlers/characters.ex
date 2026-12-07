@@ -306,7 +306,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
   def handle(
         %{"command" => "characters.show", "character" => slug, "linked" => label} = msg,
         state
-      ) do
+      )
+      when is_binary(label) do
     owner = Characters.load_character!(slug)
 
     case Map.fetch(owner.linked_characters, label) do
@@ -324,6 +325,11 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
         {:error, Errors.message({:unknown_link, label})}
     end
   end
+
+  # `"linked": null` reads as no link, so it falls through to the owner.
+  def handle(%{"command" => "characters.show", "linked" => label}, _state)
+      when not is_nil(label),
+      do: {:error, "invalid arguments for command: \"characters.show\""}
 
   def handle(%{"command" => "characters.show", "character" => slug} = msg, state) do
     character = Characters.load_character!(slug)

@@ -622,6 +622,14 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       assert sheet.linked_from.character == slug
     end
 
+    test "show with a null linked shows the owner, and refuses a non-text one", %{slug: slug} do
+      link(slug)
+      show = &run(%{"command" => "characters.show", "character" => slug, "linked" => &1})
+
+      assert show.(nil).data.linked_characters != []
+      assert show.(7).message == ~s(invalid arguments for command: "characters.show")
+    end
+
     test "unlink removes the link", %{slug: slug} do
       link(slug)
 
