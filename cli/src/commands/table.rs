@@ -81,6 +81,12 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
         completion: Completion::System,
     },
     CommandSpec {
+        path: "characters instantiate",
+        usage: "characters instantiate <system> <type> <concept> [--name <name>] [--save]",
+        summary: "Make a character from a concept with fixed values, e.g. a creature (--save saves it without asking)",
+        completion: Completion::System,
+    },
+    CommandSpec {
         path: "characters build",
         usage: "characters build <system>",
         summary: "Build a character interactively",
@@ -271,6 +277,7 @@ mod tests {
         "systems concept-type add",
         "characters list",
         "characters gen",
+        "characters instantiate",
         "characters build",
         "characters show",
         "characters roll",

@@ -32,6 +32,7 @@ pub(crate) fn handle_characters(
         ["list"] => handle_characters_list(None, engine),
         ["list", "--system", system] => handle_characters_list(Some(system), engine),
         ["gen", rest @ ..] => handle_characters_gen(parse_gen_args(rest)?, engine),
+        ["instantiate", rest @ ..] => handle_characters_instantiate(rest, display_mode, engine),
         ["build", system] => handle_characters_build(system, engine),
         ["show", slug] => handle_characters_show(slug, display_mode, engine),
         ["roll", slug, type_id, concept_id] => handle_characters_roll(
@@ -192,6 +193,84 @@ fn parse_gen_args<'a>(tokens: &[&'a str]) -> Result<GenArgs<'a>, Failed> {
     }
     let system = system.ok_or_else(|| fail("Missing system. Try `characters gen --help`."))?;
     Ok(GenArgs { system, save })
+}
+
+struct InstantiateArgs<'a> {
+    system: &'a str,
+    concept_type: &'a str,
+    concept_id: &'a str,
+    name: Option<String>,
+    save: bool,
+}
+
+const INSTANTIATE_USAGE: &str = "Try `characters instantiate --help`.";
+
+/// `<system> <type> <id> [--name <name>] [--save]`, flags in any order
+/// after the positionals.
+fn parse_instantiate_args<'a>(tokens: &[&'a str]) -> Result<InstantiateArgs<'a>, Failed> {
+    let (rest, name) = take_name(tokens)?;
+    if let Some(flag) = rest.iter().find(|t| t.starts_with('-') && **t != "--save") {
+        return Err(fail(format!("Unknown flag '{flag}'. {INSTANTIATE_USAGE}")));
+    }
+    let save = rest.contains(&"--save");
+    let positionals: Vec<&str> = rest.into_iter().filter(|t| !t.starts_with('-')).collect();
+    match positionals.as_slice() {
+        [system, concept_type, concept_id] => Ok(InstantiateArgs {
+            system,
+            concept_type,
+            concept_id,
+            name,
+            save,
+        }),
+        [_, _, _, extra, ..] => Err(fail(format!(
+            "Unexpected argument '{extra}'. {INSTANTIATE_USAGE}"
+        ))),
+        _ => Err(fail(format!(
+            "Expected a system, a concept type and a concept. {INSTANTIATE_USAGE}"
+        ))),
+    }
+}
+
+/// Splits `--name` out of `tokens`, returning the other tokens and the
+/// name. The REPL splits input on whitespace and has no quoting, so the
+/// name is every word after `--name` up to the next flag:
+/// `--name Grey Fang --save`.
+fn take_name<'a>(tokens: &[&'a str]) -> Result<(Vec<&'a str>, Option<String>), Failed> {
+    let Some(at) = tokens.iter().position(|t| *t == "--name") else {
+        return Ok((tokens.to_vec(), None));
+    };
+    let after = &tokens[at + 1..];
+    let len = after
+        .iter()
+        .position(|t| t.starts_with('-'))
+        .unwrap_or(after.len());
+    if len == 0 {
+        return Err(fail(format!("--name needs a name. {INSTANTIATE_USAGE}")));
+    }
+    let rest: Vec<&str> = tokens[..at].iter().chain(&after[len..]).copied().collect();
+    if rest.contains(&"--name") {
+        return Err(fail(format!("--name given twice. {INSTANTIATE_USAGE}")));
+    }
+    Ok((rest, Some(after[..len].join(" "))))
+}
+
+/// Like `gen`, but from a concept with fixed values (a creature) instead
+/// of rolled: shown, then saved with `--save` or if the user says so.
+fn handle_characters_instantiate(
+    tokens: &[&str],
+    display_mode: DisplayMode,
+    engine: &mut Engine,
+) -> CmdResult {
+    let args = parse_instantiate_args(tokens)?;
+    let req = Request::CharactersInstantiate {
+        system: args.system,
+        concept_type: args.concept_type,
+        concept_id: args.concept_id,
+        name: args.name.as_deref(),
+        display_mode: display_mode.as_str(),
+    };
+    let character = call_or_report::<CharacterData>(engine, &req)?;
+    show_and_offer_save(&character, args.save, engine)
 }
 
 /// With `--save` the character is saved without asking, so `gen` can run
@@ -621,7 +700,7 @@ fn handle_activate(verb: &str, slug: &str, items: &[&str], engine: &mut Engine) 
 mod tests {
     use super::{
         ChoiceResolution, GenArgs, PendingChoice, build_resolve_choice_request, parse_gen_args,
-        selection_index,
+        parse_instantiate_args, selection_index,
     };
     use crate::protocol::TableAnswer;
 
@@ -683,6 +762,56 @@ mod tests {
         assert!(parse_gen_args(&["--save"]).is_err());
         assert!(parse_gen_args(&["dnd_5e_srd", "--force"]).is_err());
         assert!(parse_gen_args(&["dnd_5e_srd", "other"]).is_err());
+    }
+
+    #[test]
+    fn instantiate_takes_a_concept_and_optional_name_and_save_flags() {
+        let args = parse_instantiate_args(&["dnd_5e_srd", "creature", "wolf"]).unwrap();
+        assert_eq!(
+            (
+                args.system,
+                args.concept_type,
+                args.concept_id,
+                args.name,
+                args.save
+            ),
+            ("dnd_5e_srd", "creature", "wolf", None, false)
+        );
+
+        let args = parse_instantiate_args(&[
+            "dnd_5e_srd",
+            "creature",
+            "wolf",
+            "--name",
+            "Grey",
+            "Fang",
+            "--save",
+        ])
+        .unwrap();
+        assert_eq!((args.name.as_deref(), args.save), (Some("Grey Fang"), true));
+
+        let args =
+            parse_instantiate_args(&["--save", "dnd_5e_srd", "creature", "wolf", "--name", "Rex"])
+                .unwrap();
+        assert_eq!((args.name.as_deref(), args.save), (Some("Rex"), true));
+    }
+
+    #[test]
+    fn instantiate_rejects_missing_or_extra_arguments_and_bad_flags() {
+        let err = |tokens: &[&str]| parse_instantiate_args(tokens).is_err();
+        assert!(err(&["dnd_5e_srd", "creature"]));
+        assert!(err(&["dnd_5e_srd", "creature", "wolf", "extra"]));
+        assert!(err(&["dnd_5e_srd", "creature", "wolf", "--name"]));
+        assert!(err(&[
+            "dnd_5e_srd",
+            "creature",
+            "wolf",
+            "--name",
+            "A",
+            "--name",
+            "B"
+        ]));
+        assert!(err(&["dnd_5e_srd", "creature", "wolf", "--fast"]));
     }
 
     #[test]

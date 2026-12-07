@@ -332,3 +332,51 @@ fn with_stdout_redirected_prompts_are_refused_even_with_a_terminal() {
         "a refused prompt should exit 1, got {status:?}"
     );
 }
+
+#[test]
+fn instantiate_saves_a_creature_under_its_own_name() {
+    let o = run(&[
+        "characters",
+        "instantiate",
+        "dnd_5e_srd",
+        "creature",
+        "wolf",
+        "--name",
+        "Grey Fang",
+        "--save",
+    ]);
+    let out = stdout(&o);
+    assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(&o));
+    let slug = saved_slug(&out);
+    cleanup_character(&slug);
+
+    assert_eq!(slug, "grey_fang");
+    assert!(out.contains("── Grey Fang ──"), "stdout: {out}");
+    assert!(
+        out.contains("Creature: Wolf\n  Alignment: unaligned"),
+        "stdout: {out}"
+    );
+    assert!(out.contains("Challenge Rating: 1/4"), "stdout: {out}");
+    assert!(
+        out.contains("\nTraits:\n  Keen Hearing and Smell. "),
+        "stdout: {out}"
+    );
+}
+
+#[test]
+fn instantiate_names_a_concept_that_has_no_fixed_values() {
+    let o = run(&[
+        "characters",
+        "instantiate",
+        "dnd_5e_srd",
+        "race",
+        "elf",
+        "--save",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stderr(&o).contains("race('elf') has no fixed_values"),
+        "stderr: {}",
+        stderr(&o)
+    );
+}

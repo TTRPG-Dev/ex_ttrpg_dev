@@ -112,6 +112,10 @@ pub(crate) struct CharacterData {
     pub(crate) slug: Option<String>,
     pub(crate) name: String,
     pub(crate) rule_system: String,
+    /// The concept the character was instantiated from (a creature), with
+    /// its descriptive metadata; `None` for a character built the usual way.
+    #[serde(default)]
+    pub(crate) instance: Option<InstanceSection>,
     #[serde(default)]
     pub(crate) class_levels: Vec<ClassLevelEntry>,
     #[serde(default)]
@@ -129,6 +133,37 @@ pub(crate) struct CharacterData {
     /// Set by `resolve_choice` when it answered a table choice.
     #[serde(default)]
     pub(crate) table_result: Option<TableResult>,
+}
+
+/// What an instantiated character is: its concept, and that concept's
+/// descriptive metadata as details (`Size: Medium`) and sections of named
+/// entries (traits, actions).
+#[derive(Deserialize)]
+pub(crate) struct InstanceSection {
+    pub(crate) concept_type_name: String,
+    pub(crate) name: String,
+    #[serde(default)]
+    pub(crate) details: Vec<InstanceDetail>,
+    #[serde(default)]
+    pub(crate) sections: Vec<InstanceEntries>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct InstanceDetail {
+    pub(crate) label: String,
+    pub(crate) value: String,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct InstanceEntries {
+    pub(crate) label: String,
+    pub(crate) items: Vec<NamedEntry>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct NamedEntry {
+    pub(crate) name: String,
+    pub(crate) description: String,
 }
 
 /// One class a character has levels in; the engine lists the first class first.
@@ -448,6 +483,18 @@ pub(crate) enum Request<'a> {
     #[serde(rename = "characters.gen")]
     CharactersGen { system: &'a str },
 
+    /// Builds a character from a concept with fixed values (a creature)
+    /// instead of rolling one; held unsaved under a `temp_id`, like `gen`.
+    #[serde(rename = "characters.instantiate")]
+    CharactersInstantiate {
+        system: &'a str,
+        concept_type: &'a str,
+        concept_id: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+        display_mode: &'a str,
+    },
+
     #[serde(rename = "characters.save")]
     CharactersSave { temp_id: &'a str },
 
@@ -763,6 +810,54 @@ mod tests {
             to_value(&Request::CharactersSave { temp_id: "1" }),
             serde_json::json!({"command": "characters.save", "temp_id": "1"})
         );
+    }
+
+    #[test]
+    fn serializes_characters_instantiate_requests_with_an_optional_name() {
+        let request = |name| Request::CharactersInstantiate {
+            system: "dnd_5e_srd",
+            concept_type: "creature",
+            concept_id: "wolf",
+            name,
+            display_mode: "default",
+        };
+        assert_eq!(
+            to_value(&request(None)),
+            serde_json::json!({
+                "command": "characters.instantiate",
+                "system": "dnd_5e_srd",
+                "concept_type": "creature",
+                "concept_id": "wolf",
+                "display_mode": "default"
+            })
+        );
+        assert_eq!(to_value(&request(Some("Grey Fang")))["name"], "Grey Fang");
+    }
+
+    #[test]
+    fn deserializes_an_instance_section_and_defaults_it_to_none() {
+        let with: CharacterData = serde_json::from_value(serde_json::json!({
+            "name": "Wolf",
+            "rule_system": "dnd_5e_srd",
+            "instance": {
+                "concept_type": "creature",
+                "concept_type_name": "Creature",
+                "id": "wolf",
+                "name": "Wolf",
+                "details": [{"label": "Size", "value": "Medium"}],
+                "sections": [{"label": "Actions", "items": [{"name": "Bite", "description": "+4 to hit"}]}]
+            }
+        }))
+        .unwrap();
+        let instance = with.instance.unwrap();
+        assert_eq!(instance.details[0].value, "Medium");
+        assert_eq!(instance.sections[0].items[0].name, "Bite");
+
+        let without: CharacterData = serde_json::from_value(
+            serde_json::json!({"name": "Thorin", "rule_system": "dnd_5e_srd"}),
+        )
+        .unwrap();
+        assert!(without.instance.is_none());
     }
 
     #[test]

@@ -4,8 +4,8 @@
 
 use crate::protocol::{
     CharacterData, CharacterListCategory, CharacterSummary, ClassLevelEntry, ConceptDetail,
-    ConceptFields, ConceptsList, ContributeEntry, InventoryItemData, PendingChoice,
-    PreparationStateResponse, RequiredChoice, SelectedConcept, SystemInfo,
+    ConceptFields, ConceptsList, ContributeEntry, InstanceSection, InventoryItemData,
+    PendingChoice, PreparationStateResponse, RequiredChoice, SelectedConcept, SystemInfo,
 };
 
 pub(crate) fn format_character(c: &CharacterData) -> String {
@@ -17,6 +17,9 @@ pub(crate) fn format_character(c: &CharacterData) -> String {
     };
     writeln!(out, "\n{header}").unwrap();
     writeln!(out, "System: {}", c.rule_system).unwrap();
+    if let Some(instance) = &c.instance {
+        out.push_str(&format_instance_details(instance));
+    }
     if !c.class_levels.is_empty() {
         writeln!(out, "Levels: {}", format_class_levels(&c.class_levels)).unwrap();
     }
@@ -25,6 +28,9 @@ pub(crate) fn format_character(c: &CharacterData) -> String {
     }
     out.push_str(&format_character_lists(&c.character_lists));
     out.push_str(&format_selected_concepts(&c.selected_concepts));
+    if let Some(instance) = &c.instance {
+        out.push_str(&format_instance_sections(instance));
+    }
     for ct in &c.concept_types {
         writeln!(out, "\n{}s:", ct.name).unwrap();
         for concept in &ct.concepts {
@@ -37,6 +43,34 @@ pub(crate) fn format_character(c: &CharacterData) -> String {
         }
     }
     writeln!(out).unwrap();
+    out
+}
+
+/// "Creature: Wolf", then each of the concept's details, indented under it.
+fn format_instance_details(instance: &InstanceSection) -> String {
+    use std::fmt::Write;
+    let mut out = format!("{}: {}\n", instance.concept_type_name, instance.name);
+    for detail in &instance.details {
+        writeln!(out, "  {}: {}", detail.label, detail.value).unwrap();
+    }
+    out
+}
+
+/// Each section of named entries (traits, actions), stat-block style:
+/// "  Bite. Melee Weapon Attack: ...".
+fn format_instance_sections(instance: &InstanceSection) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for section in &instance.sections {
+        writeln!(out, "\n{}:", section.label).unwrap();
+        for item in &section.items {
+            if item.description.is_empty() {
+                writeln!(out, "  {}", item.name).unwrap();
+            } else {
+                writeln!(out, "  {}. {}", item.name, item.description).unwrap();
+            }
+        }
+    }
     out
 }
 
@@ -324,6 +358,7 @@ mod tests {
             slug: None,
             name: name.to_string(),
             rule_system: "test_system".to_string(),
+            instance: None,
             class_levels: vec![],
             choices: vec![],
             character_lists: vec![],
@@ -340,6 +375,48 @@ mod tests {
             label: label.to_string(),
             items: items.iter().map(|s| s.to_string()).collect(),
         }
+    }
+
+    fn wolf() -> InstanceSection {
+        InstanceSection {
+            concept_type_name: "Creature".to_string(),
+            name: "Wolf".to_string(),
+            details: vec![InstanceDetail {
+                label: "Size".to_string(),
+                value: "Medium".to_string(),
+            }],
+            sections: vec![InstanceEntries {
+                label: "Actions".to_string(),
+                items: vec![
+                    NamedEntry {
+                        name: "Bite".to_string(),
+                        description: "Melee Weapon Attack: +4 to hit.".to_string(),
+                    },
+                    NamedEntry {
+                        name: "Multiattack".to_string(),
+                        description: String::new(),
+                    },
+                ],
+            }],
+        }
+    }
+
+    #[test]
+    fn an_instantiated_character_shows_its_concept_details_and_sections() {
+        let mut c = minimal_character("Grey Fang");
+        c.instance = Some(wolf());
+        let out = format_character(&c);
+
+        assert!(out.contains("System: test_system\nCreature: Wolf\n  Size: Medium\n"));
+        assert!(
+            out.contains("\nActions:\n  Bite. Melee Weapon Attack: +4 to hit.\n  Multiattack\n")
+        );
+    }
+
+    #[test]
+    fn a_character_built_the_usual_way_has_no_instance_lines() {
+        let out = format_character(&minimal_character("Thorin"));
+        assert!(!out.contains("Creature"));
     }
 
     #[test]
