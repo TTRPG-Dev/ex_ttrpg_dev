@@ -1,7 +1,7 @@
 [module]
 name = "Dungeons and Dragons 5th Edition SRD"
 slug = "dnd_5e_srd"
-version = "2.2.0"
+version = "2.3.0"
 library_requirement = "~> 0.16.0"
 family = "dungeons_and_dragons"
 series = "dungeons_and_dragons_5e"
@@ -31,7 +31,12 @@ custom_metadata_keys = [
   "damage_type", "breath_weapon_area", "breath_weapon_save",
   # spell display / rules
   "school", "casting_time", "duration", "range",
-  "concentration", "ritual", "verbal", "somatic", "material"
+  "concentration", "ritual", "verbal", "somatic", "material",
+  # creature stat blocks
+  "size", "creature_type", "alignment", "hit_dice", "other_speeds",
+  "traits", "actions",
+  # challenge rating
+  "xp"
 ]
 
 [[concept_type]]
@@ -111,6 +116,14 @@ name = "Feat"
 [[concept_type]]
 id = "draconic_ancestry"
 name = "Draconic Ancestry"
+
+[[concept_type]]
+id = "creature"
+name = "Creature"
+
+[[concept_type]]
+id = "challenge_rating"
+name = "Challenge Rating"
 
 [[character_list]]
 label = "Skill Proficiencies"

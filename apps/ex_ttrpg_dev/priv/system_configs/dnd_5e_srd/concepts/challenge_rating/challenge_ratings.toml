@@ -1,0 +1,251 @@
+# Challenge ratings (SRD "Challenge" and "Experience Points by Challenge
+# Rating"). A creature selects its rating with a decision, and the rating
+# carries the XP the creature is worth and its proficiency bonus.
+#
+# An instantiated creature has no experience points, so its character
+# level is 1 and character_trait('proficiency_bonus').bonus starts at +2,
+# which is also the bonus for challenge 0 to 4. A higher rating
+# contributes the difference: +1 for challenge 5 to 8 (+3), and so on.
+#
+# Challenge 0 is worth 0 XP when the creature has no effective attacks,
+# and 10 XP otherwise; `xp` is the 10.
+
+[challenge_rating.cr_0]
+name = "0"
+xp = 10
+
+[challenge_rating.cr_1_8]
+name = "1/8"
+xp = 25
+
+[challenge_rating.cr_1_4]
+name = "1/4"
+xp = 50
+
+[challenge_rating.cr_1_2]
+name = "1/2"
+xp = 100
+
+[challenge_rating.cr_1]
+name = "1"
+xp = 200
+
+[challenge_rating.cr_2]
+name = "2"
+xp = 450
+
+[challenge_rating.cr_3]
+name = "3"
+xp = 700
+
+[challenge_rating.cr_4]
+name = "4"
+xp = 1100
+
+[challenge_rating.cr_5]
+name = "5"
+xp = 1800
+
+[[challenge_rating.cr_5.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 1
+
+[challenge_rating.cr_6]
+name = "6"
+xp = 2300
+
+[[challenge_rating.cr_6.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 1
+
+[challenge_rating.cr_7]
+name = "7"
+xp = 2900
+
+[[challenge_rating.cr_7.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 1
+
+[challenge_rating.cr_8]
+name = "8"
+xp = 3900
+
+[[challenge_rating.cr_8.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 1
+
+[challenge_rating.cr_9]
+name = "9"
+xp = 5000
+
+[[challenge_rating.cr_9.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 2
+
+[challenge_rating.cr_10]
+name = "10"
+xp = 5900
+
+[[challenge_rating.cr_10.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 2
+
+[challenge_rating.cr_11]
+name = "11"
+xp = 7200
+
+[[challenge_rating.cr_11.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 2
+
+[challenge_rating.cr_12]
+name = "12"
+xp = 8400
+
+[[challenge_rating.cr_12.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 2
+
+[challenge_rating.cr_13]
+name = "13"
+xp = 10000
+
+[[challenge_rating.cr_13.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 3
+
+[challenge_rating.cr_14]
+name = "14"
+xp = 11500
+
+[[challenge_rating.cr_14.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 3
+
+[challenge_rating.cr_15]
+name = "15"
+xp = 13000
+
+[[challenge_rating.cr_15.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 3
+
+[challenge_rating.cr_16]
+name = "16"
+xp = 15000
+
+[[challenge_rating.cr_16.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 3
+
+[challenge_rating.cr_17]
+name = "17"
+xp = 18000
+
+[[challenge_rating.cr_17.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 4
+
+[challenge_rating.cr_18]
+name = "18"
+xp = 20000
+
+[[challenge_rating.cr_18.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 4
+
+[challenge_rating.cr_19]
+name = "19"
+xp = 22000
+
+[[challenge_rating.cr_19.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 4
+
+[challenge_rating.cr_20]
+name = "20"
+xp = 25000
+
+[[challenge_rating.cr_20.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 4
+
+[challenge_rating.cr_21]
+name = "21"
+xp = 33000
+
+[[challenge_rating.cr_21.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 5
+
+[challenge_rating.cr_22]
+name = "22"
+xp = 41000
+
+[[challenge_rating.cr_22.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 5
+
+[challenge_rating.cr_23]
+name = "23"
+xp = 50000
+
+[[challenge_rating.cr_23.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 5
+
+[challenge_rating.cr_24]
+name = "24"
+xp = 62000
+
+[[challenge_rating.cr_24.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 5
+
+[challenge_rating.cr_25]
+name = "25"
+xp = 75000
+
+[[challenge_rating.cr_25.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 6
+
+[challenge_rating.cr_26]
+name = "26"
+xp = 90000
+
+[[challenge_rating.cr_26.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 6
+
+[challenge_rating.cr_27]
+name = "27"
+xp = 105000
+
+[[challenge_rating.cr_27.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 6
+
+[challenge_rating.cr_28]
+name = "28"
+xp = 120000
+
+[[challenge_rating.cr_28.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 6
+
+[challenge_rating.cr_29]
+name = "29"
+xp = 135000
+
+[[challenge_rating.cr_29.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 7
+
+[challenge_rating.cr_30]
+name = "30"
+xp = 155000
+
+[[challenge_rating.cr_30.contributes]]
+target = "character_trait('proficiency_bonus').bonus"
+value = 7

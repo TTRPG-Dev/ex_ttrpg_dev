@@ -746,4 +746,142 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
       assert List.last(character.decisions).text == "I protect my little brother."
     end
   end
+
+  describe "creatures" do
+    # Values each stat block states, from "Appendix: Miscellaneous Creatures".
+    @stat_blocks %{
+      "mastiff" => %{
+        scores: [13, 14, 12, 3, 12, 7],
+        ac: 12,
+        hp: 5,
+        speed: 40,
+        proficiency_bonus: 2,
+        passive_perception: 13,
+        skills: %{"perception" => 3}
+      },
+      "riding_horse" => %{
+        scores: [16, 10, 12, 2, 11, 7],
+        ac: 10,
+        hp: 13,
+        speed: 60,
+        proficiency_bonus: 2,
+        passive_perception: 10,
+        skills: %{}
+      },
+      "wolf" => %{
+        scores: [12, 15, 12, 3, 12, 6],
+        ac: 13,
+        hp: 11,
+        speed: 40,
+        proficiency_bonus: 2,
+        passive_perception: 13,
+        skills: %{"perception" => 3, "stealth" => 4}
+      },
+      "brown_bear" => %{
+        scores: [19, 10, 16, 2, 13, 7],
+        ac: 11,
+        hp: 34,
+        speed: 40,
+        proficiency_bonus: 2,
+        passive_perception: 13,
+        skills: %{"perception" => 3}
+      },
+      "mammoth" => %{
+        scores: [24, 9, 21, 3, 11, 6],
+        ac: 13,
+        hp: 126,
+        speed: 40,
+        proficiency_bonus: 3,
+        passive_perception: 10,
+        skills: %{}
+      }
+    }
+
+    # Proficiency Bonus by Challenge Rating.
+    @proficiency_by_challenge [
+      {0..4, 2},
+      {5..8, 3},
+      {9..12, 4},
+      {13..16, 5},
+      {17..20, 6},
+      {21..24, 7},
+      {25..28, 8},
+      {29..30, 9}
+    ]
+
+    defp creature_values(system, id) do
+      {:ok, creature} = Characters.instantiate(system, "creature", id)
+      {_effects, values} = Characters.resolved_state(system, creature)
+      values
+    end
+
+    # The stat-block values of a resolved creature, in @stat_blocks' shape.
+    defp stat_block(values, skills) do
+      trait = &node(values, "character_trait", &1, &2)
+
+      %{
+        scores: Enum.map(@abilities, &node(values, "ability", &1, "total_score")),
+        ac: ac(values),
+        hp: trait.("max_hit_points", "points"),
+        speed: trait.("speed", "amount"),
+        proficiency_bonus: trait.("proficiency_bonus", "bonus"),
+        passive_perception: trait.("passive_perception", "score"),
+        skills: Map.new(skills, &{&1, node(values, "skill", &1, "modifier")})
+      }
+    end
+
+    for {id, block} <- @stat_blocks do
+      test "#{id} computes its stat block", %{system: system} do
+        block = unquote(Macro.escape(block))
+        values = creature_values(system, unquote(id))
+
+        assert stat_block(values, Map.keys(block.skills)) == block
+      end
+    end
+
+    test "every creature instantiates without rolling and evaluates", %{system: system} do
+      ids = for {{"creature", id}, _meta} <- system.concept_metadata, do: id
+      assert Enum.sort(ids) == @stat_blocks |> Map.keys() |> Enum.sort()
+
+      for id <- ids do
+        {:ok, first} = Characters.instantiate(system, "creature", id)
+        {:ok, second} = Characters.instantiate(system, "creature", id)
+        assert first.generated_values == second.generated_values
+        assert {_effects, %{}} = Characters.resolved_state(system, first)
+      end
+    end
+
+    test "each challenge rating gives the SRD's proficiency bonus", %{system: system} do
+      {:ok, wolf} = Characters.instantiate(system, "creature", "wolf")
+
+      for {{"challenge_rating", id}, meta} <- system.concept_metadata do
+        # Fractional ratings (1/8, 1/4, 1/2) are all below 1.
+        challenge =
+          if String.contains?(meta["name"], "/"), do: 0, else: String.to_integer(meta["name"])
+
+        {_range, expected} =
+          Enum.find(@proficiency_by_challenge, fn {range, _} -> challenge in range end)
+
+        rated = %{wolf | decisions: [root("creature", "wolf"), root("challenge_rating", id)]}
+        {_effects, values} = Characters.resolved_state(system, rated)
+
+        assert node(values, "character_trait", "proficiency_bonus", "bonus") == expected,
+               "challenge #{meta["name"]}"
+      end
+    end
+
+    test "a druid holds a wolf Wild Shape form through save and load", %{system: system} do
+      {:ok, wolf} = Characters.instantiate(system, "creature", "wolf")
+      wolf = %{wolf | resource_usage: %{"hit_points" => %{used: 3, temporary: 0}}}
+      druid = character(system, decisions: [root("class", "druid")], level: 2)
+      druid = %{druid | linked_characters: %{"wild_shape" => wolf}}
+
+      restored = druid |> Character.to_json_map() |> Jason.encode!() |> Character.from_json!()
+      form = restored.linked_characters["wild_shape"]
+
+      assert form == wolf
+      assert {_effects, values} = Characters.resolved_state(system, form)
+      assert node(values, "character_trait", "max_hit_points", "points") == 11
+    end
+  end
 end
