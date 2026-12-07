@@ -235,7 +235,8 @@ fn parse_instantiate_args<'a>(tokens: &[&'a str]) -> Result<InstantiateArgs<'a>,
 /// Splits `--name` out of `tokens`, returning the other tokens and the
 /// name. The REPL splits input on whitespace and has no quoting, so the
 /// name is every word after `--name` up to the next flag:
-/// `--name Grey Fang --save`.
+/// `--name Grey Fang --save`. So a name can't start with `-`: that word
+/// would read as a flag.
 /// `usage` points at the command's `--help` in errors.
 pub(super) fn take_name<'a>(
     tokens: &[&'a str],
@@ -250,7 +251,13 @@ pub(super) fn take_name<'a>(
         .position(|t| t.starts_with('-'))
         .unwrap_or(after.len());
     if len == 0 {
-        return Err(fail(format!("--name needs a name. {usage}")));
+        let problem = match after.first() {
+            Some(word) if !word.starts_with("--") => {
+                format!("A name can't start with '-' ('{word}').")
+            }
+            _ => "--name needs a name.".to_string(),
+        };
+        return Err(fail(format!("{problem} {usage}")));
     }
     let rest: Vec<&str> = tokens[..at].iter().chain(&after[len..]).copied().collect();
     if rest.contains(&"--name") {
@@ -823,6 +830,7 @@ mod tests {
         assert!(err(&["dnd_5e_srd", "creature"]));
         assert!(err(&["dnd_5e_srd", "creature", "wolf", "extra"]));
         assert!(err(&["dnd_5e_srd", "creature", "wolf", "--name"]));
+        assert!(err(&["dnd_5e_srd", "creature", "wolf", "--name", "-Rex"]));
         assert!(err(&[
             "dnd_5e_srd",
             "creature",

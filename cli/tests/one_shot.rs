@@ -384,6 +384,25 @@ fn instantiate_names_a_concept_that_has_no_fixed_values() {
 }
 
 #[test]
+fn instantiate_refuses_a_name_starting_with_a_hyphen() {
+    let o = run(&[
+        "characters",
+        "instantiate",
+        "dnd_5e_srd",
+        "creature",
+        "wolf",
+        "--name",
+        "-Rex",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stderr(&o).contains("A name can't start with '-' ('-Rex')."),
+        "stderr: {}",
+        stderr(&o)
+    );
+}
+
+#[test]
 fn a_character_links_shows_and_unlinks_a_wild_shape_form() {
     let made = run(&["characters", "gen", "dnd_5e_srd", "--save"]);
     assert_eq!(made.status.code(), Some(0), "stderr: {}", stderr(&made));
