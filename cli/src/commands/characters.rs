@@ -78,10 +78,7 @@ pub(crate) fn handle_characters(
         ["prepare", slug, items @ ..] if !items.is_empty() => {
             handle_activate("prepare", slug, items, engine)
         }
-        [] | ["--help"] => {
-            print_characters_usage();
-            Ok(())
-        }
+        [] | ["--help"] => print_characters_usage(),
         [unknown, ..] => Err(fail(format!(
             "Unknown subcommand '{unknown}'. Try `characters --help`."
         ))),
@@ -97,7 +94,8 @@ pub(crate) fn handle_characters(
 const COVERED_BY_INVENTORY_USAGE: &[&str] =
     &["characters inventory add", "characters inventory set"];
 
-fn print_characters_usage() {
+/// Always succeeds; returns a [`CmdResult`] so dispatch can end with it.
+fn print_characters_usage() -> CmdResult {
     println!("Usage:");
     for spec in COMMAND_TABLE {
         if !spec.path.starts_with("characters ") {
@@ -108,6 +106,7 @@ fn print_characters_usage() {
         }
         println!("  {}", spec.usage);
     }
+    Ok(())
 }
 
 /// Pulls `--verbose`/`--succinct` out of the token stream before subcommand
