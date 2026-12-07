@@ -658,6 +658,25 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       assert owner.linked_characters == %{}
     end
 
+    test "link and unlink refuse missing or non-text fields", %{slug: slug} do
+      for cmd <- [
+            %{"command" => "characters.link", "character" => slug, "label" => "mount"},
+            %{
+              "command" => "characters.link",
+              "character" => slug,
+              "label" => "mount",
+              "concept_type" => "creature",
+              "concept_id" => 3
+            },
+            %{"command" => "characters.unlink", "character" => slug}
+          ] do
+        assert run(cmd) == %{
+                 status: "error",
+                 message: "invalid arguments for command: #{inspect(cmd["command"])}"
+               }
+      end
+    end
+
     test "unlink and show name a missing link", %{slug: slug} do
       for cmd <- [
             %{"command" => "characters.unlink", "character" => slug, "label" => "mount"},

@@ -51,6 +51,9 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Links do
     end
   end
 
+  def handle(%{"command" => cmd}, _state),
+    do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
+
   # Labels are chosen by the caller; a blank one couldn't be named back.
   defp check_label(label) when is_binary(label) do
     if String.trim(label) == "", do: {:error, :blank_link_label}, else: :ok
