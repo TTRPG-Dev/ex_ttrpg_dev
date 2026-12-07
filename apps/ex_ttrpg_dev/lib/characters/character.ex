@@ -186,9 +186,10 @@ defmodule ExTTRPGDev.Characters.Character do
     end
   end
 
-  defp parse_json!(json) do
-    map = Jason.decode!(json)
+  defp parse_json!(json), do: json |> Jason.decode!() |> from_map!()
 
+  # Builds a character from its decoded JSON map (see to_json_map/1).
+  defp from_map!(map) do
     generated_values =
       Map.new(map["generated_values"] || %{}, fn {key, value} ->
         [type, id, field] = String.split(key, ":", parts: 3)
