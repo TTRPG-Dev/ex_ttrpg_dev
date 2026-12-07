@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
   alias ExTTRPGDev.CLI.ConceptDisplay
+  alias ExTTRPGDev.CLI.InstanceSheet
   alias ExTTRPGDev.RuleSystem.{InventoryRules, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -55,6 +56,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
       name: character.name,
       rule_system: character.metadata.rule_system,
       slug: slug,
+      instance: InstanceSheet.serialize(system, character),
       class_levels: serialize_class_levels(system, character),
       choices: serialize_choices(system, character, active),
       character_lists: serialize_character_lists(system, character, active, display_mode),
@@ -254,9 +256,10 @@ defmodule ExTTRPGDev.CLI.Serializer do
     |> Enum.sort_by(fn %{progression: prog, label: label} -> {prog, label} end)
   end
 
-  # The root building choices, then each choice answered with text (a
-  # bond, a personality trait) on an active concept, in the order they
-  # were made.
+  # The root building choices, then the character's other root decisions
+  # (an instantiated creature's challenge rating), then each choice
+  # answered with text (a bond, a personality trait) on an active concept,
+  # in the order they were made.
   defp serialize_choices(%LoadedSystem{} = system, %Character{} = character, active) do
     building =
       Enum.flat_map(
@@ -264,7 +267,26 @@ defmodule ExTTRPGDev.CLI.Serializer do
         &serialize_choice_entry(system, character, &1)
       )
 
-    building ++ text_answers(system, character, active)
+    building ++ other_root_decisions(system, character) ++ text_answers(system, character, active)
+  end
+
+  # Root decisions of types character building doesn't ask for, which only
+  # an instantiated character has (its concept's `decisions`). The concept
+  # it was instantiated from has its own sheet section instead.
+  defp other_root_decisions(system, character) do
+    building = MapSet.new(system.module.character_building_choices, & &1.concept_type)
+    source = InstanceSheet.source(system, character)
+
+    for %Decision{scope: nil, choice: type, selection: id} when is_binary(id) <-
+          character.decisions,
+        not MapSet.member?(building, type),
+        {type, id} != source do
+      type_name =
+        Enum.find_value(system.module.concept_types, type, &if(&1.id == type, do: &1.name))
+
+      chain = concept_name_chain(character.decisions, system.concept_metadata, type, id)
+      %{type_name: type_name, value: Enum.join(chain, " / ")}
+    end
   end
 
   defp text_answers(system, character, active) do
