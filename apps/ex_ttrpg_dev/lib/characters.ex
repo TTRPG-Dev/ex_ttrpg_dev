@@ -7,6 +7,7 @@ defmodule ExTTRPGDev.Characters do
 
   - `ExTTRPGDev.Characters.Store` — persistence, via a storage adapter
   - `ExTTRPGDev.Characters.Generation` — random character-building decisions
+  - `ExTTRPGDev.Characters.Instantiation` — characters built from fixed values (creatures, NPCs)
   - `ExTTRPGDev.Characters.Effects` — active concepts, effect aggregation, resolved state
   - `ExTTRPGDev.Characters.Leveling` — XP and level math
   - `ExTTRPGDev.Characters.ClassLevels` — splitting the total level among classes
@@ -22,6 +23,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.ClassLevels
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Generation
+  alias ExTTRPGDev.Characters.Instantiation
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.Characters.Preparation
   alias ExTTRPGDev.Characters.Progression
@@ -788,6 +790,32 @@ defmodule ExTTRPGDev.Characters do
   ```
   """
   defdelegate resolve_table_choice(system, character, scope, choice_id, answer), to: Tables
+
+  @doc """
+  Builds a character from a concept with `fixed_values` (a creature, an
+  NPC), instead of rolling one (see "Instantiable concepts" in
+  `ExTTRPGDev.RuleSystem.Loader`).
+
+  The character's generated values are the concept's `fixed_values`, so
+  nothing is rolled. Its root decisions are the concept itself, which
+  makes the concept's `contributes` apply, followed by the concept's
+  `decisions`. Inventory is the `starting_equipment` of those concepts, as
+  for a generated character. The character is named after the concept,
+  and its slug follows from the name; rename it before saving more than
+  one.
+
+  Returns `{:ok, character}`, or `{:error, reason}`:
+
+  - `{:unknown_concept, {type_id, concept_id}}`
+  - `{:not_instantiable, {type_id, concept_id}}` — the concept has no `fixed_values`
+  - `{:invalid_starting_equipment, errors}` — see `ExTTRPGDev.Characters.Character.inventory_from_decisions/2`
+
+  ```elixir
+  {:ok, wolf} = Characters.instantiate(system, "creature", "wolf")
+  Characters.resolved_state(system, wolf)
+  ```
+  """
+  defdelegate instantiate(system, type_id, concept_id), to: Instantiation
 
   @doc """
   Returns the IDs of root (non-sub) concepts of `type_id` from `concept_metadata`.
