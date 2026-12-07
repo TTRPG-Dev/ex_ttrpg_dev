@@ -5,17 +5,13 @@
 use crate::protocol::{
     CharacterData, CharacterListCategory, CharacterSummary, ClassLevelEntry, ConceptDetail,
     ConceptFields, ConceptsList, ContributeEntry, InstanceSection, InventoryItemData,
-    PendingChoice, PreparationStateResponse, RequiredChoice, SelectedConcept, SystemInfo,
+    LinkedCharacterEntry, PendingChoice, PreparationStateResponse, RequiredChoice, SelectedConcept,
+    SystemInfo,
 };
 
 pub(crate) fn format_character(c: &CharacterData) -> String {
     use std::fmt::Write;
-    let mut out = String::new();
-    let header = match &c.slug {
-        Some(slug) => format!("── {} ({}) ──", c.name, slug),
-        None => format!("── {} ──", c.name),
-    };
-    writeln!(out, "\n{header}").unwrap();
+    let mut out = format_header(c);
     writeln!(out, "System: {}", c.rule_system).unwrap();
     if let Some(instance) = &c.instance {
         out.push_str(&format_instance_details(instance));
@@ -28,6 +24,7 @@ pub(crate) fn format_character(c: &CharacterData) -> String {
     }
     out.push_str(&format_character_lists(&c.character_lists));
     out.push_str(&format_selected_concepts(&c.selected_concepts));
+    out.push_str(&format_linked_characters(&c.linked_characters));
     if let Some(instance) = &c.instance {
         out.push_str(&format_instance_sections(instance));
     }
@@ -43,6 +40,44 @@ pub(crate) fn format_character(c: &CharacterData) -> String {
         }
     }
     writeln!(out).unwrap();
+    out
+}
+
+/// The sheet's title line, "── Name (slug) ──", and for a linked
+/// character's sheet, whose it is: "Linked to Elora (elora) as wild_shape".
+fn format_header(c: &CharacterData) -> String {
+    use std::fmt::Write;
+    let mut out = match &c.slug {
+        Some(slug) => format!("\n── {} ({}) ──\n", c.name, slug),
+        None => format!("\n── {} ──\n", c.name),
+    };
+    if let Some(from) = &c.linked_from {
+        writeln!(
+            out,
+            "Linked to {} ({}) as {}",
+            from.name, from.character, from.label
+        )
+        .unwrap();
+    }
+    out
+}
+
+/// "Linked characters:", then each link: "  familiar: Biscuit (Mastiff)",
+/// naming the concept only when the linked character was renamed.
+fn format_linked_characters(links: &[LinkedCharacterEntry]) -> String {
+    use std::fmt::Write;
+    if links.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("Linked characters:\n");
+    for link in links {
+        match &link.instance_of {
+            Some(concept) if *concept != link.name => {
+                writeln!(out, "  {}: {} ({concept})", link.label, link.name).unwrap()
+            }
+            _ => writeln!(out, "  {}: {}", link.label, link.name).unwrap(),
+        }
+    }
     out
 }
 
@@ -359,6 +394,8 @@ mod tests {
             name: name.to_string(),
             rule_system: "test_system".to_string(),
             instance: None,
+            linked_characters: vec![],
+            linked_from: None,
             class_levels: vec![],
             choices: vec![],
             character_lists: vec![],
@@ -410,6 +447,38 @@ mod tests {
         assert!(out.contains("System: test_system\nCreature: Wolf\n  Size: Medium\n"));
         assert!(
             out.contains("\nActions:\n  Bite. Melee Weapon Attack: +4 to hit.\n  Multiattack\n")
+        );
+    }
+
+    #[test]
+    fn a_sheet_lists_links_naming_the_concept_of_a_renamed_one() {
+        let link = |label: &str, name: &str, concept: Option<&str>| LinkedCharacterEntry {
+            label: label.to_string(),
+            name: name.to_string(),
+            instance_of: concept.map(str::to_string),
+        };
+        let mut c = minimal_character("Elora");
+        c.linked_characters = vec![
+            link("familiar", "Biscuit", Some("Mastiff")),
+            link("wild_shape", "Wolf", Some("Wolf")),
+            link("ward", "Pip", None),
+        ];
+        let out = format_character(&c);
+        assert!(out.contains(
+            "Linked characters:\n  familiar: Biscuit (Mastiff)\n  wild_shape: Wolf\n  ward: Pip\n"
+        ));
+    }
+
+    #[test]
+    fn a_linked_characters_sheet_says_whose_it_is() {
+        let mut c = minimal_character("Wolf");
+        c.linked_from = Some(LinkedFrom {
+            character: "elora".to_string(),
+            name: "Elora".to_string(),
+            label: "wild_shape".to_string(),
+        });
+        assert!(
+            format_character(&c).contains("── Wolf ──\nLinked to Elora (elora) as wild_shape\n")
         );
     }
 

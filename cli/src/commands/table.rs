@@ -100,8 +100,20 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
     },
     CommandSpec {
         path: "characters show",
-        usage: "characters show <slug>",
-        summary: "Show a saved character",
+        usage: "characters show <slug> [--linked <label>]",
+        summary: "Show a saved character, or one it holds under <label>",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters link",
+        usage: "characters link <slug> <label> <type> <concept> [--name <name>]",
+        summary: "Give a character another, made from a concept (e.g. a Wild Shape form), under <label>",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters unlink",
+        usage: "characters unlink <slug> <label>",
+        summary: "Remove the character linked under <label>",
         completion: Completion::Slug,
     },
     CommandSpec {
@@ -280,6 +292,8 @@ mod tests {
         "characters instantiate",
         "characters build",
         "characters show",
+        "characters link",
+        "characters unlink",
         "characters roll",
         "characters award",
         "characters level-up",

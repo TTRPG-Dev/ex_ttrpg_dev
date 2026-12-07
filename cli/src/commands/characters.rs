@@ -4,6 +4,7 @@ use super::build::{
     ChoiceResolution, handle_characters_build, prompt_choice_value, report_table_result,
 };
 use super::inventory::handle_inventory;
+use super::links;
 use super::table::{self, COMMAND_TABLE};
 use super::{
     CharacterAwardArgs, CmdResult, ConceptRollArgs, DisplayMode, Failed, call_or_report, fail,
@@ -34,7 +35,8 @@ pub(crate) fn handle_characters(
         ["gen", rest @ ..] => handle_characters_gen(parse_gen_args(rest)?, engine),
         ["instantiate", rest @ ..] => handle_characters_instantiate(rest, display_mode, engine),
         ["build", system] => handle_characters_build(system, engine),
-        ["show", slug] => handle_characters_show(slug, display_mode, engine),
+        ["show", rest @ ..] => handle_characters_show(rest, display_mode, engine),
+        [verb @ ("link" | "unlink"), rest @ ..] => links::handle(verb, rest, engine),
         ["roll", slug, type_id, concept_id] => handle_characters_roll(
             slug,
             ConceptRollArgs {
@@ -207,7 +209,7 @@ const INSTANTIATE_USAGE: &str = "Try `characters instantiate --help`.";
 /// `<system> <type> <id> [--name <name>] [--save]`, flags in any order
 /// after the positionals.
 fn parse_instantiate_args<'a>(tokens: &[&'a str]) -> Result<InstantiateArgs<'a>, Failed> {
-    let (rest, name) = take_name(tokens)?;
+    let (rest, name) = take_name(tokens, INSTANTIATE_USAGE)?;
     if let Some(flag) = rest.iter().find(|t| t.starts_with('-') && **t != "--save") {
         return Err(fail(format!("Unknown flag '{flag}'. {INSTANTIATE_USAGE}")));
     }
@@ -234,7 +236,11 @@ fn parse_instantiate_args<'a>(tokens: &[&'a str]) -> Result<InstantiateArgs<'a>,
 /// name. The REPL splits input on whitespace and has no quoting, so the
 /// name is every word after `--name` up to the next flag:
 /// `--name Grey Fang --save`.
-fn take_name<'a>(tokens: &[&'a str]) -> Result<(Vec<&'a str>, Option<String>), Failed> {
+/// `usage` points at the command's `--help` in errors.
+pub(super) fn take_name<'a>(
+    tokens: &[&'a str],
+    usage: &str,
+) -> Result<(Vec<&'a str>, Option<String>), Failed> {
     let Some(at) = tokens.iter().position(|t| *t == "--name") else {
         return Ok((tokens.to_vec(), None));
     };
@@ -244,11 +250,11 @@ fn take_name<'a>(tokens: &[&'a str]) -> Result<(Vec<&'a str>, Option<String>), F
         .position(|t| t.starts_with('-'))
         .unwrap_or(after.len());
     if len == 0 {
-        return Err(fail(format!("--name needs a name. {INSTANTIATE_USAGE}")));
+        return Err(fail(format!("--name needs a name. {usage}")));
     }
     let rest: Vec<&str> = tokens[..at].iter().chain(&after[len..]).copied().collect();
     if rest.contains(&"--name") {
-        return Err(fail(format!("--name given twice. {INSTANTIATE_USAGE}")));
+        return Err(fail(format!("--name given twice. {usage}")));
     }
     Ok((rest, Some(after[..len].join(" "))))
 }
@@ -384,9 +390,25 @@ fn handle_characters_delete(slug: &str, engine: &mut Engine) -> CmdResult {
     Ok(())
 }
 
-fn handle_characters_show(slug: &str, display_mode: DisplayMode, engine: &mut Engine) -> CmdResult {
+/// `<slug> [--linked <label>]`: a saved character, or the character it
+/// holds under `label`.
+fn handle_characters_show(
+    tokens: &[&str],
+    display_mode: DisplayMode,
+    engine: &mut Engine,
+) -> CmdResult {
+    let (slug, linked) = match tokens {
+        [slug] => (*slug, None),
+        [slug, "--linked", label] => (*slug, Some(*label)),
+        _ => {
+            return Err(fail(
+                "Expected a character and an optional --linked <label>. Try `characters show --help`.",
+            ));
+        }
+    };
     let req = Request::CharactersShow {
         character: slug,
+        linked,
         display_mode: display_mode.as_str(),
     };
     let c = call_or_report::<CharacterData>(engine, &req)?;

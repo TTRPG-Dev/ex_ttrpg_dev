@@ -116,6 +116,12 @@ pub(crate) struct CharacterData {
     /// its descriptive metadata; `None` for a character built the usual way.
     #[serde(default)]
     pub(crate) instance: Option<InstanceSection>,
+    /// The characters this one holds, by label (a Wild Shape form).
+    #[serde(default)]
+    pub(crate) linked_characters: Vec<LinkedCharacterEntry>,
+    /// Set when this sheet is a linked character's: whose, and under what label.
+    #[serde(default)]
+    pub(crate) linked_from: Option<LinkedFrom>,
     #[serde(default)]
     pub(crate) class_levels: Vec<ClassLevelEntry>,
     #[serde(default)]
@@ -133,6 +139,29 @@ pub(crate) struct CharacterData {
     /// Set by `resolve_choice` when it answered a table choice.
     #[serde(default)]
     pub(crate) table_result: Option<TableResult>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct LinkedCharacterEntry {
+    pub(crate) label: String,
+    pub(crate) name: String,
+    /// The name of the concept it was instantiated from, if it was.
+    pub(crate) instance_of: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct LinkedFrom {
+    pub(crate) character: String,
+    pub(crate) name: String,
+    pub(crate) label: String,
+}
+
+/// What `characters.link` and `characters.unlink` report.
+#[derive(Deserialize)]
+pub(crate) struct LinkResult {
+    pub(crate) character: String,
+    pub(crate) label: String,
+    pub(crate) name: String,
 }
 
 /// What an instantiated character is: its concept, and that concept's
@@ -515,11 +544,29 @@ pub(crate) enum Request<'a> {
     #[serde(rename = "characters.delete")]
     CharactersDelete { character: &'a str },
 
+    /// With `linked`, shows the character linked under that label instead.
     #[serde(rename = "characters.show")]
     CharactersShow {
         character: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        linked: Option<&'a str>,
         display_mode: &'a str,
     },
+
+    /// Instantiates a concept (a creature) and embeds it in a saved
+    /// character under `label`.
+    #[serde(rename = "characters.link")]
+    CharactersLink {
+        character: &'a str,
+        label: &'a str,
+        concept_type: &'a str,
+        concept_id: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+    },
+
+    #[serde(rename = "characters.unlink")]
+    CharactersUnlink { character: &'a str, label: &'a str },
 
     #[serde(rename = "characters.roll")]
     CharactersRoll {
@@ -813,6 +860,57 @@ mod tests {
     }
 
     #[test]
+    fn serializes_link_requests_and_show_with_a_linked_label() {
+        assert_eq!(
+            to_value(&Request::CharactersLink {
+                character: "elora",
+                label: "wild_shape",
+                concept_type: "creature",
+                concept_id: "wolf",
+                name: None,
+            }),
+            serde_json::json!({
+                "command": "characters.link",
+                "character": "elora",
+                "label": "wild_shape",
+                "concept_type": "creature",
+                "concept_id": "wolf"
+            })
+        );
+        assert_eq!(
+            to_value(&Request::CharactersUnlink {
+                character: "elora",
+                label: "wild_shape"
+            }),
+            serde_json::json!({"command": "characters.unlink", "character": "elora", "label": "wild_shape"})
+        );
+        assert_eq!(
+            to_value(&Request::CharactersShow {
+                character: "elora",
+                linked: Some("wild_shape"),
+                display_mode: "default"
+            })["linked"],
+            "wild_shape"
+        );
+    }
+
+    #[test]
+    fn deserializes_linked_characters_and_linked_from() {
+        let c: CharacterData = serde_json::from_value(serde_json::json!({
+            "name": "Wolf",
+            "rule_system": "dnd_5e_srd",
+            "linked_characters": [{"label": "familiar", "name": "Biscuit", "instance_of": "Mastiff"}],
+            "linked_from": {"character": "elora", "name": "Elora", "label": "wild_shape"}
+        }))
+        .unwrap();
+        assert_eq!(
+            c.linked_characters[0].instance_of.as_deref(),
+            Some("Mastiff")
+        );
+        assert_eq!(c.linked_from.unwrap().label, "wild_shape");
+    }
+
+    #[test]
     fn serializes_characters_instantiate_requests_with_an_optional_name() {
         let request = |name| Request::CharactersInstantiate {
             system: "dnd_5e_srd",
@@ -903,6 +1001,7 @@ mod tests {
         assert_eq!(
             to_value(&Request::CharactersShow {
                 character: "thorin-stoneback",
+                linked: None,
                 display_mode: "verbose"
             }),
             serde_json::json!({

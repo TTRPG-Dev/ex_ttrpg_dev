@@ -382,3 +382,55 @@ fn instantiate_names_a_concept_that_has_no_fixed_values() {
         stderr(&o)
     );
 }
+
+#[test]
+fn a_character_links_shows_and_unlinks_a_wild_shape_form() {
+    let made = run(&["characters", "gen", "dnd_5e_srd", "--save"]);
+    assert_eq!(made.status.code(), Some(0), "stderr: {}", stderr(&made));
+    let slug = saved_slug(&stdout(&made));
+
+    let link = run(&[
+        "characters",
+        "link",
+        &slug,
+        "wild_shape",
+        "creature",
+        "wolf",
+    ]);
+    let owner = run(&["characters", "show", &slug]);
+    let form = run(&["characters", "show", &slug, "--linked", "wild_shape"]);
+    let unlink = run(&["characters", "unlink", &slug, "wild_shape"]);
+    let after = run(&["characters", "show", &slug]);
+    cleanup_character(&slug);
+
+    let expected = [
+        (&link, vec![format!("Linked Wolf to {slug} as wild_shape.")]),
+        (
+            &owner,
+            vec!["Linked characters:\n  wild_shape: Wolf\n".to_string()],
+        ),
+        (
+            &form,
+            vec![
+                "── Wolf ──\nLinked to ".to_string(),
+                format!("({slug}) as wild_shape\n"),
+                "Creature: Wolf".to_string(),
+            ],
+        ),
+        (
+            &unlink,
+            vec![format!("Unlinked wild_shape (Wolf) from {slug}.")],
+        ),
+    ];
+    for (o, fragments) in expected {
+        assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(o));
+        let out = stdout(o);
+        for fragment in fragments {
+            assert!(
+                out.contains(&fragment),
+                "missing {fragment:?} in stdout: {out}"
+            );
+        }
+    }
+    assert!(!stdout(&after).contains("Linked characters"));
+}
