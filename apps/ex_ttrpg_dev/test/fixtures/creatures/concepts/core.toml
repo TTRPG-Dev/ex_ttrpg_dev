@@ -1,0 +1,28 @@
+[rolling_method.flat]
+dice = "3d6"
+default = true
+
+[ability.strength]
+name = "Strength"
+score.type = "generated"
+total.type = "accumulator"
+total.base = "ability('strength').score"
+
+[ability.dexterity]
+name = "Dexterity"
+score.type = "generated"
+total.type = "accumulator"
+total.base = "ability('dexterity').score"
+
+[character_trait.hit_points]
+name = "Hit Points"
+max.type = "accumulator"
+max.base = "0"
+
+[character_trait.reach]
+name = "Reach"
+feet.type = "accumulator"
+feet.base = "5"
+
+[background.farmer]
+name = "Farmer"

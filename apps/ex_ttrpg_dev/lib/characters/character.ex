@@ -5,6 +5,7 @@ defmodule ExTTRPGDev.Characters.Character do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
+  alias ExTTRPGDev.RuleSystem.Versioning
   alias ExTTRPGDev.RuleSystems.LoadedSystem
   alias ExTTRPGDev.Slug
 
@@ -32,6 +33,13 @@ defmodule ExTTRPGDev.Characters.Character do
     its temporary pool (e.g. temporary hit points). Only usage is stored; the current value
     is derived from the resource's max (see `ExTTRPGDev.Characters.resources/2`). A
     resource without an entry is unused (defaults to %{})
+  - `linked_characters` — other characters this one holds, by a label the caller
+    chooses: `%{label => %Character{}}`, e.g. a Wild Shape form, a familiar or a
+    mount (see `ExTTRPGDev.Characters.instantiate/3`). A linked character is
+    embedded, not referenced: it's saved and loaded with this one, keeps its own
+    values, decisions and resource usage, and has no existence of its own in the
+    store. It must be of the owner's rule system, on the same release line (see
+    `check_linked_characters/1`) (defaults to %{})
   """
   @type pending_choice_slot :: %{
           progression_id: String.t(),
@@ -56,7 +64,8 @@ defmodule ExTTRPGDev.Characters.Character do
           ],
           pending_choice_slots: [pending_choice_slot()],
           level_classes: [String.t()],
-          resource_usage: %{optional(String.t()) => resource_usage()}
+          resource_usage: %{optional(String.t()) => resource_usage()},
+          linked_characters: %{optional(String.t()) => t()}
         }
 
   defstruct [
@@ -68,7 +77,8 @@ defmodule ExTTRPGDev.Characters.Character do
     inventory: [],
     pending_choice_slots: [],
     level_classes: [],
-    resource_usage: %{}
+    resource_usage: %{},
+    linked_characters: %{}
   ]
 
   @doc """
@@ -119,6 +129,7 @@ defmodule ExTTRPGDev.Characters.Character do
   Encodes the character to a JSON-serializable map.
   Tuple keys in `generated_values` are encoded as `"type:id:field"` strings.
   Decision scopes are encoded as `null` (for nil) or `"type:id"` strings.
+  Linked characters are encoded the same way, nested under their labels.
   """
   def to_json_map(%Character{} = char) do
     %{
@@ -153,6 +164,8 @@ defmodule ExTTRPGDev.Characters.Character do
         Map.new(char.resource_usage, fn {id, %{used: used, temporary: temporary}} ->
           {id, %{"used" => used, "temporary" => temporary}}
         end),
+      "linked_characters" =>
+        Map.new(char.linked_characters, fn {label, linked} -> {label, to_json_map(linked)} end),
       "metadata" => %{
         "slug" => char.metadata.slug,
         "rule_system" => char.metadata.rule_system,
@@ -165,7 +178,9 @@ defmodule ExTTRPGDev.Characters.Character do
   Deserializes a character from its JSON string representation.
 
   Returns `{:ok, character}`, or `{:error, {:invalid_character_data, message}}`
-  if `json` is malformed or doesn't match the expected character shape.
+  if `json` is malformed or doesn't match the expected character shape,
+  including a linked character of another rule system (see
+  `check_linked_characters/1`).
   """
   def from_json(json) when is_bitstring(json) do
     {:ok, parse_json!(json)}
@@ -187,8 +202,82 @@ defmodule ExTTRPGDev.Characters.Character do
   end
 
   defp parse_json!(json) do
-    map = Jason.decode!(json)
+    character = json |> Jason.decode!() |> from_map!()
 
+    case check_linked_characters(character) do
+      :ok ->
+        character
+
+      {:error, {:linked_character_system_mismatch, path}} ->
+        raise ArgumentError,
+              "linked character #{inspect(path)} isn't of the owner's rule system " <>
+                "#{inspect(character.metadata.rule_system)} on its release line"
+    end
+  end
+
+  @doc """
+  Checks that every linked character, at any depth, is under a string
+  label and of its owner's rule system, on the same release line (see
+  `ExTTRPGDev.RuleSystem.Versioning.same_release_line?/2`).
+
+  Labels are saved as JSON object keys, so any other label (an atom)
+  would come back as a different key after a save and load.
+
+  A linked character is read in its owner's terms (a Wild Shape form's
+  stats stand in for the owner's), and is evaluated with the owner's
+  loaded system, so one from another system or release line can't be.
+  A character with no recorded `rule_system_version` (saved before it was
+  tracked) matches any version of its system.
+
+  `ExTTRPGDev.Characters.save_character/2` refuses a character that fails
+  this, and `from_json/1` refuses one loaded from a file. Hosts that store
+  characters themselves (via `to_json_map/1`) should call it before saving.
+
+  Returns `:ok`, or the first problem found, where `path` is the labels
+  leading to the offending link (`["mount", "rider"]` for a rider linked
+  to a mount):
+
+  - `{:error, {:invalid_linked_character_label, path}}` — the last label
+    in `path` isn't a string
+  - `{:error, {:linked_character_system_mismatch, path}}`
+  """
+  @spec check_linked_characters(t()) ::
+          :ok
+          | {:error,
+             {:linked_character_system_mismatch | :invalid_linked_character_label, [term()]}}
+  def check_linked_characters(%Character{} = owner) do
+    owner.linked_characters
+    |> Enum.sort_by(fn {label, _} -> label end)
+    |> Enum.find_value(:ok, fn {label, linked} -> check_link(owner, label, linked) end)
+  end
+
+  # nil when the link and everything linked under it are valid.
+  defp check_link(_owner, label, _linked) when not is_binary(label),
+    do: {:error, {:invalid_linked_character_label, [label]}}
+
+  defp check_link(owner, label, linked) do
+    if same_system?(owner.metadata, linked.metadata) do
+      case check_linked_characters(linked) do
+        :ok -> nil
+        {:error, {reason, path}} -> {:error, {reason, [label | path]}}
+      end
+    else
+      {:error, {:linked_character_system_mismatch, [label]}}
+    end
+  end
+
+  defp same_system?(
+         %Metadata{rule_system: system} = owner,
+         %Metadata{rule_system: system} = linked
+       ) do
+    is_nil(owner.rule_system_version) or is_nil(linked.rule_system_version) or
+      Versioning.same_release_line?(owner.rule_system_version, linked.rule_system_version)
+  end
+
+  defp same_system?(_owner, _linked), do: false
+
+  # Builds a character from its decoded JSON map (see to_json_map/1).
+  defp from_map!(map) do
     generated_values =
       Map.new(map["generated_values"] || %{}, fn {key, value} ->
         [type, id, field] = String.split(key, ":", parts: 3)
@@ -230,12 +319,20 @@ defmodule ExTTRPGDev.Characters.Character do
       pending_choice_slots: pending_choice_slots,
       level_classes: map["level_classes"] || [],
       resource_usage: parse_resource_usage(map["resource_usage"]),
+      linked_characters: parse_linked_characters(map["linked_characters"]),
       metadata: %Metadata{
         slug: map["metadata"]["slug"],
         rule_system: map["metadata"]["rule_system"],
         rule_system_version: map["metadata"]["rule_system_version"]
       }
     }
+  end
+
+  # Characters saved before characters could be linked have none.
+  defp parse_linked_characters(nil), do: %{}
+
+  defp parse_linked_characters(linked) do
+    Map.new(linked, fn {label, map} -> {label, from_map!(map)} end)
   end
 
   # Characters saved before resources were tracked have no usage.

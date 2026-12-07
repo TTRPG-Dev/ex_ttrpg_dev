@@ -1,0 +1,203 @@
+# Creatures (SRD "Appendix: Miscellaneous Creatures"), instantiated as
+# characters with Characters.instantiate/3 rather than rolled. A sample of
+# the SRD's stat blocks, chosen to cover each way a stat block maps onto
+# the character DAG:
+#
+# - Ability scores are fixed_values for the generated base scores.
+# - Hit points and speed are contributed: an instantiated creature has no
+#   class or race to supply them.
+# - Armor Class is 10 + Dex like any unarmored character; natural armor
+#   contributes the rest to character_trait('armor_class').base.
+# - Skill proficiencies contribute the proficiency bonus, as a race's do,
+#   and the challenge rating supplies the bonus (see challenge_ratings.toml).
+# - Size, type, alignment, hit dice, other speeds, traits and actions are
+#   descriptive metadata: the stat block states them, and nothing
+#   computes from them.
+
+[creature.mastiff]
+name = "Mastiff"
+size = "Medium"
+creature_type = "beast"
+alignment = "unaligned"
+hit_dice = "1d8 + 1"
+skill_proficiencies = ["perception"]
+decisions = [{choice = "challenge_rating", selection = "cr_1_8"}]
+traits = [
+  {name = "Keen Hearing and Smell", description = "The mastiff has advantage on Wisdom (Perception) checks that rely on hearing or smell."},
+]
+actions = [
+  {name = "Bite", description = "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) piercing damage. If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone."},
+]
+
+[creature.mastiff.fixed_values]
+"ability('strength').base_score" = 13
+"ability('dexterity').base_score" = 14
+"ability('constitution').base_score" = 12
+"ability('intelligence').base_score" = 3
+"ability('wisdom').base_score" = 12
+"ability('charisma').base_score" = 7
+
+[[creature.mastiff.contributes]]
+target = "character_trait('max_hit_points').points"
+value = 5
+
+[[creature.mastiff.contributes]]
+target = "character_trait('speed').amount"
+value = 40
+
+[[creature.mastiff.contributes]]
+target = "skill('perception').modifier"
+value = "character_trait('proficiency_bonus').bonus"
+
+[creature.riding_horse]
+name = "Riding Horse"
+size = "Large"
+creature_type = "beast"
+alignment = "unaligned"
+hit_dice = "2d10 + 2"
+decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
+actions = [
+  {name = "Hooves", description = "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 8 (2d4 + 3) bludgeoning damage."},
+]
+
+[creature.riding_horse.fixed_values]
+"ability('strength').base_score" = 16
+"ability('dexterity').base_score" = 10
+"ability('constitution').base_score" = 12
+"ability('intelligence').base_score" = 2
+"ability('wisdom').base_score" = 11
+"ability('charisma').base_score" = 7
+
+[[creature.riding_horse.contributes]]
+target = "character_trait('max_hit_points').points"
+value = 13
+
+[[creature.riding_horse.contributes]]
+target = "character_trait('speed').amount"
+value = 60
+
+[creature.wolf]
+name = "Wolf"
+size = "Medium"
+creature_type = "beast"
+alignment = "unaligned"
+hit_dice = "2d8 + 2"
+skill_proficiencies = ["perception", "stealth"]
+decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
+traits = [
+  {name = "Keen Hearing and Smell", description = "The wolf has advantage on Wisdom (Perception) checks that rely on hearing or smell."},
+  {name = "Pack Tactics", description = "The wolf has advantage on attack rolls against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally isn't incapacitated."},
+]
+actions = [
+  {name = "Bite", description = "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) piercing damage. If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone."},
+]
+
+[creature.wolf.fixed_values]
+"ability('strength').base_score" = 12
+"ability('dexterity').base_score" = 15
+"ability('constitution').base_score" = 12
+"ability('intelligence').base_score" = 3
+"ability('wisdom').base_score" = 12
+"ability('charisma').base_score" = 6
+
+[[creature.wolf.contributes]]
+target = "character_trait('max_hit_points').points"
+value = 11
+
+[[creature.wolf.contributes]]
+target = "character_trait('speed').amount"
+value = 40
+
+# Natural armor: AC 13 against 10 + Dex 12.
+[[creature.wolf.contributes]]
+target = "character_trait('armor_class').base"
+value = 1
+
+[[creature.wolf.contributes]]
+target = "skill('perception').modifier"
+value = "character_trait('proficiency_bonus').bonus"
+
+[[creature.wolf.contributes]]
+target = "skill('stealth').modifier"
+value = "character_trait('proficiency_bonus').bonus"
+
+[creature.brown_bear]
+name = "Brown Bear"
+size = "Large"
+creature_type = "beast"
+alignment = "unaligned"
+hit_dice = "4d10 + 12"
+other_speeds = {climb = 30}
+skill_proficiencies = ["perception"]
+decisions = [{choice = "challenge_rating", selection = "cr_1"}]
+traits = [
+  {name = "Keen Smell", description = "The bear has advantage on Wisdom (Perception) checks that rely on smell."},
+]
+actions = [
+  {name = "Multiattack", description = "The bear makes two attacks: one with its bite and one with its claws."},
+  {name = "Bite", description = "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 8 (1d8 + 4) piercing damage."},
+  {name = "Claws", description = "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 11 (2d6 + 4) slashing damage."},
+]
+
+[creature.brown_bear.fixed_values]
+"ability('strength').base_score" = 19
+"ability('dexterity').base_score" = 10
+"ability('constitution').base_score" = 16
+"ability('intelligence').base_score" = 2
+"ability('wisdom').base_score" = 13
+"ability('charisma').base_score" = 7
+
+[[creature.brown_bear.contributes]]
+target = "character_trait('max_hit_points').points"
+value = 34
+
+[[creature.brown_bear.contributes]]
+target = "character_trait('speed').amount"
+value = 40
+
+# Natural armor: AC 11 against 10 + Dex 10.
+[[creature.brown_bear.contributes]]
+target = "character_trait('armor_class').base"
+value = 1
+
+[[creature.brown_bear.contributes]]
+target = "skill('perception').modifier"
+value = "character_trait('proficiency_bonus').bonus"
+
+# Challenge 6, so a proficiency bonus of +3 (its attacks are +10: Str +7
+# and the bonus).
+[creature.mammoth]
+name = "Mammoth"
+size = "Huge"
+creature_type = "beast"
+alignment = "unaligned"
+hit_dice = "11d12 + 55"
+decisions = [{choice = "challenge_rating", selection = "cr_6"}]
+traits = [
+  {name = "Trampling Charge", description = "If the mammoth moves at least 20 feet straight toward a creature and then hits it with a gore attack on the same turn, that target must succeed on a DC 18 Strength saving throw or be knocked prone. If the target is prone, the mammoth can make one stomp attack against it as a bonus action."},
+]
+actions = [
+  {name = "Gore", description = "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 25 (4d8 + 7) piercing damage."},
+  {name = "Stomp", description = "Melee Weapon Attack: +10 to hit, reach 5 ft., one prone creature. Hit: 29 (4d10 + 7) bludgeoning damage."},
+]
+
+[creature.mammoth.fixed_values]
+"ability('strength').base_score" = 24
+"ability('dexterity').base_score" = 9
+"ability('constitution').base_score" = 21
+"ability('intelligence').base_score" = 3
+"ability('wisdom').base_score" = 11
+"ability('charisma').base_score" = 6
+
+[[creature.mammoth.contributes]]
+target = "character_trait('max_hit_points').points"
+value = 126
+
+[[creature.mammoth.contributes]]
+target = "character_trait('speed').amount"
+value = 40
+
+# Natural armor: AC 13 against 10 + Dex 9.
+[[creature.mammoth.contributes]]
+target = "character_trait('armor_class').base"
+value = 4

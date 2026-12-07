@@ -38,7 +38,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores
-    entries
+    entries fixed_values decisions
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."

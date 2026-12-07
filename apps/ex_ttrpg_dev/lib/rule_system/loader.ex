@@ -326,6 +326,43 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   Mistakes in a table fail the load with `{:invalid_table, message}`, and
   in a table choice with `{:invalid_table_choice, message}`.
 
+  ### Instantiable concepts
+
+  A concept with `fixed_values` is one a character can be instantiated
+  from, with `ExTTRPGDev.Characters.instantiate/3`: a creature, an NPC, a
+  pregenerated character. The character is built from the concept's
+  values instead of rolled. The library owns no type for these; any
+  concept type can have them. Keys:
+
+  - `"fixed_values"` *(table, required)* — the value of every `generated`
+    node in the system, keyed by node reference (e.g.
+    `"ability('strength').base_score" = 12`). Values are integers, as a
+    rolled value is. A key that isn't a generated node, or a generated
+    node left out, fails the load.
+  - `"decisions"` *(list of `{choice = type_id, selection = concept_id}`,
+    optional)* — root decisions the instantiated character starts with,
+    which make those concepts active (e.g. a size or a challenge rating).
+    Each must select a defined concept. On a concept without
+    `fixed_values` it's ignored, with a warning unless the system lists
+    `"decisions"` in `custom_metadata_keys`.
+
+  The instantiated character also has a root decision selecting the
+  concept itself, so the concept's own `contributes` (hit points, armor
+  class, speed) apply, and its `starting_equipment` is granted.
+
+  ```toml
+  [creature.wolf]
+  name = "Wolf"
+  fixed_values = {"ability('strength').base_score" = 12, "ability('dexterity').base_score" = 15}
+  decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
+  contributes = [{target = "character_trait('max_hit_points').points", value = 11}]
+  ```
+
+  Mistakes in either key on an instantiable concept fail the load with
+  `{:invalid_instantiable_concept, message}`. Listing `"decisions"` in
+  `custom_metadata_keys` doesn't change that: on a concept with
+  `fixed_values` it is always read as the instance's decisions.
+
   ### Note: CLI-only keys
 
   The following keys are consumed by `ttrpg_dev_cli`, not by this library:
@@ -340,6 +377,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     Dice,
     Effect,
     Expression,
+    InstanceRules,
     InventoryRules,
     Node,
     RuleModule,
@@ -389,6 +427,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
       warn_misplaced_multiclass_tables(data.concept_metadata, rule_module)
       warn_misplaced_type_scoped_keys(data.concept_metadata, rule_module)
+      warn_uninstantiable_decisions(data.concept_metadata, rule_module)
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)
       {:ok, data |> Map.put(:module, rule_module) |> Map.put(:inventory_rules, inventory_rules)}
@@ -958,6 +997,29 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
           "add #{inspect(key)} to custom_metadata_keys in module.toml."
       )
     end)
+  end
+
+  # `decisions` is read only on a concept with `fixed_values`. Elsewhere
+  # it's most likely a creature missing its fixed_values (which
+  # instantiate/3 also reports), but a system may use the key for its own
+  # data, so this warns rather than failing the load.
+  defp warn_uninstantiable_decisions(concept_metadata, rule_module) do
+    unless "decisions" in rule_module.custom_metadata_keys do
+      for {{type_id, id}, meta} <- concept_metadata,
+          Map.has_key?(meta, "decisions") and not InstanceRules.instantiable?(meta) do
+        {type_id, id}
+      end
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Enum.sort()
+      |> Enum.each(fn {type_id, ids} ->
+        Logger.warning(
+          "\"decisions\" on #{inspect(type_id)} concept(s) without fixed_values in system " <>
+            "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
+            "It's ignored: only a concept with fixed_values reads it. If intentional, " <>
+            "add \"decisions\" to custom_metadata_keys in module.toml."
+        )
+      end)
+    end
   end
 
   defp build_allowed_keys(rule_module, inventory_rules) do

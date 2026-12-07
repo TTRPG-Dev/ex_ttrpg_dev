@@ -1,0 +1,17 @@
+[creature.wolf]
+name = "Wolf"
+fixed_values = {"ability('strength').score" = 12, "ability('dexterity').score" = 15}
+decisions = [{choice = "size", selection = "medium"}]
+
+[[creature.wolf.contributes]]
+target = "character_trait('hit_points').max"
+value = 11
+
+[creature.ogre]
+name = "Ogre"
+fixed_values = {"ability('strength').score" = 19, "ability('dexterity').score" = 8}
+decisions = [{choice = "size", selection = "large"}]
+
+[[creature.ogre.contributes]]
+target = "character_trait('hit_points').max"
+value = 59

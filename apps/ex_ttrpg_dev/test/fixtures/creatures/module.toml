@@ -1,0 +1,30 @@
+# A minimal system with creatures: concepts a character is instantiated
+# from with fixed values instead of rolled.
+[module]
+name = "Creatures Test System"
+slug = "creatures_test"
+version = "0.0.1"
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "character_trait"
+name = "Character Trait"
+
+[[concept_type]]
+id = "background"
+name = "Background"
+
+[[concept_type]]
+id = "size"
+name = "Size"
+
+[[concept_type]]
+id = "creature"
+name = "Creature"

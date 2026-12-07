@@ -58,7 +58,7 @@ omitted from the encoding rather than filled in from another source.
 | Inspiration | 13922–13975 | Gap | G7 (play state: a boolean the GM awards and the player spends). |
 | Backgrounds (Acolyte only) | 13976–14236 | Partial | Skills (with proficiency bonus), languages, equipment, and the personality trait / ideal / bond / flaw tables (roll, pick, or write your own) encoded. Starting gold (15 gp) is not: there's no currency-holdings model. |
 | Equipment: wealth, armor, weapons, gear, tools | 14237–17540 | Partial | All armor, weapons, tools encoded. The SRD 5.0 text has no starting-wealth-by-class table (it only mentions the optional rule to spend coin on gear). Weapon damage rolls are G10. Encumbrance is Encodable (weights exist; needs a carried-weight accumulator). |
-| Mounts, vehicles, trade goods | 17541–17965 | Partial | Trade goods encoded. Mounts / tack / vehicles are Encodable as equipment. Mount stat blocks are G11. |
+| Mounts, vehicles, trade goods | 17541–17965 | Partial | Trade goods encoded. Mounts / tack / vehicles are Encodable as equipment. Mount stat blocks are Encodable as creatures (riding horse encoded). |
 | Expenses, lifestyle, food, services | 17966–18440 | Encodable | Equipment-like price lists. |
 | Feats (Grappler only) | 18441–18492 | Encoded | Prerequisite (Str 13) encoded; the feat's benefits (advantage vs grappled, pin) are G5. |
 | Using Ability Scores | 18493–19682 | Encoded | Modifiers, proficiency bonus, checks, saves, passive checks, carrying capacity formula is Encodable. Advantage/disadvantage is G5. |
@@ -79,9 +79,9 @@ omitted from the encoding rather than filled in from another source.
 | Poisons | 38724–39040 | Encodable / Gap | Purchasable as equipment (Encodable); effects G7. |
 | Magic items A–Z (~240) | 39041–46959 | Encodable / Gap | Name, type, rarity, attunement Encodable as equipment metadata. Flat bonuses (`+1` armor, Ring/Cloak of Protection) Encodable via `when = "item.equipped"`. "Set a score to N" items (Gauntlets of Ogre Power, Belt of Giant Strength, Amulet of Health) Encodable via an intermediate node: `total_score = max(score_before_items, set_score)`, with items contributing N to `set_score`. Contributing `max(0, N - total_score)` to `total_score` directly would be a cycle. Exact for one set-score item per ability; two would sum, which needs a max-combining accumulator. Attunement limit is G9. Charges are G7. |
 | Sentient items, artifacts | 46960–47362 | Reference | |
-| Monsters (rules + ~210 stat blocks) | 47363–61763 | Gap | G11. |
-| Appendix: Misc. creatures (~97) | 61764–65798 | Gap | G11. |
-| Appendix: NPCs (21) | 65799–66952 | Gap | G11. |
+| Monsters (rules + ~210 stat blocks) | 47363–61763 | Encodable | Stat blocks as creatures (G11, fixed). The challenge rating table (XP, proficiency bonus) is encoded. Legendary actions, lair actions, innate spellcasting are Encodable as metadata text. |
+| Appendix: Misc. creatures (~97) | 61764–65798 | Partial | Mastiff, riding horse, wolf, brown bear and mammoth encoded as creatures; the rest Encodable the same way. |
+| Appendix: NPCs (21) | 65799–66952 | Encodable | As creatures (G11, fixed). |
 
 ## Races
 
@@ -115,7 +115,7 @@ bonus and XP stay on the total level.
 | Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself as a toggled state (G7, G12); Reckless Attack / Danger Sense (G5); Berserker features (G7) |
 | Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable after the skill proficiency restructure — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (G1) |
 | Cleric | Channel Divinity uses, Destroy Undead CR | Life Domain always-prepared spells exist already; Disciple of Life healing bonus is G10 |
-| Druid | Wild Shape max CR, swim/fly unlock | Wild Shape replaces stats with a beast's (G11, G12) |
+| Druid | Wild Shape max CR, swim/fly unlock | Wild Shape replaces stats with a beast's: the form can be held as a linked character (G11, fixed); switching to it while active is G12 |
 | Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range | Remarkable Athlete (needs the skill restructure); Fighting Style choice: Defense (+1 AC in armor) Encodable; Archery / Dueling / Great Weapon / Protection / Two-Weapon need G10 |
 | Monk | Martial Arts die, Ki points, Ki save DC, Unarmored Defense (Wis, no shield), Unarmored Movement | Martial Arts using Dex for monk weapons (G10); Ki spending (G7) |
 | Paladin | Lay on Hands pool, Divine Sense uses, Aura of Protection (+Cha to all saves), aura range | Divine Smite (G10); Channel Divinity Oaths (G7) |
@@ -322,7 +322,7 @@ class features (Rage, Dueling, Divine Smite, Sneak Attack).
 (`dice_field = "damages"`), and weapon `attack_bonus` / `damage_bonus` as
 accumulators so features and items can contribute.
 
-### G11. Creatures and stat blocks
+### G11. Creatures and stat blocks — fixed (#220)
 
 **Problem.** About 330 stat blocks (monsters, misc. creatures, NPCs) can't be
 represented as anything but text. Characters also *use* them: Wild Shape,
@@ -332,6 +332,17 @@ Find Familiar, conjuration spells, mounts.
 non-generated values in the same system, (b) a separate entity kind in the
 library, or (c) out of scope for the library. Wild Shape needs at minimum a
 way to reference a creature's stats from a character.
+
+**Fixed.** Option (a). A concept with `fixed_values` (every generated node,
+keyed by node reference) and optional root `decisions` is instantiable:
+`Characters.instantiate/3` builds a `Character` from it without rolling. Its
+own `contributes` and those of its decisions apply, so hit points, speed,
+natural armor and skill proficiencies are contributions, and a
+`challenge_rating` concept the creature selects carries its XP and
+proficiency bonus. Size, type, alignment, traits and actions are metadata.
+`Character.linked_characters` holds other characters embedded in the owner
+(a Wild Shape form, a familiar, a mount), saved and loaded with it. Applying
+a form's stats while it is active is G12 (#216).
 
 ### G12. State-dependent effects (stances, forms)
 
