@@ -345,22 +345,24 @@ fn instantiate_saves_a_creature_under_its_own_name() {
         "Grey Fang",
         "--save",
     ]);
-    let out = stdout(&o);
-    assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(&o));
-    let slug = saved_slug(&out);
-    cleanup_character(&slug);
+    if o.status.success() {
+        cleanup_character(&saved_slug(&stdout(&o)));
+    }
 
-    assert_eq!(slug, "grey_fang");
-    assert!(out.contains("── Grey Fang ──"), "stdout: {out}");
-    assert!(
-        out.contains("Creature: Wolf\n  Alignment: unaligned"),
-        "stdout: {out}"
-    );
-    assert!(out.contains("Challenge Rating: 1/4"), "stdout: {out}");
-    assert!(
-        out.contains("\nTraits:\n  Keen Hearing and Smell. "),
-        "stdout: {out}"
-    );
+    assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(&o));
+    let out = stdout(&o);
+    for fragment in [
+        "Saved as 'grey_fang'.",
+        "── Grey Fang ──",
+        "Creature: Wolf\n  Alignment: unaligned",
+        "Challenge Rating: 1/4",
+        "\nTraits:\n  Keen Hearing and Smell. ",
+    ] {
+        assert!(
+            out.contains(fragment),
+            "missing {fragment:?} in stdout: {out}"
+        );
+    }
 }
 
 #[test]
