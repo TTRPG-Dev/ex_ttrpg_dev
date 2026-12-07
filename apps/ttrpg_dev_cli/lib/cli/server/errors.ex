@@ -124,6 +124,19 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:invalid_answer, answer}),
     do: ~s|invalid answer #{as_json(answer)}: expected "roll", {"pick": N} or {"text": "..."}|
 
+  # --- instantiation ---
+
+  def message({:unknown_concept, {type, id}}), do: "unknown concept: #{type}('#{id}')"
+
+  def message({:not_instantiable, {type, id}}),
+    do: "#{type}('#{id}') has no fixed_values, so a character can't be instantiated from it"
+
+  def message({:invalid_starting_equipment, errors}),
+    do: "invalid starting equipment: #{inspect(Enum.map(errors, & &1.spec))}"
+
+  def message(:invalid_name),
+    do: "the name must be text with at least one letter or digit, to make a character slug"
+
   # Defensive fallback for reasons not yet given a clause; should stay
   # unreachable for every reason the library documents.
   def message(reason), do: inspect(reason)

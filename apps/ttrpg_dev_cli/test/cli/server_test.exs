@@ -485,6 +485,78 @@ defmodule ExTTRPGDev.CLI.ServerTest do
     end
   end
 
+  describe "characters.instantiate" do
+    defp instantiate(fields, state \\ @initial_state) do
+      Server.handle_command(
+        Map.merge(
+          %{
+            "command" => "characters.instantiate",
+            "system" => "dnd_5e_srd",
+            "concept_type" => "creature",
+            "concept_id" => "wolf"
+          },
+          fields
+        ),
+        state
+      )
+    end
+
+    test "holds the creature unsaved under a temp_id, with its sheet" do
+      {response, state} = instantiate(%{})
+
+      assert response.status == "ok"
+      assert response.data.name == "Wolf"
+      assert %{} = state.pending[response.data.temp_id]
+
+      traits = Enum.find(response.data.concept_types, &(&1.id == "character_trait"))
+      hp = Enum.find(traits.concepts, &(&1.id == "max_hit_points"))
+      assert [%{name: "points", value: "11"}] = hp.fields
+    end
+
+    test "never rolls: two instances have the same values" do
+      {first, state} = instantiate(%{})
+      {second, state} = instantiate(%{}, state)
+
+      assert state.pending[first.data.temp_id].generated_values ==
+               state.pending[second.data.temp_id].generated_values
+    end
+
+    test "takes a name, which the slug follows, and saves under it" do
+      {response, state} = instantiate(%{"name" => "Grey Fang"})
+      assert response.data.name == "Grey Fang"
+
+      {saved, _state} =
+        Server.handle_command(
+          %{"command" => "characters.save", "temp_id" => response.data.temp_id},
+          state
+        )
+
+      assert saved.data.slug == "grey_fang"
+      on_exit(fn -> Characters.delete_character("grey_fang") end)
+      assert {:ok, %Character{name: "Grey Fang"}} = Characters.load_character("grey_fang")
+    end
+
+    test "refuses a name with nothing usable for a slug" do
+      for name <- ["!!!", 42] do
+        {response, state} = instantiate(%{"name" => name})
+        assert response.status == "error"
+        assert response.message =~ "the name must be text with at least one letter or digit"
+        assert state.pending == %{}
+      end
+    end
+
+    test "names an unknown concept" do
+      {response, _state} = instantiate(%{"concept_id" => "dragon"})
+      assert response == %{status: "error", message: "unknown concept: creature('dragon')"}
+    end
+
+    test "refuses a concept without fixed_values" do
+      {response, _state} = instantiate(%{"concept_type" => "race", "concept_id" => "elf"})
+      assert response.status == "error"
+      assert response.message =~ "race('elf') has no fixed_values"
+    end
+  end
+
   # ── character lifecycle ────────────────────────────────────────────────────────
 
   describe "character lifecycle" do

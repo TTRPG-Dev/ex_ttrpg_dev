@@ -38,6 +38,8 @@ defmodule ExTTRPGDev.CLI.Server do
   ### Characters
 
       {"command": "characters.gen", "system": "dnd_5e_srd"}
+      {"command": "characters.instantiate", "system": "dnd_5e_srd", "concept_type": "creature", "concept_id": "wolf"}
+      {"command": "characters.instantiate", "system": "dnd_5e_srd", "concept_type": "creature", "concept_id": "wolf", "name": "Grey Fang"}
       {"command": "characters.save", "temp_id": "1"}
       {"command": "characters.list"}
       {"command": "characters.list", "system": "dnd_5e_srd"}
@@ -88,6 +90,10 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "prepare", "items": ["bless", "cure_wounds"]}
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "equip", "items": [0]}
 
+  `characters.instantiate` builds a character from a concept with
+  `fixed_values` (a creature) instead of rolling one, optionally renamed.
+  Like `characters.gen`, it returns a `temp_id` for `characters.save`.
+
   Generated-but-unsaved characters are held in memory under a `temp_id` until
   `characters.save` / `characters.build_finish` is called or the server exits.
   """
@@ -114,6 +120,7 @@ defmodule ExTTRPGDev.CLI.Server do
     "systems.delete" => Handlers.Systems,
     "systems.concept_type.add" => Handlers.Systems,
     "characters.gen" => Handlers.Characters,
+    "characters.instantiate" => Handlers.Characters,
     "characters.save" => Handlers.Characters,
     "characters.list" => Handlers.Characters,
     "characters.show" => Handlers.Characters,
