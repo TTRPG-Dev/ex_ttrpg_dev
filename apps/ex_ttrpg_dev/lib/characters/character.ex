@@ -216,9 +216,12 @@ defmodule ExTTRPGDev.Characters.Character do
   end
 
   @doc """
-  Checks that every linked character, at any depth, is of its owner's rule
-  system and on the same release line (see
+  Checks that every linked character, at any depth, is under a string
+  label and of its owner's rule system, on the same release line (see
   `ExTTRPGDev.RuleSystem.Versioning.same_release_line?/2`).
+
+  Labels are saved as JSON object keys, so any other label (an atom)
+  would come back as a different key after a save and load.
 
   A linked character is read in its owner's terms (a Wild Shape form's
   stats stand in for the owner's), and is evaluated with the owner's
@@ -230,27 +233,33 @@ defmodule ExTTRPGDev.Characters.Character do
   this, and `from_json/1` refuses one loaded from a file. Hosts that store
   characters themselves (via `to_json_map/1`) should call it before saving.
 
-  Returns `:ok`, or `{:error, {:linked_character_system_mismatch, path}}`,
-  where `path` is the labels leading to the first mismatched character
-  (`["mount", "rider"]` for a rider linked to a mount).
+  Returns `:ok`, or the first problem found, where `path` is the labels
+  leading to the offending link (`["mount", "rider"]` for a rider linked
+  to a mount):
+
+  - `{:error, {:invalid_linked_character_label, path}}` — the last label
+    in `path` isn't a string
+  - `{:error, {:linked_character_system_mismatch, path}}`
   """
   @spec check_linked_characters(t()) ::
-          :ok | {:error, {:linked_character_system_mismatch, [String.t()]}}
+          :ok
+          | {:error,
+             {:linked_character_system_mismatch | :invalid_linked_character_label, [term()]}}
   def check_linked_characters(%Character{} = owner) do
     owner.linked_characters
     |> Enum.sort_by(fn {label, _} -> label end)
     |> Enum.find_value(:ok, fn {label, linked} -> check_link(owner, label, linked) end)
   end
 
-  # nil when the link and everything linked under it match.
+  # nil when the link and everything linked under it are valid.
+  defp check_link(_owner, label, _linked) when not is_binary(label),
+    do: {:error, {:invalid_linked_character_label, [label]}}
+
   defp check_link(owner, label, linked) do
     if same_system?(owner.metadata, linked.metadata) do
       case check_linked_characters(linked) do
-        :ok ->
-          nil
-
-        {:error, {:linked_character_system_mismatch, path}} ->
-          {:error, {:linked_character_system_mismatch, [label | path]}}
+        :ok -> nil
+        {:error, {reason, path}} -> {:error, {reason, [label | path]}}
       end
     else
       {:error, {:linked_character_system_mismatch, [label]}}

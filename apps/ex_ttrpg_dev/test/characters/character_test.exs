@@ -351,6 +351,37 @@ defmodule ExTTRPGDevTest.Characters.Character do
                {:error, {:linked_character_system_mismatch, ["mount", "rider"]}}
     end
 
+    test "must be under string labels, which survive a save and load", %{
+      owner: owner,
+      wolf: wolf
+    } do
+      assert Character.check_linked_characters(%{owner | linked_characters: %{wild_shape: wolf}}) ==
+               {:error, {:invalid_linked_character_label, [:wild_shape]}}
+
+      nested = %{
+        owner
+        | linked_characters: %{"mount" => %{wolf | linked_characters: %{rider: wolf}}}
+      }
+
+      assert Character.check_linked_characters(nested) ==
+               {:error, {:invalid_linked_character_label, ["mount", :rider]}}
+    end
+
+    test "under a non-string label aren't saved", %{owner: owner, wolf: wolf} do
+      slug = "linked_label_test_#{System.unique_integer([:positive])}"
+
+      owner = %{
+        owner
+        | metadata: %{owner.metadata | slug: slug},
+          linked_characters: %{wild_shape: wolf}
+      }
+
+      assert ExTTRPGDev.Characters.save_character(owner) ==
+               {:error, {:invalid_linked_character_label, [:wild_shape]}}
+
+      refute ExTTRPGDev.Characters.character_exists?(slug)
+    end
+
     test "of another system aren't saved", %{owner: owner, wolf: wolf} do
       slug = "linked_mismatch_test_#{System.unique_integer([:positive])}"
       foreign = of_system(wolf, "other", "0.0.1")

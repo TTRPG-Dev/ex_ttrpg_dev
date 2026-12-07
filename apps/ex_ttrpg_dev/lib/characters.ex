@@ -74,9 +74,11 @@ defmodule ExTTRPGDev.Characters do
   Saves the given character.
 
   Returns `:ok`, or `{:error, :already_exists}` unless `overwrite` is `true`.
-  Returns `{:error, {:linked_character_system_mismatch, path}}`, saving
-  nothing, when a linked character isn't of the character's rule system
-  (see `ExTTRPGDev.Characters.Character.check_linked_characters/1`).
+  Returns `{:error, {:linked_character_system_mismatch, path}}` or
+  `{:error, {:invalid_linked_character_label, path}}`, saving nothing,
+  when a linked character isn't of the character's rule system or isn't
+  under a string label (see
+  `ExTTRPGDev.Characters.Character.check_linked_characters/1`).
   """
   defdelegate save_character(character, overwrite \\ false), to: Store
 
