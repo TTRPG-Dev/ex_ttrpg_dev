@@ -127,15 +127,67 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRulesTest do
       assert message =~ "creature('wolf').decisions[1] selects size('tiny'), which isn't defined"
     end
 
-    test "decisions without fixed_values are refused, since nothing reads them" do
-      assert {:error, {:invalid_instantiable_concept, message}} =
-               build_with(
-                 "concepts/core.toml",
-                 ~s|[background.farmer]\nname = "Farmer"|,
-                 ~s|[background.farmer]\nname = "Farmer"\ndecisions = []|
-               )
+    test "decisions without fixed_values load, with a warning, since nothing reads them" do
+      log =
+        capture_log(fn ->
+          assert {:ok, _} =
+                   build_with(
+                     "concepts/core.toml",
+                     ~s|[background.farmer]\nname = "Farmer"|,
+                     ~s|[background.farmer]\nname = "Farmer"\ndecisions = ["spare"]|
+                   )
+        end)
 
-      assert message =~ "background('farmer') has decisions but no fixed_values"
+      assert log =~ ~s|"decisions" on "background" concept(s) without fixed_values|
+      assert log =~ "farmer"
+      assert log =~ "add \"decisions\" to custom_metadata_keys"
+    end
+
+    test "a system that lists decisions in custom_metadata_keys isn't warned" do
+      log =
+        capture_log(fn ->
+          {:ok, data} =
+            CreaturesFixture.load_modified(fn dir ->
+              CreaturesFixture.replace_in(
+                dir,
+                "concepts/core.toml",
+                ~s|[background.farmer]\nname = "Farmer"|,
+                ~s|[background.farmer]\nname = "Farmer"\ndecisions = ["spare"]|
+              )
+
+              CreaturesFixture.replace_in(
+                dir,
+                "module.toml",
+                ~s|version = "0.0.1"|,
+                ~s|version = "0.0.1"\ncustom_metadata_keys = ["decisions"]|
+              )
+            end)
+
+          assert {:ok, _} = Graph.build(data)
+        end)
+
+      refute log =~ "decisions"
+    end
+
+    test "custom_metadata_keys doesn't exempt an instantiable concept's decisions" do
+      {:ok, data} =
+        CreaturesFixture.load_modified(fn dir ->
+          CreaturesFixture.replace_in(
+            dir,
+            "concepts/creatures.toml",
+            ~s|selection = "medium"|,
+            ~s|selection = "tiny"|
+          )
+
+          CreaturesFixture.replace_in(
+            dir,
+            "module.toml",
+            ~s|version = "0.0.1"|,
+            ~s|version = "0.0.1"\ncustom_metadata_keys = ["decisions"]|
+          )
+        end)
+
+      assert {:error, {:invalid_instantiable_concept, _}} = Graph.build(data)
     end
   end
 

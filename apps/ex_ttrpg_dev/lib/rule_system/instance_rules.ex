@@ -64,19 +64,14 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRules do
   defp check_concept({type, id}, meta, generated, concept_metadata) do
     path = "#{type}('#{id}')"
 
-    cond do
-      instantiable?(meta) ->
-        with :ok <- check_fixed_values(path, meta["fixed_values"], generated) do
-          check_decisions(path, Map.get(meta, "decisions", []), concept_metadata)
-        end
-
-      Map.has_key?(meta, "decisions") ->
-        {:error,
-         "#{path} has decisions but no fixed_values; decisions are made for a character " <>
-           "instantiated from the concept, so they need its fixed_values"}
-
-      true ->
-        :ok
+    # `decisions` without `fixed_values` is never read; the loader warns
+    # about it instead of failing, as a system may use the key for itself.
+    if instantiable?(meta) do
+      with :ok <- check_fixed_values(path, meta["fixed_values"], generated) do
+        check_decisions(path, Map.get(meta, "decisions", []), concept_metadata)
+      end
+    else
+      :ok
     end
   end
 
