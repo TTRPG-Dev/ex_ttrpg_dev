@@ -122,7 +122,9 @@ defmodule ExTTRPGDev.Characters.Store do
   See `ExTTRPGDev.Characters.save_character/2` for documentation.
   """
   def save_character(%Character{} = character, overwrite \\ false) do
-    adapter().save_character(character, overwrite)
+    with :ok <- Character.check_linked_characters(character) do
+      adapter().save_character(character, overwrite)
+    end
   end
 
   @doc """

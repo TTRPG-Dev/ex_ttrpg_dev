@@ -296,8 +296,86 @@ defmodule ExTTRPGDevTest.Characters.Character do
       system = ExTTRPGDevTest.CreaturesFixture.system!()
       {:ok, wolf} = ExTTRPGDev.Characters.instantiate(system, "creature", "wolf")
       wolf = %{wolf | resource_usage: %{"hit_points" => %{used: 4, temporary: 0}}}
-      owner = ExTTRPGDevTest.ResourcesFixture.character()
+      {:ok, owner} = ExTTRPGDev.Characters.instantiate(system, "creature", "ogre")
+      owner = %{owner | resource_usage: %{"hit_points" => %{used: 1, temporary: 2}}}
       %{owner: %{owner | linked_characters: %{"wild_shape" => wolf}}, wolf: wolf}
+    end
+
+    # `character` recorded as of `rule_system` at `version`.
+    defp of_system(character, rule_system, version) do
+      %{
+        character
+        | metadata: %{
+            character.metadata
+            | rule_system: rule_system,
+              rule_system_version: version
+          }
+      }
+    end
+
+    test "must be of the owner's rule system", %{owner: owner, wolf: wolf} do
+      assert Character.check_linked_characters(owner) == :ok
+
+      foreign = %{owner | linked_characters: %{"familiar" => of_system(wolf, "other", "0.0.1")}}
+
+      assert Character.check_linked_characters(foreign) ==
+               {:error, {:linked_character_system_mismatch, ["familiar"]}}
+    end
+
+    test "must be on the owner's release line", %{owner: owner, wolf: wolf} do
+      owner = of_system(owner, "creatures_test", "1.2.0")
+      link = &%{owner | linked_characters: %{"form" => of_system(wolf, "creatures_test", &1)}}
+
+      assert Character.check_linked_characters(link.("1.9.3")) == :ok
+
+      assert Character.check_linked_characters(link.("2.0.0")) ==
+               {:error, {:linked_character_system_mismatch, ["form"]}}
+    end
+
+    test "match any version when either side has none recorded", %{owner: owner, wolf: wolf} do
+      unversioned = of_system(wolf, "creatures_test", nil)
+      owner = of_system(owner, "creatures_test", "9.0.0")
+
+      assert Character.check_linked_characters(%{
+               owner
+               | linked_characters: %{"form" => unversioned}
+             }) ==
+               :ok
+    end
+
+    test "are checked at any depth, naming the path to the mismatch", %{owner: owner, wolf: wolf} do
+      mount = %{wolf | linked_characters: %{"rider" => of_system(wolf, "other", "0.0.1")}}
+      owner = %{owner | linked_characters: %{"mount" => mount}}
+
+      assert Character.check_linked_characters(owner) ==
+               {:error, {:linked_character_system_mismatch, ["mount", "rider"]}}
+    end
+
+    test "of another system aren't saved", %{owner: owner, wolf: wolf} do
+      slug = "linked_mismatch_test_#{System.unique_integer([:positive])}"
+      foreign = of_system(wolf, "other", "0.0.1")
+
+      owner = %{
+        owner
+        | metadata: %{owner.metadata | slug: slug},
+          linked_characters: %{"familiar" => foreign}
+      }
+
+      assert ExTTRPGDev.Characters.save_character(owner) ==
+               {:error, {:linked_character_system_mismatch, ["familiar"]}}
+
+      refute ExTTRPGDev.Characters.character_exists?(slug)
+    end
+
+    test "of another system fail the load", %{owner: owner} do
+      json =
+        owner
+        |> Character.to_json_map()
+        |> put_in(["linked_characters", "wild_shape", "metadata", "rule_system"], "other")
+        |> Jason.encode!()
+
+      assert {:error, {:invalid_character_data, message}} = Character.from_json(json)
+      assert message =~ ~s(linked character ["wild_shape"] isn't of the owner's rule system)
     end
 
     test "round-trip through JSON, each with its own values and usage", %{

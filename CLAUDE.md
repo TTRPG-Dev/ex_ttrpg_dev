@@ -182,7 +182,9 @@ contributes = [{target = "character_trait('max_hit_points').points", value = 11}
 ```
 
 `Character.linked_characters` (`%{label => Character}`) embeds other characters
-(a Wild Shape form, a familiar), saved and loaded with their owner.
+(a Wild Shape form, a familiar), saved and loaded with their owner. A linked
+character must be of the owner's rule system and release line
+(`Character.check_linked_characters/1`); save and load refuse one that isn't.
 
 ## Library vs. System Configuration Boundary
 

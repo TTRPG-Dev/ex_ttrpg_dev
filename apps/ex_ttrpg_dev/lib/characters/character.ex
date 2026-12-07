@@ -5,6 +5,7 @@ defmodule ExTTRPGDev.Characters.Character do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
+  alias ExTTRPGDev.RuleSystem.Versioning
   alias ExTTRPGDev.RuleSystems.LoadedSystem
   alias ExTTRPGDev.Slug
 
@@ -37,7 +38,8 @@ defmodule ExTTRPGDev.Characters.Character do
     mount (see `ExTTRPGDev.Characters.instantiate/3`). A linked character is
     embedded, not referenced: it's saved and loaded with this one, keeps its own
     values, decisions and resource usage, and has no existence of its own in the
-    store (defaults to %{})
+    store. It must be of the owner's rule system, on the same release line (see
+    `check_linked_characters/1`) (defaults to %{})
   """
   @type pending_choice_slot :: %{
           progression_id: String.t(),
@@ -176,7 +178,9 @@ defmodule ExTTRPGDev.Characters.Character do
   Deserializes a character from its JSON string representation.
 
   Returns `{:ok, character}`, or `{:error, {:invalid_character_data, message}}`
-  if `json` is malformed or doesn't match the expected character shape.
+  if `json` is malformed or doesn't match the expected character shape,
+  including a linked character of another rule system (see
+  `check_linked_characters/1`).
   """
   def from_json(json) when is_bitstring(json) do
     {:ok, parse_json!(json)}
@@ -197,7 +201,71 @@ defmodule ExTTRPGDev.Characters.Character do
     end
   end
 
-  defp parse_json!(json), do: json |> Jason.decode!() |> from_map!()
+  defp parse_json!(json) do
+    character = json |> Jason.decode!() |> from_map!()
+
+    case check_linked_characters(character) do
+      :ok ->
+        character
+
+      {:error, {:linked_character_system_mismatch, path}} ->
+        raise ArgumentError,
+              "linked character #{inspect(path)} isn't of the owner's rule system " <>
+                "#{inspect(character.metadata.rule_system)} on its release line"
+    end
+  end
+
+  @doc """
+  Checks that every linked character, at any depth, is of its owner's rule
+  system and on the same release line (see
+  `ExTTRPGDev.RuleSystem.Versioning.same_release_line?/2`).
+
+  A linked character is read in its owner's terms (a Wild Shape form's
+  stats stand in for the owner's), and is evaluated with the owner's
+  loaded system, so one from another system or release line can't be.
+  A character with no recorded `rule_system_version` (saved before it was
+  tracked) matches any version of its system.
+
+  `ExTTRPGDev.Characters.save_character/2` refuses a character that fails
+  this, and `from_json/1` refuses one loaded from a file. Hosts that store
+  characters themselves (via `to_json_map/1`) should call it before saving.
+
+  Returns `:ok`, or `{:error, {:linked_character_system_mismatch, path}}`,
+  where `path` is the labels leading to the first mismatched character
+  (`["mount", "rider"]` for a rider linked to a mount).
+  """
+  @spec check_linked_characters(t()) ::
+          :ok | {:error, {:linked_character_system_mismatch, [String.t()]}}
+  def check_linked_characters(%Character{} = owner) do
+    owner.linked_characters
+    |> Enum.sort_by(fn {label, _} -> label end)
+    |> Enum.find_value(:ok, fn {label, linked} -> check_link(owner, label, linked) end)
+  end
+
+  # nil when the link and everything linked under it match.
+  defp check_link(owner, label, linked) do
+    if same_system?(owner.metadata, linked.metadata) do
+      case check_linked_characters(linked) do
+        :ok ->
+          nil
+
+        {:error, {:linked_character_system_mismatch, path}} ->
+          {:error, {:linked_character_system_mismatch, [label | path]}}
+      end
+    else
+      {:error, {:linked_character_system_mismatch, [label]}}
+    end
+  end
+
+  defp same_system?(
+         %Metadata{rule_system: system} = owner,
+         %Metadata{rule_system: system} = linked
+       ) do
+    is_nil(owner.rule_system_version) or is_nil(linked.rule_system_version) or
+      Versioning.same_release_line?(owner.rule_system_version, linked.rule_system_version)
+  end
+
+  defp same_system?(_owner, _linked), do: false
 
   # Builds a character from its decoded JSON map (see to_json_map/1).
   defp from_map!(map) do
