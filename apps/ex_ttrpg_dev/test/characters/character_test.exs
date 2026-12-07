@@ -291,6 +291,71 @@ defmodule ExTTRPGDevTest.Characters.Character do
              Character.from_json(json)
   end
 
+  describe "linked_characters" do
+    setup do
+      system = ExTTRPGDevTest.CreaturesFixture.system!()
+      {:ok, wolf} = ExTTRPGDev.Characters.instantiate(system, "creature", "wolf")
+      wolf = %{wolf | resource_usage: %{"hit_points" => %{used: 4, temporary: 0}}}
+      owner = ExTTRPGDevTest.ResourcesFixture.character()
+      %{owner: %{owner | linked_characters: %{"wild_shape" => wolf}}, wolf: wolf}
+    end
+
+    test "round-trip through JSON, each with its own values and usage", %{
+      owner: owner,
+      wolf: wolf
+    } do
+      json = owner |> Character.to_json_map() |> Jason.encode!()
+
+      assert {:ok, %Character{linked_characters: %{"wild_shape" => ^wolf}} = restored} =
+               Character.from_json(json)
+
+      assert restored.resource_usage == owner.resource_usage
+    end
+
+    test "nest: a linked character can hold its own", %{owner: owner, wolf: wolf} do
+      nested = %{
+        owner
+        | linked_characters: %{"mount" => %{wolf | linked_characters: %{"rider" => wolf}}}
+      }
+
+      json = nested |> Character.to_json_map() |> Jason.encode!()
+
+      assert Character.from_json!(json) == nested
+    end
+
+    test "survive save and load", %{owner: owner} do
+      slug = "linked_characters_test_#{System.unique_integer([:positive])}"
+      owner = %{owner | metadata: %{owner.metadata | slug: slug}}
+
+      try do
+        :ok = ExTTRPGDev.Characters.save_character(owner)
+        assert {:ok, ^owner} = ExTTRPGDev.Characters.load_character(slug)
+      after
+        ExTTRPGDev.Characters.delete_character(slug)
+      end
+    end
+
+    test "default to none for characters saved without them" do
+      json =
+        ExTTRPGDevTest.ResourcesFixture.character()
+        |> Character.to_json_map()
+        |> Map.delete("linked_characters")
+        |> Jason.encode!()
+
+      assert {:ok, %Character{linked_characters: %{}}} = Character.from_json(json)
+    end
+
+    test "a malformed linked character fails the whole load", %{owner: owner} do
+      json =
+        owner
+        |> Character.to_json_map()
+        |> put_in(["linked_characters", "wild_shape", "generated_values"], %{"bad" => 1})
+        |> Jason.encode!()
+
+      assert {:error, {:invalid_character_data, _message}} = Character.from_json(json)
+    end
+  end
+
   test "from_json/1 returns {:error, {:invalid_character_data, _}} for malformed JSON" do
     assert {:error, {:invalid_character_data, _message}} = Character.from_json("not valid json")
   end

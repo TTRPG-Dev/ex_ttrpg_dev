@@ -32,6 +32,12 @@ defmodule ExTTRPGDev.Characters.Character do
     its temporary pool (e.g. temporary hit points). Only usage is stored; the current value
     is derived from the resource's max (see `ExTTRPGDev.Characters.resources/2`). A
     resource without an entry is unused (defaults to %{})
+  - `linked_characters` — other characters this one holds, by a label the caller
+    chooses: `%{label => %Character{}}`, e.g. a Wild Shape form, a familiar or a
+    mount (see `ExTTRPGDev.Characters.instantiate/3`). A linked character is
+    embedded, not referenced: it's saved and loaded with this one, keeps its own
+    values, decisions and resource usage, and has no existence of its own in the
+    store (defaults to %{})
   """
   @type pending_choice_slot :: %{
           progression_id: String.t(),
@@ -56,7 +62,8 @@ defmodule ExTTRPGDev.Characters.Character do
           ],
           pending_choice_slots: [pending_choice_slot()],
           level_classes: [String.t()],
-          resource_usage: %{optional(String.t()) => resource_usage()}
+          resource_usage: %{optional(String.t()) => resource_usage()},
+          linked_characters: %{optional(String.t()) => t()}
         }
 
   defstruct [
@@ -68,7 +75,8 @@ defmodule ExTTRPGDev.Characters.Character do
     inventory: [],
     pending_choice_slots: [],
     level_classes: [],
-    resource_usage: %{}
+    resource_usage: %{},
+    linked_characters: %{}
   ]
 
   @doc """
@@ -119,6 +127,7 @@ defmodule ExTTRPGDev.Characters.Character do
   Encodes the character to a JSON-serializable map.
   Tuple keys in `generated_values` are encoded as `"type:id:field"` strings.
   Decision scopes are encoded as `null` (for nil) or `"type:id"` strings.
+  Linked characters are encoded the same way, nested under their labels.
   """
   def to_json_map(%Character{} = char) do
     %{
@@ -153,6 +162,8 @@ defmodule ExTTRPGDev.Characters.Character do
         Map.new(char.resource_usage, fn {id, %{used: used, temporary: temporary}} ->
           {id, %{"used" => used, "temporary" => temporary}}
         end),
+      "linked_characters" =>
+        Map.new(char.linked_characters, fn {label, linked} -> {label, to_json_map(linked)} end),
       "metadata" => %{
         "slug" => char.metadata.slug,
         "rule_system" => char.metadata.rule_system,
@@ -231,12 +242,20 @@ defmodule ExTTRPGDev.Characters.Character do
       pending_choice_slots: pending_choice_slots,
       level_classes: map["level_classes"] || [],
       resource_usage: parse_resource_usage(map["resource_usage"]),
+      linked_characters: parse_linked_characters(map["linked_characters"]),
       metadata: %Metadata{
         slug: map["metadata"]["slug"],
         rule_system: map["metadata"]["rule_system"],
         rule_system_version: map["metadata"]["rule_system_version"]
       }
     }
+  end
+
+  # Characters saved before characters could be linked have none.
+  defp parse_linked_characters(nil), do: %{}
+
+  defp parse_linked_characters(linked) do
+    Map.new(linked, fn {label, map} -> {label, from_map!(map)} end)
   end
 
   # Characters saved before resources were tracked have no usage.
