@@ -58,7 +58,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     system = RuleSystems.load_system!(slug)
 
     with {:ok, character} <- Characters.instantiate(system, type_id, concept_id),
-         {:ok, character} <- rename(character, msg["name"]) do
+         {:ok, character} <- Common.rename_instance(character, msg["name"]) do
       temp_id = Integer.to_string(state.next_id)
 
       new_state = %{
@@ -443,22 +443,6 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
 
       {:error, reason} ->
         {:error, Errors.message(reason)}
-    end
-  end
-
-  # An instantiated character is named after its concept unless the
-  # caller names it, and its slug always follows its name.
-  defp rename(character, nil), do: {:ok, character}
-
-  defp rename(_character, name) when not is_binary(name), do: {:error, :invalid_name}
-
-  defp rename(character, name) do
-    case Character.slugify(name) do
-      "" ->
-        {:error, :invalid_name}
-
-      slug ->
-        {:ok, %{character | name: name, metadata: %{character.metadata | slug: slug}}}
     end
   end
 end
