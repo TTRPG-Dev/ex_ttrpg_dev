@@ -184,6 +184,29 @@ ttrpg-dev characters roll misu_park skill acrobatics
 # Acrobatics check: 18 (1d20: 14, bonus: +4)
 ```
 
+### Creatures and linked characters
+
+A creature is a character whose values come from its stat block rather
+than rolls. Make one from any concept with fixed values, and its sheet
+shows the stat block's details, traits and actions:
+
+```
+# Make a wolf (prompts to save); --name names it, --save saves it straight away
+ttrpg-dev characters instantiate dnd_5e_srd creature wolf
+ttrpg-dev characters instantiate dnd_5e_srd creature wolf --name Grey Fang --save
+
+# Give a character another, e.g. a druid's Wild Shape form or a familiar,
+# under a label of your choosing; it's saved with that character
+ttrpg-dev characters link misu_park wild_shape creature wolf
+ttrpg-dev characters link misu_park familiar creature mastiff --name Biscuit
+
+# Show the linked character's sheet, or remove it
+ttrpg-dev characters show misu_park --linked wild_shape
+ttrpg-dev characters unlink misu_park wild_shape
+```
+
+`systems show dnd_5e_srd --concept-type creature` lists the creatures.
+
 ## Development Setup
 
 **Prerequisites**: [asdf](https://asdf-vm.com/) with the `erlang`, `elixir`, and `zig` plugins.
