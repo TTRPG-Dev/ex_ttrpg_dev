@@ -303,6 +303,28 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
       when is_binary(source) and not is_map_key(cmd, "slug"),
       do: copy(source, nil, state)
 
+  def handle(
+        %{"command" => "characters.show", "character" => slug, "linked" => label} = msg,
+        state
+      ) do
+    owner = Characters.load_character!(slug)
+
+    case Map.fetch(owner.linked_characters, label) do
+      {:ok, linked} ->
+        system = RuleSystems.load_system_for!(owner)
+
+        data =
+          system
+          |> Serializer.serialize_character(linked, nil, Common.parse_display_mode(msg))
+          |> Map.put(:linked_from, %{character: slug, name: owner.name, label: label})
+
+        {:ok, data, state}
+
+      :error ->
+        {:error, Errors.message({:unknown_link, label})}
+    end
+  end
+
   def handle(%{"command" => "characters.show", "character" => slug} = msg, state) do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)

@@ -557,6 +557,117 @@ defmodule ExTTRPGDev.CLI.ServerTest do
     end
   end
 
+  describe "linked characters" do
+    setup do
+      {gen, state} =
+        Server.handle_command(
+          %{"command" => "characters.gen", "system" => "dnd_5e_srd"},
+          @initial_state
+        )
+
+      {saved, _state} =
+        Server.handle_command(
+          %{"command" => "characters.save", "temp_id" => gen.data.temp_id},
+          state
+        )
+
+      slug = saved.data.slug
+      on_exit(fn -> Characters.delete_character(slug) end)
+      %{slug: slug}
+    end
+
+    defp link(slug, fields \\ %{}) do
+      run(
+        Map.merge(
+          %{
+            "command" => "characters.link",
+            "character" => slug,
+            "label" => "wild_shape",
+            "concept_type" => "creature",
+            "concept_id" => "wolf"
+          },
+          fields
+        )
+      )
+    end
+
+    test "link embeds an instance, saved with the character", %{slug: slug} do
+      assert link(slug).data == %{character: slug, label: "wild_shape", name: "Wolf"}
+
+      {:ok, owner} = Characters.load_character(slug)
+      assert %{"wild_shape" => %Character{name: "Wolf"}} = owner.linked_characters
+    end
+
+    test "the owner's sheet lists its links", %{slug: slug} do
+      link(slug)
+      link(slug, %{"label" => "familiar", "concept_id" => "mastiff", "name" => "Biscuit"})
+
+      sheet = run(%{"command" => "characters.show", "character" => slug}).data
+
+      assert sheet.linked_characters == [
+               %{label: "familiar", name: "Biscuit", instance_of: "Mastiff"},
+               %{label: "wild_shape", name: "Wolf", instance_of: "Wolf"}
+             ]
+    end
+
+    test "show with linked shows the linked character's sheet", %{slug: slug} do
+      link(slug)
+
+      sheet =
+        run(%{"command" => "characters.show", "character" => slug, "linked" => "wild_shape"}).data
+
+      assert sheet.name == "Wolf"
+      assert sheet.instance.name == "Wolf"
+      assert sheet.linked_from.label == "wild_shape"
+      assert sheet.linked_from.character == slug
+    end
+
+    test "unlink removes the link", %{slug: slug} do
+      link(slug)
+
+      assert run(%{
+               "command" => "characters.unlink",
+               "character" => slug,
+               "label" => "wild_shape"
+             }).data ==
+               %{character: slug, label: "wild_shape", name: "Wolf"}
+
+      {:ok, owner} = Characters.load_character(slug)
+      assert owner.linked_characters == %{}
+    end
+
+    test "refuses a label already in use, keeping the linked character", %{slug: slug} do
+      link(slug)
+      response = link(slug, %{"concept_id" => "brown_bear"})
+
+      assert response.message =~ ~s(a character is already linked as "wild_shape")
+      {:ok, owner} = Characters.load_character(slug)
+      assert owner.linked_characters["wild_shape"].name == "Wolf"
+    end
+
+    test "refuses blank and non-text labels", %{slug: slug} do
+      assert link(slug, %{"label" => "  "}).message == "a link label can't be blank"
+      assert link(slug, %{"label" => 7}).message == "link label 7 must be text"
+    end
+
+    test "refuses a concept that can't be instantiated", %{slug: slug} do
+      assert link(slug, %{"concept_type" => "race", "concept_id" => "elf"}).message =~
+               "has no fixed_values"
+
+      {:ok, owner} = Characters.load_character(slug)
+      assert owner.linked_characters == %{}
+    end
+
+    test "unlink and show name a missing link", %{slug: slug} do
+      for cmd <- [
+            %{"command" => "characters.unlink", "character" => slug, "label" => "mount"},
+            %{"command" => "characters.show", "character" => slug, "linked" => "mount"}
+          ] do
+        assert run(cmd) == %{status: "error", message: ~s(no character is linked as "mount")}
+      end
+    end
+  end
+
   # ── character lifecycle ────────────────────────────────────────────────────────
 
   describe "character lifecycle" do

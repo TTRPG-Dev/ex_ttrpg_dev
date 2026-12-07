@@ -57,6 +57,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
       rule_system: character.metadata.rule_system,
       slug: slug,
       instance: InstanceSheet.serialize(system, character),
+      linked_characters: serialize_linked_characters(system, character),
       class_levels: serialize_class_levels(system, character),
       choices: serialize_choices(system, character, active),
       character_lists: serialize_character_lists(system, character, active, display_mode),
@@ -64,6 +65,22 @@ defmodule ExTTRPGDev.CLI.Serializer do
         serialize_concept_type_values(system, resolved_by_concept, inventory_ids, active),
       selected_concepts: serialize_selected_concepts(system, character, display_mode)
     }
+  end
+
+  # The characters this one holds, by label, each with the concept it was
+  # instantiated from (nil when it wasn't).
+  defp serialize_linked_characters(system, character) do
+    character.linked_characters
+    |> Enum.sort_by(fn {label, _linked} -> label end)
+    |> Enum.map(fn {label, linked} ->
+      instance =
+        case InstanceSheet.source(system, linked) do
+          nil -> nil
+          {type, id} -> get_in(system.concept_metadata, [{type, id}, "name"]) || id
+        end
+
+      %{label: label, name: linked.name, instance_of: instance}
+    end)
   end
 
   # Each class the character has levels in, first class (its creation

@@ -137,6 +137,21 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message(:invalid_name),
     do: "the name must be text with at least one letter or digit, to make a character slug"
 
+  # --- linked characters ---
+
+  def message({:unknown_link, label}), do: "no character is linked as #{inspect(label)}"
+
+  def message({:link_exists, label}),
+    do: "a character is already linked as #{inspect(label)}; unlink it first"
+
+  def message(:blank_link_label), do: "a link label can't be blank"
+
+  def message({:invalid_linked_character_label, path}),
+    do: "link label #{inspect(List.last(path))} must be text"
+
+  def message({:linked_character_system_mismatch, path}),
+    do: "linked character #{Enum.join(path, " / ")} isn't of the character's rule system"
+
   # Defensive fallback for reasons not yet given a clause; should stay
   # unreachable for every reason the library documents.
   def message(reason), do: inspect(reason)

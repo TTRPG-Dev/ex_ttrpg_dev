@@ -80,6 +80,19 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.build_resolve_sub", "temp_id": "1", "scope_type": "background", "scope_id": "acolyte", "choice": "bond", "answer": {"pick": 3}}
       {"command": "characters.build_finish", "temp_id": "1"}
 
+  ### Linked characters
+
+  A character can hold others, each under a label: a Wild Shape form, a
+  familiar. `characters.link` instantiates a concept (optionally renamed)
+  and embeds it; a label already in use is refused, so unlink first.
+  `characters.show` with `linked` shows a linked character's sheet, and a
+  character's sheet lists its links under `linked_characters`.
+
+      {"command": "characters.link", "character": "elora", "label": "wild_shape", "concept_type": "creature", "concept_id": "wolf"}
+      {"command": "characters.link", "character": "elora", "label": "familiar", "concept_type": "creature", "concept_id": "mastiff", "name": "Biscuit"}
+      {"command": "characters.unlink", "character": "elora", "label": "wild_shape"}
+      {"command": "characters.show", "character": "elora", "linked": "wild_shape"}
+
   ### Inventory and preparation
 
       {"command": "characters.inventory", "character": "thorin-stoneback"}
@@ -136,6 +149,8 @@ defmodule ExTTRPGDev.CLI.Server do
     "characters.build_select" => Handlers.Build,
     "characters.build_resolve_sub" => Handlers.Build,
     "characters.build_finish" => Handlers.Build,
+    "characters.link" => Handlers.Links,
+    "characters.unlink" => Handlers.Links,
     "characters.inventory" => Handlers.Inventory,
     "characters.inventory.add" => Handlers.Inventory,
     "characters.inventory.set" => Handlers.Inventory,
