@@ -201,24 +201,31 @@ fn handle_characters_gen(args: GenArgs, engine: &mut Engine) -> CmdResult {
         system: args.system,
     };
     let character = call_or_report::<CharacterData>(engine, &req)?;
-    display::print_character(&character);
+    show_and_offer_save(&character, args.save, engine)
+}
+
+/// Shows an unsaved character the engine holds under a `temp_id`, then
+/// saves it: straight away with `save` (`--save`), otherwise if the user
+/// says so.
+fn show_and_offer_save(character: &CharacterData, save: bool, engine: &mut Engine) -> CmdResult {
+    display::print_character(character);
     // Without a `temp_id` there's nothing to save. That's only a failure
     // if saving was asked for: otherwise a script would see `--save`
     // succeed with nothing saved.
     let Some(temp_id) = &character.temp_id else {
-        if args.save {
+        if save {
             return Err(fail("Error: the engine returned no character to save"));
         }
         return Ok(());
     };
     // Checked here, after generating, rather than up front: the character
     // is still shown, and nothing has been saved.
-    if !args.save && !can_prompt() {
+    if !save && !can_prompt() {
         return Err(fail(
             "Error: no terminal to ask \"Save this character?\"; pass --save to save it",
         ));
     }
-    let save = args.save || prompt_yes_no("Save this character?").unwrap_or(false);
+    let save = save || prompt_yes_no("Save this character?").unwrap_or(false);
     if save {
         let save_req = Request::CharactersSave { temp_id };
         let saved = engine
