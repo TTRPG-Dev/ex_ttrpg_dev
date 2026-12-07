@@ -25,6 +25,11 @@ defmodule ExTTRPGDev.CLI.InstanceSheet do
   alias ExTTRPGDev.RuleSystem.{InstanceRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
+  # Bound at compile time, as in RuleSystem.Loader: dialyzer loses
+  # MapSet's opaqueness across the module boundary and rejects the value
+  # from Vocabulary in MapSet.union/2.
+  @structural_metadata_keys MapSet.new(Vocabulary.structural_metadata_keys())
+
   @doc """
   The concept a character was instantiated from, as `{type_id, id}`: its
   first root decision that selects an instantiable concept. `nil` for a
@@ -73,7 +78,7 @@ defmodule ExTTRPGDev.CLI.InstanceSheet do
     skipped =
       system.module.character_lists
       |> MapSet.new(& &1.metadata_key)
-      |> MapSet.union(Vocabulary.structural_metadata_keys())
+      |> MapSet.union(@structural_metadata_keys)
 
     meta
     |> Enum.reject(fn {key, _value} -> MapSet.member?(skipped, key) end)
