@@ -41,18 +41,23 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Links do
   def handle(%{"command" => "characters.unlink", "character" => slug, "label" => label}, state) do
     owner = Characters.load_character!(slug)
 
-    case Map.pop(owner.linked_characters, label) do
-      {nil, _links} ->
-        {:error, Errors.message({:unknown_link, label})}
-
-      {linked, links} ->
-        Characters.save_character!(%{owner | linked_characters: links}, true)
-        {:ok, %{character: slug, label: label, name: linked.name}, state}
+    with {:ok, linked, links} <- pop_link(owner, label),
+         :ok <- Characters.save_character(%{owner | linked_characters: links}, true) do
+      {:ok, %{character: slug, label: label, name: linked.name}, state}
+    else
+      {:error, reason} -> {:error, Errors.message(reason)}
     end
   end
 
   def handle(%{"command" => cmd}, _state),
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
+
+  defp pop_link(owner, label) do
+    case Map.pop(owner.linked_characters, label) do
+      {nil, _links} -> {:error, {:unknown_link, label}}
+      {linked, links} -> {:ok, linked, links}
+    end
+  end
 
   # Labels are chosen by the caller; a blank one couldn't be named back.
   defp check_label(label) when is_binary(label) do
