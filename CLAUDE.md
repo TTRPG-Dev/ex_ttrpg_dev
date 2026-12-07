@@ -163,6 +163,27 @@ table choice has `table`, `rows` and `allow_custom_text` instead of `options`,
 and `build_resolve_sub` / `resolve_choice` take `answer` (`"roll"`,
 `{"pick": n}`, `{"text": "..."}`) in place of `selection`.
 
+### Creatures (fixed-value characters)
+
+A concept with `fixed_values` is instantiable: `Characters.instantiate(system,
+type, id)` builds a `Character` from it without rolling. The library owns no
+creature type. `fixed_values` must cover every `generated` node, and the load
+fails otherwise. The character's root decisions are the concept itself (so its
+`contributes` apply), followed by its `decisions`.
+
+```toml
+[creature.wolf]
+name = "Wolf"
+decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
+contributes = [{target = "character_trait('max_hit_points').points", value = 11}]
+
+[creature.wolf.fixed_values]
+"ability('strength').base_score" = 12   # every generated node, keyed by node ref
+```
+
+`Character.linked_characters` (`%{label => Character}`) embeds other characters
+(a Wild Shape form, a familiar), saved and loaded with their owner.
+
 ## Library vs. System Configuration Boundary
 
 `apps/ex_ttrpg_dev/` is a generic TTRPG library. It owns two categories of names:
