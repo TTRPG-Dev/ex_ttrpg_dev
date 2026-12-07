@@ -326,6 +326,39 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   Mistakes in a table fail the load with `{:invalid_table, message}`, and
   in a table choice with `{:invalid_table_choice, message}`.
 
+  ### Instantiable concepts
+
+  A concept with `fixed_values` is one a character can be instantiated
+  from, with `ExTTRPGDev.Characters.instantiate/3`: a creature, an NPC, a
+  pregenerated character. The character is built from the concept's
+  values instead of rolled. The library owns no type for these; any
+  concept type can have them. Keys:
+
+  - `"fixed_values"` *(table, required)* — the value of every `generated`
+    node in the system, keyed by node reference (e.g.
+    `"ability('strength').base_score" = 12`). Values are integers, as a
+    rolled value is. A key that isn't a generated node, or a generated
+    node left out, fails the load.
+  - `"decisions"` *(list of `{choice = type_id, selection = concept_id}`,
+    optional)* — root decisions the instantiated character starts with,
+    which make those concepts active (e.g. a size or a challenge rating).
+    Each must select a defined concept.
+
+  The instantiated character also has a root decision selecting the
+  concept itself, so the concept's own `contributes` (hit points, armor
+  class, speed) apply, and its `starting_equipment` is granted.
+
+  ```toml
+  [creature.wolf]
+  name = "Wolf"
+  fixed_values = {"ability('strength').base_score" = 12, "ability('dexterity').base_score" = 15}
+  decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
+  contributes = [{target = "character_trait('max_hit_points').points", value = 11}]
+  ```
+
+  Mistakes in either key fail the load with
+  `{:invalid_instantiable_concept, message}`.
+
   ### Note: CLI-only keys
 
   The following keys are consumed by `ttrpg_dev_cli`, not by this library:

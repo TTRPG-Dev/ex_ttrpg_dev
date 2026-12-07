@@ -1,0 +1,9 @@
+[size.medium]
+name = "Medium"
+
+[size.large]
+name = "Large"
+
+[[size.large.contributes]]
+target = "character_trait('reach').feet"
+value = 5
