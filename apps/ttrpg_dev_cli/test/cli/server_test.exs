@@ -537,7 +537,7 @@ defmodule ExTTRPGDev.CLI.ServerTest do
     end
 
     test "refuses a name with nothing usable for a slug" do
-      for name <- ["!!!", 42] do
+      for name <- ["!!!", "   ", "_ _", 42] do
         {response, state} = instantiate(%{"name" => name})
         assert response.status == "error"
         assert response.message =~ "the name must be text with at least one letter or digit"
