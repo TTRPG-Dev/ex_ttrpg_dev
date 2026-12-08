@@ -92,14 +92,18 @@ defmodule ExTTRPGDevTest.Characters.Generation do
       %{system | concept_metadata: Map.put(system.concept_metadata, {"class", "fighter"}, meta)}
     end
 
-    # Makes `class_id` the only class random generation can pick: every other
-    # class is listed as an option of some concept's choice, which makes it a
-    # sub-option rather than a root (see root_concept_ids/2).
-    defp only_class(system, class_id) do
-      others = Characters.root_concept_ids(system.concept_metadata, "class") -- [class_id]
-      marker = %{"choices" => %{"other" => %{"type" => "class", "options" => others}}}
-      %{system | concept_metadata: Map.put(system.concept_metadata, {"test", "marker"}, marker)}
+    # Makes `id` the only root of `type` random generation can pick: every
+    # other root of that type is listed as an option of a marker concept's
+    # choice, which makes it a sub-option rather than a root (see
+    # root_concept_ids/2).
+    defp only_root(system, type, id) do
+      others = Characters.root_concept_ids(system.concept_metadata, type) -- [id]
+      marker = %{"choices" => %{"other" => %{"type" => type, "options" => others}}}
+      metadata = Map.put(system.concept_metadata, {"test", "only_" <> type}, marker)
+      %{system | concept_metadata: metadata}
     end
+
+    defp only_class(system, class_id), do: only_root(system, "class", class_id)
 
     defp random_fighter(system), do: Characters.random_character!(only_class(system, "fighter"))
 
@@ -142,8 +146,10 @@ defmodule ExTTRPGDevTest.Characters.Generation do
 
     test "a random acolyte cleric never takes Insight or Religion from the class list",
          %{system: system} do
-      clerics =
-        for _ <- 1..5, do: Characters.random_character!(only_class(system, "cleric"))
+      # Human: a half-elf's Skill Versatility could take the cleric's
+      # other options first, leaving its second skill choice nothing.
+      system = system |> only_class("cleric") |> only_root("race", "human")
+      clerics = for _ <- 1..5, do: Characters.random_character!(system)
 
       for cleric <- clerics do
         assert Enum.any?(cleric.decisions, &(&1.scope == nil and &1.selection == "acolyte"))
