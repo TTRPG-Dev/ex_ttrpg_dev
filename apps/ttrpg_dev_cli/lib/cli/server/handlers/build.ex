@@ -48,7 +48,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
       Serializer.serialize_concept_sub_choices(
         concept_type,
         concept_id,
-        updated.decisions,
+        updated,
         system
       )
 
@@ -84,7 +84,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
           Serializer.serialize_concept_sub_choices(
             scope_type,
             scope_id,
-            updated.decisions,
+            updated,
             system
           )
 
@@ -119,7 +119,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
     updated = %{character | decisions: character.decisions ++ [decision]}
 
     sub_choices =
-      Serializer.serialize_concept_sub_choices(scope_type, scope_id, updated.decisions, system)
+      Serializer.serialize_concept_sub_choices(scope_type, scope_id, updated, system)
 
     new_state = %{state | pending: Map.put(state.pending, temp_id, updated)}
     {:ok, %{sub_choices: sub_choices}, new_state}
