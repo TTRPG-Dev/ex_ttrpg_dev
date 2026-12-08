@@ -229,8 +229,10 @@ a skill the character already holds, from any class, race or background.
 Same-type choices of one concept already exclude each other's selections.
 Still open: Expertise (an `expertise` node and a choice gated on
 `skill(option).proficiency >= 1`), Magical Secrets, and invocation
-prerequisites that name other concepts. Random character generation
-(`Characters.random_decisions/1`) doesn't apply the filter yet.
+prerequisites that name other concepts (Expertise is #263). Random character
+generation (`Characters.random_character!/1`) applies the filter too, picking
+every root before any sub-choice so a background's skills are known first
+(#264).
 
 The filter only prevents a duplicate when the choice comes after the source.
 SRD 5.0 (Backgrounds, Proficiencies, line 14013) says a character who "would
