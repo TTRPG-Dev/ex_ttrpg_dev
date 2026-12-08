@@ -80,6 +80,23 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   def table_type, do: @table_type
 
   @doc """
+  The concept type IDs the library reserves for its own meaning. None of
+  them can be a system's `appliable_concept_types`.
+  """
+  def reserved_concept_types do
+    [
+      @award_type,
+      @progression_type,
+      @roll_type,
+      @rolling_method_type,
+      @resource_type,
+      @event_type,
+      @resource_action_type,
+      @table_type
+    ]
+  end
+
+  @doc """
   The key of a choice definition's per-option gate: a formula evaluated once
   for each option, with the option bound to `option_variable/0`.
   """

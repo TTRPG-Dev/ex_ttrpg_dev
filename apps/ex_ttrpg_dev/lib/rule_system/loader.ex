@@ -454,7 +454,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
            rule_module
            | character_building_choices: parse_character_choices(building)
          },
-         :ok <- validate_class_choice(rule_module) do
+         :ok <- validate_class_choice(rule_module),
+         :ok <- validate_appliable_types_not_chosen(rule_module) do
       {:ok, rule_module}
     else
       {:error, reason} -> {:error, {:module_parse_error, reason}}
@@ -470,6 +471,18 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     if Enum.any?(rule_module.character_building_choices, &(&1.concept_type == type)),
       do: :ok,
       else: {:error, {:class_concept_type_not_a_character_choice, type}}
+  end
+
+  # A concept chosen at creation is already active through the character's
+  # root decision, so applying one too would make it active twice over, and
+  # removing it wouldn't take it away.
+  defp validate_appliable_types_not_chosen(%RuleModule{} = rule_module) do
+    chosen = MapSet.new(rule_module.character_building_choices, & &1.concept_type)
+
+    case Enum.find(rule_module.appliable_concept_types, &MapSet.member?(chosen, &1)) do
+      nil -> :ok
+      type_id -> {:error, {:appliable_concept_type_is_a_character_choice, type_id}}
+    end
   end
 
   # Each class gets a level accumulator, base 0. A character's level record

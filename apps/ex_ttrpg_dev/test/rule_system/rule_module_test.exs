@@ -127,6 +127,52 @@ defmodule ExTTRPGDev.RuleSystem.RuleModuleTest do
              RuleModule.from_map(map)
   end
 
+  describe "appliable_concept_types" do
+    test "defaults to none" do
+      assert {:ok, %RuleModule{appliable_concept_types: []}} = RuleModule.from_map(@valid_map)
+    end
+
+    test "parses declared concept types" do
+      map = put_in(@valid_map, ["module", "appliable_concept_types"], ["skill"])
+      assert {:ok, %RuleModule{appliable_concept_types: ["skill"]}} = RuleModule.from_map(map)
+    end
+
+    test "rejects a type that isn't declared" do
+      map = put_in(@valid_map, ["module", "appliable_concept_types"], ["condition"])
+
+      assert {:error, {:unknown_appliable_concept_type, "condition"}} =
+               RuleModule.from_map(map)
+    end
+
+    test "rejects a type the library reserves, even when declared" do
+      map =
+        @valid_map
+        |> Map.update!("concept_type", &[%{"id" => "resource", "name" => "Resource"} | &1])
+        |> put_in(["module", "appliable_concept_types"], ["resource"])
+
+      assert {:error, {:reserved_appliable_concept_type, "resource"}} =
+               RuleModule.from_map(map)
+    end
+
+    test "rejects the class_concept_type" do
+      map =
+        @valid_map
+        |> put_in(["module", "level_node"], "attr('level').value")
+        |> put_in(["module", "class_concept_type"], "skill")
+        |> put_in(["module", "appliable_concept_types"], ["skill"])
+
+      assert {:error, {:reserved_appliable_concept_type, "skill"}} = RuleModule.from_map(map)
+    end
+
+    test "rejects anything but a list of type IDs" do
+      map = put_in(@valid_map, ["module", "appliable_concept_types"], "skill")
+      assert {:error, {:invalid_appliable_concept_types, "skill"}} = RuleModule.from_map(map)
+
+      map = put_in(@valid_map, ["module", "appliable_concept_types"], [1])
+      assert {:error, {:invalid_appliable_concept_types, 1}} = RuleModule.from_map(map)
+    end
+  end
+
   test "from_map/1 parses metadata_contributions with label_filters" do
     map =
       Map.put(@valid_map, "metadata_contributions", [
