@@ -766,13 +766,31 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
           {nodes, Map.put(meta, field_name, value), effects ++ new_effects}
 
-        is_map(value) and (Map.has_key?(value, "type") or Map.has_key?(value, "formula")) ->
+        node_definition?(type_id, field_name, value) ->
           {add_parsed_node(nodes, {type_id, concept_id, field_name}, value), meta, effects}
 
         true ->
           {nodes, Map.put(meta, field_name, value), effects}
       end
     end)
+  end
+
+  # A table with a `type` or `formula` key defines a node, except under a
+  # key the library reads on that reserved concept type: those are its own
+  # structural tables, whatever keys they hold. A key that is also the name
+  # of a node the loader synthesizes there (a resource's `max`) stays a
+  # node, so authoring one fails as a reserved field.
+  defp node_definition?(type_id, field_name, value) do
+    is_map(value) and (Map.has_key?(value, "type") or Map.has_key?(value, "formula")) and
+      field_name not in structural_table_keys(type_id)
+  end
+
+  defp structural_table_keys(type_id) do
+    synthesized = Map.values(Vocabulary.resource_fields())
+
+    Vocabulary.type_scoped_metadata_keys()
+    |> Map.get(type_id, [])
+    |> Enum.reject(&(&1 in synthesized))
   end
 
   defp add_parsed_node(nodes, node_key, value) do
