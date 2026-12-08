@@ -1,0 +1,12 @@
+[event.long_rest]
+name = "Long Rest"
+
+[resource.rages]
+name = "Rages"
+max = 2
+recovers_on = ["long_rest"]
+
+[resource.hit_points]
+name = "Hit Points"
+max = 10
+recovers_on = ["long_rest"]

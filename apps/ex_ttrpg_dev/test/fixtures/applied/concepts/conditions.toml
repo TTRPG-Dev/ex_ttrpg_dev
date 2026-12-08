@@ -1,0 +1,26 @@
+[condition.poisoned]
+name = "Poisoned"
+contributes = [{target = "character_trait('attack_bonus').bonus", value = -2}]
+
+[condition.raging]
+name = "Raging"
+damage_resistances = ["bludgeoning", "piercing", "slashing"]
+contributes = [{target = "character_trait('attack_bonus').bonus", value = 2}]
+
+[condition.exhaustion]
+name = "Exhaustion"
+levels = 6
+
+[[condition.exhaustion.contributes]]
+target = "character_trait('speed').feet"
+value = -15
+when = "condition('exhaustion').level >= 2"
+
+[condition.empowered]
+name = "Empowered"
+
+[condition.empowered.choices.empowered_ability]
+type = "ability"
+contributes_field = "bonus"
+contributes_value = 2
+options = ["strength"]

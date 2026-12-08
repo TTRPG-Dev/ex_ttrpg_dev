@@ -288,6 +288,36 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   `{:undefined_ref, message}` for a formula reading a node that doesn't
   exist.
 
+  ### Applied concepts
+
+  Concepts of the types a system lists in `appliable_concept_types` (see
+  `ExTTRPGDev.RuleSystem.RuleModule`) can be applied to a character and
+  removed again: conditions (poisoned, prone), states (raging), exhaustion.
+  While applied, a concept is active like one chosen through a decision:
+  its `contributes`, its metadata and its decided choices apply. See
+  `ExTTRPGDev.Characters.apply_concept/5`. Keys:
+
+  - `"levels"` *(positive integer, optional)* — the concept has levels
+    `1..levels` (exhaustion's 6), and is applied at one of them. Without
+    it the concept is applied or not. Found on a concept of any other type,
+    it's ignored with a warning.
+
+  The loader adds these nodes to every concept of an appliable type, so
+  formulas, including `when` conditions, can read the character's state
+  (e.g. `when = "condition('exhaustion').level >= 3"`):
+
+  - `level` — an accumulator, base `0`, that the character's applied list
+    contributes to: the applied level, `1` for a concept without levels,
+    and `0` when it isn't applied.
+  - `applied` — `level >= 1`, a boolean.
+
+  These field names are reserved on those concepts: authoring a node with
+  one of them fails the load with `{:reserved_applied_field, ref}`, and
+  contributing to one (through `contributes`, `metadata_contributions` or
+  a choice's `contributes_field`) fails it with
+  `{:applied_field_contribution, message}`. A `levels` that isn't a
+  positive integer fails it with `{:invalid_levels, message}`.
+
   ### Random tables
 
   Concepts of the reserved `"table"` type are random tables: a
@@ -384,6 +414,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   require Logger
 
   alias ExTTRPGDev.RuleSystem.{
+    AppliedRules,
     Dice,
     Effect,
     Expression,
@@ -432,11 +463,13 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
          {:ok, data} <- build_concepts(source.concepts, rule_module),
          {:ok, data} <- add_class_level_nodes(data, rule_module),
          {:ok, data} <- add_resource_nodes(data),
+         {:ok, data} <- add_applied_nodes(data, rule_module),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
       warn_misplaced_multiclass_tables(data.concept_metadata, rule_module)
       warn_misplaced_type_scoped_keys(data.concept_metadata, rule_module)
+      warn_misplaced_levels(data.concept_metadata, rule_module)
       warn_uninstantiable_decisions(data.concept_metadata, rule_module)
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)
@@ -572,6 +605,46 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
      {:invalid_resource,
       "#{ref.(Vocabulary.resource_fields().temporary)} must be true or false, got: " <>
         inspect(other)}}
+  end
+
+  # Each concept of an appliable type gets a `level` accumulator, base 0,
+  # that the character's applied list contributes to (see
+  # Characters.AppliedConcepts), and an `applied` formula reading it. The
+  # contributions are fixed values, so `when` formulas that read these
+  # nodes add no edges into the DAG beyond the formula's own.
+  defp add_applied_nodes(data, rule_module) do
+    types = AppliedRules.appliable_types(rule_module)
+
+    data.concept_metadata
+    |> Enum.filter(fn {{type_id, _id}, _meta} -> type_id in types end)
+    |> Enum.sort()
+    |> Enum.reduce_while({:ok, data}, fn {{type_id, id}, meta}, {:ok, data} ->
+      case applied_nodes(type_id, id, meta, data.nodes) do
+        {:ok, nodes} -> {:cont, {:ok, %{data | nodes: Map.merge(data.nodes, nodes)}}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp applied_nodes(type_id, id, meta, nodes) do
+    fields = Vocabulary.applied_fields()
+    ref = &"#{type_id}('#{id}').#{&1}"
+    reserved = Enum.find(Map.values(fields), &Map.has_key?(nodes, {type_id, id, &1}))
+
+    with nil <- reserved,
+         :ok <- AppliedRules.check_levels(type_id, id, meta) do
+      {:ok,
+       %{
+         {type_id, id, fields.level} => %Node{type: :accumulator, base: "0"},
+         {type_id, id, fields.applied} => %Node{
+           type: :formula,
+           formula: "#{ref.(fields.level)} >= 1"
+         }
+       }}
+    else
+      field when is_binary(field) -> {:error, {:reserved_applied_field, ref.(field)}}
+      {:error, _} = error -> error
+    end
   end
 
   # A system without inventory rules gets an empty default; a present but
@@ -1020,6 +1093,30 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
           "add #{inspect(key)} to custom_metadata_keys in module.toml."
       )
     end)
+  end
+
+  # `levels` is read only on concepts of an appliable type; elsewhere it's
+  # silently ignored.
+  defp warn_misplaced_levels(concept_metadata, rule_module) do
+    key = Vocabulary.levels_key()
+    types = AppliedRules.appliable_types(rule_module)
+
+    unless key in rule_module.custom_metadata_keys do
+      for {{type_id, id}, meta} <- concept_metadata,
+          type_id not in types and Map.has_key?(meta, key) do
+        {type_id, id}
+      end
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Enum.sort()
+      |> Enum.each(fn {type_id, ids} ->
+        Logger.warning(
+          "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
+            "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
+            "It's ignored: only concepts of an appliable_concept_types type read it. " <>
+            "If intentional, add #{inspect(key)} to custom_metadata_keys in module.toml."
+        )
+      end)
+    end
   end
 
   # `decisions` is read only on a concept with `fixed_values`. Elsewhere

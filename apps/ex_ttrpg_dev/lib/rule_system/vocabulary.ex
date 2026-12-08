@@ -29,6 +29,9 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @table_type "table"
   @option_available_when_key "option_available_when"
   @option_variable "option"
+  @applied_level_field "level"
+  @applied_field "applied"
+  @levels_key "levels"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -40,7 +43,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores
-    entries fixed_values decisions
+    entries fixed_values decisions levels
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -121,6 +124,19 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
       temporary: @resource_temporary_field
     }
   end
+
+  @doc """
+  The field names of the nodes the library synthesizes on each concept of
+  an appliable concept type, as `%{level: ..., applied: ...}` (e.g.
+  `condition('exhaustion').level`, `condition('poisoned').applied`).
+  """
+  def applied_fields, do: %{level: @applied_level_field, applied: @applied_field}
+
+  @doc """
+  The metadata key on an appliable concept giving how many levels it has
+  (exhaustion's 6). A concept without it is applied or not.
+  """
+  def levels_key, do: @levels_key
 
   @doc """
   The structural metadata keys that mean something only on a concept of
