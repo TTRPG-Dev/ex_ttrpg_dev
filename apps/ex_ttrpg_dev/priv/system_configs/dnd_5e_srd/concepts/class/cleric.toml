@@ -56,6 +56,7 @@ required = true
 type = "skill"
 contributes_field = "proficiency"
 contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = ["history", "insight", "medicine", "persuasion", "religion"]
 
 [class.cleric.choices.skill_proficiency_2]
@@ -63,6 +64,7 @@ required = true
 type = "skill"
 contributes_field = "proficiency"
 contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = ["history", "insight", "medicine", "persuasion", "religion"]
 
 [[class.cleric.contributes]]

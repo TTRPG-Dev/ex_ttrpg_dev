@@ -74,6 +74,7 @@ required = true
 type = "skill"
 contributes_field = "proficiency"
 contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = ["acrobatics", "athletics", "history", "insight", "religion", "stealth"]
 
 [class.monk.choices.skill_proficiency_2]
@@ -81,6 +82,7 @@ required = true
 type = "skill"
 contributes_field = "proficiency"
 contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = ["acrobatics", "athletics", "history", "insight", "religion", "stealth"]
 
 [[class.monk.contributes]]

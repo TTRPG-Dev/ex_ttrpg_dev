@@ -72,6 +72,7 @@ required = true
 type = "skill"
 contributes_field = "proficiency"
 contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = [
   "acrobatics",
   "animal_handling",
@@ -98,6 +99,7 @@ required = true
 type = "skill"
 contributes_field = "proficiency"
 contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = [
   "acrobatics",
   "animal_handling",
@@ -124,6 +126,7 @@ required = true
 type = "skill"
 contributes_field = "proficiency"
 contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = [
   "acrobatics",
   "animal_handling",
