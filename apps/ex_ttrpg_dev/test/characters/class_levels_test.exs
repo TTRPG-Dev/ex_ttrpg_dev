@@ -269,6 +269,36 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
       assert class_choices(system, character, "fighter") == []
     end
 
+    test "leave out what a same-type sibling choice already selected" do
+      {:ok, data} =
+        Fixture.load_modified(fn dir ->
+          Fixture.replace_in(
+            dir,
+            "concepts/classes.toml",
+            ~s(choices = ["skill_1", "starting_weapon"]),
+            ~s(choices = ["skill_1", "skill_2", "starting_weapon"])
+          )
+        end)
+
+      system = Fixture.build_system!(data)
+
+      decision = %ExTTRPGDev.Characters.Decision{
+        scope: {"class", "fighter"},
+        choice: "skill_1",
+        selection: "history"
+      }
+
+      character =
+        Fixture.character("wizard",
+          xp: xp_for(2),
+          level_classes: ["fighter"],
+          decisions: [decision]
+        )
+
+      assert [%{id: "skill_2", options: ["athletics"]}] =
+               class_choices(system, character, "fighter")
+    end
+
     test "aren't pending for a class without multiclass choices", %{system: system} do
       character = Fixture.character("fighter", xp: xp_for(2), level_classes: ["wizard"])
       assert class_choices(system, character, "wizard") == []

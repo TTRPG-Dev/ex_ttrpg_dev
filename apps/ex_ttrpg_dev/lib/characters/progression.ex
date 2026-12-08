@@ -316,7 +316,9 @@ defmodule ExTTRPGDev.Characters.Progression do
     pending_count = max(0, selected_count - resolved_count)
 
     if pending_count > 0 do
-      options = SubChoices.options(concept_metadata, choice_def)
+      # The same exclusion valid_sub_choices/4 applies when the choice is
+      # answered, so random resolution never picks a sibling's selection.
+      options = SubChoices.valid(concept_metadata, {type, id}, choice_def, decisions)
 
       entry = %{
         type: :pending,
