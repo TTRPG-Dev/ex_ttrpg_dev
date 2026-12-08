@@ -187,6 +187,12 @@ table choice has `table`, `rows` and `allow_custom_text` instead of `options`,
 and `build_resolve_sub` / `resolve_choice` take `answer` (`"roll"`,
 `{"pick": n}`, `{"text": "..."}`) in place of `selection`.
 
+A sub-choice is answered only for a concept the character has
+(`Characters.has_concept?/3`: `active_concepts/2` plus concepts picked
+through a progression, which aren't active). `resolve_table_choice/5`
+refuses the rest with `{:concept_not_held, scope}`, and the engine refuses
+concept selections the same way.
+
 ### Creatures (fixed-value characters)
 
 A concept with `fixed_values` is instantiable: `Characters.instantiate(system,
