@@ -21,6 +21,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Leveling
+  alias ExTTRPGDev.Characters.SubChoices
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
@@ -29,7 +30,6 @@ defmodule ExTTRPGDev.Characters.Progression do
   # Bound to an attribute for use in pattern-match positions; the name is
   # owned by ExTTRPGDev.RuleSystem.Vocabulary.
   @progression_type Vocabulary.progression_type()
-  @table_type Vocabulary.table_type()
 
   @doc """
   Returns the pending/available progression choices for a character, along
@@ -316,7 +316,7 @@ defmodule ExTTRPGDev.Characters.Progression do
     pending_count = max(0, selected_count - resolved_count)
 
     if pending_count > 0 do
-      options = sub_choice_options(choice_def, concept_metadata)
+      options = SubChoices.options(concept_metadata, choice_def)
 
       entry = %{
         type: :pending,
@@ -346,22 +346,6 @@ defmodule ExTTRPGDev.Characters.Progression do
     else
       entry
     end
-  end
-
-  # A choice's explicit `options` list wins; without one, every concept of
-  # the choice's type is eligible. A table choice has no options: it's
-  # answered from its table. Mirrors Advancement.sub_choice_options/2,
-  # which resolving the choice validates against.
-  defp sub_choice_options(%{"options" => options}, _concept_metadata) when is_list(options),
-    do: options
-
-  defp sub_choice_options(%{"type" => @table_type}, _concept_metadata), do: []
-
-  defp sub_choice_options(choice_def, concept_metadata) do
-    concept_metadata
-    |> Enum.filter(fn {{t, _cid}, _} -> t == choice_def["type"] end)
-    |> Enum.map(fn {{_t, cid}, _} -> cid end)
-    |> Enum.sort()
   end
 
   defp selection_progression_choices(
