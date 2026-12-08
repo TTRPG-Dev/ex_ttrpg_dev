@@ -228,3 +228,79 @@ defmodule ExTTRPGDevTest.Characters.Effects do
     end
   end
 end
+
+defmodule ExTTRPGDevTest.Characters.HasConcept do
+  use ExUnit.Case, async: true
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{Character, Decision, Metadata}
+  alias ExTTRPGDevTest.ClassLevelsFixture
+  alias ExTTRPGDevTest.TablesFixture
+
+  setup_all do
+    {:ok, tables: TablesFixture.system!(), class_levels: ClassLevelsFixture.system!()}
+  end
+
+  defp character(decisions) do
+    %Character{
+      name: "Test",
+      generated_values: %{{"ability", "strength", "score"} => 10},
+      decisions: decisions,
+      metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+    }
+  end
+
+  @acolyte %Decision{scope: nil, choice: "background", selection: "acolyte"}
+
+  defp feat_pick(feat),
+    do: %Decision{
+      scope: {"character_progression", "feat_pick"},
+      choice: "choice_1",
+      selection: feat
+    }
+
+  test "a root choice", %{tables: system} do
+    assert Characters.has_concept?(system, character([@acolyte]), {"background", "acolyte"})
+  end
+
+  test "a concept a root's decided sub-choice selects", %{tables: system} do
+    boon = %Decision{scope: {"background", "acolyte"}, choice: "boon", selection: "lucky"}
+    assert Characters.has_concept?(system, character([@acolyte, boon]), {"feat", "lucky"})
+  end
+
+  test "a concept picked through a progression", %{tables: system} do
+    character = character([feat_pick("storied")])
+
+    assert Characters.has_concept?(system, character, {"feat", "storied"})
+    refute MapSet.member?(Characters.active_concepts(system, character), {"feat", "storied"})
+  end
+
+  test "a concept a progression pick's decided sub-choice selects", %{tables: system} do
+    system =
+      put_in(system.concept_metadata[{"feat", "storied"}]["choices"]["boon"], %{
+        "type" => "table",
+        "table" => "boon"
+      })
+
+    boon = %Decision{scope: {"feat", "storied"}, choice: "boon", selection: "lucky"}
+    character = character([feat_pick("storied"), boon])
+
+    assert Characters.has_concept?(system, character, {"feat", "lucky"})
+  end
+
+  test "a class taken by multiclassing", %{class_levels: system} do
+    character = ClassLevelsFixture.character("fighter", level_classes: ["wizard"])
+    assert Characters.has_concept?(system, character, {"class", "wizard"})
+  end
+
+  test "not a concept the character never took", %{tables: system, class_levels: cl_system} do
+    refute Characters.has_concept?(system, character([]), {"background", "acolyte"})
+    refute Characters.has_concept?(system, character([@acolyte]), {"feat", "lucky"})
+
+    refute Characters.has_concept?(
+             cl_system,
+             ClassLevelsFixture.character("fighter"),
+             {"class", "wizard"}
+           )
+  end
+end

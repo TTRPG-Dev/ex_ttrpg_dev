@@ -113,6 +113,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
     system = RuleSystems.load_system_for!(character)
     scope = {scope_type, scope_id}
     choice_def = Characters.fetch_choice_def!(system, scope, choice_id)
+    Common.check_has_concept!(system, character, scope)
     valid = Characters.valid_sub_choices(system, scope, choice_def, character)
     Common.validate_concept_selection!(selection, valid)
     decision = %Decision{scope: scope, choice: choice_id, selection: selection}

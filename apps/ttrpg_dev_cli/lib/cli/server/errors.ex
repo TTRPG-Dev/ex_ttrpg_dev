@@ -105,6 +105,9 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:unknown_choice, {type, id}, choice_id}),
     do: "#{type}('#{id}') has no choice #{inspect(choice_id)}"
 
+  def message({:concept_not_held, {type, id}}),
+    do: "the character doesn't have #{type}('#{id}'), so its choices can't be answered"
+
   def message({:not_a_table_choice, choice_id}),
     do: "#{inspect(choice_id)} isn't answered from a table; give a selection instead"
 

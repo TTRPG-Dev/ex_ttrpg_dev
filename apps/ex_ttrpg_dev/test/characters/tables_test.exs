@@ -191,6 +191,22 @@ defmodule ExTTRPGDevTest.Characters.Tables do
       refute Enum.any?(choices, &(&1[:scope_type] == "feat"))
     end
 
+    test "a choice of a concept the character doesn't have is refused", %{system: system} do
+      character = %{acolyte() | decisions: []}
+
+      assert Characters.resolve_table_choice(system, character, @acolyte, "bond", :roll) ==
+               {:error, {:concept_not_held, @acolyte}}
+
+      assert Characters.resolve_table_choice(
+               system,
+               acolyte(),
+               {"feat", "storied"},
+               "bond",
+               :roll
+             ) ==
+               {:error, {:concept_not_held, {"feat", "storied"}}}
+    end
+
     test "an unknown choice is an error", %{system: system} do
       assert Characters.resolve_table_choice(system, acolyte(), @acolyte, "ideal", :roll) ==
                {:error, {:unknown_choice, @acolyte, "ideal"}}

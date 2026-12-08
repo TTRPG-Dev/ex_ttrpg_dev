@@ -14,6 +14,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   alias ExTTRPGDev.Characters.ClassLevels
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.InventoryItem
+  alias ExTTRPGDev.Characters.Progression
   alias ExTTRPGDev.Characters.Resources
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Evaluator
@@ -40,6 +41,30 @@ defmodule ExTTRPGDev.Characters.Effects do
     |> Enum.filter(fn d -> d.scope == nil end)
     |> Enum.reduce(MapSet.new(), fn %{choice: type, selection: id}, acc ->
       collect_active_concepts({type, id}, decisions, concept_metadata, acc)
+    end)
+  end
+
+  @doc """
+  Whether a character has a concept.
+
+  See `ExTTRPGDev.Characters.has_concept?/3` for documentation.
+  """
+  def has_concept?(%LoadedSystem{} = system, %Character{} = character, {_type, _id} = key) do
+    system
+    |> held_concepts(character)
+    |> MapSet.member?(key)
+  end
+
+  # The active concepts plus those picked through a progression, each with
+  # the concepts its own decided choices select. Progression picks aren't
+  # active (their contributes don't apply), but they're still the
+  # character's.
+  defp held_concepts(system, character) do
+    character.decisions
+    |> Progression.progression_selection_counts(system.concept_metadata)
+    |> Map.keys()
+    |> Enum.reduce(active_concepts(system, character), fn key, acc ->
+      collect_active_concepts(key, character.decisions, system.concept_metadata, acc)
     end)
   end
 
