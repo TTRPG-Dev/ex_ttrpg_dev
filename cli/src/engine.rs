@@ -43,6 +43,15 @@ impl std::fmt::Display for EngineError {
     }
 }
 
+impl EngineError {
+    /// Whether the engine can no longer be talked to: anything but an error
+    /// response, which the engine sent while still running. After a fatal
+    /// error a command should stop rather than carry on to its next call.
+    pub fn is_fatal(&self) -> bool {
+        !matches!(self, EngineError::ErrorResponse(_))
+    }
+}
+
 impl std::error::Error for EngineError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
@@ -173,4 +182,23 @@ fn engine_binary_path() -> PathBuf {
     }
     // Fall back to PATH (useful during development with `mix escript`).
     PathBuf::from("ttrpg-dev-engine")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EngineError;
+
+    #[test]
+    fn error_response_is_not_fatal() {
+        assert!(!EngineError::ErrorResponse("unknown concept".into()).is_fatal());
+    }
+
+    #[test]
+    fn transport_errors_are_fatal() {
+        let io = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "broken pipe");
+        let json = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
+        assert!(EngineError::Io(io).is_fatal());
+        assert!(EngineError::Json(json).is_fatal());
+        assert!(EngineError::UnexpectedEof.is_fatal());
+    }
 }
