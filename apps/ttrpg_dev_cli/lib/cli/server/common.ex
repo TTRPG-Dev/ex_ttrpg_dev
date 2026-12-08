@@ -6,6 +6,7 @@ defmodule ExTTRPGDev.CLI.Server.Common do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.CLI.{RequiredChoices, Serializer}
+  alias ExTTRPGDev.CLI.Server.Errors
 
   @doc """
   Parses the optional `display_mode` field of a request into the atom the
@@ -61,6 +62,18 @@ defmodule ExTTRPGDev.CLI.Server.Common do
   """
   def fetch_pending!(state, temp_id) do
     Map.get(state.pending, temp_id) || raise("no pending character: #{inspect(temp_id)}")
+  end
+
+  @doc """
+  Raises (toward the dispatch rescue boundary) unless `character` has the
+  concept at `scope` (see `ExTTRPGDev.Characters.has_concept?/3`), so a
+  sub-choice selection is never saved for a concept the character lacks.
+  A table answer is refused the same way by the library.
+  """
+  def check_has_concept!(system, character, scope) do
+    unless Characters.has_concept?(system, character, scope) do
+      raise(Errors.message({:concept_not_held, scope}))
+    end
   end
 
   @doc """
