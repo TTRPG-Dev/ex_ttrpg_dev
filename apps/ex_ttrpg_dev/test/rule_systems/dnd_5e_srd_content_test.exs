@@ -398,6 +398,66 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
       assert node(values, "skill", "religion", "modifier") == 2
       assert node(values, "skill", "arcana", "modifier") == 0
     end
+
+    # A character saved before skill choices were gated could hold Insight
+    # from both its background and its class.
+    test "proficiency from two sources adds the bonus once", %{system: system} do
+      insight = %Decision{
+        scope: {"class", "cleric"},
+        choice: "skill_proficiency_1",
+        selection: "insight"
+      }
+
+      values =
+        resolve(system,
+          decisions: [root("class", "cleric"), root("background", "acolyte"), insight]
+        )
+
+      assert node(values, "skill", "insight", "proficiency") == 2
+      assert node(values, "skill", "insight", "modifier") == 2
+    end
+  end
+
+  describe "skill choices" do
+    defp skill_choice(class_id, choice_id, skill_id) do
+      %Decision{scope: {"class", class_id}, choice: choice_id, selection: skill_id}
+    end
+
+    # #239: a rogue who chose Stealth multiclasses into ranger.
+    test "a multiclass skill choice leaves out skills the first class gave", %{system: system} do
+      character =
+        character(system,
+          decisions: [
+            root("class", "rogue"),
+            skill_choice("rogue", "skill_proficiency_1", "stealth")
+          ],
+          level: 2,
+          level_classes: ["ranger"]
+        )
+
+      {_effects, resolved} = Characters.resolved_state(system, character)
+      {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
+
+      ranger_skill =
+        Enum.find(
+          choices,
+          &(Map.get(&1, :scope_id) == "ranger" and &1.id == "skill_proficiency_1")
+        )
+
+      refute "stealth" in ranger_skill.options
+      assert "survival" in ranger_skill.options
+    end
+
+    test "a class skill choice leaves out skills the background gave", %{system: system} do
+      character =
+        character(system, decisions: [root("class", "cleric"), root("background", "acolyte")])
+
+      choice_def =
+        Characters.fetch_choice_def!(system, {"class", "cleric"}, "skill_proficiency_1")
+
+      assert Characters.valid_sub_choices(system, {"class", "cleric"}, choice_def, character) ==
+               ["history", "medicine", "persuasion"]
+    end
   end
 
   describe "multiclassing" do

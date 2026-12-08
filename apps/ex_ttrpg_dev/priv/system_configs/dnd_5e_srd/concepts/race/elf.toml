@@ -23,8 +23,8 @@ value = 2
 
 # Keen Senses: proficiency in Perception.
 [[race.elf.contributes]]
-target = "skill('perception').modifier"
-value = "character_trait('proficiency_bonus').bonus"
+target = "skill('perception').proficiency"
+value = 1
 
 [race.high_elf]
 name = "High Elf"

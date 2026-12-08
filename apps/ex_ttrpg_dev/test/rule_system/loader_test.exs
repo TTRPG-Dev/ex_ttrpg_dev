@@ -253,7 +253,8 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
     end)
   end
 
-  test "load/1 returns 18 skill nodes" do
+  # 18 skills, each with a proficiency and a modifier node.
+  test "load/1 returns 36 skill nodes" do
     {:ok, data} = Loader.load(dnd_path())
 
     skill_nodes =
@@ -261,7 +262,7 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
       |> Map.keys()
       |> Enum.count(fn {type, _id, _field} -> type == "skill" end)
 
-    assert skill_nodes == 18
+    assert skill_nodes == 36
   end
 
   test "load/1 registers equipment and currency concept types" do

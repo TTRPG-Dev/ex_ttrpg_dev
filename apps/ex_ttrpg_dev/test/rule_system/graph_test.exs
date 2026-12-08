@@ -104,6 +104,72 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
              Graph.build(contributes_choice_data("ability('strength').missing"))
   end
 
+  describe "option_available_when" do
+    # Two skills, of which only stealth has an expertise node.
+    defp gated_choice_data(choice_def) do
+      skill = fn id -> {{"skill", id}, %{"name" => id}} end
+
+      %{
+        nodes: %{
+          {"skill", "stealth", "proficiency"} => %Node{type: :accumulator, base: "0"},
+          {"skill", "stealth", "expertise"} => %Node{type: :accumulator, base: "0"},
+          {"skill", "insight", "proficiency"} => %Node{type: :accumulator, base: "0"}
+        },
+        rolling_methods: %{},
+        effects: [],
+        concept_metadata:
+          Map.new([
+            skill.("stealth"),
+            skill.("insight"),
+            {{"class", "rogue"},
+             %{"choices" => %{"skill_1" => Map.put(choice_def, "type", "skill")}}}
+          ])
+      }
+    end
+
+    test "accepts a gate whose references exist for every option" do
+      choice = %{"option_available_when" => "skill(option).proficiency == 0"}
+      assert {:ok, _system} = Graph.build(gated_choice_data(choice))
+    end
+
+    test "checks a gate against every option of a choice without an options list" do
+      choice = %{"option_available_when" => "skill(option).expertise == 0"}
+
+      assert {:error, {:invalid_option_available_when, message}} =
+               Graph.build(gated_choice_data(choice))
+
+      assert message =~ "class('rogue').choices.skill_1.option_available_when"
+      assert message =~ ~s{skill('insight').expertise for option "insight"}
+    end
+
+    test "checks only the declared options when there are some" do
+      choice = %{
+        "options" => ["stealth"],
+        "option_available_when" => "skill(option).expertise == 0"
+      }
+
+      assert {:ok, _system} = Graph.build(gated_choice_data(choice))
+    end
+
+    test "rejects a gate that doesn't parse" do
+      choice = %{"option_available_when" => "skill(option).proficiency =="}
+
+      assert {:error, {:invalid_option_available_when, message}} =
+               Graph.build(gated_choice_data(choice))
+
+      assert message =~ "doesn't parse"
+    end
+
+    test "rejects a gate that isn't a string" do
+      choice = %{"option_available_when" => true}
+
+      assert {:error, {:invalid_option_available_when, message}} =
+               Graph.build(gated_choice_data(choice))
+
+      assert message =~ "must be a formula string, got: true"
+    end
+  end
+
   test "build/1 succeeds on valid minimal data" do
     assert {:ok, system} = Graph.build(minimal_loader_data())
     assert is_map(system.graph)
@@ -313,7 +379,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + caster_level, half_caster_level, 4 spellcasting_classes nodes
     #   + spell_save_dc / spell_attack_bonus for 8 caster classes = 22 (total: 288)
     # + 4 unarmored_defense nodes (3 sources + bonus) = 292
-    assert map_size(system.nodes) == 292
+    # + 18 skill proficiency accumulators = 310
+    assert map_size(system.nodes) == 310
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end

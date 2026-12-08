@@ -18,10 +18,16 @@ options = ["champion"]
 [class.fighter.choices.skill_1]
 type = "skill"
 options = ["athletics", "history"]
+contributes_field = "proficiency"
+contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 
 [class.fighter.choices.skill_2]
 type = "skill"
 options = ["athletics", "history"]
+contributes_field = "proficiency"
+contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 
 [class.fighter.choices.starting_weapon]
 type = "equipment"
@@ -53,6 +59,14 @@ value = 1
 
 [class.wizard.multiclass]
 prerequisite = "ability('intelligence').score >= 13"
+
+# Only made by a first-class wizard: the multiclass table lists no choices.
+[class.wizard.choices.scholar_skill]
+type = "skill"
+options = ["arcana", "history"]
+contributes_field = "proficiency"
+contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 
 # A subclass: a concept of the class type, chosen through a sub-choice
 # rather than levelled in directly.

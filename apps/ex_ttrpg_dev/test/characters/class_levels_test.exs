@@ -269,6 +269,119 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
       assert class_choices(system, character, "fighter") == []
     end
 
+    test "leave out what a same-type sibling choice already selected" do
+      {:ok, data} =
+        Fixture.load_modified(fn dir ->
+          Fixture.replace_in(
+            dir,
+            "concepts/classes.toml",
+            ~s(choices = ["skill_1", "starting_weapon"]),
+            ~s(choices = ["skill_1", "skill_2", "starting_weapon"])
+          )
+        end)
+
+      system = Fixture.build_system!(data)
+
+      decision = %ExTTRPGDev.Characters.Decision{
+        scope: {"class", "fighter"},
+        choice: "skill_1",
+        selection: "history"
+      }
+
+      character =
+        Fixture.character("wizard",
+          xp: xp_for(2),
+          level_classes: ["fighter"],
+          decisions: [decision]
+        )
+
+      assert [%{id: "skill_2", options: ["athletics"]}] =
+               class_choices(system, character, "fighter")
+    end
+
+    # A wizard who chose History, then took a level of fighter, whose skill
+    # choices leave out skills the character is already proficient in.
+    defp wizard_fighter(decisions \\ []) do
+      history = %ExTTRPGDev.Characters.Decision{
+        scope: {"class", "wizard"},
+        choice: "scholar_skill",
+        selection: "history"
+      }
+
+      Fixture.character("wizard",
+        xp: xp_for(2),
+        level_classes: ["fighter"],
+        decisions: [history | decisions]
+      )
+    end
+
+    test "leave out a selection another class's choice made", %{system: system} do
+      assert [%{id: "skill_1", options: ["athletics"]}] =
+               class_choices(system, wizard_fighter(), "fighter")
+    end
+
+    test "leave out an option however the character came to hold it", %{system: system} do
+      granted = %ExTTRPGDev.RuleSystem.Effect{
+        target: {"skill", "athletics", "proficiency"},
+        value: 1
+      }
+
+      character = %{wizard_fighter() | effects: [granted]}
+      assert [%{id: "skill_1", options: []}] = class_choices(system, character, "fighter")
+    end
+
+    test "are refused when answered with a gated-out option", %{system: system} do
+      choice_def = Characters.fetch_choice_def!(system, {"class", "fighter"}, "skill_1")
+
+      assert Characters.valid_sub_choices(
+               system,
+               {"class", "fighter"},
+               choice_def,
+               wizard_fighter()
+             ) ==
+               ["athletics"]
+    end
+
+    test "are never resolved at random with a gated-out option", %{system: system} do
+      {character, _resolutions} = Characters.random_resolve_all(system, wizard_fighter())
+
+      assert %{selection: "athletics"} =
+               Enum.find(character.decisions, &(&1.scope == {"class", "fighter"}))
+    end
+
+    test "report an option whose gate can't be evaluated" do
+      {:ok, data} =
+        Fixture.load_modified(fn dir ->
+          Fixture.replace_in(
+            dir,
+            "concepts/classes.toml",
+            ~s(options = ["athletics", "history"]\ncontributes_field = "proficiency"\ncontributes_value = 1\noption_available_when = "skill\(option\).proficiency == 0"\n\n[class.fighter.choices.skill_2]),
+            ~s(options = ["athletics", "history"]\noption_available_when = "dice\(1, 6\)"\n\n[class.fighter.choices.skill_2])
+          )
+        end)
+
+      system = Fixture.build_system!(data)
+      character = wizard_fighter()
+      {_effects, resolved} = Characters.resolved_state(system, character)
+
+      assert {:ok, %{choices: choices, errors: errors}} =
+               Characters.pending_choices(system, character, resolved)
+
+      assert %{options: []} = Enum.find(choices, &(&1.id == "skill_1"))
+
+      assert [
+               %{
+                 scope: {"class", "fighter"},
+                 choice_id: "skill_1",
+                 field: "option_available_when",
+                 option: "athletics",
+                 expr: "dice(1, 6)",
+                 reason: {:not_a_condition, _dice}
+               },
+               %{option: "history"}
+             ] = errors
+    end
+
     test "aren't pending for a class without multiclass choices", %{system: system} do
       character = Fixture.character("fighter", xp: xp_for(2), level_classes: ["wizard"])
       assert class_choices(system, character, "wizard") == []

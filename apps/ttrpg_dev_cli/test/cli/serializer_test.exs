@@ -69,13 +69,11 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
     end
 
     test "a builder sub-choice lists its table's rows instead of options", %{system: system} do
-      %{decisions: decisions} = TablesSystem.acolyte()
-
       assert [bond, boon] =
                Serializer.serialize_concept_sub_choices(
                  "background",
                  "acolyte",
-                 decisions,
+                 TablesSystem.acolyte(),
                  system
                )
 
@@ -88,6 +86,26 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
                allow_custom_text: false,
                rows: [%{roll: 1, label: "Lucky"}, %{roll: 2, label: "Nothing happens."}]
              } = boon
+    end
+
+    test "a builder sub-choice offers only options its gate allows", %{system: system} do
+      gated = fn gate ->
+        put_in(system.concept_metadata[{"background", "acolyte"}]["choices"]["drill"], %{
+          "type" => "ability",
+          "required" => true,
+          "option_available_when" => gate
+        })
+      end
+
+      drill_options = fn system ->
+        "background"
+        |> Serializer.serialize_concept_sub_choices("acolyte", TablesSystem.acolyte(), system)
+        |> Enum.find(&(&1.id == "drill"))
+        |> Map.fetch!(:options)
+      end
+
+      assert [%{id: "strength"}] = drill_options.(gated.("ability(option).total >= 0"))
+      assert [] = drill_options.(gated.("ability(option).total > 100"))
     end
 
     test "a pending table choice names its table and rows", %{system: system} do

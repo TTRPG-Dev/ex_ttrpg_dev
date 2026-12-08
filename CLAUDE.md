@@ -77,6 +77,29 @@ dice value like `dice(count, sides)` does in a formula.
 calculations (e.g. `full_caster_slots`, `half_caster_slots`) and should not appear on
 the character sheet.
 
+### Choice options gated by character state
+
+A choice's `option_available_when` is evaluated once per option against the
+character's resolved nodes, with the option bound to `option` in reference
+position. Options it is false for are left out of pending choices, random
+resolution and `Characters.valid_sub_choices/4` (which takes the character).
+The load checks the formula for every option.
+
+```toml
+[class.rogue.choices.skill_proficiency_1]
+type = "skill"
+contributes_field = "proficiency"         # dnd_5e_srd: each skill counts its proficiency sources
+contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"   # not already proficient, from any source
+```
+
+`Expression.bind_concept/3` does the binding, for any variable name.
+
+The gate is checked when a choice is answered, never again: a source added
+later (a background granting a skill already picked) isn't caught, and two
+fixed grants have no choice to gate. SRD duplicate-proficiency replacement
+is #262.
+
 ### Class Levels (multiclassing)
 
 `class_concept_type = "class"` in `[module]` (requires `level_node`) enables class

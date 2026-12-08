@@ -210,27 +210,22 @@ defmodule ExTTRPGDev.CLI.Serializer do
     end)
   end
 
-  def serialize_concept_sub_choices(concept_type, concept_id, decisions, system) do
+  def serialize_concept_sub_choices(concept_type, concept_id, %Character{} = character, system) do
     scope_key = {concept_type, concept_id}
     choices = get_in(system.concept_metadata, [scope_key, "choices"]) || %{}
 
-    already_chosen_by_type =
-      decisions
-      |> Enum.filter(&(&1.scope == scope_key))
-      |> Enum.group_by(&(choices[&1.choice] || %{})["type"], & &1.selection)
-
     choices
     |> Enum.flat_map(fn {choice_id, choice_def} ->
-      resolved = Enum.count(decisions, &(&1.scope == scope_key and &1.choice == choice_id))
+      resolved =
+        Enum.count(character.decisions, &(&1.scope == scope_key and &1.choice == choice_id))
+
       pending_count = if choice_def["required"] == true, do: max(0, 1 - resolved), else: 0
 
       render_pending_sub_choice_entry(
-        choice_id,
-        choice_def,
-        concept_type,
-        concept_id,
+        {choice_id, choice_def},
+        scope_key,
         pending_count,
-        already_chosen_by_type,
+        character,
         system
       )
     end)
@@ -551,15 +546,13 @@ defmodule ExTTRPGDev.CLI.Serializer do
     end)
   end
 
-  defp render_pending_sub_choice_entry(_, _, _, _, 0, _, _), do: []
+  defp render_pending_sub_choice_entry(_choice, _scope, 0, _character, _system), do: []
 
   defp render_pending_sub_choice_entry(
-         choice_id,
-         %{"type" => @table_type} = choice_def,
-         concept_type,
-         concept_id,
+         {choice_id, %{"type" => @table_type} = choice_def},
+         {concept_type, concept_id},
          pending_count,
-         _already_chosen_by_type,
+         _character,
          system
        ) do
     [
@@ -577,23 +570,22 @@ defmodule ExTTRPGDev.CLI.Serializer do
     ]
   end
 
+  # The options are those resolve_choice and build_resolve_sub accept, so
+  # the builder never offers one they would refuse.
   defp render_pending_sub_choice_entry(
-         choice_id,
-         choice_def,
-         concept_type,
-         concept_id,
+         {choice_id, choice_def},
+         {concept_type, concept_id} = scope,
          pending_count,
-         already_chosen_by_type,
+         character,
          system
        ) do
     choice_type = choice_def["type"]
-    raw_options = Characters.sub_choice_options(system, choice_def)
-    excluded = MapSet.new(Map.get(already_chosen_by_type, choice_type, []))
-    filtered = Enum.reject(raw_options, &MapSet.member?(excluded, &1))
     template = find_display_template(system, choice_type)
 
     rendered =
-      Enum.map(filtered, fn id ->
+      system
+      |> Characters.valid_sub_choices(scope, choice_def, character)
+      |> Enum.map(fn id ->
         fields = system.concept_metadata[{choice_type, id}] || %{"name" => id}
         %{id: id, label: ConceptDisplay.render(template, fields, :default)}
       end)

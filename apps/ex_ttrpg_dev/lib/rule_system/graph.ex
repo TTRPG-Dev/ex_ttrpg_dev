@@ -16,6 +16,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
   @table_type Vocabulary.table_type()
+  @option_gate_key Vocabulary.option_available_when_key()
 
   @doc """
   Builds a validated DAG from loader output.
@@ -36,7 +37,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
       |> Map.keys()
       |> Enum.reduce(Graph.new(type: :directed), &Graph.add_vertex(&2, &1))
 
-    with :ok <- validate_choice_options(concept_metadata),
+    with :ok <- validate_choice_options(concept_metadata, nodes),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
          :ok <- ResourceRules.validate(nodes, concept_metadata),
          :ok <- ResourceRules.validate_contributions(effects, concept_metadata),
@@ -205,7 +206,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     end
   end
 
-  defp validate_choice_options(concept_metadata) do
+  defp validate_choice_options(concept_metadata, nodes) do
     valid_type_ids =
       concept_metadata
       |> Map.keys()
@@ -217,7 +218,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
           concept_key,
           Map.get(meta, "choices", %{}),
           valid_type_ids,
-          concept_metadata
+          {concept_metadata, nodes}
         )
       end)
 
@@ -227,7 +228,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   # `choices` must be a table of choice tables. Anything else (e.g.
   # `choices = ["a"]`) has no choice definitions to read and would crash
   # every later reader of it.
-  defp check_concept_choices({type_id, concept_id}, choices, _valid_type_ids, _concept_metadata)
+  defp check_concept_choices({type_id, concept_id}, choices, _valid_type_ids, _content)
        when not is_map(choices) do
     {:error,
      {:invalid_choices,
@@ -235,7 +236,12 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
         inspect(choices)}}
   end
 
-  defp check_concept_choices({type_id, concept_id}, choices, valid_type_ids, concept_metadata) do
+  defp check_concept_choices(
+         {type_id, concept_id},
+         choices,
+         valid_type_ids,
+         {concept_metadata, nodes}
+       ) do
     Enum.find_value(choices, fn {choice_id, choice_def} ->
       choice_path = {type_id, concept_id, choice_id}
 
@@ -250,16 +256,26 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
           check_table_choice(choice_path, choice_def, concept_metadata)
 
         true ->
-          check_choice(choice_path, choice_def, valid_type_ids, concept_metadata) ||
-            check_contributes_value(choice_path, choice_def)
+          check_concept_choice(choice_path, choice_def, valid_type_ids, {concept_metadata, nodes})
       end
     end)
+  end
+
+  # The first error of a choice that isn't a table choice, or nil.
+  defp check_concept_choice(choice_path, choice_def, valid_type_ids, {concept_metadata, nodes}) do
+    [
+      fn -> check_choice(choice_path, choice_def, valid_type_ids, concept_metadata) end,
+      fn -> check_contributes_value(choice_path, choice_def) end,
+      fn -> check_option_gate(choice_path, choice_def, concept_metadata, nodes) end
+    ]
+    |> Enum.find_value(& &1.())
   end
 
   # A choice answered from a table records an entry's text or concept, not
   # an option, so the keys that shape option lists and what a selection
   # grants mean nothing on it.
-  @table_choice_excluded_keys ~w(options grants_to contributes_field contributes_value)
+  @table_choice_excluded_keys ~w(options grants_to contributes_field contributes_value) ++
+                                [@option_gate_key]
 
   defp check_table_choice({type_id, concept_id, choice_id}, choice_def, concept_metadata) do
     path = "#{type_id}('#{concept_id}').choices.#{choice_id}"
@@ -346,6 +362,64 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   end
 
   defp check_contributes_value(_choice_path, _choice_def), do: nil
+
+  # The gate is checked once per option it will be evaluated for, bound as
+  # it will be then: a reference that exists for one option may not exist
+  # for another (a field only some skills have).
+  defp check_option_gate(
+         choice_path,
+         %{@option_gate_key => formula} = choice_def,
+         metadata,
+         nodes
+       )
+       when is_binary(formula) do
+    metadata
+    |> gated_option_ids(choice_def)
+    |> Enum.find_value(&check_bound_gate(choice_path, formula, &1, nodes))
+  end
+
+  defp check_option_gate(choice_path, %{@option_gate_key => value}, _metadata, _nodes),
+    do: option_gate_error(choice_path, "must be a formula string, got: #{inspect(value)}")
+
+  defp check_option_gate(_choice_path, _choice_def, _metadata, _nodes), do: nil
+
+  # The options the gate can be evaluated for, as Characters.SubChoices
+  # lists them (a table choice can't have a gate: see
+  # @table_choice_excluded_keys). Listed here rather than called, so the
+  # rule system doesn't depend on the character layer.
+  defp gated_option_ids(_metadata, %{"options" => options}) when is_list(options), do: options
+
+  defp gated_option_ids(metadata, %{"type" => type}) do
+    for {{^type, id}, _meta} <- metadata, do: id
+  end
+
+  defp check_bound_gate(choice_path, formula, option, nodes) do
+    bound = Expression.bind_concept(formula, Vocabulary.option_variable(), option)
+
+    case Expression.parse(bound) do
+      {:ok, _ast} ->
+        case Enum.find(Expression.extract_refs(bound), &(not Map.has_key?(nodes, &1))) do
+          nil ->
+            nil
+
+          {type_id, concept_id, field} ->
+            option_gate_error(
+              choice_path,
+              "reads #{type_id}('#{concept_id}').#{field} for option #{inspect(option)}, " <>
+                "which isn't a node"
+            )
+        end
+
+      {:error, {:parse_error, message}} ->
+        option_gate_error(choice_path, "#{inspect(formula)} doesn't parse: #{message}")
+    end
+  end
+
+  defp option_gate_error({type_id, concept_id, choice_id}, message) do
+    {:error,
+     {:invalid_option_available_when,
+      "#{type_id}('#{concept_id}').choices.#{choice_id}.#{@option_gate_key} #{message}"}}
+  end
 
   defp add_node_edges(graph, nodes) do
     Enum.reduce_while(nodes, {:ok, graph}, fn {node_key, node}, {:ok, g} ->

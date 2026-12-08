@@ -35,7 +35,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
     |> Characters.active_concepts(system.concept_metadata)
     |> Enum.sort()
     |> Enum.flat_map(fn {type, id} ->
-      Serializer.serialize_concept_sub_choices(type, id, character.decisions, system)
+      Serializer.serialize_concept_sub_choices(type, id, character, system)
     end)
     |> Enum.filter(&answerable?/1)
   end

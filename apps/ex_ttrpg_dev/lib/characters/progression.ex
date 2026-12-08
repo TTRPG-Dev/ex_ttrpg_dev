@@ -21,6 +21,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Leveling
+  alias ExTTRPGDev.Characters.SubChoices
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
@@ -29,7 +30,6 @@ defmodule ExTTRPGDev.Characters.Progression do
   # Bound to an attribute for use in pattern-match positions; the name is
   # owned by ExTTRPGDev.RuleSystem.Vocabulary.
   @progression_type Vocabulary.progression_type()
-  @table_type Vocabulary.table_type()
 
   @doc """
   Returns the pending/available progression choices for a character, along
@@ -65,8 +65,15 @@ defmodule ExTTRPGDev.Characters.Progression do
         {choices_acc ++ choices, errors_acc ++ choice_errors}
       end)
 
-    sub_choices = pending_sub_choices(character.decisions, system.concept_metadata)
-    class_choices = pending_additional_class_choices(system, character)
+    context = %{
+      decisions: character.decisions,
+      concept_metadata: system.concept_metadata,
+      resolved: resolved
+    }
+
+    {sub_choices, sub_errors} = pending_sub_choices(context)
+    {class_choices, class_errors} = pending_additional_class_choices(system, character, context)
+    errors = errors ++ sub_errors ++ class_errors
 
     choices =
       (progression_choices ++ sub_choices ++ class_choices)
@@ -237,17 +244,14 @@ defmodule ExTTRPGDev.Characters.Progression do
     end
   end
 
-  defp pending_sub_choices(decisions, concept_metadata) do
-    selection_counts = progression_selection_counts(decisions, concept_metadata)
-
-    Enum.flat_map(selection_counts, fn {{type, id}, selected_count} ->
-      choices = get_in(concept_metadata, [{type, id}, "choices"]) || %{}
-
-      Enum.flat_map(
-        choices,
-        &pending_choice_entry(&1, decisions, concept_metadata, type, id, selected_count)
-      )
+  defp pending_sub_choices(%{decisions: decisions, concept_metadata: concept_metadata} = context) do
+    decisions
+    |> progression_selection_counts(concept_metadata)
+    |> Enum.flat_map(fn {{type, id}, selected_count} ->
+      (get_in(concept_metadata, [{type, id}, "choices"]) || %{})
+      |> Enum.map(&pending_choice_entry(&1, context, {type, id}, selected_count))
     end)
+    |> merge_entries()
   end
 
   @doc """
@@ -286,7 +290,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   # table lists under `choices` (e.g. one skill instead of a first class's
   # two), each once. Choices granting inventory are starting equipment,
   # which a multiclassed class doesn't get.
-  defp pending_additional_class_choices(system, character) do
+  defp pending_additional_class_choices(system, character, context) do
     system
     |> ClassLevels.additional_classes(character)
     |> Enum.flat_map(fn {type, id} ->
@@ -298,25 +302,28 @@ defmodule ExTTRPGDev.Characters.Progression do
       |> Enum.filter(fn {choice_id, choice_def} ->
         choice_id in allowed and choice_def["grants_to"] != "inventory"
       end)
-      |> Enum.flat_map(
-        &pending_choice_entry(&1, character.decisions, system.concept_metadata, type, id, 1)
-      )
+      |> Enum.map(&pending_choice_entry(&1, context, {type, id}, 1))
     end)
+    |> merge_entries()
   end
 
-  defp pending_choice_entry(
-         {choice_id, choice_def},
-         decisions,
-         concept_metadata,
-         type,
-         id,
-         selected_count
-       ) do
-    resolved_count = Enum.count(decisions, &(&1.scope == {type, id} and &1.choice == choice_id))
+  defp merge_entries(results) do
+    {entries, errors} = Enum.unzip(results)
+    {List.flatten(entries), List.flatten(errors)}
+  end
+
+  # Returns `{entries, errors}`: no entry once the choice is fully made,
+  # and the gate errors met listing its options otherwise.
+  defp pending_choice_entry({choice_id, choice_def}, context, {type, id} = scope, selected_count) do
+    resolved_count =
+      Enum.count(context.decisions, &(&1.scope == scope and &1.choice == choice_id))
+
     pending_count = max(0, selected_count - resolved_count)
 
     if pending_count > 0 do
-      options = sub_choice_options(choice_def, concept_metadata)
+      # The same rule valid_sub_choices/4 applies when the choice is
+      # answered, so random resolution never picks an option it refuses.
+      {options, gate_errors} = SubChoices.valid(context, scope, choice_def)
 
       entry = %{
         type: :pending,
@@ -329,10 +336,21 @@ defmodule ExTTRPGDev.Characters.Progression do
         options: options
       }
 
-      [put_table(entry, choice_def)]
+      {[put_table(entry, choice_def)], Enum.map(gate_errors, &gate_error(&1, scope, choice_id))}
     else
-      []
+      {[], []}
     end
+  end
+
+  defp gate_error(%{option: option, expr: expr, reason: reason}, scope, choice_id) do
+    %{
+      scope: scope,
+      choice_id: choice_id,
+      field: Vocabulary.option_available_when_key(),
+      option: option,
+      expr: expr,
+      reason: reason
+    }
   end
 
   # A table choice is answered with Characters.resolve_table_choice/5, so
@@ -346,22 +364,6 @@ defmodule ExTTRPGDev.Characters.Progression do
     else
       entry
     end
-  end
-
-  # A choice's explicit `options` list wins; without one, every concept of
-  # the choice's type is eligible. A table choice has no options: it's
-  # answered from its table. Mirrors Advancement.sub_choice_options/2,
-  # which resolving the choice validates against.
-  defp sub_choice_options(%{"options" => options}, _concept_metadata) when is_list(options),
-    do: options
-
-  defp sub_choice_options(%{"type" => @table_type}, _concept_metadata), do: []
-
-  defp sub_choice_options(choice_def, concept_metadata) do
-    concept_metadata
-    |> Enum.filter(fn {{t, _cid}, _} -> t == choice_def["type"] end)
-    |> Enum.map(fn {{_t, cid}, _} -> cid end)
-    |> Enum.sort()
   end
 
   defp selection_progression_choices(

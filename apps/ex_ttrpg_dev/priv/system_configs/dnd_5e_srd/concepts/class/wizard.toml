@@ -46,15 +46,17 @@ options = ["school_of_evocation"]
 [class.wizard.choices.skill_proficiency_1]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = ["arcana", "history", "insight", "investigation", "medicine", "religion"]
 
 [class.wizard.choices.skill_proficiency_2]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
+option_available_when = "skill(option).proficiency == 0"
 options = ["arcana", "history", "insight", "investigation", "medicine", "religion"]
 
 [[class.wizard.contributes]]

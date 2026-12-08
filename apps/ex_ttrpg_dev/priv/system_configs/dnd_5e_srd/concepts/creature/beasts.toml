@@ -46,8 +46,8 @@ target = "character_trait('speed').amount"
 value = 40
 
 [[creature.mastiff.contributes]]
-target = "skill('perception').modifier"
-value = "character_trait('proficiency_bonus').bonus"
+target = "skill('perception').proficiency"
+value = 1
 
 [creature.riding_horse]
 name = "Riding Horse"
@@ -114,12 +114,12 @@ target = "character_trait('armor_class').base"
 value = 1
 
 [[creature.wolf.contributes]]
-target = "skill('perception').modifier"
-value = "character_trait('proficiency_bonus').bonus"
+target = "skill('perception').proficiency"
+value = 1
 
 [[creature.wolf.contributes]]
-target = "skill('stealth').modifier"
-value = "character_trait('proficiency_bonus').bonus"
+target = "skill('stealth').proficiency"
+value = 1
 
 [creature.brown_bear]
 name = "Brown Bear"
@@ -161,8 +161,8 @@ target = "character_trait('armor_class').base"
 value = 1
 
 [[creature.brown_bear.contributes]]
-target = "skill('perception').modifier"
-value = "character_trait('proficiency_bonus').bonus"
+target = "skill('perception').proficiency"
+value = 1
 
 # Challenge 6, so a proficiency bonus of +3 (its attacks are +10: Str +7
 # and the bonus).

@@ -10,10 +10,9 @@ defmodule ExTTRPGDev.Characters.Advancement do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Character
-  alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.Characters.SubChoices
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
-  alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -176,25 +175,22 @@ defmodule ExTTRPGDev.Characters.Advancement do
 
   See `ExTTRPGDev.Characters.valid_sub_choices/4` for documentation.
   """
-  def valid_sub_choices(system, {scope_type, scope_id} = scope, choice_def, decisions) do
-    choice_type = choice_def["type"]
-    raw_options = sub_choice_options(system, choice_def)
+  def valid_sub_choices(system, scope, choice_def, %Character{} = character) do
+    # Only a gated choice reads the character's nodes, so the DAG is
+    # evaluated only for one.
+    resolved =
+      if SubChoices.gated?(choice_def),
+        do: elem(Characters.resolved_state(system, character), 1)
 
-    already_chosen =
-      decisions
-      |> Enum.filter(fn
-        %Decision{scope: ^scope, choice: choice} ->
-          cd =
-            get_in(system.concept_metadata, [{scope_type, scope_id}, "choices", choice]) || %{}
+    context = %{
+      concept_metadata: system.concept_metadata,
+      decisions: character.decisions,
+      resolved: resolved
+    }
 
-          cd["type"] == choice_type
+    {options, _gate_errors} = SubChoices.valid(context, scope, choice_def)
 
-        _ ->
-          false
-      end)
-      |> MapSet.new(& &1.selection)
-
-    Enum.reject(raw_options, &MapSet.member?(already_chosen, &1))
+    options
   end
 
   @doc """
@@ -202,26 +198,8 @@ defmodule ExTTRPGDev.Characters.Advancement do
 
   See `ExTTRPGDev.Characters.sub_choice_options/2` for documentation.
   """
-  def sub_choice_options(system, choice_def) do
-    if TableRules.table_choice?(choice_def),
-      do: [],
-      else: declared_or_all_options(system, choice_def)
-  end
-
-  defp declared_or_all_options(system, choice_def) do
-    case choice_def["options"] do
-      options when is_list(options) ->
-        options
-
-      _ ->
-        choice_type = choice_def["type"]
-
-        system.concept_metadata
-        |> Enum.filter(fn {{t, _}, _} -> t == choice_type end)
-        |> Enum.map(fn {{_, id}, _} -> id end)
-        |> Enum.sort()
-    end
-  end
+  def sub_choice_options(system, choice_def),
+    do: SubChoices.options(system.concept_metadata, choice_def)
 
   defp consume_slot(pending_choice_slots, progression_id) do
     case Enum.split_while(pending_choice_slots, &(&1.progression_id != progression_id)) do

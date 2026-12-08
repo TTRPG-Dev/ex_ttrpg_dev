@@ -113,10 +113,10 @@ bonus and XP stay on the total level.
 | Class | Encoded | Still open |
 | --- | --- | --- |
 | Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself as a toggled state (G7, G12); Reckless Attack / Danger Sense (G5); Berserker features (G7) |
-| Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable after the skill proficiency restructure — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (G1) |
+| Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (G1) |
 | Cleric | Channel Divinity uses, Destroy Undead CR | Life Domain always-prepared spells exist already; Disciple of Life healing bonus is G10 |
 | Druid | Wild Shape max CR, swim/fly unlock | Wild Shape replaces stats with a beast's: the form can be held as a linked character (G11, fixed); switching to it while active is G12 |
-| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range | Remarkable Athlete (needs the skill restructure); Fighting Style choice: Defense (+1 AC in armor) Encodable; Archery / Dueling / Great Weapon / Protection / Two-Weapon need G10 |
+| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range | Remarkable Athlete (Encodable — see note); Fighting Style choice: Defense (+1 AC in armor) Encodable; Archery / Dueling / Great Weapon / Protection / Two-Weapon need G10 |
 | Monk | Martial Arts die, Ki points, Ki save DC, Unarmored Defense (Wis, no shield), Unarmored Movement | Martial Arts using Dex for monk weapons (G10); Ki spending (G7) |
 | Paladin | Lay on Hands pool, Divine Sense uses, Aura of Protection (+Cha to all saves), aura range | Divine Smite (G10); Channel Divinity Oaths (G7) |
 | Ranger | Favored Enemy / Natural Explorer counts | Favored enemy creature-type choice (Encodable as concept type), Hunter's choices at 3/7/11/15 (G1) |
@@ -125,15 +125,14 @@ bonus and XP stay on the total level.
 | Warlock | Invocations known count, Mystic Arcanum levels | Invocation prerequisites by pact / spell (G3), Pact Boon choice (Encodable) |
 | Wizard | Arcane Recovery slot levels | Spell Mastery / Signature Spells (G7) |
 
-**Note — skill proficiency restructure.** Today proficiency is contributed
-straight into `skill('x').modifier`. Jack of All Trades and Remarkable Athlete
-need to know whether a skill is *already* proficient, and Expertise needs to
-double it. A content-only fix is to add a `proficiency` accumulator per skill
-(0 = none, 1 = proficient, 2 = expertise) and make
-`modifier = ability mod + floor(proficiency × PB)`. Half-proficiency then
-contributes `floor(PB / 2) × (1 - min(1, proficiency))`. This is Encodable
-but touches every skill-granting choice in the system, so it is its own
-change.
+**Note — skill proficiency restructure (done, 2.4.0).** Each skill has a
+`proficiency` accumulator counting the sources that make the character
+proficient (class, race and background choices, fixed grants, creature stat
+blocks), and `modifier = ability mod + PB × min(1, proficiency)`, so
+proficiency from two sources adds the bonus once. Jack of All Trades and
+Remarkable Athlete can now read whether a skill is proficient: half
+proficiency contributes `floor(PB / 2) × (1 - min(1, proficiency))`.
+Expertise still needs an `expertise` node and its choice (G3).
 
 ## Library bugs found while encoding
 
@@ -205,11 +204,11 @@ level, and levels without a record go to the first class. A
 proficiency lists and the choices of a non-first class, and
 `first_class_only` contributes cover saving throws and first-level hit
 points. Content encodes the weighted spell slot sum (third casters aren't
-in the SRD). Spell lists per class remain G14 (#222). Remaining limits:
-#239 (a multiclass choice can repeat another class's pick) and #240 (hit
-die rolls assume one decision per level).
+in the SRD). Spell lists per class remain G14 (#222). Remaining limit:
+#240 (hit die rolls assume one decision per level). #239 (a multiclass
+choice could repeat another class's pick) is fixed by G3's option filter.
 
-### G3. Choice constraints that depend on character state
+### G3. Choice constraints that depend on character state — option filter fixed (#239)
 
 **Problem.** Choices take a static `options` list or a level/class filter.
 Several SRD choices are constrained by what the character already has:
@@ -222,6 +221,25 @@ blast* cantrip").
 the character (e.g. `option_when = "skill(option).proficiency >= 1"`), plus
 a "distinct from sibling choice" constraint, plus prerequisites on concepts
 that reference other active concepts rather than only numeric nodes.
+
+**Now (option filter).** A choice may declare `option_available_when`, a
+formula evaluated per option with the option bound to `option`. Every skill
+choice declares `"skill(option).proficiency == 0"`, so no skill choice offers
+a skill the character already holds, from any class, race or background.
+Same-type choices of one concept already exclude each other's selections.
+Still open: Expertise (an `expertise` node and a choice gated on
+`skill(option).proficiency >= 1`), Magical Secrets, and invocation
+prerequisites that name other concepts. Random character generation
+(`Characters.random_decisions/1`) doesn't apply the filter yet.
+
+The filter only prevents a duplicate when the choice comes after the source.
+SRD 5.0 (Backgrounds, Proficiencies, line 14013) says a character who "would
+gain the same proficiency from two different sources" may choose a different
+one of the same kind instead. That isn't encoded: a cleric who picks Insight
+and then takes Acolyte holds Insight twice, and the bonus is added once, so
+the class pick is wasted; two fixed grants of one skill aren't caught at all;
+and the rule's replacement may be any skill, not only one from the choice's
+list. Tracked in #262 (a duplicated proficiency grants a replacement choice).
 
 ### G4. Spell replacement on level-up
 
@@ -404,4 +422,4 @@ class, race, or item that granted it), with DC/attack computed per source.
 
 Everything else marked **Encodable** is unblocked content work, best split into
 follow-up changes by section (magic items, spell descriptions, conditions,
-mounts and services, the skill proficiency restructure).
+mounts and services).
