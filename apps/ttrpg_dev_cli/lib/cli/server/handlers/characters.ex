@@ -45,6 +45,39 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     {:ok, data, new_state}
   end
 
+  def handle(
+        %{
+          "command" => "characters.instantiate",
+          "system" => slug,
+          "concept_type" => type_id,
+          "concept_id" => concept_id
+        } = msg,
+        state
+      )
+      when is_binary(type_id) and is_binary(concept_id) do
+    system = RuleSystems.load_system!(slug)
+
+    with {:ok, character} <- Characters.instantiate(system, type_id, concept_id),
+         {:ok, character} <- Common.rename_instance(character, msg["name"]) do
+      temp_id = Integer.to_string(state.next_id)
+
+      new_state = %{
+        state
+        | pending: Map.put(state.pending, temp_id, character),
+          next_id: state.next_id + 1
+      }
+
+      data =
+        system
+        |> Serializer.serialize_character(character, nil, Common.parse_display_mode(msg))
+        |> Map.put(:temp_id, temp_id)
+
+      {:ok, data, new_state}
+    else
+      {:error, reason} -> {:error, Errors.message(reason)}
+    end
+  end
+
   def handle(%{"command" => "characters.save", "temp_id" => temp_id}, state) do
     character = Common.fetch_pending!(state, temp_id)
     Characters.save_character!(character)
@@ -269,6 +302,34 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
   def handle(%{"command" => "characters.copy", "character" => source} = cmd, state)
       when is_binary(source) and not is_map_key(cmd, "slug"),
       do: copy(source, nil, state)
+
+  def handle(
+        %{"command" => "characters.show", "character" => slug, "linked" => label} = msg,
+        state
+      )
+      when is_binary(label) do
+    owner = Characters.load_character!(slug)
+
+    case Map.fetch(owner.linked_characters, label) do
+      {:ok, linked} ->
+        system = RuleSystems.load_system_for!(owner)
+
+        data =
+          system
+          |> Serializer.serialize_character(linked, nil, Common.parse_display_mode(msg))
+          |> Map.put(:linked_from, %{character: slug, name: owner.name, label: label})
+
+        {:ok, data, state}
+
+      :error ->
+        {:error, Errors.message({:unknown_link, label})}
+    end
+  end
+
+  # `"linked": null` reads as no link, so it falls through to the owner.
+  def handle(%{"command" => "characters.show", "linked" => label}, _state)
+      when not is_nil(label),
+      do: {:error, "invalid arguments for command: \"characters.show\""}
 
   def handle(%{"command" => "characters.show", "character" => slug} = msg, state) do
     character = Characters.load_character!(slug)

@@ -81,6 +81,12 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
         completion: Completion::System,
     },
     CommandSpec {
+        path: "characters instantiate",
+        usage: "characters instantiate <system> <type> <concept> [--name <name>] [--save]",
+        summary: "Make a character from a concept with fixed values, e.g. a creature (--save saves it without asking)",
+        completion: Completion::System,
+    },
+    CommandSpec {
         path: "characters build",
         usage: "characters build <system>",
         summary: "Build a character interactively",
@@ -94,8 +100,20 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
     },
     CommandSpec {
         path: "characters show",
-        usage: "characters show <slug>",
-        summary: "Show a saved character",
+        usage: "characters show <slug> [--linked <label>]",
+        summary: "Show a saved character, or one it holds under <label>",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters link",
+        usage: "characters link <slug> <label> <type> <concept> [--name <name>]",
+        summary: "Give a character another, made from a concept (e.g. a Wild Shape form), under <label>",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters unlink",
+        usage: "characters unlink <slug> <label>",
+        summary: "Remove the character linked under <label>",
         completion: Completion::Slug,
     },
     CommandSpec {
@@ -271,8 +289,11 @@ mod tests {
         "systems concept-type add",
         "characters list",
         "characters gen",
+        "characters instantiate",
         "characters build",
         "characters show",
+        "characters link",
+        "characters unlink",
         "characters roll",
         "characters award",
         "characters level-up",

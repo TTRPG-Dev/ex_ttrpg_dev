@@ -38,6 +38,8 @@ defmodule ExTTRPGDev.CLI.Server do
   ### Characters
 
       {"command": "characters.gen", "system": "dnd_5e_srd"}
+      {"command": "characters.instantiate", "system": "dnd_5e_srd", "concept_type": "creature", "concept_id": "wolf"}
+      {"command": "characters.instantiate", "system": "dnd_5e_srd", "concept_type": "creature", "concept_id": "wolf", "name": "Grey Fang"}
       {"command": "characters.save", "temp_id": "1"}
       {"command": "characters.list"}
       {"command": "characters.list", "system": "dnd_5e_srd"}
@@ -78,6 +80,19 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.build_resolve_sub", "temp_id": "1", "scope_type": "background", "scope_id": "acolyte", "choice": "bond", "answer": {"pick": 3}}
       {"command": "characters.build_finish", "temp_id": "1"}
 
+  ### Linked characters
+
+  A character can hold others, each under a label: a Wild Shape form, a
+  familiar. `characters.link` instantiates a concept (optionally renamed)
+  and embeds it; a label already in use is refused, so unlink first.
+  `characters.show` with `linked` shows a linked character's sheet, and a
+  character's sheet lists its links under `linked_characters`.
+
+      {"command": "characters.link", "character": "elora", "label": "wild_shape", "concept_type": "creature", "concept_id": "wolf"}
+      {"command": "characters.link", "character": "elora", "label": "familiar", "concept_type": "creature", "concept_id": "mastiff", "name": "Biscuit"}
+      {"command": "characters.unlink", "character": "elora", "label": "wild_shape"}
+      {"command": "characters.show", "character": "elora", "linked": "wild_shape"}
+
   ### Inventory and preparation
 
       {"command": "characters.inventory", "character": "thorin-stoneback"}
@@ -87,6 +102,10 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.spells", "character": "thorin-stoneback"}
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "prepare", "items": ["bless", "cure_wounds"]}
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "equip", "items": [0]}
+
+  `characters.instantiate` builds a character from a concept with
+  `fixed_values` (a creature) instead of rolling one, optionally renamed.
+  Like `characters.gen`, it returns a `temp_id` for `characters.save`.
 
   Generated-but-unsaved characters are held in memory under a `temp_id` until
   `characters.save` / `characters.build_finish` is called or the server exits.
@@ -114,6 +133,7 @@ defmodule ExTTRPGDev.CLI.Server do
     "systems.delete" => Handlers.Systems,
     "systems.concept_type.add" => Handlers.Systems,
     "characters.gen" => Handlers.Characters,
+    "characters.instantiate" => Handlers.Characters,
     "characters.save" => Handlers.Characters,
     "characters.list" => Handlers.Characters,
     "characters.show" => Handlers.Characters,
@@ -129,6 +149,8 @@ defmodule ExTTRPGDev.CLI.Server do
     "characters.build_select" => Handlers.Build,
     "characters.build_resolve_sub" => Handlers.Build,
     "characters.build_finish" => Handlers.Build,
+    "characters.link" => Handlers.Links,
+    "characters.unlink" => Handlers.Links,
     "characters.inventory" => Handlers.Inventory,
     "characters.inventory.add" => Handlers.Inventory,
     "characters.inventory.set" => Handlers.Inventory,

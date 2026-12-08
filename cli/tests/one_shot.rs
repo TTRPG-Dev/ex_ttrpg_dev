@@ -332,3 +332,124 @@ fn with_stdout_redirected_prompts_are_refused_even_with_a_terminal() {
         "a refused prompt should exit 1, got {status:?}"
     );
 }
+
+#[test]
+fn instantiate_saves_a_creature_under_its_own_name() {
+    let o = run(&[
+        "characters",
+        "instantiate",
+        "dnd_5e_srd",
+        "creature",
+        "wolf",
+        "--name",
+        "Grey Fang",
+        "--save",
+    ]);
+    if o.status.success() {
+        cleanup_character(&saved_slug(&stdout(&o)));
+    }
+
+    assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(&o));
+    let out = stdout(&o);
+    for fragment in [
+        "Saved as 'grey_fang'.",
+        "── Grey Fang ──",
+        "Creature: Wolf\n  Alignment: unaligned",
+        "Challenge Rating: 1/4",
+        "\nTraits:\n  Keen Hearing and Smell. ",
+    ] {
+        assert!(
+            out.contains(fragment),
+            "missing {fragment:?} in stdout: {out}"
+        );
+    }
+}
+
+#[test]
+fn instantiate_names_a_concept_that_has_no_fixed_values() {
+    let o = run(&[
+        "characters",
+        "instantiate",
+        "dnd_5e_srd",
+        "race",
+        "elf",
+        "--save",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stderr(&o).contains("race('elf') has no fixed_values"),
+        "stderr: {}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn instantiate_refuses_a_name_starting_with_a_hyphen() {
+    let o = run(&[
+        "characters",
+        "instantiate",
+        "dnd_5e_srd",
+        "creature",
+        "wolf",
+        "--name",
+        "-Rex",
+    ]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stderr(&o).contains("A name can't start with '-' ('-Rex')."),
+        "stderr: {}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn a_character_links_shows_and_unlinks_a_wild_shape_form() {
+    let made = run(&["characters", "gen", "dnd_5e_srd", "--save"]);
+    assert_eq!(made.status.code(), Some(0), "stderr: {}", stderr(&made));
+    let slug = saved_slug(&stdout(&made));
+
+    let link = run(&[
+        "characters",
+        "link",
+        &slug,
+        "wild_shape",
+        "creature",
+        "wolf",
+    ]);
+    let owner = run(&["characters", "show", &slug]);
+    let form = run(&["characters", "show", &slug, "--linked", "wild_shape"]);
+    let unlink = run(&["characters", "unlink", &slug, "wild_shape"]);
+    let after = run(&["characters", "show", &slug]);
+    cleanup_character(&slug);
+
+    let expected = [
+        (&link, vec![format!("Linked Wolf to {slug} as wild_shape.")]),
+        (
+            &owner,
+            vec!["Linked characters:\n  wild_shape: Wolf\n".to_string()],
+        ),
+        (
+            &form,
+            vec![
+                "── Wolf ──\nLinked to ".to_string(),
+                format!("({slug}) as wild_shape\n"),
+                "Creature: Wolf".to_string(),
+            ],
+        ),
+        (
+            &unlink,
+            vec![format!("Unlinked wild_shape (Wolf) from {slug}.")],
+        ),
+    ];
+    for (o, fragments) in expected {
+        assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(o));
+        let out = stdout(o);
+        for fragment in fragments {
+            assert!(
+                out.contains(&fragment),
+                "missing {fragment:?} in stdout: {out}"
+            );
+        }
+    }
+    assert!(!stdout(&after).contains("Linked characters"));
+}

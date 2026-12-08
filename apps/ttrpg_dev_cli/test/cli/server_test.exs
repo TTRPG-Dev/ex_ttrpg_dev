@@ -485,6 +485,216 @@ defmodule ExTTRPGDev.CLI.ServerTest do
     end
   end
 
+  describe "characters.instantiate" do
+    defp instantiate(fields, state \\ @initial_state) do
+      Server.handle_command(
+        Map.merge(
+          %{
+            "command" => "characters.instantiate",
+            "system" => "dnd_5e_srd",
+            "concept_type" => "creature",
+            "concept_id" => "wolf"
+          },
+          fields
+        ),
+        state
+      )
+    end
+
+    test "holds the creature unsaved under a temp_id, with its sheet" do
+      {response, state} = instantiate(%{})
+
+      assert response.status == "ok"
+      assert response.data.name == "Wolf"
+      assert %{} = state.pending[response.data.temp_id]
+
+      traits = Enum.find(response.data.concept_types, &(&1.id == "character_trait"))
+      hp = Enum.find(traits.concepts, &(&1.id == "max_hit_points"))
+      assert [%{name: "points", value: "11"}] = hp.fields
+    end
+
+    test "never rolls: two instances have the same values" do
+      {first, state} = instantiate(%{})
+      {second, state} = instantiate(%{}, state)
+
+      assert state.pending[first.data.temp_id].generated_values ==
+               state.pending[second.data.temp_id].generated_values
+    end
+
+    test "takes a name, which the slug follows, and saves under it" do
+      {response, state} = instantiate(%{"name" => "Grey Fang"})
+      assert response.data.name == "Grey Fang"
+
+      {saved, _state} =
+        Server.handle_command(
+          %{"command" => "characters.save", "temp_id" => response.data.temp_id},
+          state
+        )
+
+      assert saved.data.slug == "grey_fang"
+      on_exit(fn -> Characters.delete_character("grey_fang") end)
+      assert {:ok, %Character{name: "Grey Fang"}} = Characters.load_character("grey_fang")
+    end
+
+    test "refuses a name with nothing usable for a slug" do
+      for name <- ["!!!", "   ", "_ _", 42] do
+        {response, state} = instantiate(%{"name" => name})
+        assert response.status == "error"
+        assert response.message =~ "the name must be text with at least one letter or digit"
+        assert state.pending == %{}
+      end
+    end
+
+    test "names an unknown concept" do
+      {response, _state} = instantiate(%{"concept_id" => "dragon"})
+      assert response == %{status: "error", message: "unknown concept: creature('dragon')"}
+    end
+
+    test "refuses a concept without fixed_values" do
+      {response, _state} = instantiate(%{"concept_type" => "race", "concept_id" => "elf"})
+      assert response.status == "error"
+      assert response.message =~ "race('elf') has no fixed_values"
+    end
+  end
+
+  describe "linked characters" do
+    setup do
+      {gen, state} =
+        Server.handle_command(
+          %{"command" => "characters.gen", "system" => "dnd_5e_srd"},
+          @initial_state
+        )
+
+      {saved, _state} =
+        Server.handle_command(
+          %{"command" => "characters.save", "temp_id" => gen.data.temp_id},
+          state
+        )
+
+      slug = saved.data.slug
+      on_exit(fn -> Characters.delete_character(slug) end)
+      %{slug: slug}
+    end
+
+    defp link(slug, fields \\ %{}) do
+      run(
+        Map.merge(
+          %{
+            "command" => "characters.link",
+            "character" => slug,
+            "label" => "wild_shape",
+            "concept_type" => "creature",
+            "concept_id" => "wolf"
+          },
+          fields
+        )
+      )
+    end
+
+    test "link embeds an instance, saved with the character", %{slug: slug} do
+      assert link(slug).data == %{character: slug, label: "wild_shape", name: "Wolf"}
+
+      {:ok, owner} = Characters.load_character(slug)
+      assert %{"wild_shape" => %Character{name: "Wolf"}} = owner.linked_characters
+    end
+
+    test "the owner's sheet lists its links", %{slug: slug} do
+      link(slug)
+      link(slug, %{"label" => "familiar", "concept_id" => "mastiff", "name" => "Biscuit"})
+
+      sheet = run(%{"command" => "characters.show", "character" => slug}).data
+
+      assert sheet.linked_characters == [
+               %{label: "familiar", name: "Biscuit", instance_of: "Mastiff"},
+               %{label: "wild_shape", name: "Wolf", instance_of: "Wolf"}
+             ]
+    end
+
+    test "show with linked shows the linked character's sheet", %{slug: slug} do
+      link(slug)
+
+      sheet =
+        run(%{"command" => "characters.show", "character" => slug, "linked" => "wild_shape"}).data
+
+      assert sheet.name == "Wolf"
+      assert sheet.instance.name == "Wolf"
+      assert sheet.linked_from.label == "wild_shape"
+      assert sheet.linked_from.character == slug
+    end
+
+    test "show with a null linked shows the owner, and refuses a non-text one", %{slug: slug} do
+      link(slug)
+      show = &run(%{"command" => "characters.show", "character" => slug, "linked" => &1})
+
+      assert show.(nil).data.linked_characters != []
+      assert show.(7).message == ~s(invalid arguments for command: "characters.show")
+    end
+
+    test "unlink removes the link", %{slug: slug} do
+      link(slug)
+
+      assert run(%{
+               "command" => "characters.unlink",
+               "character" => slug,
+               "label" => "wild_shape"
+             }).data ==
+               %{character: slug, label: "wild_shape", name: "Wolf"}
+
+      {:ok, owner} = Characters.load_character(slug)
+      assert owner.linked_characters == %{}
+    end
+
+    test "refuses a label already in use, keeping the linked character", %{slug: slug} do
+      link(slug)
+      response = link(slug, %{"concept_id" => "brown_bear"})
+
+      assert response.message =~ ~s(a character is already linked as "wild_shape")
+      {:ok, owner} = Characters.load_character(slug)
+      assert owner.linked_characters["wild_shape"].name == "Wolf"
+    end
+
+    test "refuses blank and non-text labels", %{slug: slug} do
+      assert link(slug, %{"label" => "  "}).message == "a link label can't be blank"
+      assert link(slug, %{"label" => 7}).message == "link label 7 must be text"
+    end
+
+    test "refuses a concept that can't be instantiated", %{slug: slug} do
+      assert link(slug, %{"concept_type" => "race", "concept_id" => "elf"}).message =~
+               "has no fixed_values"
+
+      {:ok, owner} = Characters.load_character(slug)
+      assert owner.linked_characters == %{}
+    end
+
+    test "link and unlink refuse missing or non-text fields", %{slug: slug} do
+      for cmd <- [
+            %{"command" => "characters.link", "character" => slug, "label" => "mount"},
+            %{
+              "command" => "characters.link",
+              "character" => slug,
+              "label" => "mount",
+              "concept_type" => "creature",
+              "concept_id" => 3
+            },
+            %{"command" => "characters.unlink", "character" => slug}
+          ] do
+        assert run(cmd) == %{
+                 status: "error",
+                 message: "invalid arguments for command: #{inspect(cmd["command"])}"
+               }
+      end
+    end
+
+    test "unlink and show name a missing link", %{slug: slug} do
+      for cmd <- [
+            %{"command" => "characters.unlink", "character" => slug, "label" => "mount"},
+            %{"command" => "characters.show", "character" => slug, "linked" => "mount"}
+          ] do
+        assert run(cmd) == %{status: "error", message: ~s(no character is linked as "mount")}
+      end
+    end
+  end
+
   # ── character lifecycle ────────────────────────────────────────────────────────
 
   describe "character lifecycle" do

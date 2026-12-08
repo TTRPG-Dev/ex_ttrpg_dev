@@ -112,4 +112,26 @@ defmodule ExTTRPGDev.CLI.Server.Common do
          inventory: character.inventory ++ items
      }, errors}
   end
+
+  @doc """
+  Names an instantiated character `name`, with the slug that follows from
+  it, or leaves it named after its concept when `name` is `nil`.
+
+  Returns `{:ok, character}`, or `{:error, :invalid_name}` when `name`
+  isn't text or has no letter or digit. Checking the slug alone isn't
+  enough: slugify turns whitespace into underscores, so `"   "` would
+  become the valid slug `"___"`.
+  """
+  def rename_instance(character, nil), do: {:ok, character}
+
+  def rename_instance(character, name) when is_binary(name) do
+    if String.match?(name, ~r/[\p{L}\p{N}]/u) do
+      slug = Character.slugify(name)
+      {:ok, %{character | name: name, metadata: %{character.metadata | slug: slug}}}
+    else
+      {:error, :invalid_name}
+    end
+  end
+
+  def rename_instance(_character, _name), do: {:error, :invalid_name}
 end

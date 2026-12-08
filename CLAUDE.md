@@ -186,6 +186,13 @@ contributes = [{target = "character_trait('max_hit_points').points", value = 11}
 character must be of the owner's rule system and release line
 (`Character.check_linked_characters/1`); save and load refuse one that isn't.
 
+Over the engine protocol, `characters.instantiate` mirrors `characters.gen`
+(a `temp_id` for `characters.save`; optional `name`), and the sheet's
+`instance` section shows the source concept's descriptive metadata
+(`CLI.InstanceSheet`, generic: no per-system config). `characters.link` /
+`characters.unlink` manage links, `characters.show` with `linked` shows one,
+and the sheet lists them under `linked_characters`.
+
 ## Library vs. System Configuration Boundary
 
 `apps/ex_ttrpg_dev/` is a generic TTRPG library. It owns two categories of names:

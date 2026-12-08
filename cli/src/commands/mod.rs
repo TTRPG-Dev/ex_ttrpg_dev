@@ -7,6 +7,7 @@ mod build;
 mod characters;
 mod help;
 mod inventory;
+mod links;
 mod roll;
 mod systems;
 mod table;
