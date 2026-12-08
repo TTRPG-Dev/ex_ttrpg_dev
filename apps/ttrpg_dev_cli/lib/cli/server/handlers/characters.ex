@@ -20,8 +20,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
 
   def handle(%{"command" => "characters.gen", "system" => slug} = msg, state) do
     system = RuleSystems.load_system!(slug)
-    decisions = Characters.random_decisions(system)
-    character = Character.gen_character!(system, decisions)
+    character = Characters.random_character!(system)
 
     {:ok, %{slots: slots, errors: slot_errors}} =
       Characters.compute_pending_choice_slots(system, character)

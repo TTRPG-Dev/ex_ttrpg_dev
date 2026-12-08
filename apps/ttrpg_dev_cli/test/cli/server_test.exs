@@ -422,6 +422,29 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       assert map_size(state.pending) == 1
     end
 
+    # Skill choices are gated on not being proficient yet, so no skill is
+    # chosen twice, across race and class choices alike.
+    test "a generated character never chooses the same skill twice" do
+      system = ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")
+
+      for _ <- 1..5 do
+        {%{data: %{temp_id: temp_id}}, state} =
+          Server.handle_command(
+            %{"command" => "characters.gen", "system" => "dnd_5e_srd"},
+            @initial_state
+          )
+
+        character = state.pending[temp_id]
+
+        skills =
+          for %{scope: {_, _} = scope, choice: choice, selection: skill} <- character.decisions,
+              get_in(system.concept_metadata, [scope, "choices", choice, "type"]) == "skill",
+              do: skill
+
+        assert skills == Enum.uniq(skills)
+      end
+    end
+
     test "response data includes character fields" do
       data = run(%{"command" => "characters.gen", "system" => "dnd_5e_srd"}).data
       assert data.rule_system == "dnd_5e_srd"
