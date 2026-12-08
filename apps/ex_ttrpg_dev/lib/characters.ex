@@ -213,12 +213,34 @@ defmodule ExTTRPGDev.Characters do
   defdelegate load_character!(character_slug), to: Store
 
   @doc """
-  Generates a random decision list for a system by randomly selecting a value for each required
-  character choice and recursing into any sub-choices declared by the selected concept.
+  Generates a random character for a system: rolls its generated values,
+  picks a random root concept for each character-building choice, then makes
+  the sub-choices each selected concept declares.
 
-  Root concepts (those not referenced as sub-options of any other concept of the same type)
-  are the valid top-level picks. Sub-choices follow whatever options the selected concept declares;
-  a sub-choice that rolls on a table is rolled (see `resolve_table_choice/5`).
+  Root concepts (those not referenced as sub-options of any other concept of the
+  same type) are the valid top-level picks. Every root is picked before any
+  sub-choice, and sub-choices are made breadth first, so each is made against
+  everything decided before it. A sub-choice picks from the options
+  `valid_sub_choices/4` accepts for the character at that point: no selection a
+  same-type sibling made, and only options its `option_available_when` allows,
+  evaluated against the values this character keeps. A sub-choice with no valid
+  option left is skipped and stays pending. A sub-choice that rolls on a table
+  is rolled (see `resolve_table_choice/5`).
+
+  Starting equipment of the chosen concepts goes into the inventory, as with
+  `ExTTRPGDev.Characters.Character.gen_character!/2`, which raises the same way
+  on a malformed spec.
+  """
+  defdelegate random_character!(system), to: Generation
+
+  @doc """
+  The decisions of a `random_character!/1`.
+
+  The generated values its gates were evaluated against are discarded, so a
+  character built from these decisions with
+  `ExTTRPGDev.Characters.Character.gen_character!/2` rolls new ones. Use
+  `random_character!/1` when a choice's `option_available_when` reads rolled
+  values.
   """
   defdelegate random_decisions(system), to: Generation
 

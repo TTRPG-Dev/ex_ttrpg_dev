@@ -1,32 +1,57 @@
 defmodule ExTTRPGDev.Characters.Generation do
   @moduledoc """
-  Random decision generation for character building: picking a random root
-  concept for each of the system's character-building choices and recursing
-  into the sub-choices each selection declares.
+  Random character generation: rolling a character's generated values,
+  picking a random root concept for each of the system's character-building
+  choices, and making the sub-choices each selection declares, each from the
+  options valid for the character built so far.
 
   Callers should use the delegating functions on `ExTTRPGDev.Characters`
   (e.g. `ExTTRPGDev.Characters.random_decisions/1`); this module hosts the
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.Advancement
+  alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.RuleSystem.{Dice, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @doc """
+  Generates a random character for a system.
+
+  See `ExTTRPGDev.Characters.random_character!/1` for documentation.
+  """
+  def random_character!(%LoadedSystem{} = system) do
+    base = Character.gen_character!(system)
+
+    roots =
+      Enum.map(system.module.character_building_choices, fn %{concept_type: type_id} ->
+        selected_id = Enum.random(root_concept_ids(system.concept_metadata, type_id))
+        %Decision{scope: nil, choice: type_id, selection: selected_id}
+      end)
+
+    # Every root is chosen before any sub-choice, so the roots' fixed
+    # grants (a background's skills) are known when a sub-choice's options
+    # are filtered.
+    character = %{base | decisions: roots}
+    queue = Enum.map(roots, &{&1.choice, &1.selection})
+    character = decide_sub_choices(system, character, queue)
+
+    case Character.inventory_from_decisions(character.decisions, system) do
+      {:ok, %{items: items, errors: []}} ->
+        %{character | inventory: items}
+
+      {:ok, %{errors: errors}} ->
+        raise "invalid starting-equipment spec(s): #{inspect(errors)}"
+    end
+  end
 
   @doc """
   Generates a random decision list for a system.
 
   See `ExTTRPGDev.Characters.random_decisions/1` for documentation.
   """
-  def random_decisions(%LoadedSystem{} = system) do
-    system.module.character_building_choices
-    |> Enum.flat_map(fn %{concept_type: type_id} ->
-      root_ids = root_concept_ids(system.concept_metadata, type_id)
-      selected_id = Enum.random(root_ids)
-      decision = %Decision{scope: nil, choice: type_id, selection: selected_id}
-      [decision | random_sub_decisions(system.concept_metadata, {type_id, selected_id})]
-    end)
-  end
+  def random_decisions(%LoadedSystem{} = system), do: random_character!(system).decisions
 
   @doc """
   Returns the IDs of root (non-sub) concepts of `type_id` from `concept_metadata`.
@@ -47,41 +72,67 @@ defmodule ExTTRPGDev.Characters.Generation do
     Enum.reject(all_ids, &MapSet.member?(sub_ids, &1))
   end
 
-  defp random_sub_decisions(concept_metadata, key) do
-    concept_metadata
-    |> Map.get(key, %{})
-    |> Map.get("choices", %{})
-    |> Enum.flat_map(fn {choice_id, choice_def} ->
-      if TableRules.table_choice?(choice_def),
-        do: random_table_decisions(concept_metadata, key, choice_id, choice_def),
-        else: random_option_decisions(concept_metadata, key, choice_id, choice_def)
-    end)
+  # Breadth first over the concepts whose choices are still to make: a
+  # concept a choice selects is queued behind the ones already waiting, so
+  # each choice is made against everything decided before it. Choices are
+  # taken in ID order so a scope's choices are made in a stable order.
+  defp decide_sub_choices(_system, character, []), do: character
+
+  defp decide_sub_choices(system, character, [scope | queue]) do
+    {character, selected} =
+      system.concept_metadata
+      |> Map.get(scope, %{})
+      |> Map.get("choices", %{})
+      |> Enum.sort_by(fn {choice_id, _choice_def} -> choice_id end)
+      |> Enum.reduce({character, []}, fn choice, {character, selected} ->
+        case decide_choice(system, character, scope, choice) do
+          {:ok, decision, follow} ->
+            {%{character | decisions: character.decisions ++ [decision]}, selected ++ follow}
+
+          :skip ->
+            {character, selected}
+        end
+      end)
+
+    decide_sub_choices(system, character, queue ++ selected)
   end
 
-  defp random_option_decisions(concept_metadata, scope, choice_id, choice_def) do
-    selected = Enum.random(choice_def["options"])
-    decision = %Decision{scope: scope, choice: choice_id, selection: selected}
+  # Returns the decision and the concepts to follow into, or :skip for a
+  # choice with no valid option left: it stays pending, as it does for
+  # random resolution.
+  defp decide_choice(system, character, scope, {choice_id, choice_def}) do
+    if TableRules.table_choice?(choice_def),
+      do: random_table_decision(system.concept_metadata, scope, choice_id, choice_def),
+      else: random_option_decision(system, character, scope, {choice_id, choice_def})
+  end
 
-    if Map.get(choice_def, "grants_to") == "inventory" do
-      [decision]
-    else
-      [decision | random_sub_decisions(concept_metadata, {choice_def["type"], selected})]
+  defp random_option_decision(system, character, scope, {choice_id, choice_def}) do
+    case Advancement.valid_sub_choices(system, scope, choice_def, character) do
+      [] ->
+        :skip
+
+      options ->
+        selected = Enum.random(options)
+        decision = %Decision{scope: scope, choice: choice_id, selection: selected}
+
+        if Map.get(choice_def, "grants_to") == "inventory",
+          do: {:ok, decision, []},
+          else: {:ok, decision, [{choice_def["type"], selected}]}
     end
   end
 
   # A table choice is rolled. A concept entry is selected and followed
   # into its own choices, like any selected concept.
-  defp random_table_decisions(concept_metadata, scope, choice_id, choice_def) do
+  defp random_table_decision(concept_metadata, scope, choice_id, choice_def) do
     meta = Map.fetch!(concept_metadata, {Vocabulary.table_type(), choice_def["table"]})
     %{total: roll} = Dice.roll(TableRules.dice(meta))
 
     case TableRules.entry_for_roll(meta, roll) do
       {:text, text} ->
-        [%Decision{scope: scope, choice: choice_id, selection: nil, text: text}]
+        {:ok, %Decision{scope: scope, choice: choice_id, selection: nil, text: text}, []}
 
       {:concept, type, id} ->
-        decision = %Decision{scope: scope, choice: choice_id, selection: id}
-        [decision | random_sub_decisions(concept_metadata, {type, id})]
+        {:ok, %Decision{scope: scope, choice: choice_id, selection: id}, [{type, id}]}
     end
   end
 
