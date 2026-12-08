@@ -44,11 +44,13 @@ impl std::fmt::Display for EngineError {
 }
 
 impl EngineError {
-    /// Whether the engine can no longer be talked to: anything but an error
-    /// response, which the engine sent while still running. After a fatal
-    /// error a command should stop rather than carry on to its next call.
+    /// Whether the engine can no longer be talked to: an I/O error or the
+    /// engine closing its output. A JSON error isn't fatal: `call` reads a
+    /// whole response line before decoding it, so the next call is still in
+    /// step. After a fatal error a command should stop rather than carry on
+    /// to its next call.
     pub fn is_fatal(&self) -> bool {
-        !matches!(self, EngineError::ErrorResponse(_))
+        matches!(self, EngineError::Io(_) | EngineError::UnexpectedEof)
     }
 }
 
@@ -189,16 +191,16 @@ mod tests {
     use super::EngineError;
 
     #[test]
-    fn error_response_is_not_fatal() {
+    fn errors_the_engine_survives_are_not_fatal() {
+        let json = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
         assert!(!EngineError::ErrorResponse("unknown concept".into()).is_fatal());
+        assert!(!EngineError::Json(json).is_fatal());
     }
 
     #[test]
-    fn transport_errors_are_fatal() {
+    fn losing_the_engine_is_fatal() {
         let io = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "broken pipe");
-        let json = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
         assert!(EngineError::Io(io).is_fatal());
-        assert!(EngineError::Json(json).is_fatal());
         assert!(EngineError::UnexpectedEof.is_fatal());
     }
 }
