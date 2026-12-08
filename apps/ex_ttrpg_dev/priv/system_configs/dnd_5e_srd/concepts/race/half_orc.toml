@@ -22,5 +22,5 @@ value = 1
 
 # Menacing: proficiency in Intimidation.
 [[race.half_orc.contributes]]
-target = "skill('intimidation').modifier"
-value = "character_trait('proficiency_bonus').bonus"
+target = "skill('intimidation').proficiency"
+value = 1

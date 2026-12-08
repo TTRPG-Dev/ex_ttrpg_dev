@@ -54,8 +54,8 @@ options = [
 [race.half_elf.choices.skill_versatility_1]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
 options = [
   "acrobatics",
   "animal_handling",
@@ -80,8 +80,8 @@ options = [
 [race.half_elf.choices.skill_versatility_2]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
 options = [
   "acrobatics",
   "animal_handling",

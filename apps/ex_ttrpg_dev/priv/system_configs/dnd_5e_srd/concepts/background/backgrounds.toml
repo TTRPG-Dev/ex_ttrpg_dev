@@ -89,11 +89,11 @@ table = "acolyte_flaw"
 allow_custom_text = true
 
 # skill_proficiencies above only lists the skills on the sheet; the
-# proficiency bonus itself is contributed here.
+# proficiency itself is contributed here.
 [[background.acolyte.contributes]]
-target = "skill('insight').modifier"
-value = "character_trait('proficiency_bonus').bonus"
+target = "skill('insight').proficiency"
+value = 1
 
 [[background.acolyte.contributes]]
-target = "skill('religion').modifier"
-value = "character_trait('proficiency_bonus').bonus"
+target = "skill('religion').proficiency"
+value = 1

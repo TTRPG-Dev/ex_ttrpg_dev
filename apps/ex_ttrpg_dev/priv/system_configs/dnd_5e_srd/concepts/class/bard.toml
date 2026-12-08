@@ -70,8 +70,8 @@ options = ["bagpipes", "drum", "dulcimer", "flute", "lute", "lyre", "horn", "pan
 [class.bard.choices.skill_proficiency_1]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
 options = [
   "acrobatics",
   "animal_handling",
@@ -96,8 +96,8 @@ options = [
 [class.bard.choices.skill_proficiency_2]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
 options = [
   "acrobatics",
   "animal_handling",
@@ -122,8 +122,8 @@ options = [
 [class.bard.choices.skill_proficiency_3]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
 options = [
   "acrobatics",
   "animal_handling",

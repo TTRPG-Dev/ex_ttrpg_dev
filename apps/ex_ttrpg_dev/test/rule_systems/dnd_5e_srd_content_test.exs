@@ -398,6 +398,24 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
       assert node(values, "skill", "religion", "modifier") == 2
       assert node(values, "skill", "arcana", "modifier") == 0
     end
+
+    # A character saved before skill choices were gated could hold Insight
+    # from both its background and its class.
+    test "proficiency from two sources adds the bonus once", %{system: system} do
+      insight = %Decision{
+        scope: {"class", "cleric"},
+        choice: "skill_proficiency_1",
+        selection: "insight"
+      }
+
+      values =
+        resolve(system,
+          decisions: [root("class", "cleric"), root("background", "acolyte"), insight]
+        )
+
+      assert node(values, "skill", "insight", "proficiency") == 2
+      assert node(values, "skill", "insight", "modifier") == 2
+    end
   end
 
   describe "multiclassing" do

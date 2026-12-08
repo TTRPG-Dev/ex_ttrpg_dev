@@ -47,8 +47,8 @@ options = ["berserker"]
 [class.barbarian.choices.skill_proficiency_1]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
 options = [
   "animal_handling",
   "athletics",
@@ -61,8 +61,8 @@ options = [
 [class.barbarian.choices.skill_proficiency_2]
 required = true
 type = "skill"
-contributes_field = "modifier"
-contributes_value = "character_trait('proficiency_bonus').bonus"
+contributes_field = "proficiency"
+contributes_value = 1
 options = [
   "animal_handling",
   "athletics",
