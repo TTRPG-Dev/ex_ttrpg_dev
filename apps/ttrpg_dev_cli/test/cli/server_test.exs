@@ -1760,6 +1760,29 @@ defmodule ExTTRPGDev.CLI.ServerTest do
              )
     end
 
+    test "resolve_choice refuses a table choice of a concept the character doesn't have" do
+      Characters.save_character!(TablesSystem.acolyte([], "tables-not-held"), true)
+      on_exit(fn -> Characters.delete_character("tables-not-held") end)
+
+      resp =
+        run(%{
+          "command" => "characters.resolve_choice",
+          "character" => "tables-not-held",
+          "scope_type" => "feat",
+          "scope_id" => "storied",
+          "choice" => "bond",
+          "answer" => "roll"
+        })
+
+      assert resp.status == "error"
+
+      assert resp.message ==
+               "the character doesn't have feat('storied'), so its choices can't be answered"
+
+      assert Characters.load_character!("tables-not-held").decisions ==
+               TablesSystem.acolyte([], "tables-not-held").decisions
+    end
+
     test "a saved character's unanswered required choices are pending" do
       Characters.save_character!(TablesSystem.acolyte([], "tables-unanswered"), true)
       on_exit(fn -> Characters.delete_character("tables-unanswered") end)
