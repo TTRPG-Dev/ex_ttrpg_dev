@@ -232,6 +232,15 @@ Still open: Expertise (an `expertise` node and a choice gated on
 prerequisites that name other concepts. Random character generation
 (`Characters.random_decisions/1`) doesn't apply the filter yet.
 
+The filter only prevents a duplicate when the choice comes after the source.
+SRD 5.0 (Backgrounds, Proficiencies, line 14013) says a character who "would
+gain the same proficiency from two different sources" may choose a different
+one of the same kind instead. That isn't encoded: a cleric who picks Insight
+and then takes Acolyte holds Insight twice, and the bonus is added once, so
+the class pick is wasted; two fixed grants of one skill aren't caught at all;
+and the rule's replacement may be any skill, not only one from the choice's
+list. Tracked in #262 (a duplicated proficiency grants a replacement choice).
+
 ### G4. Spell replacement on level-up
 
 Already tracked as **#92**.

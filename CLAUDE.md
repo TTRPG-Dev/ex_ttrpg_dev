@@ -95,6 +95,11 @@ option_available_when = "skill(option).proficiency == 0"   # not already profici
 
 `Expression.bind_concept/3` does the binding, for any variable name.
 
+The gate is checked when a choice is answered, never again: a source added
+later (a background granting a skill already picked) isn't caught, and two
+fixed grants have no choice to gate. SRD duplicate-proficiency replacement
+is #262.
+
 ### Class Levels (multiclassing)
 
 `class_concept_type = "class"` in `[module]` (requires `level_node`) enables class
