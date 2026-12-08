@@ -79,4 +79,105 @@ defmodule ExTTRPGDevTest.Characters.Generation do
       end
     end
   end
+
+  describe "random_character!/1" do
+    setup do
+      {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
+    end
+
+    # Replaces the fighter's choices with `choices`, so every random fighter
+    # makes exactly these.
+    defp with_fighter_choices(system, choices) do
+      meta = Map.put(system.concept_metadata[{"class", "fighter"}], "choices", choices)
+      %{system | concept_metadata: Map.put(system.concept_metadata, {"class", "fighter"}, meta)}
+    end
+
+    # Makes `id` the only root of `type` random generation can pick: every
+    # other root of that type is listed as an option of a marker concept's
+    # choice, which makes it a sub-option rather than a root (see
+    # root_concept_ids/2).
+    defp only_root(system, type, id) do
+      others = Characters.root_concept_ids(system.concept_metadata, type) -- [id]
+      marker = %{"choices" => %{"other" => %{"type" => type, "options" => others}}}
+      metadata = Map.put(system.concept_metadata, {"test", "only_" <> type}, marker)
+      %{system | concept_metadata: metadata}
+    end
+
+    defp only_class(system, class_id), do: only_root(system, "class", class_id)
+
+    defp random_fighter(system), do: Characters.random_character!(only_class(system, "fighter"))
+
+    defp fighter_selections(character),
+      do: for(%{scope: {"class", "fighter"}, selection: s} <- character.decisions, do: s)
+
+    test "keeps the values its choices were made against", %{system: system} do
+      character = Characters.random_character!(system)
+
+      assert map_size(character.generated_values) > 0
+      assert {_effects, _resolved} = Characters.resolved_state(system, character)
+    end
+
+    test "a concept's same-type choices never select the same option", %{system: system} do
+      skill = %{"type" => "skill", "options" => ["athletics", "history"]}
+      system = with_fighter_choices(system, %{"skill_1" => skill, "skill_2" => skill})
+
+      for _ <- 1..5 do
+        assert Enum.sort(fighter_selections(random_fighter(system))) == ["athletics", "history"]
+      end
+    end
+
+    test "leaves out options a choice's gate rules out", %{system: system} do
+      gated = %{
+        "type" => "skill",
+        "options" => ["athletics", "history"],
+        "option_available_when" => "skill(option).modifier > 100"
+      }
+
+      system = with_fighter_choices(system, %{"skill_1" => gated})
+
+      for _ <- 1..3, do: assert(fighter_selections(random_fighter(system)) == [])
+    end
+
+    test "a choice without options draws from every concept of its type", %{system: system} do
+      system = with_fighter_choices(system, %{"tongue" => %{"type" => "language"}})
+      assert [language] = fighter_selections(random_fighter(system))
+      assert language in Characters.sub_choice_options(system, %{"type" => "language"})
+    end
+
+    test "a random acolyte cleric never takes Insight or Religion from the class list",
+         %{system: system} do
+      # Human: a half-elf's Skill Versatility could take the cleric's
+      # other options first, leaving its second skill choice nothing.
+      system = system |> only_class("cleric") |> only_root("race", "human")
+      clerics = for _ <- 1..5, do: Characters.random_character!(system)
+
+      for cleric <- clerics do
+        assert Enum.any?(cleric.decisions, &(&1.scope == nil and &1.selection == "acolyte"))
+
+        class_skills =
+          for %{scope: {"class", "cleric"}, choice: "skill_proficiency" <> _, selection: s} <-
+                cleric.decisions,
+              do: s
+
+        assert length(class_skills) == 2
+        refute "insight" in class_skills
+        refute "religion" in class_skills
+      end
+    end
+
+    test "a random rogue never repeats a skill across its own choices", %{system: system} do
+      rogues =
+        for _ <- 1..5, do: Characters.random_character!(only_class(system, "rogue"))
+
+      for rogue <- rogues do
+        skills =
+          for %{scope: {"class", "rogue"}, choice: "skill_proficiency" <> _, selection: s} <-
+                rogue.decisions,
+              do: s
+
+        assert length(skills) == 4
+        assert skills == Enum.uniq(skills)
+      end
+    end
+  end
 end
