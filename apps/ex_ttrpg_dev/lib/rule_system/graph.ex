@@ -40,7 +40,12 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
 
     with :ok <- validate_choice_options(concept_metadata, nodes),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
-         :ok <- ResourceRules.validate(nodes, concept_metadata),
+         :ok <-
+           ResourceRules.validate(
+             nodes,
+             concept_metadata,
+             AppliedRules.appliable_types(loader_data)
+           ),
          :ok <- ResourceRules.validate_contributions(effects, concept_metadata),
          :ok <-
            AppliedRules.validate_contributions(

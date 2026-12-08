@@ -244,11 +244,19 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   - `"spends"` *(`{resource = id, amount = n}`, required)* — the resource
     consumed and how much, a positive integer.
-  - `"restores"` *(`{resource = id, amount = formula}`, required)* — the
+  - `"restores"` *(`{resource = id, amount = formula}`, optional)* — the
     resource restored and how much: a formula (which may produce dice, which
     are rolled, e.g. `"dice(1, 10) + ability('constitution').modifier"`) or
     a non-negative integer. A formula must resolve to a whole number or dice
     (see "Whole-number amounts" below).
+  - `"applies"` *(`{type = type_id, id = concept_id}`, optional)* — a
+    concept the action applies to the character (see "Applied concepts"
+    below), e.g. Rage spending a use to apply raging. `type` must be one of
+    the system's `appliable_concept_types`, and the concept declared. A
+    concept with `levels` needs `level = n` within `1..levels`; one without
+    may not have it.
+
+  An action needs `restores`, `applies`, or both.
   - `"during"` *(list of event IDs, optional)* — the events the action may be
     performed in. Without it the action may be performed any time.
 
@@ -278,7 +286,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   The resource keys (`max`, `temporary`, `recovers_on`,
   `temporary_expires_on`) and resource action keys (`during`, `spends`,
-  `restores`) mean nothing on other concept types; finding one there logs
+  `restores`, `applies`) mean nothing on other concept types; finding one there logs
   a warning, unless the system lists it in `custom_metadata_keys`.
 
   None of these concepts is ever active (they aren't chosen), so they may

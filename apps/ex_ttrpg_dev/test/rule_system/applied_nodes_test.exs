@@ -180,4 +180,55 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
                Loader.build_module(%Source{module: @module_map})
     end
   end
+
+  describe "resource_action applies" do
+    defp build_with_rage(applies) do
+      {:ok, data} =
+        load_modified(fn dir ->
+          AppliedFixture.replace_in(
+            dir,
+            "concepts/resources.toml",
+            ~s|applies = {type = "condition", id = "raging"}\n\n[resource_action.battle_cry]|,
+            "applies = #{applies}\n\n[resource_action.battle_cry]"
+          )
+        end)
+
+      Graph.build(data)
+    end
+
+    test "loads a valid applies" do
+      assert {:ok, _} = build_with_rage(~s|{type = "condition", id = "exhaustion", level = 6}|)
+    end
+
+    test "rejects a bad applies" do
+      for {applies, expected} <- [
+            {~s|{type = "background", id = "soldier"}|, "appliable_concept_types"},
+            {~s|{type = "condition", id = "charmed"}|, "isn't a declared concept"},
+            {~s|{type = "condition", id = "exhaustion"}|, "level is required"},
+            {~s|{type = "condition", id = "exhaustion", level = 7}|, "within 1..6"},
+            {~s|{type = "condition", id = "raging", level = 1}|, "has no levels"},
+            {~s|{type = "condition", id = "raging", for = 3}|, "unknown keys: for"},
+            {~s|"raging"|, "must be a table of type and id"}
+          ] do
+        assert {:error, {:invalid_resource_action, message}} = build_with_rage(applies)
+        assert message =~ "resource_action('rage').applies"
+        assert message =~ expected
+      end
+    end
+
+    test "an action needs restores or applies" do
+      {:ok, data} =
+        load_modified(fn dir ->
+          AppliedFixture.replace_in(
+            dir,
+            "concepts/resources.toml",
+            ~s|applies = {type = "condition", id = "raging"}\n\n[resource_action.battle_cry]|,
+            "\n[resource_action.battle_cry]"
+          )
+        end)
+
+      assert {:error, {:invalid_resource_action, message}} = Graph.build(data)
+      assert message =~ "resource_action('rage') needs restores, applies, or both"
+    end
+  end
 end

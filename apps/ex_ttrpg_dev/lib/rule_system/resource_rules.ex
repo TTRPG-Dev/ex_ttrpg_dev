@@ -11,7 +11,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   require Logger
 
-  alias ExTTRPGDev.RuleSystem.{Effect, Expression, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Expression, Vocabulary}
 
   @resource_type Vocabulary.resource_type()
   @event_type Vocabulary.event_type()
@@ -23,14 +23,16 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   @typedoc "A parsed resource action."
   @type action :: %{
           spends: {resource_id :: String.t(), pos_integer()},
-          restores: {resource_id :: String.t(), String.t() | non_neg_integer()},
+          restores: {resource_id :: String.t(), String.t() | non_neg_integer()} | nil,
+          applies: {type_id :: String.t(), concept_id :: String.t(), pos_integer() | nil} | nil,
           during: [String.t()] | nil
         }
 
   @doc """
   Checks every resource's `recovers_on` and `temporary_expires_on`, every
   event's `requires`, and every resource action, against the system's
-  nodes and concepts.
+  nodes and concepts. `appliable_types` are the system's
+  `appliable_concept_types`, which an action's `applies` must name.
 
   Returns `:ok`, or the first problem found:
 
@@ -39,10 +41,17 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   - `{:invalid_resource_action, message}`
   - `{:undefined_ref, message}` — a formula reads a node that doesn't exist
   """
-  @spec validate(map(), map()) :: :ok | {:error, term()}
-  def validate(nodes, concept_metadata) do
+  @spec validate(map(), map(), [String.t()]) :: :ok | {:error, term()}
+  def validate(nodes, concept_metadata, appliable_types \\ []) do
     ids = &ids_of_type(concept_metadata, &1)
-    known = %{events: ids.(@event_type), resources: ids.(@resource_type), nodes: nodes}
+
+    known = %{
+      events: ids.(@event_type),
+      resources: ids.(@resource_type),
+      nodes: nodes,
+      concepts: concept_metadata,
+      appliable_types: appliable_types
+    }
 
     concept_metadata
     |> Enum.sort()
@@ -83,8 +92,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
         [{path <> ".max", meta["max"]} | recoveries]
 
-      {{@action_type, id}, meta} ->
-        [{"#{@action_type}('#{id}').restores.amount", meta["restores"]["amount"]}]
+      {{@action_type, id}, %{"restores" => %{"amount" => amount}}} ->
+        [{"#{@action_type}('#{id}').restores.amount", amount}]
 
       _ ->
         []
@@ -180,15 +189,26 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   @spec event_requirement(map()) :: String.t() | nil
   def event_requirement(meta), do: Map.get(meta, "requires")
 
-  @doc "Parses a resource action's metadata."
+  @doc """
+  Parses a resource action's metadata. `restores` and `applies` are `nil`
+  when the action doesn't declare them; `applies` carries the level `nil`
+  when it gives none.
+  """
   @spec action(map()) :: action()
   def action(meta) do
     %{
       spends: {meta["spends"]["resource"], meta["spends"]["amount"]},
-      restores: {meta["restores"]["resource"], meta["restores"]["amount"]},
+      restores: parse_restores(meta["restores"]),
+      applies: parse_applies(meta["applies"]),
       during: meta["during"]
     }
   end
+
+  defp parse_restores(nil), do: nil
+  defp parse_restores(%{"resource" => resource, "amount" => amount}), do: {resource, amount}
+
+  defp parse_applies(nil), do: nil
+  defp parse_applies(%{"type" => type, "id" => id} = applies), do: {type, id, applies["level"]}
 
   defp ids_of_type(concept_metadata, type_id),
     do: for({{^type_id, id}, _meta} <- concept_metadata, into: MapSet.new(), do: id)
@@ -278,8 +298,17 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
     check_no_contributes(path, meta, :invalid_resource_action) ||
       check_spends(path <> ".spends", Map.get(meta, "spends"), known) ||
+      check_outcome(path, meta) ||
       check_restores(path <> ".restores", Map.get(meta, "restores"), known) ||
+      check_applies(path <> ".applies", Map.get(meta, "applies"), known) ||
       check_during(path <> ".during", Map.get(meta, "during"), known)
+  end
+
+  # An action that only spends would be a plain spend/4 under a name.
+  defp check_outcome(path, meta) do
+    unless Map.has_key?(meta, "restores") or Map.has_key?(meta, "applies") do
+      action_error("#{path} needs restores, applies, or both")
+    end
   end
 
   defp check_spends(path, %{"resource" => resource, "amount" => amount} = spends, known)
@@ -293,6 +322,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     action_error("#{path} must be a table of resource and amount, got: #{inspect(other)}")
   end
 
+  defp check_restores(_path, nil, _known), do: nil
+
   defp check_restores(path, %{"resource" => resource, "amount" => amount} = restores, known)
        when map_size(restores) == 2 do
     check_resource_ref(path, resource, known) ||
@@ -301,6 +332,56 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   defp check_restores(path, other, _known) do
     action_error("#{path} must be a table of resource and amount, got: #{inspect(other)}")
+  end
+
+  defp check_applies(_path, nil, _known), do: nil
+
+  defp check_applies(path, %{"type" => type, "id" => id} = applies, known)
+       when is_binary(type) and is_binary(id) do
+    extra = applies |> Map.keys() |> Enum.reject(&(&1 in ~w(type id level)))
+
+    cond do
+      extra != [] ->
+        action_error("#{path} has unknown keys: #{Enum.join(Enum.sort(extra), ", ")}")
+
+      type not in known.appliable_types ->
+        action_error(
+          "#{path}.type names #{inspect(type)}, which isn't one of the system's " <>
+            "appliable_concept_types"
+        )
+
+      not Map.has_key?(known.concepts, {type, id}) ->
+        action_error("#{path} names #{type}('#{id}'), which isn't a declared concept")
+
+      true ->
+        check_applies_level(
+          path,
+          AppliedRules.levels(known.concepts[{type, id}]),
+          applies["level"]
+        )
+    end
+  end
+
+  defp check_applies(path, other, _known) do
+    action_error("#{path} must be a table of type and id, got: #{inspect(other)}")
+  end
+
+  # The same rule applying the concept directly follows (see
+  # Characters.apply_concept/5), checked at load so performing can't fail on it.
+  defp check_applies_level(_path, nil, nil), do: nil
+
+  defp check_applies_level(path, nil, _level),
+    do: action_error("#{path}.level is set, but the concept has no levels")
+
+  defp check_applies_level(path, _levels, nil),
+    do: action_error("#{path}.level is required: the concept has levels")
+
+  defp check_applies_level(_path, levels, level)
+       when is_integer(level) and level >= 1 and level <= levels,
+       do: nil
+
+  defp check_applies_level(path, levels, level) do
+    action_error("#{path}.level must be an integer within 1..#{levels}, got: #{inspect(level)}")
   end
 
   defp check_during(_path, nil, _known), do: nil

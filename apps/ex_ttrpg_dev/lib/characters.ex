@@ -625,7 +625,9 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Performs a resource action: a single exchange that spends a fixed amount
   of one resource to restore an amount, possibly rolled, of another (e.g.
-  spending a Hit Die during a short rest to regain hit points).
+  spending a Hit Die during a short rest to regain hit points), to apply a
+  concept (spending a use of Rage applies raging; see `apply_concept/5`),
+  or both.
 
   Each call is one exchange, so a caller can let the player decide after
   each roll whether to go on.
@@ -640,12 +642,17 @@ defmodule ExTTRPGDev.Characters do
   The spend must be affordable (see `spend/4`) before anything is rolled.
   The restored amount is computed from the character as it was before the
   spend, then rolled if it's dice. A result below 0 (a low roll with a
-  negative modifier) restores nothing rather than dealing damage.
+  negative modifier) restores nothing rather than dealing damage. The
+  concept is applied as `apply_concept/5` would, at the action's `level`
+  for a leveled one. The action spends, restores and applies together, or
+  changes nothing. Removing the applied concept later doesn't refund the
+  spend.
 
   Returns `{:ok, updated_character, %{rolled: rolled, restored: restored}}`,
   where `rolled` is the sum of the dice rolled before any modifier (`nil`
   when the amount isn't dice), and `restored` is the amount restored,
-  before the resource's max caps it. Or `{:error, reason}`:
+  before the resource's max caps it. Both are `nil` for an action without
+  `restores`. Or `{:error, reason}`:
 
   - `{:unknown_resource_action, id}`
   - `{:not_available_during, id, allowed, given}` — the action may only be
@@ -657,10 +664,16 @@ defmodule ExTTRPGDev.Characters do
     evaluate, or didn't resolve to an integer or dice (usually an unrounded
     `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.Loader`)
   - `{:invalid_resource_max, resource_id, value}` — see `spend/4`
+  - an `apply_concept/5` error, for an action whose `applies` the system no
+    longer allows (the load checks it, so only a system changed under the
+    caller gets here)
 
   ```elixir
   {:ok, character, %{rolled: 7, restored: 9}} =
     Characters.perform(system, character, "spend_hit_die", during: "short_rest")
+
+  {:ok, character, %{rolled: nil, restored: nil}} =
+    Characters.perform(system, character, "rage")
   ```
   """
   def perform(system, character, action_id, opts \\ []),

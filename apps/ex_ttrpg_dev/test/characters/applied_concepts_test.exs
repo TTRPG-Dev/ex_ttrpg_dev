@@ -209,4 +209,49 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
 
     assert attack_bonus(system, character) == 0
   end
+
+  describe "perform/4 with applies" do
+    defp rages(system, character), do: Characters.resources(system, character)["rages"].current
+
+    test "spends and applies together", %{system: system} do
+      character = AppliedFixture.character()
+
+      assert {:ok, raging, %{rolled: nil, restored: nil}} =
+               Characters.perform(system, character, "rage")
+
+      assert rages(system, raging) == 1
+      assert [%AppliedConcept{id: "raging"}] = raging.applied_concepts
+      assert attack_bonus(system, raging) == 2
+    end
+
+    test "applies nothing when the spend isn't affordable", %{system: system} do
+      spent = AppliedFixture.character(resource_usage: %{"rages" => %{used: 2, temporary: 0}})
+
+      assert {:error, {:insufficient_resource, "rages", 0}} =
+               Characters.perform(system, spent, "rage")
+    end
+
+    test "restores and applies in one action", %{system: system} do
+      hurt = AppliedFixture.character(resource_usage: %{"hit_points" => %{used: 5, temporary: 0}})
+
+      assert {:ok, character, %{rolled: nil, restored: 3}} =
+               Characters.perform(system, hurt, "battle_cry")
+
+      assert Characters.resources(system, character)["hit_points"].current == 8
+      assert [%AppliedConcept{id: "raging"}] = character.applied_concepts
+    end
+
+    test "applies a leveled concept at the action's level", %{system: system} do
+      {:ok, character, _} = Characters.perform(system, AppliedFixture.character(), "overexert")
+      assert [%AppliedConcept{id: "exhaustion", level: 2}] = character.applied_concepts
+    end
+
+    test "removing the applied concept doesn't refund the spend", %{system: system} do
+      {:ok, raging, _} = Characters.perform(system, AppliedFixture.character(), "rage")
+      {:ok, calm} = Characters.remove_concept(system, raging, "condition", "raging")
+
+      assert calm.applied_concepts == []
+      assert rages(system, calm) == 1
+    end
+  end
 end

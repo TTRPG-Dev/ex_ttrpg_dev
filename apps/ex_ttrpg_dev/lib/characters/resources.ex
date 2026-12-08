@@ -14,6 +14,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.RuleSystem.{Dice, Effect, Expression, ResourceRules, Vocabulary}
@@ -198,29 +199,52 @@ defmodule ExTTRPGDev.Characters.Resources do
   end
 
   @doc """
-  Performs a resource action: spends one resource to restore another.
+  Performs a resource action: spends one resource to restore another,
+  apply a concept, or both.
 
   See `ExTTRPGDev.Characters.perform/4` for documentation.
   """
   def perform(%LoadedSystem{} = system, %Character{} = character, action_id, opts \\ []) do
     with {:ok, action} <- fetch_action(system, action_id),
-         :ok <- check_during(action_id, action.during, opts[:during]) do
+         :ok <- check_during(action_id, action.during, opts[:during]),
+         {:ok, applied} <- applied_entry(system, action.applies) do
       {_effects, resolved} = Effects.resolved_state(system, character)
       {spend_id, spend_amount} = action.spends
-      {restore_id, restore_amount} = action.restores
       spend_meta = system.concept_metadata[{@resource_type, spend_id}]
 
       # The spend is checked before anything is rolled, and the restored
-      # amount is computed from the state before the spend.
+      # amount is computed from the state before the spend. The concept is
+      # applied last, once nothing else can fail, so the action spends and
+      # applies together or not at all.
       with {:ok, character} <-
              spend_resolved(character, resolved, {spend_id, spend_meta}, spend_amount),
-           {:ok, %{rolled: rolled, amount: restored}} <-
-             roll_action_amount(action_id, restore_amount, resolved),
-           {:ok, character} <- restore_resolved(character, resolved, restore_id, restored) do
-        {:ok, character, %{rolled: rolled, restored: restored}}
+           {:ok, character, result} <-
+             restore_action(character, resolved, action_id, action.restores) do
+        {:ok, apply_entry(character, applied), result}
       end
     end
   end
+
+  defp restore_action(character, _resolved, _action_id, nil),
+    do: {:ok, character, %{rolled: nil, restored: nil}}
+
+  defp restore_action(character, resolved, action_id, {restore_id, restore_amount}) do
+    with {:ok, %{rolled: rolled, amount: restored}} <-
+           roll_action_amount(action_id, restore_amount, resolved),
+         {:ok, character} <- restore_resolved(character, resolved, restore_id, restored) do
+      {:ok, character, %{rolled: rolled, restored: restored}}
+    end
+  end
+
+  # The load checks `applies` against the system, so this fails only for a
+  # system changed under the caller; it's checked before anything changes.
+  defp applied_entry(_system, nil), do: {:ok, nil}
+
+  defp applied_entry(system, {type_id, id, level}),
+    do: AppliedConcepts.entry(system, type_id, id, level)
+
+  defp apply_entry(character, nil), do: character
+  defp apply_entry(character, entry), do: AppliedConcepts.put_entry(character, entry)
 
   defp fetch_action(system, action_id) do
     case Map.fetch(system.concept_metadata, {@action_type, action_id}) do

@@ -10,3 +10,19 @@ recovers_on = ["long_rest"]
 name = "Hit Points"
 max = 10
 recovers_on = ["long_rest"]
+
+[resource_action.rage]
+name = "Rage"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "raging"}
+
+[resource_action.battle_cry]
+name = "Battle Cry"
+spends = {resource = "rages", amount = 1}
+restores = {resource = "hit_points", amount = 3}
+applies = {type = "condition", id = "raging"}
+
+[resource_action.overexert]
+name = "Overexert"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "exhaustion", level = 2}
