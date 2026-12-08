@@ -99,7 +99,7 @@ fn resolve_building_choices(
                         &group.concept_type,
                         &group.concepts[idx].id,
                         engine,
-                    );
+                    )?;
                 }
             }
         };
@@ -116,7 +116,14 @@ fn resolve_building_choices(
     Ok(true)
 }
 
-fn show_concept_detail(system: &str, concept_type: &str, concept_id: &str, engine: &mut Engine) {
+/// An error response leaves the option list to be shown again; losing the
+/// engine fails the build, before the user answers a prompt for nothing.
+fn show_concept_detail(
+    system: &str,
+    concept_type: &str,
+    concept_id: &str,
+    engine: &mut Engine,
+) -> Result<(), Failed> {
     let req = Request::SystemsShow {
         system,
         concept_type: Some(concept_type),
@@ -124,8 +131,10 @@ fn show_concept_detail(system: &str, concept_type: &str, concept_id: &str, engin
     };
     match engine.call::<_, ConceptDetail>(&req) {
         Ok(detail) => println!("\n{}\n", display::format_concept_detail(&detail)),
+        Err(e) if e.is_fatal() => return Err(fail(format!("Error: {e}"))),
         Err(e) => eprintln!("Could not load details: {e}"),
     }
+    Ok(())
 }
 
 /// `Ok(false)` if input ended at a prompt, cancelling the build.
