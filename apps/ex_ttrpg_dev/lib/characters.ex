@@ -20,6 +20,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Tables` — random tables and the choices answered from them
   """
   alias ExTTRPGDev.Characters.Advancement
+  alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.ClassLevels
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Generation
@@ -447,7 +448,8 @@ defmodule ExTTRPGDev.Characters do
   starting from root decisions (scope: nil), adding each selected concept and
   recursing into any sub-choices that concept declares. In a system with class
   levels, classes the character took after its first (see `level_up/3`) are
-  active too, along with their decided sub-choices.
+  active too, along with their decided sub-choices, and so are the concepts
+  applied to the character (see `apply_concept/5`).
 
   Called as `active_concepts(decisions, concept_metadata)`: the same walk
   from decisions alone, which can't see classes taken by multiclassing.
@@ -460,7 +462,7 @@ defmodule ExTTRPGDev.Characters do
 
   A character has every concept in `active_concepts/2`: its root choices,
   the concepts their decided sub-choices select, and classes taken by
-  multiclassing. It also has each concept picked through a selection
+  multiclassing, and concepts applied to it (`apply_concept/5`). It also has each concept picked through a selection
   progression (a feat from an Ability Score Improvement), with the
   concepts that concept's own decided sub-choices select. Those picks
   aren't active concepts (their `contributes` don't apply), so
@@ -663,6 +665,74 @@ defmodule ExTTRPGDev.Characters do
   """
   def perform(system, character, action_id, opts \\ []),
     do: Resources.perform(system, character, action_id, opts)
+
+  @doc """
+  Applies a concept to a character: a condition (poisoned), a state
+  (raging), or a leveled concept such as exhaustion. The concept's type
+  must be one of the system's `appliable_concept_types` (see
+  `ExTTRPGDev.RuleSystem.RuleModule`), so a class or race can't be applied.
+
+  While applied, the concept is active as if chosen through a decision:
+  its `contributes` and metadata apply, and its decided sub-choices are
+  followed. Its choices are the character's to answer while it's applied
+  (see `has_concept?/3`). Formulas read the state
+  through `type('id').level` and `type('id').applied` (see "Applied
+  concepts" in `ExTTRPGDev.RuleSystem.Loader`).
+
+  Options:
+
+  - `:level` — the level to apply a concept with `levels` at, within
+    `1..levels`. Required for such a concept, and refused for one without.
+
+  Applying a concept without levels that is already applied changes
+  nothing. Applying a leveled one that is already applied sets it to the
+  given level (it doesn't add to it).
+
+  Durations aren't tracked: the concept stays applied until
+  `remove_concept/4` (#259 adds them).
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:not_appliable, type_id}` — the type isn't one of the system's
+    `appliable_concept_types`
+  - `{:unknown_concept, {type_id, concept_id}}`
+  - `{:level_required, {type_id, concept_id}}` — the concept has `levels`
+    and no `:level` was given
+  - `{:not_leveled, {type_id, concept_id}}` — a `:level` was given for a
+    concept without `levels`
+  - `{:invalid_level, {type_id, concept_id}, level, levels}` — `level`
+    isn't an integer within `1..levels`
+
+  ```elixir
+  {:ok, character} = Characters.apply_concept(system, character, "condition", "poisoned")
+  {:ok, character} = Characters.apply_concept(system, character, "condition", "exhaustion", level: 2)
+  ```
+  """
+  def apply_concept(system, character, type_id, concept_id, opts \\ []),
+    do: AppliedConcepts.apply_concept(system, character, {type_id, concept_id}, opts)
+
+  @doc """
+  Removes a concept applied with `apply_concept/5`. Removing a concept
+  that isn't applied changes nothing. Removing doesn't undo how it was
+  applied: a resource spent by the `resource_action` that applied it (see
+  `perform/4`) stays spent.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:not_appliable, type_id}` — the type isn't one of the system's
+    `appliable_concept_types`, and the concept isn't applied
+  - `{:unknown_concept, {type_id, concept_id}}` — the system has no such
+    concept and it isn't applied
+
+  Both are about concepts that aren't applied: an applied entry can always
+  be removed, even one for a concept the system no longer declares.
+
+  ```elixir
+  {:ok, character} = Characters.remove_concept(system, character, "condition", "raging")
+  ```
+  """
+  def remove_concept(system, character, type_id, concept_id),
+    do: AppliedConcepts.remove_concept(system, character, {type_id, concept_id})
 
   @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the

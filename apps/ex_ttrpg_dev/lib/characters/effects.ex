@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.ClassLevels
   alias ExTTRPGDev.Characters.Decision
@@ -31,6 +32,7 @@ defmodule ExTTRPGDev.Characters.Effects do
 
     system
     |> ClassLevels.additional_classes(character)
+    |> Kernel.++(AppliedConcepts.active_keys(system, character))
     |> Enum.reduce(base, fn key, acc ->
       collect_active_concepts(key, character.decisions, system.concept_metadata, acc)
     end)
@@ -75,7 +77,12 @@ defmodule ExTTRPGDev.Characters.Effects do
   """
   def active_effects(%LoadedSystem{} = system, %Character{} = character) do
     active = active_concepts(system, character)
-    decision_effects = effects_from_decisions(character.decisions, system.concept_metadata)
+
+    decision_effects =
+      character.decisions
+      |> Enum.reject(&AppliedConcepts.unapplied_scope?(system, active, &1.scope))
+      |> effects_from_decisions(system.concept_metadata)
+
     applies? = ClassLevels.class_role_filter(system, character)
 
     system.effects
@@ -88,6 +95,7 @@ defmodule ExTTRPGDev.Characters.Effects do
     |> Kernel.++(inventory_effects(system, character.inventory))
     |> Kernel.++(ClassLevels.level_effects(system, character))
     |> Kernel.++(Resources.usage_effects(system, character))
+    |> Kernel.++(AppliedConcepts.level_effects(system, character))
     |> Kernel.++(character.effects)
   end
 
