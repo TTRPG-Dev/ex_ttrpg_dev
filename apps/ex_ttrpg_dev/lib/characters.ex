@@ -831,6 +831,8 @@ defmodule ExTTRPGDev.Characters do
   for text; see `roll_table/2` for `entry`), or `{:error, reason}`:
 
   - `{:unknown_choice, scope, choice_id}`
+  - `{:concept_not_held, scope}` — the character doesn't have the concept
+    at `scope` (see `has_concept?/3`)
   - `{:not_a_table_choice, choice_id}` — answer it as a concept selection
   - `{:choice_already_made, choice_id}` — answered once per time its concept
     was selected (a feat picked twice answers its choices twice)

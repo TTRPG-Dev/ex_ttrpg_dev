@@ -8,7 +8,7 @@ defmodule ExTTRPGDev.Characters.Tables do
   implementation.
   """
 
-  alias ExTTRPGDev.Characters.{Character, Decision, Progression}
+  alias ExTTRPGDev.Characters.{Character, Decision, Effects, Progression}
   alias ExTTRPGDev.RuleSystem.{Dice, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -50,6 +50,7 @@ defmodule ExTTRPGDev.Characters.Tables do
         answer
       ) do
     with {:ok, choice_def} <- fetch_table_choice(system, scope, choice_id),
+         :ok <- check_has_concept(system, character, scope),
          :ok <- check_answers_left(system, character, scope, choice_id),
          {:ok, result} <- answer(system, choice_def, answer) do
       decision = decision(scope, choice_id, result.entry)
@@ -68,6 +69,15 @@ defmodule ExTTRPGDev.Characters.Tables do
     if TableRules.table_choice?(choice_def),
       do: {:ok, choice_def},
       else: {:error, {:not_a_table_choice, choice_id}}
+  end
+
+  # Without this, an answer for a concept the character doesn't have is
+  # saved as an orphan decision, and counts as answered if the character
+  # takes the concept later.
+  defp check_has_concept(system, character, scope) do
+    if Effects.has_concept?(system, character, scope),
+      do: :ok,
+      else: {:error, {:concept_not_held, scope}}
   end
 
   # A concept makes its choices once per time it's selected: once for a
