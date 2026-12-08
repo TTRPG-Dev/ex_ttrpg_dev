@@ -455,6 +455,20 @@ defmodule ExTTRPGDev.Characters do
   defdelegate active_concepts(system_or_decisions, character_or_concept_metadata), to: Effects
 
   @doc """
+  Whether a character has the concept `key` (`{type_id, concept_id}`), so
+  the choices it declares are the character's to answer.
+
+  A character has every concept in `active_concepts/2`: its root choices,
+  the concepts their decided sub-choices select, and classes taken by
+  multiclassing. It also has each concept picked through a selection
+  progression (a feat from an Ability Score Improvement), with the
+  concepts that concept's own decided sub-choices select. Those picks
+  aren't active concepts (their `contributes` don't apply), so
+  `active_concepts/2` alone leaves them out.
+  """
+  defdelegate has_concept?(system, character, key), to: Effects
+
+  @doc """
   Returns a concept's metadata as it applies to a character.
 
   For most concepts this is the concept's metadata unchanged. For a class
