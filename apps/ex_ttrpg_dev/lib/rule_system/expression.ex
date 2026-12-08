@@ -114,6 +114,33 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
   end
 
   @doc """
+  Binds a concept variable in a formula: every `type(variable).field` becomes
+  the reference `type('concept_id').field`.
+
+  This lets one formula be evaluated per concept, e.g. once per option of a
+  choice with `variable` `"option"`. Only the reference position is
+  rewritten; the variable means nothing anywhere else in a formula, and is
+  left for parsing to reject there.
+
+  ## Examples
+
+      iex> ExTTRPGDev.RuleSystem.Expression.bind_concept("skill(option).proficiency == 0", "option", "stealth")
+      "skill('stealth').proficiency == 0"
+
+      iex> ExTTRPGDev.RuleSystem.Expression.bind_concept("skill(options).proficiency", "option", "stealth")
+      "skill(options).proficiency"
+
+  """
+  @spec bind_concept(String.t(), String.t(), String.t()) :: String.t()
+  def bind_concept(formula, variable, concept_id) do
+    pattern = ~r/(\w+)\(#{Regex.escape(variable)}\)\.(\w+)/
+
+    Regex.replace(pattern, formula, fn _full, type_id, field_name ->
+      "#{type_id}('#{concept_id}').#{field_name}"
+    end)
+  end
+
+  @doc """
   Evaluates a formula string given a map of resolved node values.
 
   Node references in the formula are looked up in `bindings` (keyed by

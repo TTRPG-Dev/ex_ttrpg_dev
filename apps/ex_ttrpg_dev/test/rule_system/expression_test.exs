@@ -251,6 +251,32 @@ defmodule ExTTRPGDev.RuleSystem.ExpressionTest do
     end
   end
 
+  describe "bind_concept/3" do
+    test "makes every reference through the variable name the concept" do
+      formula = "skill(option).proficiency >= 1 and skill(option).expertise == 0"
+
+      assert Expression.bind_concept(formula, "option", "stealth") ==
+               "skill('stealth').proficiency >= 1 and skill('stealth').expertise == 0"
+    end
+
+    test "leaves other references and similar names alone" do
+      formula = "ability('dexterity').modifier + skill(options).modifier"
+      assert Expression.bind_concept(formula, "option", "stealth") == formula
+    end
+
+    test "a bound formula evaluates against the concept's node" do
+      bound = Expression.bind_concept("skill(option).proficiency == 0", "option", "stealth")
+
+      assert Expression.evaluate(bound, %{{"skill", "stealth", "proficiency"} => 1}) ==
+               {:ok, false}
+    end
+
+    test "the variable outside a reference is left for parsing to reject" do
+      bound = Expression.bind_concept("option == 1", "option", "stealth")
+      assert {:error, {:parse_error, _}} = Expression.parse(bound)
+    end
+  end
+
   describe "unrounded_division?/1" do
     for {formula, expected} <- [
           {"a('x').y / 2", true},
