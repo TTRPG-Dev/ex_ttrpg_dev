@@ -135,6 +135,16 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       formula evaluated against the resolved nodes. Any other type is rejected
       by `Graph.build/1` with `{:error, {:invalid_contributes_value, message}}`.
       Required when `"contributes_field"` is present.
+    - `"option_available_when"` *(formula string, optional)* — a gate evaluated
+      once per option against the character's resolved nodes, with the option
+      bound to `option` in reference position: `"skill(option).proficiency == 0"`
+      offers only skills the character isn't yet proficient in, whether a
+      decision, a fixed `contributes` or anything else made it so. Options it is
+      false for are left out of the choice's pending options and refused when
+      the choice is answered. `Graph.build/1` checks it for every option (each
+      bound reference must be a node) and rejects a bad one with
+      `{:error, {:invalid_option_available_when, message}}`. Not allowed on a
+      table choice.
 
   ### Class levels
 

@@ -27,6 +27,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @resource_current_field "current"
   @resource_temporary_field "temporary"
   @table_type "table"
+  @option_available_when_key "option_available_when"
+  @option_variable "option"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -76,6 +78,18 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
 
   @doc "Reserved type ID for random table concepts (personality traits, trinkets, madness)."
   def table_type, do: @table_type
+
+  @doc """
+  The key of a choice definition's per-option gate: a formula evaluated once
+  for each option, with the option bound to `option_variable/0`.
+  """
+  def option_available_when_key, do: @option_available_when_key
+
+  @doc """
+  The name an `option_available_when` formula uses for the option it is
+  evaluated for, in reference position: `skill(option).proficiency`.
+  """
+  def option_variable, do: @option_variable
 
   @doc """
   The field names of the nodes the library synthesizes on each resource

@@ -355,13 +355,21 @@ defmodule ExTTRPGDev.Characters do
     do: Advancement.fetch_choice_def!(system, scope, choice_id)
 
   @doc """
-  Returns the currently valid selections for a concept sub-choice: the
-  choice's options (see `sub_choice_options/2`) minus selections already made
-  for same-type choices under the same scope (siblings share an exclusion
-  pool — two skill-proficiency choices cannot both pick the same skill).
+  Returns the currently valid selections for a concept sub-choice of
+  `character`: the choice's options (see `sub_choice_options/2`) minus
+
+  - selections already made for same-type choices under the same scope
+    (siblings share an exclusion pool: two skill-proficiency choices cannot
+    both pick the same skill), and
+  - when the choice declares `option_available_when`, the options that
+    formula is false for. It is evaluated once per option against the
+    character's resolved nodes, with the option bound to `option`
+    (`"skill(option).proficiency == 0"` leaves out skills the character is
+    already proficient in, however it became so). An option whose formula
+    can't be evaluated is left out too; `pending_choices/3` reports why.
   """
-  def valid_sub_choices(system, scope, choice_def, decisions),
-    do: Advancement.valid_sub_choices(system, scope, choice_def, decisions)
+  def valid_sub_choices(system, scope, choice_def, character),
+    do: Advancement.valid_sub_choices(system, scope, choice_def, character)
 
   @doc """
   The raw option list for a sub-choice definition: its declared `options`
@@ -636,12 +644,17 @@ defmodule ExTTRPGDev.Characters do
   A pending sub-choice that rolls on a table also has `:table` (the table ID) and
   `:allow_custom_text`, and empty `:options`; answer it with `resolve_table_choice/5`.
 
+  A pending sub-choice's `:options` are those `valid_sub_choices/4` accepts.
+
   `errors` reports progressions whose `required_count` or `available_when`
   expression failed to evaluate (e.g. a malformed or unresolvable formula in
   the rule system config). Each entry is `%{progression_id, field, expr, reason}`.
   A progression with an error contributes no choice entry, but every other
   progression still resolves normally — a single malformed expression never
-  blocks the rest of the list.
+  blocks the rest of the list. A sub-choice option whose `option_available_when`
+  failed to evaluate is left out of the entry's `:options` and reported as
+  `%{scope, choice_id, field, option, expr, reason}`, with `expr` the formula
+  with the option bound.
 
   `resolved` should be the output of `Evaluator.evaluate!/3` for the character's current state.
   """

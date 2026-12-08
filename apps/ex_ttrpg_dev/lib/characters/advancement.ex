@@ -175,8 +175,23 @@ defmodule ExTTRPGDev.Characters.Advancement do
 
   See `ExTTRPGDev.Characters.valid_sub_choices/4` for documentation.
   """
-  def valid_sub_choices(system, scope, choice_def, decisions),
-    do: SubChoices.valid(system.concept_metadata, scope, choice_def, decisions)
+  def valid_sub_choices(system, scope, choice_def, %Character{} = character) do
+    # Only a gated choice reads the character's nodes, so the DAG is
+    # evaluated only for one.
+    resolved =
+      if SubChoices.gated?(choice_def),
+        do: elem(Characters.resolved_state(system, character), 1)
+
+    context = %{
+      concept_metadata: system.concept_metadata,
+      decisions: character.decisions,
+      resolved: resolved
+    }
+
+    {options, _gate_errors} = SubChoices.valid(context, scope, choice_def)
+
+    options
+  end
 
   @doc """
   The raw option list for a sub-choice definition.

@@ -216,7 +216,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
   test "a table choice has no concept options", %{system: system} do
     choice_def = Characters.fetch_choice_def!(system, @acolyte, "bond")
     assert Characters.sub_choice_options(system, choice_def) == []
-    assert Characters.valid_sub_choices(system, @acolyte, choice_def, []) == []
+    assert Characters.valid_sub_choices(system, @acolyte, choice_def, acolyte()) == []
   end
 
   test "a pending table sub-choice names its table", %{system: system} do

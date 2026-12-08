@@ -48,12 +48,18 @@ is_proficient.base = "0"
 
 [skill.athletics]
 name = "Athletics"
+proficiency.type = "accumulator"
+proficiency.base = "0"
 
 [skill.arcana]
 name = "Arcana"
+proficiency.type = "accumulator"
+proficiency.base = "0"
 
 [skill.history]
 name = "History"
+proficiency.type = "accumulator"
+proficiency.base = "0"
 
 [character_progression.hp_per_level]
 name = "Hit Points"
