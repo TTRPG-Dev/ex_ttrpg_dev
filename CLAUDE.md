@@ -163,6 +163,34 @@ an unrounded one fails the event or action at the table, not the load.
 `trigger_event/3`, `perform/4` (one exchange per call; rolled amounts below 0
 restore nothing).
 
+### Applied concepts (conditions, states)
+
+`appliable_concept_types` in `[module]` lists the concept types a character
+can have applied and removed (not reserved types, the class type, or a
+creation choice). An applied concept is active like a chosen one, so its
+`contributes`, metadata and decided choices apply. The loader adds `level`
+(0 when not applied) and `applied` nodes to every concept of those types, fed
+by `Character.applied_concepts` (`%AppliedConcept{type, id, level}`), so
+`when` reads them without DAG cycles. Content may not author or contribute to
+those nodes.
+
+```toml
+[condition.exhaustion]
+levels = 6                                    # applied at 1..6; without it, applied or not
+[[condition.exhaustion.contributes]]
+target = "character_trait('speed').feet"
+value = -15
+when = "condition('exhaustion').level >= 2"
+
+[resource_action.rage]                        # restores optional; needs restores and/or applies
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "raging"} # leveled concepts need level = n
+```
+
+`Characters.apply_concept/5` (`level:` required for a leveled concept;
+re-applying sets the level), `remove_concept/4` (no-op when not applied).
+`perform/4` spends and applies together or neither. Durations are #259/#260.
+
 ### Random tables and free text
 
 `table` is a reserved concept type (declare it in `module.toml` to use it). A
