@@ -15,8 +15,9 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision}
-  alias ExTTRPGDev.CLI.{InstanceSheet, Serializer}
+  alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Common
+  alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -58,7 +59,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   its concept's, not a builder's.
   """
   def missing_building_choices(%LoadedSystem{} = system, %Character{} = character) do
-    if InstanceSheet.source(system, character) do
+    if instantiated?(system, character) do
       []
     else
       made = MapSet.new(for %Decision{scope: nil, choice: type} <- character.decisions, do: type)
@@ -104,7 +105,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
       not Enum.any?(system.module.character_building_choices, &(&1.concept_type == type)) ->
         {:error, {:not_a_building_choice, type}}
 
-      InstanceSheet.source(system, character) ->
+      instantiated?(system, character) ->
         {:error, {:instantiated, type}}
 
       Enum.any?(missing_building_choices(system, character), &(&1.concept_type == type)) ->
@@ -112,6 +113,33 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
 
       true ->
         {:error, {:building_choice_made, type}}
+    end
+  end
+
+  # Instantiation makes the concept itself the first root decision (see
+  # ExTTRPGDev.Characters.instantiate/3); building makes only building
+  # choices' root decisions. So the first root decision tells them apart.
+  # InstanceSheet.source/2 looks for any root decision selecting an
+  # instantiable concept, which would also catch a built character whose
+  # race has fixed_values (nothing keeps those out of the builder's
+  # options) and hide all its missing building choices.
+  defp instantiated?(system, character) do
+    case Enum.find(character.decisions, &(&1.scope == nil)) do
+      %Decision{choice: type, selection: id} when is_binary(id) ->
+        not building_choice?(system, type) and instantiable?(system, {type, id})
+
+      _ ->
+        false
+    end
+  end
+
+  defp building_choice?(system, type),
+    do: Enum.any?(system.module.character_building_choices, &(&1.concept_type == type))
+
+  defp instantiable?(system, key) do
+    case system.concept_metadata[key] do
+      nil -> false
+      meta -> InstanceRules.instantiable?(meta)
     end
   end
 

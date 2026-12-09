@@ -4,6 +4,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.CLI.RequiredChoices
   alias ExTTRPGDev.CLI.Test.TablesSystem
+  alias ExTTRPGDev.RuleSystem.RuleModule.CharacterChoice
   alias ExTTRPGDev.RuleSystems
 
   describe "random_resolve/2" do
@@ -75,6 +76,29 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
              ] = RequiredChoices.pending(system, TablesSystem.without_background())
 
       refute Map.has_key?(choice, :scope_type)
+    end
+
+    test "lists a built character's missing building choice even when it chose an instantiable concept" do
+      system = TablesSystem.system!()
+      feat_choice = %CharacterChoice{concept_type: "feat", required: true}
+
+      system =
+        system
+        |> put_in([Access.key!(:module), Access.key!(:character_building_choices)], [
+          %CharacterChoice{concept_type: "background", required: true},
+          feat_choice
+        ])
+        |> put_in(
+          [Access.key!(:concept_metadata), {"background", "acolyte"}, "fixed_values"],
+          %{"ability('strength').score" => 10}
+        )
+
+      assert RequiredChoices.missing_building_choices(system, TablesSystem.acolyte()) == [
+               feat_choice
+             ]
+
+      assert [%{id: "feat", building_choice: true} | _] =
+               RequiredChoices.pending(system, TablesSystem.acolyte())
     end
 
     test "leaves out a missing building choice that isn't required" do
