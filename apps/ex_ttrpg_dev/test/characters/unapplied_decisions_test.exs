@@ -2,7 +2,7 @@ defmodule ExTTRPGDev.Characters.UnappliedDecisionsTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDevTest.CreaturesFixture
 
   setup_all do
@@ -80,6 +80,42 @@ defmodule ExTTRPGDev.Characters.UnappliedDecisionsTest do
 
       assert Characters.attributed_concepts(character.decisions, system.concept_metadata) ==
                Characters.attributed_concepts(system, character)
+    end
+  end
+
+  describe "starting equipment" do
+    setup do
+      %{srd: ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")}
+    end
+
+    defp inventory(srd, decisions) do
+      {:ok, %{items: items, errors: []}} = Character.inventory_from_decisions(decisions, srd)
+      Enum.map(items, &{&1.concept_type, &1.concept_id})
+    end
+
+    test "an unapplied decision's concept grants none", %{srd: srd} do
+      acolyte = fn apply ->
+        [%Decision{scope: nil, choice: "background", selection: "acolyte", apply: apply}]
+      end
+
+      assert inventory(srd, acolyte.(true)) != []
+      assert inventory(srd, acolyte.(false)) == []
+    end
+
+    test "nor do equipment choices under it", %{srd: srd} do
+      fighter = fn apply ->
+        [
+          %Decision{scope: nil, choice: "class", selection: "fighter", apply: apply},
+          %Decision{
+            scope: {"class", "fighter"},
+            choice: "starting_weapon",
+            selection: "longsword"
+          }
+        ]
+      end
+
+      assert {"equipment", "longsword"} in inventory(srd, fighter.(true))
+      refute {"equipment", "longsword"} in inventory(srd, fighter.(false))
     end
   end
 end

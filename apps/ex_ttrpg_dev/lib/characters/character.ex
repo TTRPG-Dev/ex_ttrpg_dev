@@ -1,7 +1,7 @@
 defmodule ExTTRPGDev.Characters.Character do
   alias __MODULE__
   alias DiceLib.Basic, as: Dice
-  alias ExTTRPGDev.Characters.{AppliedConcept, Decision, InventoryItem, Metadata}
+  alias ExTTRPGDev.Characters.{AppliedConcept, Decision, Effects, InventoryItem, Metadata}
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
@@ -375,7 +375,9 @@ defmodule ExTTRPGDev.Characters.Character do
   @doc """
   Computes the inventory items granted by a character's decisions: static
   `starting_equipment` on chosen concepts, plus items from equipment-choice
-  sub-choices (`grants_to = "inventory"`).
+  sub-choices (`grants_to = "inventory"`). A concept attributed to the
+  character but not applied (a root decision with `apply: false`, and the
+  concepts its choices reach) grants neither.
 
   Returns `{:ok, %{items: items, errors: errors}}`. `errors` reports a
   starting-equipment spec that was malformed — missing `"type"`/`"id"`, or
@@ -387,15 +389,23 @@ defmodule ExTTRPGDev.Characters.Character do
   normally.
   """
   def inventory_from_decisions(decisions, system) do
+    # A concept attributed but not applied (see
+    # ExTTRPGDev.Characters.attributed_concepts/2) grants no equipment.
+    attributed = Effects.attributed_concepts(decisions, system.concept_metadata)
+
     {static_items, static_errors} = starting_equipment_items(decisions, system)
-    {chosen_items, chosen_errors} = equipment_choice_items(decisions, system)
+
+    {chosen_items, chosen_errors} =
+      decisions
+      |> Enum.reject(&MapSet.member?(attributed, &1.scope))
+      |> equipment_choice_items(system)
 
     {:ok, %{items: static_items ++ chosen_items, errors: static_errors ++ chosen_errors}}
   end
 
   defp starting_equipment_items(decisions, system) do
     decisions
-    |> Enum.filter(&(&1.scope == nil))
+    |> Enum.filter(&match?(%Decision{scope: nil, apply: true}, &1))
     |> Enum.reduce({[], []}, fn %{choice: type, selection: id}, {items_acc, errors_acc} ->
       specs =
         system.concept_metadata
