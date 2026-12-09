@@ -1,8 +1,9 @@
 defmodule ExTTRPGDev.CLI.RequiredChoices do
   @moduledoc """
-  Unanswered `required = true` choices of a character's root concepts
-  (its race, class, background, and the concepts chosen through their
-  choices).
+  Unanswered `required = true` choices: the system's character building
+  choices the character has no root decision for (an alignment), and the
+  choices of its root concepts (its race, class, background, and the
+  concepts chosen through their choices).
 
   The builder asks these as it goes, but a saved character can still lack
   one: it was built before its system added the choice (the Acolyte's
@@ -20,10 +21,20 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
 
   @doc """
   The unanswered required choices, serialized like the builder's pending
+  sub-choices: missing building choices first, in the system's order
+  (`ExTTRPGDev.CLI.Serializer.pending_building_choice/2`), then the
   sub-choices. A concept choice with no options left is dropped, as the
   builder skips it: nothing could answer it.
   """
   def pending(%LoadedSystem{} = system, %Character{} = character) do
+    building =
+      for %{concept_type: type, required: true} <- missing_building_choices(system, character),
+          do: Serializer.pending_building_choice(system, type)
+
+    Enum.filter(building ++ pending_sub_choices(system, character), &answerable?/1)
+  end
+
+  defp pending_sub_choices(system, character) do
     # Only root decisions and what their choices reach, on purpose (this
     # is active_concepts/2, not the sheet's active_concepts(system,
     # character)). The library already lists the choices of everything
@@ -37,7 +48,6 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
     |> Enum.flat_map(fn {type, id} ->
       Serializer.serialize_concept_sub_choices(type, id, character, system)
     end)
-    |> Enum.filter(&answerable?/1)
   end
 
   @doc """
@@ -180,6 +190,18 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
     end
   end
 
+  defp answer(system, character, %{building_choice: true} = choice) do
+    %{id: selection} = Enum.random(choice.options)
+
+    # The selection is one of the options, so only the inventory errors
+    # answer_building_choice passes on are left, and they don't stop the
+    # resolution (see the sub-choice clause below).
+    {:ok, updated, _inventory_errors} =
+      answer_building_choice(system, character, choice.id, selection)
+
+    {updated, resolution(choice, choice.id, selection, nil)}
+  end
+
   defp answer(system, character, choice) do
     scope = {choice.scope_type, choice.scope_id}
     %{id: selection} = Enum.random(choice.options)
@@ -214,5 +236,11 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   defp answerable?(%{options: [_ | _]}), do: true
   defp answerable?(_choice), do: false
 
-  defp key(choice), do: {Map.get(choice, :scope_type), Map.get(choice, :scope_id), choice.id}
+  # A building choice has no scope, like a progression, and its id is a
+  # concept type, which a progression's id could equal: the flag tells
+  # them apart.
+  defp key(choice) do
+    {Map.get(choice, :building_choice, false), Map.get(choice, :scope_type),
+     Map.get(choice, :scope_id), choice.id}
+  end
 end

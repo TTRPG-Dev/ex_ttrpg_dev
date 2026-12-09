@@ -65,4 +65,27 @@ defmodule ExTTRPGDev.CLI.BuildingChoicesTest do
       assert length(Characters.load_character!(@slug).decisions) == 1
     end
   end
+
+  describe "pending choices" do
+    test "list the missing building choice, with no scope" do
+      resp = run(%{"command" => "characters.choices", "character" => @slug})
+
+      assert [%{id: "background", building_choice: true, options: [%{id: "acolyte"}]}] =
+               resp.data.pending_choices
+    end
+
+    test "random resolution makes it, and the sheet shows it" do
+      resp = run(%{"command" => "characters.random_resolve", "character" => @slug})
+
+      assert %{name: "Background", selection_name: "Acolyte"} in Enum.map(
+               resp.data.resolutions,
+               &Map.take(&1, [:name, :selection_name])
+             )
+
+      assert %{type_name: "Background", value: "Acolyte"} in resp.data.choices
+
+      pending = run(%{"command" => "characters.choices", "character" => @slug})
+      assert pending.data.pending_choices == []
+    end
+  end
 end

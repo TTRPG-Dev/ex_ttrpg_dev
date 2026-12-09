@@ -204,6 +204,24 @@ defmodule ExTTRPGDev.CLI.Serializer do
   end
 
   @doc """
+  A character building choice of `concept_type` the character hasn't
+  made, as a pending choice: no scope (its answer is a root decision) and
+  `building_choice: true`, which tells it apart from a progression, the
+  other pending choice without one. Its `id` is the concept type, the
+  `choice` resolve_choice takes for it.
+  """
+  def pending_building_choice(%LoadedSystem{} = system, concept_type) do
+    %{
+      type: "pending",
+      id: concept_type,
+      building_choice: true,
+      name: concept_type_name(system, concept_type),
+      count: 1,
+      options: building_choice_options(system, concept_type)
+    }
+  end
+
+  @doc """
   A concept type's display name, or its id when it has none.
   """
   def concept_type_name(%LoadedSystem{} = system, concept_type),

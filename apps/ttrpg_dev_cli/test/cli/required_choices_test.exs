@@ -61,6 +61,47 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
     end
   end
 
+  describe "pending/2" do
+    test "lists a missing required building choice with the builder's options" do
+      system = TablesSystem.system!()
+
+      assert [
+               %{
+                 id: "background",
+                 building_choice: true,
+                 name: "Background",
+                 options: [%{id: "acolyte"}]
+               } = choice
+             ] = RequiredChoices.pending(system, TablesSystem.without_background())
+
+      refute Map.has_key?(choice, :scope_type)
+    end
+
+    test "leaves out a missing building choice that isn't required" do
+      system = TablesSystem.system!()
+      choices = Enum.map(system.module.character_building_choices, &%{&1 | required: false})
+      system = put_in(system.module.character_building_choices, choices)
+
+      assert RequiredChoices.pending(system, TablesSystem.without_background()) == []
+    end
+  end
+
+  describe "random_resolve_all/2 and building choices" do
+    test "makes a missing building choice, then the required choices it brings" do
+      system = TablesSystem.system!()
+
+      {character, resolutions} =
+        RequiredChoices.random_resolve_all(system, TablesSystem.without_background())
+
+      assert [%{name: "Background", concept_type: "background", selection_id: "acolyte"} | rest] =
+               resolutions
+
+      assert Enum.map(rest, & &1.name) |> Enum.sort() == ["bond", "boon"]
+      assert %{scope: nil, choice: "background", selection: "acolyte"} = hd(character.decisions)
+      assert RequiredChoices.pending(system, character) == []
+    end
+  end
+
   describe "answer_building_choice/4" do
     test "refuses an instantiated character: its root decisions are its concept's" do
       srd = RuleSystems.load_system!("dnd_5e_srd")
