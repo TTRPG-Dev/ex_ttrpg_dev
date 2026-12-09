@@ -254,7 +254,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     below), e.g. Rage spending a use to apply raging. `type` must be one of
     the system's `appliable_concept_types`, and the concept declared. A
     concept with `levels` needs `level = n` within `1..levels`; one without
-    may not have it.
+    may not have it. Performing the action spends even when the concept is
+    already applied (see `ExTTRPGDev.Characters.perform/4`).
 
   An action needs `restores`, `applies`, or both.
   - `"during"` *(list of event IDs, optional)* — the events the action may be

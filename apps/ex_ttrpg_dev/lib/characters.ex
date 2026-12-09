@@ -648,6 +648,13 @@ defmodule ExTTRPGDev.Characters do
   changes nothing. Removing the applied concept later doesn't refund the
   spend.
 
+  Performing an action whose concept is already applied still spends:
+  re-applying a concept without levels changes nothing, so the use is
+  gone for no effect (raging twice spends two rages). Check
+  `type('id').applied` first when that matters. It isn't refused, because
+  re-applying is how a state is refreshed once durations exist (re-casting
+  *bless*; #259 decides what re-applying does to a duration).
+
   Returns `{:ok, updated_character, %{rolled: rolled, restored: restored}}`,
   where `rolled` is the sum of the dice rolled before any modifier (`nil`
   when the amount isn't dice), and `restored` is the amount restored,
