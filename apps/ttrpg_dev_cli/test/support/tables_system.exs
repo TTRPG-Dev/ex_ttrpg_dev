@@ -49,4 +49,10 @@ defmodule ExTTRPGDev.CLI.Test.TablesSystem do
       metadata: %Metadata{slug: slug, rule_system: @slug}
     }
   end
+
+  # A character with no background: built before the system made it a
+  # building choice, or by a client that skipped it.
+  def without_background(slug \\ "tables-no-background") do
+    %Character{acolyte([], slug) | decisions: []}
+  end
 end

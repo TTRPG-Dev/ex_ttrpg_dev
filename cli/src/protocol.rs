@@ -230,6 +230,12 @@ pub(crate) struct PendingChoice {
     pub(crate) earned_at_level: Option<i64>,
     pub(crate) scope_type: Option<String>,
     pub(crate) scope_id: Option<String>,
+    /// Set for a character building choice the character hasn't made (one
+    /// its system added after it was built). It has no scope, like a
+    /// progression, but `id` is a concept type, answered with one of
+    /// `options` as a building choice rather than as a progression.
+    #[serde(default)]
+    pub(crate) building_choice: bool,
     /// Set for a choice that rolls on a table: it's answered with a
     /// [`TableAnswer`] instead of one of `options` (which it doesn't have).
     pub(crate) table: Option<String>,
@@ -694,6 +700,25 @@ impl<'a> Request<'a> {
             progression: None,
             value: None,
             answer,
+        }
+    }
+
+    /// A building-choice `resolve_choice`: no scope, and `choice` names the
+    /// concept type of a character building choice the character hasn't
+    /// made, answered with a root decision selecting `selection`.
+    pub(crate) fn resolve_building_choice(
+        character: &'a str,
+        choice: &'a str,
+        selection: &'a str,
+    ) -> Self {
+        Request::CharactersResolveChoice {
+            character,
+            scope_type: None,
+            scope_id: None,
+            choice: Some(choice),
+            progression: None,
+            value: None,
+            answer: ChoiceAnswer::Selection(selection),
         }
     }
 
@@ -1450,6 +1475,16 @@ mod tests {
         assert_eq!(p.id, "feat_1");
         assert!(p.count.is_none());
         assert!(p.roll.is_none());
+        assert!(!p.building_choice);
+    }
+
+    #[test]
+    fn deserialize_pending_building_choice() {
+        let json = r#"{"type":"pending","id":"alignment","building_choice":true,"name":"Alignment","count":1,"options":[{"id":"lawful_good","label":"Lawful Good"}]}"#;
+        let p: PendingChoice = serde_json::from_str(json).unwrap();
+        assert!(p.building_choice);
+        assert!(p.scope_type.is_none() && p.scope_id.is_none());
+        assert!(p.answerable());
     }
 
     #[test]

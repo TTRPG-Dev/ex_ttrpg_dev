@@ -234,6 +234,13 @@ table choice has `table`, `rows` and `allow_custom_text` instead of `options`,
 and `build_resolve_sub` / `resolve_choice` take `answer` (`"roll"`,
 `{"pick": n}`, `{"text": "..."}`) in place of `selection`.
 
+A saved character can lack a `[[character_choice]]` its system added
+later. `CLI.RequiredChoices` lists a missing `required = true` one as
+pending (`building_choice: true`, no scope, `id` = concept type, the
+builder's options), random resolution answers it, and `resolve_choice`
+with `choice` + `selection` and no scope records the root decision.
+Instantiated characters have no building choices.
+
 A sub-choice is answered only for a concept the character has
 (`Characters.has_concept?/3`: `active_concepts/2` plus concepts picked
 through a progression, which aren't active). `resolve_table_choice/5`

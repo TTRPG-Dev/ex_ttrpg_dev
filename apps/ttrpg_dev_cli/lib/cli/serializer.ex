@@ -175,27 +175,62 @@ defmodule ExTTRPGDev.CLI.Serializer do
   end
 
   def serialize_building_choices(%LoadedSystem{} = system) do
-    Enum.map(system.module.character_building_choices, fn cc ->
-      concept_type = cc.concept_type
-      template = find_display_template(system, concept_type)
-
-      root_ids = MapSet.new(Characters.root_concept_ids(system.concept_metadata, concept_type))
-
-      concepts =
-        system.concept_metadata
-        |> Enum.filter(fn {{type, id}, _} ->
-          type == concept_type and MapSet.member?(root_ids, id)
-        end)
-        |> Enum.sort_by(fn {{_type, id}, _} -> id end)
-        |> Enum.map(fn {{_type, id}, fields} ->
-          %{id: id, label: ConceptDisplay.render(template, fields, :default)}
-        end)
-
-      types = system.module.concept_types
-      ct_name = Enum.find_value(types, concept_type, &(&1.id == concept_type && &1.name))
-      %{concept_type: concept_type, name: ct_name, concepts: concepts}
+    Enum.map(system.module.character_building_choices, fn %{concept_type: concept_type} ->
+      %{
+        concept_type: concept_type,
+        name: concept_type_name(system, concept_type),
+        concepts: building_choice_options(system, concept_type)
+      }
     end)
   end
+
+  @doc """
+  The concepts a building choice of `concept_type` offers, as
+  `%{id, label}` sorted by id: the builder's list, and the only selections
+  a building choice accepts.
+  """
+  def building_choice_options(%LoadedSystem{} = system, concept_type) do
+    template = find_display_template(system, concept_type)
+    root_ids = MapSet.new(Characters.root_concept_ids(system.concept_metadata, concept_type))
+
+    system.concept_metadata
+    |> Enum.filter(fn {{type, id}, _} ->
+      type == concept_type and MapSet.member?(root_ids, id)
+    end)
+    |> Enum.sort_by(fn {{_type, id}, _} -> id end)
+    |> Enum.map(fn {{_type, id}, fields} ->
+      %{id: id, label: ConceptDisplay.render(template, fields, :default)}
+    end)
+  end
+
+  @doc """
+  A character building choice of `concept_type` the character hasn't
+  made, as a pending choice: no scope (its answer is a root decision) and
+  `building_choice: true`, which tells it apart from a progression, the
+  other pending choice without one. Its `id` is the concept type, the
+  `choice` resolve_choice takes for it.
+  """
+  def pending_building_choice(%LoadedSystem{} = system, concept_type) do
+    %{
+      type: "pending",
+      id: concept_type,
+      building_choice: true,
+      name: concept_type_name(system, concept_type),
+      count: 1,
+      options: building_choice_options(system, concept_type)
+    }
+  end
+
+  @doc """
+  A concept type's display name, or its id when it has none.
+  """
+  def concept_type_name(%LoadedSystem{} = system, concept_type),
+    do:
+      Enum.find_value(
+        system.module.concept_types,
+        concept_type,
+        &(&1.id == concept_type && &1.name)
+      )
 
   def serialize_inventory(inventory) do
     inventory

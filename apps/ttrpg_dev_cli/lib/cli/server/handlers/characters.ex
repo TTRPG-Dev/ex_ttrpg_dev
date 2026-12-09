@@ -265,6 +265,39 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     {:ok, data, state}
   end
 
+  # Without a scope, `choice` names a character building choice (a
+  # concept type) the character is missing, e.g. one its system added
+  # after it was built. It's answered with a root decision, as the
+  # builder's build_select makes.
+  def handle(
+        %{
+          "command" => "characters.resolve_choice",
+          "character" => slug,
+          "choice" => type,
+          "selection" => selection
+        } = msg,
+        state
+      )
+      when not is_map_key(msg, "scope_type") and not is_map_key(msg, "scope_id") do
+    character = Characters.load_character!(slug)
+    system = RuleSystems.load_system_for!(character)
+
+    case RequiredChoices.answer_building_choice(system, character, type, selection) do
+      {:ok, updated, inventory_errors} ->
+        Characters.save_character!(updated, true)
+
+        data =
+          system
+          |> Common.character_with_choices_response(updated, slug, msg)
+          |> Map.put(:inventory_errors, inventory_errors)
+
+        {:ok, data, state}
+
+      {:error, reason} ->
+        {:error, Errors.message(reason)}
+    end
+  end
+
   def handle(%{"command" => "characters.random_resolve", "character" => slug} = msg, state) do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)

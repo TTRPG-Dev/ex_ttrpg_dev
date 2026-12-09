@@ -1,8 +1,9 @@
 defmodule ExTTRPGDev.CLI.RequiredChoices do
   @moduledoc """
-  Unanswered `required = true` choices of a character's root concepts
-  (its race, class, background, and the concepts chosen through their
-  choices).
+  Unanswered `required = true` choices: the system's character building
+  choices the character has no root decision for (an alignment), and the
+  choices of its root concepts (its race, class, background, and the
+  concepts chosen through their choices).
 
   The builder asks these as it goes, but a saved character can still lack
   one: it was built before its system added the choice (the Acolyte's
@@ -16,14 +17,25 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Common
+  alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
   The unanswered required choices, serialized like the builder's pending
+  sub-choices: missing building choices first, in the system's order
+  (`ExTTRPGDev.CLI.Serializer.pending_building_choice/2`), then the
   sub-choices. A concept choice with no options left is dropped, as the
   builder skips it: nothing could answer it.
   """
   def pending(%LoadedSystem{} = system, %Character{} = character) do
+    building =
+      for %{concept_type: type, required: true} <- missing_building_choices(system, character),
+          do: Serializer.pending_building_choice(system, type)
+
+    Enum.filter(building ++ pending_sub_choices(system, character), &answerable?/1)
+  end
+
+  defp pending_sub_choices(system, character) do
     # Only root decisions and what their choices reach, on purpose (this
     # is active_concepts/2, not the sheet's active_concepts(system,
     # character)). The library already lists the choices of everything
@@ -37,7 +49,104 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
     |> Enum.flat_map(fn {type, id} ->
       Serializer.serialize_concept_sub_choices(type, id, character, system)
     end)
-    |> Enum.filter(&answerable?/1)
+  end
+
+  @doc """
+  The system's character building choices (`[[character_choice]]`) the
+  character has no root decision for, required or not, in the system's
+  order. A character built before its system added a building choice
+  lacks it. An instantiated character has none: its root decisions are
+  its concept's, not a builder's.
+  """
+  def missing_building_choices(%LoadedSystem{} = system, %Character{} = character) do
+    if instantiated?(system, character) do
+      []
+    else
+      made = MapSet.new(for %Decision{scope: nil, choice: type} <- character.decisions, do: type)
+
+      Enum.reject(
+        system.module.character_building_choices,
+        &MapSet.member?(made, &1.concept_type)
+      )
+    end
+  end
+
+  @doc """
+  Answers a building choice the character is missing with `selection`,
+  one of the options the builder offers for it
+  (`ExTTRPGDev.CLI.Serializer.building_choice_options/2`), as a root
+  decision (`scope: nil`, like the builder's).
+
+  The character's `pending_choice_slots` are recomputed, as build_finish
+  and leveling do: the new concept can bring selection progressions (a
+  class's spells known), whose options are capped by the level each slot
+  was earned at.
+
+  Returns `{:ok, character, inventory_errors}` (see
+  `ExTTRPGDev.CLI.Server.Common.record_decision/3`), or `{:error, reason}`
+  when `type` isn't a building choice of the system, the character already
+  made it, the character was instantiated, or `selection` isn't offered.
+  """
+  def answer_building_choice(%LoadedSystem{} = system, %Character{} = character, type, selection) do
+    with :ok <- check_missing(system, character, type),
+         :ok <- check_offered(system, type, selection) do
+      decision = %Decision{scope: nil, choice: type, selection: selection}
+      {updated, inventory_errors} = Common.record_decision(system, character, decision)
+
+      # A slot whose expression fails is left out; the same expression
+      # failing is reported in the response's pending_choice_errors.
+      {:ok, %{slots: slots}} = Characters.compute_pending_choice_slots(system, updated)
+      {:ok, %{updated | pending_choice_slots: slots}, inventory_errors}
+    end
+  end
+
+  defp check_missing(system, character, type) do
+    cond do
+      not Enum.any?(system.module.character_building_choices, &(&1.concept_type == type)) ->
+        {:error, {:not_a_building_choice, type}}
+
+      instantiated?(system, character) ->
+        {:error, {:instantiated, type}}
+
+      Enum.any?(missing_building_choices(system, character), &(&1.concept_type == type)) ->
+        :ok
+
+      true ->
+        {:error, {:building_choice_made, type}}
+    end
+  end
+
+  # Instantiation makes the concept itself the first root decision (see
+  # ExTTRPGDev.Characters.instantiate/3); building makes only building
+  # choices' root decisions. So the first root decision tells them apart.
+  # InstanceSheet.source/2 looks for any root decision selecting an
+  # instantiable concept, which would also catch a built character whose
+  # race has fixed_values (nothing keeps those out of the builder's
+  # options) and hide all its missing building choices.
+  defp instantiated?(system, character) do
+    case Enum.find(character.decisions, &(&1.scope == nil)) do
+      %Decision{choice: type, selection: id} when is_binary(id) ->
+        not building_choice?(system, type) and instantiable?(system, {type, id})
+
+      _ ->
+        false
+    end
+  end
+
+  defp building_choice?(system, type),
+    do: Enum.any?(system.module.character_building_choices, &(&1.concept_type == type))
+
+  defp instantiable?(system, key) do
+    case system.concept_metadata[key] do
+      nil -> false
+      meta -> InstanceRules.instantiable?(meta)
+    end
+  end
+
+  defp check_offered(system, type, selection) do
+    if Enum.any?(Serializer.building_choice_options(system, type), &(&1.id == selection)),
+      do: :ok,
+      else: {:error, {:not_a_building_option, type, selection}}
   end
 
   @doc """
@@ -118,6 +227,18 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
     end
   end
 
+  defp answer(system, character, %{building_choice: true} = choice) do
+    %{id: selection} = Enum.random(choice.options)
+
+    # The selection is one of the options, so only the inventory errors
+    # answer_building_choice passes on are left, and they don't stop the
+    # resolution (see the sub-choice clause below).
+    {:ok, updated, _inventory_errors} =
+      answer_building_choice(system, character, choice.id, selection)
+
+    {updated, resolution(choice, choice.id, selection, nil)}
+  end
+
   defp answer(system, character, choice) do
     scope = {choice.scope_type, choice.scope_id}
     %{id: selection} = Enum.random(choice.options)
@@ -152,5 +273,11 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   defp answerable?(%{options: [_ | _]}), do: true
   defp answerable?(_choice), do: false
 
-  defp key(choice), do: {Map.get(choice, :scope_type), Map.get(choice, :scope_id), choice.id}
+  # A building choice has no scope, like a progression, and its id is a
+  # concept type, which a progression's id could equal: the flag tells
+  # them apart.
+  defp key(choice) do
+    {Map.get(choice, :building_choice, false), Map.get(choice, :scope_type),
+     Map.get(choice, :scope_id), choice.id}
+  end
 end
