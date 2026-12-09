@@ -9,9 +9,11 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
   and assume metadata the loader has validated.
   """
 
-  alias ExTTRPGDev.RuleSystem.{Effect, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Effect, InstanceRules, Vocabulary}
 
   @levels_key Vocabulary.levels_key()
+  @progression_type Vocabulary.progression_type()
+  @table_type Vocabulary.table_type()
 
   @doc """
   The system's appliable concept types, from its module (a
@@ -57,45 +59,29 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
 
   @doc """
   Checks that no content contributes to the nodes the loader synthesizes
-  on appliable concepts (`level`, `applied`): through a `contributes` entry
-  or `metadata_contributions` (`effects`), or a choice's
-  `contributes_field`.
+  on appliable concepts (`level`, `applied`), through a `contributes` entry
+  or `metadata_contributions` (`effects`). A choice's `contributes_field`
+  can't reach them: a choice of an appliable type is refused by
+  `validate_not_selected/2`.
 
   Those nodes report whether the character has the concept applied, which
   only applying and removing it may change: a contribution would make a
   concept read as applied while its effects don't apply. Returns `:ok` or
   `{:error, {:applied_field_contribution, message}}`.
   """
-  @spec validate_contributions([Effect.t()], map(), [String.t()]) :: :ok | {:error, term()}
-  def validate_contributions(effects, concept_metadata, appliable_types) do
+  @spec validate_contributions([Effect.t()], [String.t()]) :: :ok | {:error, term()}
+  def validate_contributions(effects, appliable_types) do
     reserved = MapSet.new(Map.values(Vocabulary.applied_fields()))
     reserved? = fn type, field -> type in appliable_types and MapSet.member?(reserved, field) end
 
-    effect_error =
-      Enum.find_value(effects, fn %Effect{target: target} = effect ->
-        with {type, id, field} <- target,
-             true <- reserved?.(type, field) do
-          contribution_error("#{type}('#{id}').#{field}", describe_source(effect))
-        else
-          _ -> nil
-        end
-      end)
-
-    effect_error || choice_contribution_error(concept_metadata, reserved?) || :ok
-  end
-
-  defp choice_contribution_error(concept_metadata, reserved?) do
-    offending =
-      for {{type_id, concept_id}, meta} <- Enum.sort(concept_metadata),
-          {choice_id, %{"type" => target_type, "contributes_field" => field}} <-
-            Enum.sort(Map.get(meta, "choices", %{})),
-          reserved?.(target_type, field),
-          do: {"#{type_id}('#{concept_id}').choices.#{choice_id}", "#{target_type}(...).#{field}"}
-
-    case offending do
-      [{source, ref} | _] -> contribution_error(ref, source)
-      [] -> nil
-    end
+    Enum.find_value(effects, :ok, fn %Effect{target: target} = effect ->
+      with {type, id, field} <- target,
+           true <- reserved?.(type, field) do
+        contribution_error("#{type}('#{id}').#{field}", describe_source(effect))
+      else
+        _ -> nil
+      end
+    end)
   end
 
   defp describe_source(%Effect{source: {type_id, concept_id}}), do: "#{type_id}('#{concept_id}')"
@@ -106,5 +92,71 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
      {:applied_field_contribution,
       "#{source} contributes to #{ref}, which reports whether the concept is applied; " <>
         "apply the concept to the character instead"}}
+  end
+
+  @doc """
+  Checks that nothing selects a concept of an appliable type other than
+  applying it: a choice, a progression, a table entry, or an instantiable
+  concept (its own type, or a root decision in its `decisions`).
+
+  A selected concept is active through the selecting decision, but its
+  `level` and `applied` nodes read the applied list, so they'd report it
+  as not applied, and `remove_concept/4` couldn't take it away. Returns
+  `:ok` or `{:error, {:appliable_concept_selected, message}}`.
+  """
+  @spec validate_not_selected(map(), [String.t()]) :: :ok | {:error, term()}
+  def validate_not_selected(_concept_metadata, []), do: :ok
+
+  def validate_not_selected(concept_metadata, appliable_types) do
+    appliable? = &(&1 in appliable_types)
+
+    concept_metadata
+    |> Enum.sort()
+    |> Enum.flat_map(fn {key, meta} -> selections(key, meta) end)
+    |> Enum.find_value(:ok, fn {path, type} ->
+      if appliable?.(type) do
+        {:error,
+         {:appliable_concept_selected,
+          "#{path} selects a #{inspect(type)} concept, which can only be applied to a " <>
+            "character (it's one of the system's appliable_concept_types)"}}
+      end
+    end)
+  end
+
+  # Every concept type a concept's metadata selects from, with where.
+  defp selections({type_id, id} = key, meta) do
+    path = "#{type_id}('#{id}')"
+
+    choices =
+      for {choice_id, %{"type" => type}} <- Enum.sort(Map.get(meta, "choices", %{})),
+          type != @table_type,
+          is_binary(type),
+          do: {"#{path}.choices.#{choice_id}", type}
+
+    choices ++ own_selections(key, path, meta)
+  end
+
+  defp own_selections({@progression_type, _id}, path, %{"type" => type}) when is_binary(type),
+    do: [{path, type}]
+
+  defp own_selections({@table_type, _id}, path, %{"entries" => entries}) when is_list(entries),
+    do: for(%{"type" => type} <- entries, is_binary(type), do: {path <> ".entries", type})
+
+  defp own_selections({type_id, _id}, path, meta) do
+    if InstanceRules.instantiable?(meta) do
+      decided =
+        for {choice, _selection} <- safe_decisions(meta), do: {path <> ".decisions", choice}
+
+      [{path <> " (instantiable)", type_id} | decided]
+    else
+      []
+    end
+  end
+
+  # InstanceRules.validate/2 reports malformed decisions; skip them here.
+  defp safe_decisions(meta) do
+    for %{"choice" => choice, "selection" => selection} <- Map.get(meta, "decisions", []),
+        is_binary(choice),
+        do: {choice, selection}
   end
 end

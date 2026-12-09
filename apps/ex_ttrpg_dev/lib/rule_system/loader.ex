@@ -321,10 +321,16 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   These field names are reserved on those concepts: authoring a node with
   one of them fails the load with `{:reserved_applied_field, ref}`, and
-  contributing to one (through `contributes`, `metadata_contributions` or
-  a choice's `contributes_field`) fails it with
-  `{:applied_field_contribution, message}`. A `levels` that isn't a
-  positive integer fails it with `{:invalid_levels, message}`.
+  contributing to one (through `contributes` or `metadata_contributions`)
+  fails it with `{:applied_field_contribution, message}`. A `levels` that
+  isn't a positive integer fails it with `{:invalid_levels, message}`.
+
+  A concept of an appliable type is the character's only by being applied.
+  Selecting one any other way (a choice or progression of that type, a
+  table entry naming one, an instantiable concept of that type or with
+  such a root decision) would make it active while its `applied` node
+  reads `false` and `remove_concept/4` couldn't take it away, so it fails
+  the load with `{:appliable_concept_selected, message}`.
 
   ### Random tables
 

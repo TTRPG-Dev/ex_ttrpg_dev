@@ -48,9 +48,13 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
            ),
          :ok <- ResourceRules.validate_contributions(effects, concept_metadata),
          :ok <-
+           AppliedRules.validate_not_selected(
+             concept_metadata,
+             AppliedRules.appliable_types(loader_data)
+           ),
+         :ok <-
            AppliedRules.validate_contributions(
              effects,
-             concept_metadata,
              AppliedRules.appliable_types(loader_data)
            ),
          :ok <- TableRules.validate(concept_metadata),

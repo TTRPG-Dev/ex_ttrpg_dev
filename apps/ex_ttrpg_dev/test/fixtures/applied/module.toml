@@ -42,3 +42,11 @@ name = "Event"
 [[concept_type]]
 id = "resource_action"
 name = "Resource Action"
+
+[[concept_type]]
+id = "table"
+name = "Table"
+
+[[concept_type]]
+id = "character_progression"
+name = "Character Progression"

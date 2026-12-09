@@ -130,54 +130,65 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
       assert {:error, {:applied_field_contribution, message}} = Graph.build(data)
       assert message =~ "background('soldier') contributes to condition('raging').level"
     end
-
-    test "a choice's contributes_field fails the build" do
-      {:ok, data} =
-        load_modified(fn dir ->
-          AppliedFixture.replace_in(
-            dir,
-            "concepts/core.toml",
-            ~s(name = "Soldier"),
-            """
-            name = "Soldier"
-            [background.soldier.choices.state]
-            type = "condition"
-            contributes_field = "applied"
-            contributes_value = 1
-            """
-          )
-        end)
-
-      assert {:error, {:applied_field_contribution, message}} = Graph.build(data)
-      assert message =~ "background('soldier').choices.state"
-    end
   end
 
-  describe "appliable_concept_types" do
-    @module_map %{
-      "module" => %{
-        "name" => "Test",
-        "slug" => "test",
-        "version" => "0.0.1",
-        "appliable_concept_types" => ["background"]
-      },
-      "concept_type" => [%{"id" => "background", "name" => "Background"}]
-    }
-
-    test "a type chosen at creation can't be appliable" do
-      source = %Source{
-        module: @module_map,
-        character_building: %{"character_choice" => [%{"concept_type" => "background"}]}
-      }
-
-      assert {:error,
-              {:module_parse_error, {:appliable_concept_type_is_a_character_choice, "background"}}} =
-               Loader.build_module(source)
+  describe "selecting an appliable concept" do
+    defp build_modified(modify) do
+      {:ok, data} = load_modified(modify)
+      Graph.build(data)
     end
 
-    test "a type not chosen at creation is accepted" do
-      assert {:ok, %{appliable_concept_types: ["background"]}} =
-               Loader.build_module(%Source{module: @module_map})
+    defp build_with_soldier(toml) do
+      build_modified(fn dir ->
+        AppliedFixture.replace_in(dir, "concepts/core.toml", ~s(name = "Soldier"), toml)
+      end)
+    end
+
+    test "through a choice fails the build" do
+      assert {:error, {:appliable_concept_selected, message}} =
+               build_with_soldier("""
+               name = "Soldier"
+               [background.soldier.choices.state]
+               type = "condition"
+               options = ["raging"]
+               """)
+
+      assert message =~ ~s{background('soldier').choices.state selects a "condition" concept}
+    end
+
+    test "through a progression fails the build" do
+      assert {:error, {:appliable_concept_selected, message}} =
+               build_with_soldier("""
+               name = "Soldier"
+               [character_progression.rage_boon]
+               type = "condition"
+               """)
+
+      assert message =~ "character_progression('rage_boon')"
+    end
+
+    test "through a table entry fails the build" do
+      assert {:error, {:appliable_concept_selected, message}} =
+               build_with_soldier("""
+               name = "Soldier"
+               [table.moods]
+               dice = "1d2"
+               entries = ["calm", {type = "condition", id = "raging"}]
+               """)
+
+      assert message =~ "table('moods').entries"
+    end
+
+    test "through an instantiable concept's decisions fails the build" do
+      assert {:error, {:appliable_concept_selected, message}} =
+               build_with_soldier("""
+               name = "Soldier"
+               decisions = [{choice = "condition", selection = "raging"}]
+               [background.soldier.fixed_values]
+               "ability('strength').score" = 10
+               """)
+
+      assert message =~ "background('soldier').decisions"
     end
   end
 

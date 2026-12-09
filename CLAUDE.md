@@ -172,7 +172,8 @@ creation choice). An applied concept is active like a chosen one, so its
 (0 when not applied) and `applied` nodes to every concept of those types, fed
 by `Character.applied_concepts` (`%AppliedConcept{type, id, level}`), so
 `when` reads them without DAG cycles. Content may not author or contribute to
-those nodes.
+those nodes, or select such a concept any way but applying it (a choice,
+progression, table entry or creature decision of that type fails the load).
 
 ```toml
 [condition.exhaustion]
