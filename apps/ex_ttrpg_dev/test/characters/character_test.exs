@@ -2,7 +2,7 @@ defmodule ExTTRPGDevTest.Characters.Character do
   use ExUnit.Case
 
   alias ExTTRPGDev.RuleSystem.Effect
-  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
+  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, Metadata}
   alias ExTTRPGDev.RuleSystems
 
   doctest ExTTRPGDev.Characters.Character,
@@ -592,6 +592,59 @@ defmodule ExTTRPGDevTest.Characters.Character do
       })
 
     assert [%Decision{selection: "dwarf", text: nil}] = Character.from_json!(json).decisions
+  end
+
+  test "to_json_map/1 and from_json!/1 round-trip an unapplied decision" do
+    decisions = [
+      %Decision{scope: nil, choice: "creature", selection: "drow"},
+      %Decision{scope: nil, choice: "race", selection: "elf", apply: false}
+    ]
+
+    json_map =
+      Character.to_json_map(%Character{
+        name: "Drow",
+        generated_values: %{},
+        decisions: decisions,
+        metadata: %Metadata{slug: "drow", rule_system: "dnd_5e_srd"}
+      })
+
+    assert %{"scope" => nil, "choice" => "race", "selection" => "elf", "apply" => false} in json_map[
+             "decisions"
+           ]
+
+    # An applied decision's JSON shape is unchanged.
+    assert %{"scope" => nil, "choice" => "creature", "selection" => "drow"} in json_map[
+             "decisions"
+           ]
+
+    assert Character.from_json!(Jason.encode!(json_map)).decisions == decisions
+  end
+
+  test "from_json!/1 reads decisions saved without apply as applied" do
+    json =
+      Jason.encode!(%{
+        "name" => "Old",
+        "decisions" => [%{"scope" => nil, "choice" => "race", "selection" => "dwarf"}],
+        "metadata" => %{"slug" => "old", "rule_system" => "dnd_5e_srd"}
+      })
+
+    assert [%Decision{selection: "dwarf", apply: true}] = Character.from_json!(json).decisions
+  end
+
+  test "from_json/1 rejects an apply that isn't a boolean" do
+    for bad <- ["false", 0, nil] do
+      json =
+        Jason.encode!(%{
+          "name" => "Drow",
+          "decisions" => [
+            %{"scope" => nil, "choice" => "race", "selection" => "elf", "apply" => bad}
+          ],
+          "metadata" => %{"slug" => "drow", "rule_system" => "dnd_5e_srd"}
+        })
+
+      assert {:error, {:invalid_character_data, message}} = Character.from_json(json)
+      assert message =~ ~s(decision "race" apply must be a boolean)
+    end
   end
 
   test "to_json_map/1 keeps the stable saved-character JSON shape" do
