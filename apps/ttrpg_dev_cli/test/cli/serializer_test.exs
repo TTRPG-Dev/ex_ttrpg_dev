@@ -197,6 +197,26 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
       assert %{"Languages" => [_, _, _], "Skill Proficiencies" => [_]} = lists_for.(true)
       assert lists_for.(false) == %{}
     end
+
+    test "shows as the character's choice, marked attributed" do
+      srd = ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")
+      {:ok, horse} = Characters.instantiate(srd, "creature", "riding_horse")
+
+      choices_for = fn apply ->
+        elf = %Decision{scope: nil, choice: "race", selection: "elf", apply: apply}
+
+        Serializer.serialize_character(
+          srd,
+          %{horse | decisions: horse.decisions ++ [elf]},
+          "horse",
+          :default
+        ).choices
+      end
+
+      assert %{type_name: "Race", value: "Elf", attributed: true} in choices_for.(false)
+      assert %{type_name: "Race", value: "Elf"} in choices_for.(true)
+      assert %{type_name: "Challenge Rating", value: "1/4"} in choices_for.(false)
+    end
   end
 
   describe "text answers" do
