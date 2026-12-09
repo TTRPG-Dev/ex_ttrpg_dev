@@ -137,6 +137,43 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
     end
   end
 
+  describe "pc_available = false" do
+    setup do
+      {:ok, system: TablesSystem.system!()}
+    end
+
+    defp unavailable(system, key),
+      do: put_in(system.concept_metadata[key]["pc_available"], false)
+
+    test "keeps a concept out of the building choices", %{system: system} do
+      assert [%{concept_type: "background", concepts: [%{id: "acolyte"}]}] =
+               Serializer.serialize_building_choices(system)
+
+      assert [%{concept_type: "background", concepts: []}] =
+               system
+               |> unavailable({"background", "acolyte"})
+               |> Serializer.serialize_building_choices()
+    end
+
+    test "keeps a concept out of a builder sub-choice's options", %{system: system} do
+      system =
+        put_in(system.concept_metadata[{"background", "acolyte"}]["choices"]["drill"], %{
+          "type" => "ability",
+          "required" => true
+        })
+
+      drill_options = fn system ->
+        "background"
+        |> Serializer.serialize_concept_sub_choices("acolyte", TablesSystem.acolyte(), system)
+        |> Enum.find(&(&1.id == "drill"))
+        |> Map.fetch!(:options)
+      end
+
+      assert [%{id: "strength"}] = drill_options.(system)
+      assert [] = drill_options.(unavailable(system, {"ability", "strength"}))
+    end
+  end
+
   describe "text answers" do
     setup do
       {:ok, system: TablesSystem.system!()}
