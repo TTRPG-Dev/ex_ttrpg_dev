@@ -24,7 +24,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   @type action :: %{
           spends: {resource_id :: String.t(), pos_integer()},
           restores: {resource_id :: String.t(), String.t() | non_neg_integer()} | nil,
-          applies: {type_id :: String.t(), concept_id :: String.t(), pos_integer() | nil} | nil,
+          applies: {{type_id :: String.t(), concept_id :: String.t()}, keyword()} | nil,
           during: [String.t()] | nil
         }
 
@@ -191,8 +191,9 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   @doc """
   Parses a resource action's metadata. `restores` and `applies` are `nil`
-  when the action doesn't declare them; `applies` carries the level `nil`
-  when it gives none.
+  when the action doesn't declare them. `applies` is the concept's key and
+  the options `ExTTRPGDev.Characters.apply_concept/5` takes (`:level` or
+  `:add_levels`).
   """
   @spec action(map()) :: action()
   def action(meta) do
@@ -208,7 +209,15 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   defp parse_restores(%{"resource" => resource, "amount" => amount}), do: {resource, amount}
 
   defp parse_applies(nil), do: nil
-  defp parse_applies(%{"type" => type, "id" => id} = applies), do: {type, id, applies["level"]}
+
+  defp parse_applies(%{"type" => type, "id" => id} = applies) do
+    opts =
+      for {key, opt} <- [{"level", :level}, {"add_levels", :add_levels}],
+          Map.has_key?(applies, key),
+          do: {opt, applies[key]}
+
+    {{type, id}, opts}
+  end
 
   defp ids_of_type(concept_metadata, type_id),
     do: for({{^type_id, id}, _meta} <- concept_metadata, into: MapSet.new(), do: id)
@@ -338,7 +347,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   defp check_applies(path, %{"type" => type, "id" => id} = applies, known)
        when is_binary(type) and is_binary(id) do
-    extra = applies |> Map.keys() |> Enum.reject(&(&1 in ~w(type id level)))
+    extra = applies |> Map.keys() |> Enum.reject(&(&1 in ~w(type id level add_levels)))
 
     cond do
       extra != [] ->
@@ -357,7 +366,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
         check_applies_level(
           path,
           AppliedRules.levels(known.concepts[{type, id}]),
-          applies["level"]
+          applies
         )
     end
   end
@@ -368,20 +377,28 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   # The same rule applying the concept directly follows (see
   # Characters.apply_concept/5), checked at load so performing can't fail on it.
-  defp check_applies_level(_path, nil, nil), do: nil
+  defp check_applies_level(path, levels, applies) do
+    case AppliedRules.level_change(levels, applies["level"], applies["add_levels"]) do
+      {:ok, _change} ->
+        nil
 
-  defp check_applies_level(path, nil, _level),
-    do: action_error("#{path}.level is set, but the concept has no levels")
+      {:error, :conflicting_level_options} ->
+        action_error("#{path} sets level and add_levels; give one")
 
-  defp check_applies_level(path, _levels, nil),
-    do: action_error("#{path}.level is required: the concept has levels")
+      {:error, :not_leveled} ->
+        action_error("#{path} gives a level, but the concept has no levels")
 
-  defp check_applies_level(_path, levels, level)
-       when is_integer(level) and level >= 1 and level <= levels,
-       do: nil
+      {:error, :level_required} ->
+        action_error("#{path} needs level or add_levels: the concept has levels")
 
-  defp check_applies_level(path, levels, level) do
-    action_error("#{path}.level must be an integer within 1..#{levels}, got: #{inspect(level)}")
+      {:error, {:invalid_level, level}} ->
+        action_error(
+          "#{path}.level must be an integer within 1..#{levels}, got: #{inspect(level)}"
+        )
+
+      {:error, {:invalid_add_levels, n}} ->
+        action_error("#{path}.add_levels must be a non-zero integer, got: #{inspect(n)}")
+    end
   end
 
   defp check_during(_path, nil, _known), do: nil

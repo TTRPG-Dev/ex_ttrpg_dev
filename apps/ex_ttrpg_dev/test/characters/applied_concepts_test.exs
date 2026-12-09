@@ -156,6 +156,55 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
              ] = character.applied_concepts
     end
 
+    test "adds levels, starting from 0 when not applied", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "exhaustion", add_levels: 1)
+      assert [%AppliedConcept{id: "exhaustion", level: 1}] = character.applied_concepts
+
+      character = apply!(system, character, "exhaustion", add_levels: 2)
+      assert [%AppliedConcept{id: "exhaustion", level: 3}] = character.applied_concepts
+    end
+
+    test "stops adding levels at the concept's levels", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "exhaustion", level: 5)
+      character = apply!(system, character, "exhaustion", add_levels: 3)
+      assert [%AppliedConcept{level: 6}] = character.applied_concepts
+    end
+
+    test "removes the concept when losing levels brings it to 0", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "exhaustion", level: 2)
+
+      lowered = apply!(system, character, "exhaustion", add_levels: -1)
+      assert [%AppliedConcept{level: 1}] = lowered.applied_concepts
+
+      assert apply!(system, lowered, "exhaustion", add_levels: -3).applied_concepts == []
+    end
+
+    test "losing levels of a concept that isn't applied changes nothing", %{system: system} do
+      character = AppliedFixture.character()
+      assert apply!(system, character, "exhaustion", add_levels: -1) == character
+    end
+
+    test "refuses a bad add_levels, or both level options", %{system: system} do
+      character = AppliedFixture.character()
+      key = {"condition", "exhaustion"}
+
+      for n <- [0, 1.5, "1"] do
+        assert {:error, {:invalid_add_levels, ^key, ^n, 6}} =
+                 Characters.apply_concept(system, character, "condition", "exhaustion",
+                   add_levels: n
+                 )
+      end
+
+      assert {:error, {:conflicting_level_options, ^key}} =
+               Characters.apply_concept(system, character, "condition", "exhaustion",
+                 level: 1,
+                 add_levels: 1
+               )
+
+      assert {:error, {:not_leveled, {"condition", "poisoned"}}} =
+               Characters.apply_concept(system, character, "condition", "poisoned", add_levels: 1)
+    end
+
     test "refuses a level outside the concept's levels", %{system: system} do
       character = AppliedFixture.character()
       key = {"condition", "exhaustion"}
@@ -280,6 +329,12 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     test "applies a leveled concept at the action's level", %{system: system} do
       {:ok, character, _} = Characters.perform(system, AppliedFixture.character(), "overexert")
       assert [%AppliedConcept{id: "exhaustion", level: 2}] = character.applied_concepts
+    end
+
+    test "adds levels from the action's add_levels", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "exhaustion", level: 2)
+      {:ok, character, _} = Characters.perform(system, character, "push_on")
+      assert [%AppliedConcept{id: "exhaustion", level: 3}] = character.applied_concepts
     end
 
     test "removing the applied concept doesn't refund the spend", %{system: system} do

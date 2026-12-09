@@ -253,8 +253,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     concept the action applies to the character (see "Applied concepts"
     below), e.g. Rage spending a use to apply raging. `type` must be one of
     the system's `appliable_concept_types`, and the concept declared. A
-    concept with `levels` needs `level = n` within `1..levels`; one without
-    may not have it. Performing the action spends even when the concept is
+    concept with `levels` needs exactly one of `add_levels = n` (a non-zero
+    integer, to gain or lose levels) or `level = n` (within `1..levels`, to
+    set it), as `ExTTRPGDev.Characters.apply_concept/5` takes them; one
+    without levels takes neither. Performing the action spends even when the concept is
     already applied (see `ExTTRPGDev.Characters.perform/4`).
 
   An action needs `restores`, `applies`, or both.
@@ -307,7 +309,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   `ExTTRPGDev.Characters.apply_concept/5`. Keys:
 
   - `"levels"` *(positive integer, optional)* — the concept has levels
-    `1..levels` (exhaustion's 6), and is applied at one of them. Without
+    `1..levels` (exhaustion's 6): applying it gains or loses levels, or
+    sets one. Without
     it the concept is applied or not. Found on a concept of any other type,
     it's ignored with a warning.
 

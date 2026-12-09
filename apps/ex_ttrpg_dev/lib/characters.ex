@@ -643,8 +643,8 @@ defmodule ExTTRPGDev.Characters do
   The restored amount is computed from the character as it was before the
   spend, then rolled if it's dice. A result below 0 (a low roll with a
   negative modifier) restores nothing rather than dealing damage. The
-  concept is applied as `apply_concept/5` would, at the action's `level`
-  for a leveled one. The action spends, restores and applies together, or
+  concept is applied as `apply_concept/5` would, with the action's `level`
+  or `add_levels` for a leveled one. The action spends, restores and applies together, or
   changes nothing. Removing the applied concept later doesn't refund the
   spend.
 
@@ -699,14 +699,17 @@ defmodule ExTTRPGDev.Characters do
   through `type('id').level` and `type('id').applied` (see "Applied
   concepts" in `ExTTRPGDev.RuleSystem.Loader`).
 
-  Options:
+  Options, for a concept with `levels` (it needs exactly one; a concept
+  without levels takes neither):
 
-  - `:level` — the level to apply a concept with `levels` at, within
-    `1..levels`. Required for such a concept, and refused for one without.
+  - `:add_levels` — levels to gain, or lose when negative (a non-zero
+    integer): "gain one level of exhaustion" is `add_levels: 1`. A concept
+    that isn't applied counts from 0. The result stops at `levels`, and a
+    result of 0 or below removes the concept as `remove_concept/4` does.
+  - `:level` — the level to set, within `1..levels`, whatever it was.
 
   Applying a concept without levels that is already applied changes
-  nothing. Applying a leveled one that is already applied sets it to the
-  given level (it doesn't add to it).
+  nothing.
 
   Durations aren't tracked: the concept stays applied until
   `remove_concept/4` (#259 adds them).
@@ -717,15 +720,18 @@ defmodule ExTTRPGDev.Characters do
     `appliable_concept_types`
   - `{:unknown_concept, {type_id, concept_id}}`
   - `{:level_required, {type_id, concept_id}}` — the concept has `levels`
-    and no `:level` was given
-  - `{:not_leveled, {type_id, concept_id}}` — a `:level` was given for a
+    and neither option was given
+  - `{:conflicting_level_options, {type_id, concept_id}}` — both were given
+  - `{:not_leveled, {type_id, concept_id}}` — an option was given for a
     concept without `levels`
   - `{:invalid_level, {type_id, concept_id}, level, levels}` — `level`
     isn't an integer within `1..levels`
+  - `{:invalid_add_levels, {type_id, concept_id}, n, levels}` — `n` isn't
+    a non-zero integer
 
   ```elixir
   {:ok, character} = Characters.apply_concept(system, character, "condition", "poisoned")
-  {:ok, character} = Characters.apply_concept(system, character, "condition", "exhaustion", level: 2)
+  {:ok, character} = Characters.apply_concept(system, character, "condition", "exhaustion", add_levels: 1)
   ```
   """
   def apply_concept(system, character, type_id, concept_id, opts \\ []),

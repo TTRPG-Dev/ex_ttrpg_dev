@@ -20,8 +20,8 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   See `ExTTRPGDev.Characters.apply_concept/5` for documentation.
   """
   def apply_concept(%LoadedSystem{} = system, %Character{} = character, {type_id, id}, opts) do
-    with {:ok, entry} <- entry(system, type_id, id, opts[:level]) do
-      {:ok, put_entry(character, entry)}
+    with {:ok, application} <- application(system, {type_id, id}, opts) do
+      {:ok, put_application(system, character, application)}
     end
   end
 
@@ -44,39 +44,60 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   end
 
   @doc false
-  # Builds the entry applying `{type_id, id}` at `level` would add,
-  # checking the concept can be applied at it. `level` is nil when none
-  # was given. Applying an entry this returns can't fail, so a caller that
-  # applies alongside other changes (a resource action) checks first and
-  # changes nothing on an error.
-  def entry(system, type_id, id, level) do
-    key = {type_id, id}
-
+  # Checks that `{type_id, id}` can be applied with `opts` (`:level` or
+  # `:add_levels`), returning what applying it would do. Applying what
+  # this returns can't fail, so a caller that applies alongside other
+  # changes (a resource action) checks first and changes nothing on an
+  # error.
+  def application(system, {type_id, _id} = key, opts) do
     with :ok <- check_appliable(system, type_id),
          {:ok, meta} <- fetch_concept(system, key),
-         {:ok, level} <- check_level(key, AppliedRules.levels(meta), level) do
-      {:ok, %AppliedConcept{type: type_id, id: id, level: level}}
+         levels = AppliedRules.levels(meta),
+         {:ok, change} <- level_change(key, levels, opts) do
+      {:ok, %{key: key, levels: levels, change: change}}
+    end
+  end
+
+  defp level_change(key, levels, opts) do
+    case AppliedRules.level_change(levels, opts[:level], opts[:add_levels]) do
+      {:ok, change} -> {:ok, change}
+      {:error, {reason, value}} -> {:error, {reason, key, value, levels}}
+      {:error, reason} -> {:error, {reason, key}}
     end
   end
 
   @doc false
-  # Adds an entry to the character's applied list. A concept without
-  # levels that is already applied stays as it is; a leveled one is set
-  # to the entry's level. Either way it keeps its place in the list.
-  @spec put_entry(Character.t(), AppliedConcept.t()) :: Character.t()
-  def put_entry(%Character{applied_concepts: applied} = character, %AppliedConcept{} = entry) do
-    key = AppliedConcept.key(entry)
+  # Applies what application/3 returned. A concept without levels that is
+  # already applied stays as it is. A set level replaces the current one.
+  # Added levels count from 0 when the concept isn't applied, stop at its
+  # `levels`, and remove it when they bring it to 0 or below.
+  def put_application(system, %Character{} = character, %{key: key} = application) do
+    current = Enum.find(character.applied_concepts, &(AppliedConcept.key(&1) == key))
+    current_level = if current, do: current.level, else: 0
 
-    case Enum.find_index(applied, &(AppliedConcept.key(&1) == key)) do
-      nil ->
-        %{character | applied_concepts: applied ++ [entry]}
-
-      index ->
-        %{character | applied_concepts: List.update_at(applied, index, &reapply(&1, entry))}
+    case new_level(application, current_level) do
+      level when level >= 1 -> put_level(character, key, level)
+      _ when is_nil(current) -> character
+      _ -> delete_entry(system, character, key)
     end
   end
 
-  defp reapply(existing, entry), do: %{existing | level: entry.level}
+  defp new_level(%{change: :applied}, current), do: max(current, 1)
+  defp new_level(%{change: {:set, level}}, _current), do: level
+  defp new_level(%{change: {:add, n}, levels: levels}, current), do: min(current + n, levels)
+
+  # Keeps an applied concept's place in the list when its level changes.
+  defp put_level(%Character{applied_concepts: applied} = character, {type, id} = key, level) do
+    case Enum.find_index(applied, &(AppliedConcept.key(&1) == key)) do
+      nil ->
+        entry = %AppliedConcept{type: type, id: id, level: level}
+        %{character | applied_concepts: applied ++ [entry]}
+
+      index ->
+        updated = List.update_at(applied, index, &%{&1 | level: level})
+        %{character | applied_concepts: updated}
+    end
+  end
 
   @doc false
   # Takes a concept off the character's applied list, with the answers to
@@ -139,13 +160,4 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
       :error -> {:error, {:unknown_concept, key}}
     end
   end
-
-  defp check_level(_key, nil, nil), do: {:ok, 1}
-  defp check_level(key, nil, _level), do: {:error, {:not_leveled, key}}
-  defp check_level(key, _levels, nil), do: {:error, {:level_required, key}}
-
-  defp check_level(_key, levels, level) when is_integer(level) and level >= 1 and level <= levels,
-    do: {:ok, level}
-
-  defp check_level(key, levels, level), do: {:error, {:invalid_level, key, level, levels}}
 end

@@ -220,7 +220,7 @@ defmodule ExTTRPGDev.Characters.Resources do
              spend_resolved(character, resolved, {spend_id, spend_meta}, spend_amount),
            {:ok, character, result} <-
              restore_action(character, resolved, action_id, action.restores) do
-        {:ok, apply_entry(character, applied), result}
+        {:ok, apply_application(system, character, applied), result}
       end
     end
   end
@@ -240,11 +240,12 @@ defmodule ExTTRPGDev.Characters.Resources do
   # system changed under the caller; it's checked before anything changes.
   defp applied_entry(_system, nil), do: {:ok, nil}
 
-  defp applied_entry(system, {type_id, id, level}),
-    do: AppliedConcepts.entry(system, type_id, id, level)
+  defp applied_entry(system, {key, opts}), do: AppliedConcepts.application(system, key, opts)
 
-  defp apply_entry(character, nil), do: character
-  defp apply_entry(character, entry), do: AppliedConcepts.put_entry(character, entry)
+  defp apply_application(_system, character, nil), do: character
+
+  defp apply_application(system, character, application),
+    do: AppliedConcepts.put_application(system, character, application)
 
   defp fetch_action(system, action_id) do
     case Map.fetch(system.concept_metadata, {@action_type, action_id}) do

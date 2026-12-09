@@ -209,13 +209,21 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
 
     test "loads a valid applies" do
       assert {:ok, _} = build_with_rage(~s|{type = "condition", id = "exhaustion", level = 6}|)
+
+      assert {:ok, _} =
+               build_with_rage(~s|{type = "condition", id = "exhaustion", add_levels = -1}|)
     end
 
     test "rejects a bad applies" do
       for {applies, expected} <- [
             {~s|{type = "background", id = "soldier"}|, "appliable_concept_types"},
             {~s|{type = "condition", id = "charmed"}|, "isn't a declared concept"},
-            {~s|{type = "condition", id = "exhaustion"}|, "level is required"},
+            {~s|{type = "condition", id = "exhaustion"}|, "needs level or add_levels"},
+            {~s|{type = "condition", id = "exhaustion", level = 1, add_levels = 1}|,
+             "sets level and add_levels"},
+            {~s|{type = "condition", id = "exhaustion", add_levels = 0}|,
+             "add_levels must be a non-zero integer"},
+            {~s|{type = "condition", id = "raging", add_levels = 1}|, "has no levels"},
             {~s|{type = "condition", id = "exhaustion", level = 7}|, "within 1..6"},
             {~s|{type = "condition", id = "raging", level = 1}|, "has no levels"},
             {~s|{type = "condition", id = "raging", for = 3}|, "unknown keys: for"},

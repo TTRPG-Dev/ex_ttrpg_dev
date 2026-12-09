@@ -26,3 +26,8 @@ applies = {type = "condition", id = "raging"}
 name = "Overexert"
 spends = {resource = "rages", amount = 1}
 applies = {type = "condition", id = "exhaustion", level = 2}
+
+[resource_action.push_on]
+name = "Push On"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "exhaustion", add_levels = 1}

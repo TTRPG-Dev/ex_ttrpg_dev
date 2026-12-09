@@ -36,6 +36,45 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
   @spec levels(map()) :: pos_integer() | nil
   def levels(meta), do: Map.get(meta, @levels_key)
 
+  @typedoc """
+  How applying a concept changes its level: apply a concept without
+  levels, set a leveled one's level, or add to it (negative to lose
+  levels).
+  """
+  @type level_change :: :applied | {:set, pos_integer()} | {:add, integer()}
+
+  @doc """
+  The level change applying a concept with `levels` (`nil` for one
+  without) asks for, given a `level` to set and `add_levels` to add (each
+  `nil` when not given). A leveled concept needs exactly one of them; one
+  without levels takes neither.
+
+  Returns `{:ok, change}` or `{:error, reason}`, where `reason` is
+  `:conflicting_level_options`, `:not_leveled`, `:level_required`,
+  `{:invalid_level, level}` (not an integer in `1..levels`) or
+  `{:invalid_add_levels, n}` (not a non-zero integer).
+  """
+  @spec level_change(pos_integer() | nil, term(), term()) ::
+          {:ok, level_change()} | {:error, term()}
+  def level_change(_levels, level, add) when not is_nil(level) and not is_nil(add),
+    do: {:error, :conflicting_level_options}
+
+  def level_change(nil, nil, nil), do: {:ok, :applied}
+  def level_change(nil, _level, _add), do: {:error, :not_leveled}
+  def level_change(_levels, nil, nil), do: {:error, :level_required}
+
+  def level_change(levels, level, nil) do
+    if is_integer(level) and level >= 1 and level <= levels,
+      do: {:ok, {:set, level}},
+      else: {:error, {:invalid_level, level}}
+  end
+
+  def level_change(_levels, nil, add) do
+    if is_integer(add) and add != 0,
+      do: {:ok, {:add, add}},
+      else: {:error, {:invalid_add_levels, add}}
+  end
+
   @doc """
   Checks a concept's `levels` key: absent, or a positive integer. Returns
   `:ok` or `{:error, {:invalid_levels, message}}`.
