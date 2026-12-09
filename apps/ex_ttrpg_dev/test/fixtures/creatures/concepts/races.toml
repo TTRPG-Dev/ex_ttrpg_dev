@@ -1,0 +1,20 @@
+# A race whose mechanics a creature's stat block already includes: a
+# creature attributes it with `apply = false` instead of applying it.
+[race.elf]
+name = "Elf"
+
+[race.elf.choices.subrace]
+required = true
+type = "race"
+options = ["high_elf"]
+
+[[race.elf.contributes]]
+target = "ability('dexterity').total"
+value = 2
+
+[race.high_elf]
+name = "High Elf"
+
+[[race.high_elf.contributes]]
+target = "ability('strength').total"
+value = 1

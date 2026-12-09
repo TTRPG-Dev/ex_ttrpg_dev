@@ -2,6 +2,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.RequiredChoices
   alias ExTTRPGDev.CLI.Test.TablesSystem
   alias ExTTRPGDev.RuleSystem.RuleModule.CharacterChoice
@@ -99,6 +100,22 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
 
       assert [%{id: "feat", building_choice: true} | _] =
                RequiredChoices.pending(system, TablesSystem.acolyte())
+    end
+
+    test "leaves out the required choices of a concept attributed but not applied" do
+      srd = RuleSystems.load_system!("dnd_5e_srd")
+      {:ok, wolf} = Characters.instantiate(srd, "creature", "wolf")
+
+      pending_for = fn apply ->
+        elf = %Decision{scope: nil, choice: "race", selection: "elf", apply: apply}
+
+        for %{scope_type: type, scope_id: id, id: choice} <-
+              RequiredChoices.pending(srd, %{wolf | decisions: wolf.decisions ++ [elf]}),
+            do: {type, id, choice}
+      end
+
+      assert {"race", "elf", "subrace"} in pending_for.(true)
+      assert pending_for.(false) == []
     end
 
     test "leaves out a missing building choice that isn't required" do

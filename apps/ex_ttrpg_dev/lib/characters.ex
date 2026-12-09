@@ -448,7 +448,11 @@ defmodule ExTTRPGDev.Characters do
 
   Called as `active_concepts(system, character)`: walks the decisions tree
   starting from root decisions (scope: nil), adding each selected concept and
-  recursing into any sub-choices that concept declares. In a system with class
+  recursing into any sub-choices that concept declares. A root decision with
+  `apply: false` starts no walk: its concept is attributed to the character,
+  not applied, so it and the concepts reached only through its choices
+  contribute nothing, add nothing to the sheet's lists and have no pending
+  choices. A concept reached through an applied decision too is active. In a system with class
   levels, classes the character took after its first (see `level_up/3`) are
   active too, along with their decided sub-choices, and so are the concepts
   applied to the character (see `apply_concept/5`).

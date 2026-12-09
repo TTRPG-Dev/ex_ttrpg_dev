@@ -43,7 +43,7 @@ defmodule ExTTRPGDev.Characters.Effects do
 
   def active_concepts(decisions, concept_metadata) do
     decisions
-    |> Enum.filter(fn d -> d.scope == nil end)
+    |> Enum.filter(&match?(%Decision{scope: nil, apply: true}, &1))
     |> Enum.reduce(MapSet.new(), fn %{choice: type, selection: id}, acc ->
       collect_active_concepts({type, id}, decisions, concept_metadata, acc)
     end)
