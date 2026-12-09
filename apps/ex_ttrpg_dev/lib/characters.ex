@@ -20,6 +20,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Tables` — random tables and the choices answered from them
   """
   alias ExTTRPGDev.Characters.Advancement
+  alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.ClassLevels
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Generation
@@ -447,7 +448,8 @@ defmodule ExTTRPGDev.Characters do
   starting from root decisions (scope: nil), adding each selected concept and
   recursing into any sub-choices that concept declares. In a system with class
   levels, classes the character took after its first (see `level_up/3`) are
-  active too, along with their decided sub-choices.
+  active too, along with their decided sub-choices, and so are the concepts
+  applied to the character (see `apply_concept/5`).
 
   Called as `active_concepts(decisions, concept_metadata)`: the same walk
   from decisions alone, which can't see classes taken by multiclassing.
@@ -460,7 +462,7 @@ defmodule ExTTRPGDev.Characters do
 
   A character has every concept in `active_concepts/2`: its root choices,
   the concepts their decided sub-choices select, and classes taken by
-  multiclassing. It also has each concept picked through a selection
+  multiclassing, and concepts applied to it (`apply_concept/5`). It also has each concept picked through a selection
   progression (a feat from an Ability Score Improvement), with the
   concepts that concept's own decided sub-choices select. Those picks
   aren't active concepts (their `contributes` don't apply), so
@@ -623,7 +625,9 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Performs a resource action: a single exchange that spends a fixed amount
   of one resource to restore an amount, possibly rolled, of another (e.g.
-  spending a Hit Die during a short rest to regain hit points).
+  spending a Hit Die during a short rest to regain hit points), to apply a
+  concept (spending a use of Rage applies raging; see `apply_concept/5`),
+  or both.
 
   Each call is one exchange, so a caller can let the player decide after
   each roll whether to go on.
@@ -638,12 +642,24 @@ defmodule ExTTRPGDev.Characters do
   The spend must be affordable (see `spend/4`) before anything is rolled.
   The restored amount is computed from the character as it was before the
   spend, then rolled if it's dice. A result below 0 (a low roll with a
-  negative modifier) restores nothing rather than dealing damage.
+  negative modifier) restores nothing rather than dealing damage. The
+  concept is applied as `apply_concept/5` would, with the action's `level`
+  or `add_levels` for a leveled one. The action spends, restores and applies together, or
+  changes nothing. Removing the applied concept later doesn't refund the
+  spend.
+
+  Performing an action whose concept is already applied still spends:
+  re-applying a concept without levels changes nothing, so the use is
+  gone for no effect (raging twice spends two rages). Check
+  `type('id').applied` first when that matters. It isn't refused, because
+  re-applying is how a state is refreshed once durations exist (re-casting
+  *bless*; #259 decides what re-applying does to a duration).
 
   Returns `{:ok, updated_character, %{rolled: rolled, restored: restored}}`,
   where `rolled` is the sum of the dice rolled before any modifier (`nil`
   when the amount isn't dice), and `restored` is the amount restored,
-  before the resource's max caps it. Or `{:error, reason}`:
+  before the resource's max caps it. Both are `nil` for an action without
+  `restores`. Or `{:error, reason}`:
 
   - `{:unknown_resource_action, id}`
   - `{:not_available_during, id, allowed, given}` — the action may only be
@@ -655,14 +671,101 @@ defmodule ExTTRPGDev.Characters do
     evaluate, or didn't resolve to an integer or dice (usually an unrounded
     `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.Loader`)
   - `{:invalid_resource_max, resource_id, value}` — see `spend/4`
+  - an `apply_concept/5` error, for an action whose `applies` the system no
+    longer allows (the load checks it, so only a system changed under the
+    caller gets here)
 
   ```elixir
   {:ok, character, %{rolled: 7, restored: 9}} =
     Characters.perform(system, character, "spend_hit_die", during: "short_rest")
+
+  {:ok, character, %{rolled: nil, restored: nil}} =
+    Characters.perform(system, character, "rage")
   ```
   """
   def perform(system, character, action_id, opts \\ []),
     do: Resources.perform(system, character, action_id, opts)
+
+  @doc """
+  Applies a concept to a character: a condition (poisoned), a state
+  (raging), or a leveled concept such as exhaustion. The concept's type
+  must be one of the system's `appliable_concept_types` (see
+  `ExTTRPGDev.RuleSystem.RuleModule`), so a class or race can't be applied.
+
+  While applied, the concept is active as if chosen through a decision:
+  its `contributes` and metadata apply, and its decided sub-choices are
+  followed. Its choices are the character's to answer while it's applied
+  (see `has_concept?/3`), and those it hasn't answered are listed by
+  `pending_choices/3`. Formulas read the state
+  through `type('id').level` and `type('id').applied` (see "Applied
+  concepts" in `ExTTRPGDev.RuleSystem.Loader`).
+
+  Options, for a concept with `levels` (it needs exactly one; a concept
+  without levels takes neither):
+
+  - `:add_levels` — levels to gain, or lose when negative (a non-zero
+    integer): "gain one level of exhaustion" is `add_levels: 1`. A concept
+    that isn't applied counts from 0. The result stops at `levels`, and a
+    result of 0 or below removes the concept as `remove_concept/4` does.
+  - `:level` — the level to set, within `1..levels`, whatever it was.
+
+  Applying a concept without levels that is already applied changes
+  nothing.
+
+  Durations aren't tracked: the concept stays applied until
+  `remove_concept/4` (#259 adds them).
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:not_appliable, type_id}` — the type isn't one of the system's
+    `appliable_concept_types`
+  - `{:unknown_concept, {type_id, concept_id}}`
+  - `{:level_required, {type_id, concept_id}}` — the concept has `levels`
+    and neither option was given
+  - `{:conflicting_level_options, {type_id, concept_id}}` — both were given
+  - `{:not_leveled, {type_id, concept_id}}` — an option was given for a
+    concept without `levels`
+  - `{:invalid_level, {type_id, concept_id}, level, levels}` — `level`
+    isn't an integer within `1..levels`
+  - `{:invalid_add_levels, {type_id, concept_id}, n, levels}` — `n` isn't
+    a non-zero integer
+
+  ```elixir
+  {:ok, character} = Characters.apply_concept(system, character, "condition", "poisoned")
+  {:ok, character} = Characters.apply_concept(system, character, "condition", "exhaustion", add_levels: 1)
+  ```
+  """
+  def apply_concept(system, character, type_id, concept_id, opts \\ []),
+    do: AppliedConcepts.apply_concept(system, character, {type_id, concept_id}, opts)
+
+  @doc """
+  Removes a concept applied with `apply_concept/5`. Removing a concept
+  that isn't applied changes nothing.
+
+  The answers to the concept's choices go with it, along with the answers
+  under every concept the character had only through it, so applying the
+  concept again asks its choices again (most states with a choice make it
+  afresh: *hex*'s ability, *enlarge* or *reduce*). Answers under concepts
+  the character still has another way are kept. Removing doesn't undo how it was
+  applied: a resource spent by the `resource_action` that applied it (see
+  `perform/4`) stays spent.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:not_appliable, type_id}` — the type isn't one of the system's
+    `appliable_concept_types`, and the concept isn't applied
+  - `{:unknown_concept, {type_id, concept_id}}` — the system has no such
+    concept and it isn't applied
+
+  Both are about concepts that aren't applied: an applied entry can always
+  be removed, even one for a concept the system no longer declares.
+
+  ```elixir
+  {:ok, character} = Characters.remove_concept(system, character, "condition", "raging")
+  ```
+  """
+  def remove_concept(system, character, type_id, concept_id),
+    do: AppliedConcepts.remove_concept(system, character, {type_id, concept_id})
 
   @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the
@@ -679,6 +782,10 @@ defmodule ExTTRPGDev.Characters do
   For `:pending` entries, `:count` is also included indicating how many choices remain.
   A pending sub-choice that rolls on a table also has `:table` (the table ID) and
   `:allow_custom_text`, and empty `:options`; answer it with `resolve_table_choice/5`.
+
+  Pending sub-choices come from concepts picked through a progression,
+  classes taken by multiclassing, and concepts applied to the character
+  (see `apply_concept/5`), each with `:scope_type` and `:scope_id`.
 
   A pending sub-choice's `:options` are those `valid_sub_choices/4` accepts.
 

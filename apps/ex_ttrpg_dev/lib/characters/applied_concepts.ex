@@ -1,0 +1,163 @@
+defmodule ExTTRPGDev.Characters.AppliedConcepts do
+  @moduledoc """
+  Applying concepts to a character and removing them (conditions, states
+  such as raging, exhaustion), and how the applied list reaches the
+  character's active concepts and the `level` nodes the loader synthesizes
+  (see "Applied concepts" in `ExTTRPGDev.RuleSystem.Loader`).
+
+  Callers should use the delegating functions on `ExTTRPGDev.Characters`
+  (e.g. `ExTTRPGDev.Characters.apply_concept/5`); this module hosts the
+  implementation.
+  """
+
+  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Effects}
+  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Vocabulary}
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @doc """
+  Applies a concept to a character.
+
+  See `ExTTRPGDev.Characters.apply_concept/5` for documentation.
+  """
+  def apply_concept(%LoadedSystem{} = system, %Character{} = character, {type_id, id}, opts) do
+    with {:ok, application} <- application(system, {type_id, id}, opts) do
+      {:ok, put_application(system, character, application)}
+    end
+  end
+
+  @doc """
+  Removes an applied concept from a character.
+
+  See `ExTTRPGDev.Characters.remove_concept/4` for documentation.
+  """
+  def remove_concept(%LoadedSystem{} = system, %Character{} = character, {type_id, _id} = key) do
+    applied? = Enum.any?(character.applied_concepts, &(AppliedConcept.key(&1) == key))
+
+    # An applied entry can always be removed, even one the system no
+    # longer declares or can no longer apply.
+    cond do
+      applied? -> {:ok, delete_entry(system, character, key)}
+      not AppliedRules.appliable?(system, type_id) -> {:error, {:not_appliable, type_id}}
+      Map.has_key?(system.concept_metadata, key) -> {:ok, character}
+      true -> {:error, {:unknown_concept, key}}
+    end
+  end
+
+  @doc false
+  # Checks that `{type_id, id}` can be applied with `opts` (`:level` or
+  # `:add_levels`), returning what applying it would do. Applying what
+  # this returns can't fail, so a caller that applies alongside other
+  # changes (a resource action) checks first and changes nothing on an
+  # error.
+  def application(system, {type_id, _id} = key, opts) do
+    with :ok <- check_appliable(system, type_id),
+         {:ok, meta} <- fetch_concept(system, key),
+         levels = AppliedRules.levels(meta),
+         {:ok, change} <- level_change(key, levels, opts) do
+      {:ok, %{key: key, levels: levels, change: change}}
+    end
+  end
+
+  defp level_change(key, levels, opts) do
+    case AppliedRules.level_change(levels, opts[:level], opts[:add_levels]) do
+      {:ok, change} -> {:ok, change}
+      {:error, {reason, value}} -> {:error, {reason, key, value, levels}}
+      {:error, reason} -> {:error, {reason, key}}
+    end
+  end
+
+  @doc false
+  # Applies what application/3 returned. A concept without levels that is
+  # already applied stays as it is. A set level replaces the current one.
+  # Added levels count from 0 when the concept isn't applied, stop at its
+  # `levels`, and remove it when they bring it to 0 or below.
+  def put_application(system, %Character{} = character, %{key: key} = application) do
+    current = Enum.find(character.applied_concepts, &(AppliedConcept.key(&1) == key))
+    current_level = if current, do: current.level, else: 0
+
+    case new_level(application, current_level) do
+      level when level >= 1 -> put_level(character, key, level)
+      _ when is_nil(current) -> character
+      _ -> delete_entry(system, character, key)
+    end
+  end
+
+  defp new_level(%{change: :applied}, current), do: max(current, 1)
+  defp new_level(%{change: {:set, level}}, _current), do: level
+  defp new_level(%{change: {:add, n}, levels: levels}, current), do: min(current + n, levels)
+
+  # Keeps an applied concept's place in the list when its level changes.
+  defp put_level(%Character{applied_concepts: applied} = character, {type, id} = key, level) do
+    case Enum.find_index(applied, &(AppliedConcept.key(&1) == key)) do
+      nil ->
+        entry = %AppliedConcept{type: type, id: id, level: level}
+        %{character | applied_concepts: applied ++ [entry]}
+
+      index ->
+        updated = List.update_at(applied, index, &%{&1 | level: level})
+        %{character | applied_concepts: updated}
+    end
+  end
+
+  @doc false
+  # Takes a concept off the character's applied list, with the answers to
+  # its choices and to the choices of every concept the character has only
+  # through it. Most states with a choice make it afresh each time (hex's
+  # ability, enlarge or reduce), so applying it again asks again. Answers
+  # under concepts the character still has some other way are kept.
+  @spec delete_entry(struct(), Character.t(), {String.t(), String.t()}) :: Character.t()
+  def delete_entry(system, %Character{applied_concepts: applied} = character, key) do
+    removed = %{
+      character
+      | applied_concepts: Enum.reject(applied, &(AppliedConcept.key(&1) == key))
+    }
+
+    lost =
+      MapSet.difference(
+        Effects.held_concepts(system, character),
+        Effects.held_concepts(system, removed)
+      )
+
+    %{removed | decisions: Enum.reject(removed.decisions, &MapSet.member?(lost, &1.scope))}
+  end
+
+  @doc """
+  The `{type_id, concept_id}` keys of the character's applied concepts
+  that the system can apply. An entry for a concept the system no longer
+  declares, or of a type it no longer lists as appliable, is left out.
+  """
+  def active_keys(%LoadedSystem{} = system, %Character{} = character) do
+    for entry <- character.applied_concepts,
+        key = AppliedConcept.key(entry),
+        AppliedRules.appliable?(system, entry.type),
+        Map.has_key?(system.concept_metadata, key),
+        do: key
+  end
+
+  @doc """
+  The effects through which the character's applied list reaches each
+  applied concept's `level` node. They're fixed values with no source, so
+  they add nothing to the DAG.
+  """
+  def level_effects(%LoadedSystem{} = system, %Character{} = character) do
+    field = Vocabulary.applied_fields().level
+
+    for %AppliedConcept{type: type, id: id, level: level} <- character.applied_concepts,
+        AppliedRules.appliable?(system, type),
+        Map.has_key?(system.nodes, {type, id, field}),
+        do: %Effect{source: nil, target: {type, id, field}, value: level}
+  end
+
+  defp check_appliable(system, type_id) do
+    if AppliedRules.appliable?(system, type_id),
+      do: :ok,
+      else: {:error, {:not_appliable, type_id}}
+  end
+
+  defp fetch_concept(system, key) do
+    case Map.fetch(system.concept_metadata, key) do
+      {:ok, meta} -> {:ok, meta}
+      :error -> {:error, {:unknown_concept, key}}
+    end
+  end
+end

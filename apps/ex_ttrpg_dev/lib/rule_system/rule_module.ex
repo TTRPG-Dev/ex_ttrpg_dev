@@ -27,7 +27,21 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     `character_choice` in `character_building.toml` (a character's first
     class is its creation choice), and requires `"level_node"`, which stays
     the character's total level.
+
+  ## Applied concepts
+
+  - `"appliable_concept_types"` *(list of strings, optional)* — the concept
+    types whose concepts can be applied to a character and removed again
+    (conditions such as poisoned, states such as raging), see
+    `ExTTRPGDev.Characters.apply_concept/5`. Each must name a declared
+    concept type. A type the library reserves (`resource`, `table`, ...),
+    the `class_concept_type`, and a type chosen at creation (a
+    `character_choice` in `character_building.toml`) can't be appliable:
+    those concepts are a character's through its build, not applied to it.
+    Defaults to none.
   """
+
+  alias ExTTRPGDev.RuleSystem.Vocabulary
 
   defmodule ConceptType do
     @moduledoc "A declared concept type within a rule system module."
@@ -94,6 +108,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     :concept_types,
     :level_node,
     :class_concept_type,
+    appliable_concept_types: [],
     character_building_choices: [],
     character_lists: [],
     display_config: nil,
@@ -112,6 +127,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
           concept_types: [%ConceptType{}],
           level_node: String.t() | nil,
           class_concept_type: String.t() | nil,
+          appliable_concept_types: [String.t()],
           character_building_choices: [%CharacterChoice{}],
           character_lists: [%CharacterListCategory{}],
           display_config: %DisplayConfig{} | nil,
@@ -134,6 +150,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
          :ok <- validate_versioning(module_map),
          :ok <- validate_concept_types(concept_types_raw),
          :ok <- validate_class_concept_type(module_map, concept_types_raw),
+         :ok <- validate_appliable_concept_types(module_map, concept_types_raw),
          :ok <- validate_metadata_contributions(metadata_contributions_raw) do
       {:ok,
        %__MODULE__{
@@ -146,6 +163,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
          publisher: module_map["publisher"],
          level_node: module_map["level_node"],
          class_concept_type: module_map["class_concept_type"],
+         appliable_concept_types: Map.get(module_map, "appliable_concept_types", []),
          concept_types: parse_concept_types(concept_types_raw),
          character_lists: parse_character_lists(map),
          display_config: parse_display_config(map),
@@ -256,6 +274,39 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
   end
 
   defp validate_class_concept_type(_module_map, _concept_types), do: :ok
+
+  # Applying a concept makes it active on top of the character's build, so
+  # a type the library gives its own meaning, or the class type (whose
+  # concepts already have a `level` node), can't be applied. Whether a type
+  # is chosen at creation is checked once character_building.toml is read
+  # (see Loader.build_module/1).
+  defp validate_appliable_concept_types(module_map, concept_types) do
+    case Map.get(module_map, "appliable_concept_types", []) do
+      types when is_list(types) ->
+        declared = MapSet.new(concept_types, & &1["id"])
+        reserved = [module_map["class_concept_type"] | Vocabulary.reserved_concept_types()]
+        Enum.find_value(types, :ok, &check_appliable_type(&1, declared, reserved))
+
+      other ->
+        {:error, {:invalid_appliable_concept_types, other}}
+    end
+  end
+
+  defp check_appliable_type(type_id, declared, reserved) do
+    cond do
+      not is_binary(type_id) ->
+        {:error, {:invalid_appliable_concept_types, type_id}}
+
+      type_id in reserved ->
+        {:error, {:reserved_appliable_concept_type, type_id}}
+
+      not MapSet.member?(declared, type_id) ->
+        {:error, {:unknown_appliable_concept_type, type_id}}
+
+      true ->
+        nil
+    end
+  end
 
   defp validate_metadata_contributions(list) do
     list

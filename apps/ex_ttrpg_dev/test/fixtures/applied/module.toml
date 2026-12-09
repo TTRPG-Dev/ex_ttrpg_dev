@@ -1,0 +1,52 @@
+# A minimal system with appliable concepts (conditions), for tests of
+# applying and removing them.
+[module]
+name = "Applied Concepts Test System"
+slug = "applied_test"
+version = "0.0.1"
+appliable_concept_types = ["condition"]
+custom_metadata_keys = ["damage_resistances"]
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "character_trait"
+name = "Character Trait"
+
+[[concept_type]]
+id = "background"
+name = "Background"
+
+[[concept_type]]
+id = "boon"
+name = "Boon"
+
+[[concept_type]]
+id = "condition"
+name = "Condition"
+
+[[concept_type]]
+id = "resource"
+name = "Resource"
+
+[[concept_type]]
+id = "event"
+name = "Event"
+
+[[concept_type]]
+id = "resource_action"
+name = "Resource Action"
+
+[[concept_type]]
+id = "table"
+name = "Table"
+
+[[concept_type]]
+id = "character_progression"
+name = "Character Progression"

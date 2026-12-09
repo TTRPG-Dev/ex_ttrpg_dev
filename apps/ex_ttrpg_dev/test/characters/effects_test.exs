@@ -123,6 +123,35 @@ defmodule ExTTRPGDevTest.Characters.Effects do
       refute Enum.any?(effects, &(&1.source == {"class", "fighter"}))
     end
 
+    test "an answer under a concept the character doesn't have contributes nothing" do
+      concept_metadata = %{
+        {"class", "fighter"} => %{
+          "choices" => %{
+            "skill_proficiency_1" => %{
+              "type" => "skill",
+              "contributes_field" => "modifier",
+              "contributes_value" => 2,
+              "options" => ["athletics"]
+            }
+          }
+        }
+      }
+
+      orphan = %Decision{
+        scope: {"class", "fighter"},
+        choice: "skill_proficiency_1",
+        selection: "athletics"
+      }
+
+      effects =
+        Characters.active_effects(
+          minimal_system([], concept_metadata),
+          minimal_character([orphan])
+        )
+
+      refute Enum.any?(effects, &(&1.target == {"skill", "athletics", "modifier"}))
+    end
+
     test "generates effects from decisions with contributes_field" do
       concept_metadata = %{
         {"class", "fighter"} => %{
@@ -141,6 +170,7 @@ defmodule ExTTRPGDevTest.Characters.Effects do
 
       character =
         minimal_character([
+          %Decision{scope: nil, choice: "class", selection: "fighter"},
           %Decision{
             scope: {"class", "fighter"},
             choice: "skill_proficiency_1",

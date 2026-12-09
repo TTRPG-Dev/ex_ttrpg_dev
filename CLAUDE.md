@@ -163,6 +163,39 @@ an unrounded one fails the event or action at the table, not the load.
 `trigger_event/3`, `perform/4` (one exchange per call; rolled amounts below 0
 restore nothing).
 
+### Applied concepts (conditions, states)
+
+`appliable_concept_types` in `[module]` lists the concept types a character
+can have applied and removed (not reserved types, the class type, or a
+creation choice). An applied concept is active like a chosen one, so its
+`contributes`, metadata and decided choices apply, and its unanswered choices
+are listed by `pending_choices/3`. The loader adds `level`
+(0 when not applied) and `applied` nodes to every concept of those types, fed
+by `Character.applied_concepts` (`%AppliedConcept{type, id, level}`), so
+`when` reads them without DAG cycles. Content may not author or contribute to
+those nodes, or select such a concept any way but applying it (a choice,
+progression, table entry or creature decision of that type fails the load).
+
+```toml
+[condition.exhaustion]
+levels = 6                                    # 1..6; without it, applied or not
+[[condition.exhaustion.contributes]]
+target = "character_trait('speed').feet"
+value = -15
+when = "condition('exhaustion').level >= 2"
+
+[resource_action.rage]                        # restores optional; needs restores and/or applies
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "raging"} # leveled: add_levels = n or level = n
+```
+
+`Characters.apply_concept/5` (a leveled concept takes `add_levels:` to gain or
+lose levels, capped at `levels` and removed at 0, or `level:` to set one), `remove_concept/4` (no-op when not applied; deletes the answers under what it
+removes).
+`perform/4` spends and applies together or neither, and spends even when the
+concept is already applied (re-applying will refresh durations, #259).
+Durations are #259/#260.
+
 ### Random tables and free text
 
 `table` is a reserved concept type (declare it in `module.toml` to use it). A

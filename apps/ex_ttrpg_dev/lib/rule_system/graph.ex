@@ -6,6 +6,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   Directed edges flow from dependency to dependent (e.g. `base_score` → `total_score`).
   """
 
+  alias ExTTRPGDev.RuleSystem.AppliedRules
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.InstanceRules
@@ -39,8 +40,23 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
 
     with :ok <- validate_choice_options(concept_metadata, nodes),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
-         :ok <- ResourceRules.validate(nodes, concept_metadata),
+         :ok <-
+           ResourceRules.validate(
+             nodes,
+             concept_metadata,
+             AppliedRules.appliable_types(loader_data)
+           ),
          :ok <- ResourceRules.validate_contributions(effects, concept_metadata),
+         :ok <-
+           AppliedRules.validate_not_selected(
+             concept_metadata,
+             AppliedRules.appliable_types(loader_data)
+           ),
+         :ok <-
+           AppliedRules.validate_contributions(
+             effects,
+             AppliedRules.appliable_types(loader_data)
+           ),
          :ok <- TableRules.validate(concept_metadata),
          :ok <- InstanceRules.validate(nodes, concept_metadata),
          {:ok, graph} <- add_node_edges(graph, nodes),

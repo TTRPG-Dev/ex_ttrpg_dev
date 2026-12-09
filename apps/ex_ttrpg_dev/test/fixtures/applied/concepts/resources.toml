@@ -1,0 +1,33 @@
+[event.long_rest]
+name = "Long Rest"
+
+[resource.rages]
+name = "Rages"
+max = 2
+recovers_on = ["long_rest"]
+
+[resource.hit_points]
+name = "Hit Points"
+max = 10
+recovers_on = ["long_rest"]
+
+[resource_action.rage]
+name = "Rage"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "raging"}
+
+[resource_action.battle_cry]
+name = "Battle Cry"
+spends = {resource = "rages", amount = 1}
+restores = {resource = "hit_points", amount = 3}
+applies = {type = "condition", id = "raging"}
+
+[resource_action.overexert]
+name = "Overexert"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "exhaustion", level = 2}
+
+[resource_action.push_on]
+name = "Push On"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "exhaustion", add_levels = 1}

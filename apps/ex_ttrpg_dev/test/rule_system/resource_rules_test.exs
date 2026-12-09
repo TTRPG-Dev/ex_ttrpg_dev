@@ -195,6 +195,18 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRulesTest do
                )
     end
 
+    test "a table under an action key is the action's, even with a type key" do
+      # Read as a node definition, the table would vanish from the metadata
+      # with only a node-type warning, and the action would lose its restores.
+      assert {:error, {:invalid_resource_action, message}} =
+               build_with(
+                 ~s|restores = {resource = "hit_points", amount = "dice(1, 10) + ability|,
+                 ~s|restores = {type = "accumulator", resource = "hit_points", amount = "dice(1, 10) + ability|
+               )
+
+      assert message =~ "resource_action('spend_hit_die').restores must be a table"
+    end
+
     test "during must name declared events" do
       assert {:error, {:invalid_resource_action, message}} =
                build_with(~s|during = ["short_rest"]|, ~s|during = ["nap"]|)

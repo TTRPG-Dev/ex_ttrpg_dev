@@ -1,0 +1,32 @@
+[rolling_method.flat]
+dice = "3d6"
+default = true
+
+[ability.strength]
+name = "Strength"
+score.type = "generated"
+bonus.type = "accumulator"
+bonus.base = "0"
+modifier.formula = "floor((ability('strength').score + ability('strength').bonus - 10) / 2)"
+
+[character_trait.attack_bonus]
+name = "Attack Bonus"
+bonus.type = "accumulator"
+bonus.base = "0"
+
+[character_trait.speed]
+name = "Speed"
+feet.type = "accumulator"
+feet.base = "30"
+
+[background.soldier]
+name = "Soldier"
+
+[boon.mighty]
+name = "Mighty"
+
+[boon.mighty.choices.mighty_ability]
+type = "ability"
+contributes_field = "bonus"
+contributes_value = 1
+options = ["strength"]

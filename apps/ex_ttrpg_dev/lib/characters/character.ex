@@ -1,7 +1,7 @@
 defmodule ExTTRPGDev.Characters.Character do
   alias __MODULE__
   alias DiceLib.Basic, as: Dice
-  alias ExTTRPGDev.Characters.{Decision, InventoryItem, Metadata}
+  alias ExTTRPGDev.Characters.{AppliedConcept, Decision, InventoryItem, Metadata}
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
@@ -33,6 +33,10 @@ defmodule ExTTRPGDev.Characters.Character do
     its temporary pool (e.g. temporary hit points). Only usage is stored; the current value
     is derived from the resource's max (see `ExTTRPGDev.Characters.resources/2`). A
     resource without an entry is unused (defaults to %{})
+  - `applied_concepts` — the concepts applied to the character (conditions, states such as
+    raging), as `%AppliedConcept{}` entries in the order they were first applied, at most one
+    per concept. Each is active while applied (see
+    `ExTTRPGDev.Characters.apply_concept/5`) (defaults to [])
   - `linked_characters` — other characters this one holds, by a label the caller
     chooses: `%{label => %Character{}}`, e.g. a Wild Shape form, a familiar or a
     mount (see `ExTTRPGDev.Characters.instantiate/3`). A linked character is
@@ -65,6 +69,7 @@ defmodule ExTTRPGDev.Characters.Character do
           pending_choice_slots: [pending_choice_slot()],
           level_classes: [String.t()],
           resource_usage: %{optional(String.t()) => resource_usage()},
+          applied_concepts: [AppliedConcept.t()],
           linked_characters: %{optional(String.t()) => t()}
         }
 
@@ -78,6 +83,7 @@ defmodule ExTTRPGDev.Characters.Character do
     pending_choice_slots: [],
     level_classes: [],
     resource_usage: %{},
+    applied_concepts: [],
     linked_characters: %{}
   ]
 
@@ -164,6 +170,7 @@ defmodule ExTTRPGDev.Characters.Character do
         Map.new(char.resource_usage, fn {id, %{used: used, temporary: temporary}} ->
           {id, %{"used" => used, "temporary" => temporary}}
         end),
+      "applied_concepts" => Enum.map(char.applied_concepts, &AppliedConcept.to_json_map/1),
       "linked_characters" =>
         Map.new(char.linked_characters, fn {label, linked} -> {label, to_json_map(linked)} end),
       "metadata" => %{
@@ -319,6 +326,7 @@ defmodule ExTTRPGDev.Characters.Character do
       pending_choice_slots: pending_choice_slots,
       level_classes: map["level_classes"] || [],
       resource_usage: parse_resource_usage(map["resource_usage"]),
+      applied_concepts: parse_applied_concepts(map["applied_concepts"]),
       linked_characters: parse_linked_characters(map["linked_characters"]),
       metadata: %Metadata{
         slug: map["metadata"]["slug"],
@@ -327,6 +335,10 @@ defmodule ExTTRPGDev.Characters.Character do
       }
     }
   end
+
+  # Characters saved before concepts could be applied have none.
+  defp parse_applied_concepts(nil), do: []
+  defp parse_applied_concepts(entries), do: Enum.map(entries, &AppliedConcept.from_json_map!/1)
 
   # Characters saved before characters could be linked have none.
   defp parse_linked_characters(nil), do: %{}

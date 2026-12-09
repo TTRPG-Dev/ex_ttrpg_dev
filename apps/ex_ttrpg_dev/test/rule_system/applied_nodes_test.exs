@@ -1,0 +1,253 @@
+defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
+  use ExUnit.Case, async: true
+  import ExUnit.CaptureLog
+
+  alias ExTTRPGDev.RuleSystem.{Evaluator, Graph, Loader, Node, Source}
+  alias ExTTRPGDevTest.AppliedFixture
+
+  defp load_modified(modify), do: AppliedFixture.load_modified(modify)
+
+  describe "synthesized nodes" do
+    test "every concept of an appliable type gets level and applied nodes" do
+      {:ok, data} = Loader.load(AppliedFixture.path())
+
+      for id <- ~w(poisoned raging exhaustion empowered) do
+        assert %Node{type: :accumulator, base: "0"} = data.nodes[{"condition", id, "level"}]
+
+        assert %Node{type: :formula, formula: formula} = data.nodes[{"condition", id, "applied"}]
+        assert formula == "condition('#{id}').level >= 1"
+      end
+
+      refute Map.has_key?(data.nodes, {"background", "soldier", "level"})
+      refute Map.has_key?(data.nodes, {"resource", "rages", "applied"})
+    end
+
+    test "they resolve to not applied without contributions" do
+      system = AppliedFixture.system!()
+      resolved = Evaluator.evaluate!(system, %{{"ability", "strength", "score"} => 10}, [])
+
+      assert resolved[{"condition", "exhaustion", "level"}] == 0
+      assert resolved[{"condition", "exhaustion", "applied"}] == false
+    end
+
+    test "a when condition reading them adds no cycle" do
+      {:ok, data} = Loader.load(AppliedFixture.path())
+      assert {:ok, built} = Graph.build(data)
+
+      assert Elixir.Graph.edge(
+               built.graph,
+               {"condition", "exhaustion", "level"},
+               {"character_trait", "speed", "feet"}
+             )
+    end
+
+    test "authoring a reserved field fails the load" do
+      for field <- ~w(level applied) do
+        assert {:error, {:reserved_applied_field, ref}} =
+                 load_modified(fn dir ->
+                   AppliedFixture.append_conditions(dir, """
+                   [condition.poisoned.#{field}]
+                   type = "accumulator"
+                   base = "0"
+                   """)
+                 end)
+
+        assert ref == "condition('poisoned').#{field}"
+      end
+    end
+
+    test "no nodes are added for a system without appliable types" do
+      {{:ok, data}, _log} =
+        with_log(fn ->
+          load_modified(fn dir ->
+            AppliedFixture.replace_in(
+              dir,
+              "module.toml",
+              ~s(appliable_concept_types = ["condition"]),
+              ""
+            )
+
+            AppliedFixture.replace_in(
+              dir,
+              "concepts/conditions.toml",
+              ~s|when = "condition('exhaustion').level >= 2"|,
+              ""
+            )
+          end)
+        end)
+
+      refute Map.has_key?(data.nodes, {"condition", "poisoned", "level"})
+    end
+  end
+
+  describe "levels" do
+    test "must be a positive integer" do
+      for bad <- ["0", "-1", ~s("6"), "1.5"] do
+        assert {:error, {:invalid_levels, message}} =
+                 load_modified(fn dir ->
+                   AppliedFixture.replace_in(
+                     dir,
+                     "concepts/conditions.toml",
+                     "levels = 6",
+                     "levels = #{bad}"
+                   )
+                 end)
+
+        assert message =~ "condition('exhaustion').levels"
+      end
+    end
+
+    test "is warned about outside an appliable type" do
+      log =
+        capture_log(fn ->
+          {:ok, _} =
+            load_modified(fn dir ->
+              AppliedFixture.replace_in(
+                dir,
+                "concepts/core.toml",
+                ~s(name = "Soldier"),
+                ~s|name = "Soldier"\nlevels = 2|
+              )
+            end)
+        end)
+
+      assert log =~ ~s{"levels" on "background" concept(s)}
+    end
+  end
+
+  describe "contributions to the synthesized nodes" do
+    test "a contributes entry fails the build" do
+      {:ok, data} =
+        load_modified(fn dir ->
+          AppliedFixture.replace_in(
+            dir,
+            "concepts/core.toml",
+            ~s(name = "Soldier"),
+            ~s|name = "Soldier"\ncontributes = [{target = "condition('raging').level", value = 1}]|
+          )
+        end)
+
+      assert {:error, {:applied_field_contribution, message}} = Graph.build(data)
+      assert message =~ "background('soldier') contributes to condition('raging').level"
+    end
+  end
+
+  describe "selecting an appliable concept" do
+    defp build_modified(modify) do
+      {:ok, data} = load_modified(modify)
+      Graph.build(data)
+    end
+
+    defp build_with_soldier(toml) do
+      build_modified(fn dir ->
+        AppliedFixture.replace_in(dir, "concepts/core.toml", ~s(name = "Soldier"), toml)
+      end)
+    end
+
+    test "through a choice fails the build" do
+      assert {:error, {:appliable_concept_selected, message}} =
+               build_with_soldier("""
+               name = "Soldier"
+               [background.soldier.choices.state]
+               type = "condition"
+               options = ["raging"]
+               """)
+
+      assert message =~ ~s{background('soldier').choices.state selects a "condition" concept}
+    end
+
+    test "through a progression fails the build" do
+      assert {:error, {:appliable_concept_selected, message}} =
+               build_with_soldier("""
+               name = "Soldier"
+               [character_progression.rage_boon]
+               type = "condition"
+               """)
+
+      assert message =~ "character_progression('rage_boon')"
+    end
+
+    test "through a table entry fails the build" do
+      assert {:error, {:appliable_concept_selected, message}} =
+               build_with_soldier("""
+               name = "Soldier"
+               [table.moods]
+               dice = "1d2"
+               entries = ["calm", {type = "condition", id = "raging"}]
+               """)
+
+      assert message =~ "table('moods').entries"
+    end
+
+    test "through an instantiable concept's decisions fails the build" do
+      assert {:error, {:appliable_concept_selected, message}} =
+               build_with_soldier("""
+               name = "Soldier"
+               decisions = [{choice = "condition", selection = "raging"}]
+               [background.soldier.fixed_values]
+               "ability('strength').score" = 10
+               """)
+
+      assert message =~ "background('soldier').decisions"
+    end
+  end
+
+  describe "resource_action applies" do
+    defp build_with_rage(applies) do
+      {:ok, data} =
+        load_modified(fn dir ->
+          AppliedFixture.replace_in(
+            dir,
+            "concepts/resources.toml",
+            ~s|applies = {type = "condition", id = "raging"}\n\n[resource_action.battle_cry]|,
+            "applies = #{applies}\n\n[resource_action.battle_cry]"
+          )
+        end)
+
+      Graph.build(data)
+    end
+
+    test "loads a valid applies" do
+      assert {:ok, _} = build_with_rage(~s|{type = "condition", id = "exhaustion", level = 6}|)
+
+      assert {:ok, _} =
+               build_with_rage(~s|{type = "condition", id = "exhaustion", add_levels = -1}|)
+    end
+
+    test "rejects a bad applies" do
+      for {applies, expected} <- [
+            {~s|{type = "background", id = "soldier"}|, "appliable_concept_types"},
+            {~s|{type = "condition", id = "charmed"}|, "isn't a declared concept"},
+            {~s|{type = "condition", id = "exhaustion"}|, "needs level or add_levels"},
+            {~s|{type = "condition", id = "exhaustion", level = 1, add_levels = 1}|,
+             "sets level and add_levels"},
+            {~s|{type = "condition", id = "exhaustion", add_levels = 0}|,
+             "add_levels must be a non-zero integer"},
+            {~s|{type = "condition", id = "raging", add_levels = 1}|, "has no levels"},
+            {~s|{type = "condition", id = "exhaustion", level = 7}|, "within 1..6"},
+            {~s|{type = "condition", id = "raging", level = 1}|, "has no levels"},
+            {~s|{type = "condition", id = "raging", for = 3}|, "unknown keys: for"},
+            {~s|"raging"|, "must be a table of type and id"}
+          ] do
+        assert {:error, {:invalid_resource_action, message}} = build_with_rage(applies)
+        assert message =~ "resource_action('rage').applies"
+        assert message =~ expected
+      end
+    end
+
+    test "an action needs restores or applies" do
+      {:ok, data} =
+        load_modified(fn dir ->
+          AppliedFixture.replace_in(
+            dir,
+            "concepts/resources.toml",
+            ~s|applies = {type = "condition", id = "raging"}\n\n[resource_action.battle_cry]|,
+            "\n[resource_action.battle_cry]"
+          )
+        end)
+
+      assert {:error, {:invalid_resource_action, message}} = Graph.build(data)
+      assert message =~ "resource_action('rage') needs restores, applies, or both"
+    end
+  end
+end

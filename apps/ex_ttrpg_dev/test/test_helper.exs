@@ -16,5 +16,6 @@ Code.require_file("support/class_levels_fixture.exs", __DIR__)
 Code.require_file("support/resources_fixture.exs", __DIR__)
 Code.require_file("support/tables_fixture.exs", __DIR__)
 Code.require_file("support/creatures_fixture.exs", __DIR__)
+Code.require_file("support/applied_fixture.exs", __DIR__)
 
 ExUnit.start()
