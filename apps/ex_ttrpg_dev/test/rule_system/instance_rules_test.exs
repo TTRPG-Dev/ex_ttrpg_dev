@@ -124,11 +124,31 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRulesTest do
     test "a decision must select a defined concept" do
       assert {:error, {:invalid_instantiable_concept, message}} =
                build_with(
-                 ~s|selection = "medium"|,
-                 ~s|selection = "tiny"|
+                 ~s|decisions = [{choice = "size", selection = "medium"}]|,
+                 ~s|decisions = [{choice = "size", selection = "tiny"}]|
                )
 
       assert message =~ "creature('wolf').decisions[1] selects size('tiny'), which isn't defined"
+    end
+
+    test "a decision's apply must be a boolean" do
+      assert {:error, {:invalid_instantiable_concept, message}} =
+               build_with(~s|apply = false|, ~s|apply = "no"|)
+
+      assert message =~ ~s|creature('drow').decisions[2] apply must be true or false, got: "no"|
+    end
+
+    test "a decision of the class concept type must apply" do
+      system = CreaturesFixture.system!()
+
+      assert {:error, {:invalid_instantiable_concept, message}} =
+               InstanceRules.validate(system.nodes, system.concept_metadata, "race")
+
+      assert message =~
+               "creature('drow').decisions[2] can't set apply = false on race('elf'): " <>
+                 "race is the class concept type"
+
+      assert InstanceRules.validate(system.nodes, system.concept_metadata, "size") == :ok
     end
 
     test "decisions without fixed_values load, with a warning, since nothing reads them" do
@@ -204,7 +224,13 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRulesTest do
     end
 
     test "decisions/1 lists the concept's decisions in order" do
-      assert InstanceRules.decisions(wolf_meta()) == [{"size", "medium"}]
+      assert InstanceRules.decisions(wolf_meta()) == [{"size", "medium", true}]
+    end
+
+    test "decisions/1 reads each decision's apply" do
+      drow = CreaturesFixture.system!().concept_metadata[{"creature", "drow"}]
+
+      assert InstanceRules.decisions(drow) == [{"size", "medium", true}, {"race", "elf", false}]
     end
 
     test "decisions/1 is empty for a concept without any" do

@@ -430,6 +430,16 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     Each must select a defined concept. On a concept without
     `fixed_values` it's ignored, with a warning unless the system lists
     `"decisions"` in `custom_metadata_keys`.
+    - `apply` *(boolean, optional, default `true`)* — `false` attributes
+      the concept to the character without applying it, for a concept
+      whose mechanics the stat block already includes (a drow is an elf).
+      The concept, and every concept its choices reach, contributes
+      nothing, adds nothing to the character's lists, grants no starting
+      equipment and has no required choices; see
+      `ExTTRPGDev.Characters.attributed_concepts/2`. Not allowed on the
+      `class_concept_type`, whose levels always apply. Content using it
+      should set a `library_requirement`, since an older library would
+      apply the concept.
 
   The instantiated character also has a root decision selecting the
   concept itself, so the concept's own `contributes` (hit points, armor
@@ -441,6 +451,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   fixed_values = {"ability('strength').base_score" = 12, "ability('dexterity').base_score" = 15}
   decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
   contributes = [{target = "character_trait('max_hit_points').points", value = 11}]
+
+  [creature.drow]
+  decisions = [{choice = "race", selection = "elf", apply = false}]
   ```
 
   Mistakes in either key on an instantiable concept fail the load with

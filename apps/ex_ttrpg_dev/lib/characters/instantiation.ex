@@ -53,11 +53,13 @@ defmodule ExTTRPGDev.Characters.Instantiation do
   end
 
   # The concept itself is the first root decision, so its own
-  # `contributes` apply and its `starting_equipment` is granted.
+  # `contributes` apply and its `starting_equipment` is granted. Its
+  # `decisions` keep their `apply`, so a race its stat block already
+  # includes is attributed, not applied.
   defp decisions(meta, {type_id, concept_id}) do
     declared =
-      for {choice, selection} <- InstanceRules.decisions(meta),
-          do: %Decision{scope: nil, choice: choice, selection: selection}
+      for {choice, selection, apply} <- InstanceRules.decisions(meta),
+          do: %Decision{scope: nil, choice: choice, selection: selection, apply: apply}
 
     [%Decision{scope: nil, choice: type_id, selection: concept_id} | declared]
   end

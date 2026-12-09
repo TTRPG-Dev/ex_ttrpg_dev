@@ -993,8 +993,10 @@ defmodule ExTTRPGDev.Characters do
   The character's generated values are the concept's `fixed_values`, so
   nothing is rolled. Its root decisions are the concept itself, which
   makes the concept's `contributes` apply, followed by the concept's
-  `decisions`. Inventory is the `starting_equipment` of those concepts, as
-  for a generated character. The character is named after the concept,
+  `decisions`, each keeping its `apply` (a decision with `apply = false`
+  is attributed, not applied: see `attributed_concepts/2`). Inventory is
+  the `starting_equipment` of the applied concepts, as for a generated
+  character. The character is named after the concept,
   and its slug follows from the name; rename it before saving more than
   one.
 
