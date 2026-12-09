@@ -116,7 +116,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     - an option of a concept's choice: it's left out of pending sub-choices
       and random resolution, and refused when the choice is answered
       (`ExTTRPGDev.Characters.valid_sub_choices/4`). A subrace or subclass
-      only creatures have can still be listed in its parent's `options`.
+      only creatures have can still be listed in its parent's `options`;
+    - an option of a selection progression
+      (`ExTTRPGDev.Characters.concept_options/4`).
 
     It never invalidates a decision: a saved character that selects such a
     concept still loads and evaluates, and an instantiable concept's
