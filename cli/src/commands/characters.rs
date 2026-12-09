@@ -585,14 +585,26 @@ fn handle_characters_choices(
 
 /// The `resolve_choice` request for a pending choice and its answer. A
 /// choice with a scope (a sub-choice) takes a selection or table answer;
-/// one without is a progression, which takes a selection or value. A
-/// table answer can't go to a progression, so it fails here, with the
-/// choice's name, rather than reach the engine as an empty selection.
+/// a building choice takes a selection; one with neither is a
+/// progression, which takes a selection or value. An answer the choice
+/// can't take fails here, with the choice's name, rather than reach the
+/// engine as an empty or wrong selection.
 pub(crate) fn build_resolve_choice_request<'a>(
     slug: &'a str,
     choice: &'a PendingChoice,
     resolution: &'a ChoiceResolution,
 ) -> Result<Request<'a>, Failed> {
+    if choice.building_choice {
+        return match resolution {
+            ChoiceResolution::Option(selection) => Ok(Request::resolve_building_choice(
+                slug, &choice.id, selection,
+            )),
+            _ => Err(fail(format!(
+                "Error: '{}' is answered by picking one of its options.",
+                choice.name
+            ))),
+        };
+    }
     if let (Some(scope_type), Some(scope_id)) = (&choice.scope_type, &choice.scope_id) {
         return Ok(Request::resolve_choice_scope(
             slug,
@@ -743,6 +755,7 @@ mod tests {
             earned_at_level: None,
             scope_type: scope.map(|(t, _)| t.to_string()),
             scope_id: scope.map(|(_, id)| id.to_string()),
+            building_choice: false,
             table: Some("acolyte_bond".to_string()),
             allow_custom_text: true,
             rows: Some(vec![]),
@@ -762,6 +775,40 @@ mod tests {
         let choice = table_choice(None);
         let roll = ChoiceResolution::Table(TableAnswer::Roll);
         assert!(build_resolve_choice_request("aria", &choice, &roll).is_err());
+    }
+
+    fn alignment_choice() -> PendingChoice {
+        PendingChoice {
+            table: None,
+            allow_custom_text: false,
+            rows: None,
+            building_choice: true,
+            id: "alignment".to_string(),
+            name: "Alignment".to_string(),
+            ..table_choice(None)
+        }
+    }
+
+    #[test]
+    fn a_building_choice_is_answered_without_a_scope() {
+        let pick = ChoiceResolution::Option("lawful_good".to_string());
+        let choice = alignment_choice();
+        let req = build_resolve_choice_request("aria", &choice, &pick).unwrap();
+        assert_eq!(
+            serde_json::to_value(&req).unwrap(),
+            serde_json::json!({
+                "command": "characters.resolve_choice",
+                "character": "aria",
+                "choice": "alignment",
+                "selection": "lawful_good"
+            })
+        );
+    }
+
+    #[test]
+    fn a_building_choice_refuses_a_table_answer() {
+        let roll = ChoiceResolution::Table(TableAnswer::Roll);
+        assert!(build_resolve_choice_request("aria", &alignment_choice(), &roll).is_err());
     }
 
     #[test]
