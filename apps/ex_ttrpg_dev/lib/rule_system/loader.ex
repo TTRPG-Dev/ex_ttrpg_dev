@@ -120,6 +120,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     - an option of a selection progression
       (`ExTTRPGDev.Characters.concept_options/4`).
 
+    A table entry naming such a concept is still rolled or picked: the
+    author put that concept on that table, so the key doesn't filter
+    entries.
+
     It never invalidates a decision: a saved character that selects such a
     concept still loads and evaluates, and an instantiable concept's
     `"decisions"` may select it (a creature-only race).

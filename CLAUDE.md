@@ -86,7 +86,10 @@ random generation and the CLI's building list), a concept's choice options
 random resolution) and selection-progression options
 (`concept_options/4`). It never invalidates a decision: saved characters
 and creature `decisions` may still select it (a creature-only race, or a
-drow subrace listed in elf's `options`). A non-boolean fails the load.
+drow subrace listed in elf's `options`). Table entries ignore it: an
+entry naming a hidden concept is still rolled or picked. The load fails on
+a non-boolean, on a building type whose roots are all hidden, and on a
+choice of an offered, non-instantiable concept whose options are all hidden.
 
 ### Choice options gated by character state
 
