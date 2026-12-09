@@ -77,6 +77,17 @@ dice value like `dice(count, sides)` does in a formula.
 calculations (e.g. `full_caster_slots`, `half_caster_slots`) and should not appear on
 the character sheet.
 
+### Concepts kept from player characters
+
+`pc_available = false` (any concept type, default `true`) keeps a concept
+out of what player-character building offers: `root_concept_ids/2` (so
+random generation and the CLI's building list), a concept's choice options
+(`SubChoices.valid/3`, so `valid_sub_choices/4`, pending sub-choices and
+random resolution) and selection-progression options
+(`concept_options/4`). It never invalidates a decision: saved characters
+and creature `decisions` may still select it (a creature-only race, or a
+drow subrace listed in elf's `options`). A non-boolean fails the load.
+
 ### Choice options gated by character state
 
 A choice's `option_available_when` is evaluated once per option against the
