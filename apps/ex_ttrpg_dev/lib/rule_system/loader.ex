@@ -108,6 +108,33 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"requires"` *(list of `%{"node" => expr, "min" => number}`, optional)* —
     prerequisites that must all be satisfied for the concept to be selectable.
     Each entry checks that `expr` evaluates to a value `>= min`.
+  - `"pc_available"` *(boolean, optional)* — `false` keeps the concept out of
+    what player-character building offers. Defaults to `true`. A concept
+    with `pc_available = false` isn't:
+    - a root option of a character-building choice
+      (`ExTTRPGDev.Characters.root_concept_ids/2`, random generation);
+    - an option of a concept's choice: it's left out of pending sub-choices
+      and random resolution, and refused when the choice is answered
+      (`ExTTRPGDev.Characters.valid_sub_choices/4`). A subrace or subclass
+      only creatures have can still be listed in its parent's `options`;
+    - an option of a selection progression
+      (`ExTTRPGDev.Characters.concept_options/4`).
+
+    A table entry naming such a concept is still rolled or picked: the
+    author put that concept on that table, so the key doesn't filter
+    entries.
+
+    It never invalidates a decision: a saved character that selects such a
+    concept still loads and evaluates, and an instantiable concept's
+    `"decisions"` may select it (a creature-only race).
+
+    The load fails with `{:invalid_pc_available, message}` when the value
+    isn't a boolean, when every root concept of a character-building
+    choice's type is hidden, or when every option of a choice on an offered
+    concept is hidden (a choice that could never be answered). Choices on
+    a hidden or instantiable concept aren't checked, since only creatures
+    reach them; a concept reached only through hidden concepts should be
+    marked hidden too.
 
   ### Keys on concepts with starting inventory
 

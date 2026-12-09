@@ -11,6 +11,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystem.Node
+  alias ExTTRPGDev.RuleSystem.PcAvailability
   alias ExTTRPGDev.RuleSystem.ResourceRules
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystem.TableRules
@@ -59,6 +60,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
            ),
          :ok <- TableRules.validate(concept_metadata),
          :ok <- InstanceRules.validate(nodes, concept_metadata),
+         :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
          {:ok, graph} <- add_node_edges(graph, nodes),
          {:ok, graph} <- add_effect_edges(graph, nodes, effects),
          {:ok, graph} <- add_choice_contributes_edges(graph, nodes, concept_metadata),
@@ -75,6 +77,13 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
       else
         {:error, {:cycle_detected, "The rule system contains circular dependencies"}}
       end
+    end
+  end
+
+  defp building_types(loader_data) do
+    case Map.get(loader_data, :module) do
+      %RuleModule{character_building_choices: choices} -> Enum.map(choices, & &1.concept_type)
+      _ -> []
     end
   end
 

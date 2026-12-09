@@ -13,7 +13,7 @@ defmodule ExTTRPGDev.Characters.Generation do
   alias ExTTRPGDev.Characters.Advancement
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
-  alias ExTTRPGDev.RuleSystem.{Dice, TableRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Dice, PcAvailability, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -61,7 +61,7 @@ defmodule ExTTRPGDev.Characters.Generation do
   def root_concept_ids(concept_metadata, type_id) do
     all_ids =
       concept_metadata
-      |> Enum.filter(fn {{t, _}, _} -> t == type_id end)
+      |> Enum.filter(fn {{t, _}, meta} -> t == type_id and PcAvailability.available?(meta) end)
       |> Enum.map(fn {{_, id}, _} -> id end)
 
     sub_ids =

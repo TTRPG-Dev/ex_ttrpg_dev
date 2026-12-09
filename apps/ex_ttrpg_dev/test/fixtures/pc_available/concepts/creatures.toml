@@ -1,0 +1,4 @@
+[creature.kobold_scout]
+name = "Kobold Scout"
+fixed_values = {"ability('dexterity').score" = 13}
+decisions = [{choice = "race", selection = "kobold"}]

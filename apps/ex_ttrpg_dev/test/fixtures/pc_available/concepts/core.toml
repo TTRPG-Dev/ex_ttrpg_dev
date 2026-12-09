@@ -1,0 +1,9 @@
+[rolling_method.flat]
+dice = "3d6"
+default = true
+
+[ability.dexterity]
+name = "Dexterity"
+score.type = "generated"
+total.type = "accumulator"
+total.base = "ability('dexterity').score"

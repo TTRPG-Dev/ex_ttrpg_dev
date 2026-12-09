@@ -381,6 +381,8 @@ defmodule ExTTRPGDev.Characters do
   Returns the currently valid selections for a concept sub-choice of
   `character`: the choice's options (see `sub_choice_options/2`) minus
 
+  - options that set `pc_available = false`, which player-character
+    building doesn't offer (a subrace only creatures have),
   - selections already made for same-type choices under the same scope
     (siblings share an exclusion pool: two skill-proficiency choices cannot
     both pick the same skill), and
@@ -873,7 +875,8 @@ defmodule ExTTRPGDev.Characters do
 
   Filters by the progression's `type`, its `filter.level`/`min_level`/
   `max_level_node`, its `filter.active_in`, and each candidate concept's own
-  `requires`.
+  `requires` and `pc_available` (a concept with `pc_available = false` is
+  never an option).
   """
   defdelegate concept_options(meta, concept_metadata, active, resolved), to: Progression
 
@@ -988,6 +991,9 @@ defmodule ExTTRPGDev.Characters do
   like `"berserker"` appear in `barbarian`'s `choices.subclass.options`, so they are
   excluded. Only the top-level selectable concepts (e.g. `"barbarian"`, `"wizard"`)
   are returned.
+
+  A concept with `pc_available = false` (a creature-only race) isn't returned:
+  these are the options player-character building offers.
   """
   defdelegate root_concept_ids(concept_metadata, type_id), to: Generation
 end

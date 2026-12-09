@@ -24,6 +24,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.Characters.SubChoices
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.PcAvailability
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -168,6 +169,7 @@ defmodule ExTTRPGDev.Characters.Progression do
     concept_metadata
     |> Enum.filter(fn {{type, _id}, concept_meta} ->
       type == concept_type and
+        PcAvailability.available?(concept_meta) and
         level_fn.(concept_meta["level"] || 0) and
         passes_active_in_filter?(concept_meta, active_in, active) and
         passes_requires?(concept_meta["requires"], resolved)

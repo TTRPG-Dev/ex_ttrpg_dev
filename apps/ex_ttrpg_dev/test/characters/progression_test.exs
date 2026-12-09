@@ -570,6 +570,21 @@ defmodule ExTTRPGDevTest.Characters.Progression do
     end
   end
 
+  describe "pc_available filtering in concept_options/4" do
+    @feat_progression %{"type" => "feat", "required_count" => "1"}
+
+    test "leaves out a concept with pc_available = false" do
+      concept_metadata = %{
+        {"feat", "alert"} => %{"name" => "Alert"},
+        {"feat", "pack_tactics"} => %{"name" => "Pack Tactics", "pc_available" => false},
+        {"feat", "lucky"} => %{"name" => "Lucky", "pc_available" => true}
+      }
+
+      assert Characters.concept_options(@feat_progression, concept_metadata, MapSet.new(), %{}) ==
+               ["alert", "lucky"]
+    end
+  end
+
   describe "pending sub-choices from selected progression concepts" do
     @asi_progression %{
       "name" => "ASI or Feat",
