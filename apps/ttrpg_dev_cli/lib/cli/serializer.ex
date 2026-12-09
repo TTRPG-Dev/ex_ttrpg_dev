@@ -421,7 +421,8 @@ defmodule ExTTRPGDev.CLI.Serializer do
           []
 
         concept_type ->
-          character.decisions
+          system
+          |> held_answers(character)
           |> chosen_by_type(system.concept_metadata, concept_type)
           |> Enum.map(fn id ->
             meta = system.concept_metadata[{concept_type, id}] || %{"name" => id}
@@ -445,6 +446,19 @@ defmodule ExTTRPGDev.CLI.Serializer do
 
   # A table choice's selection is one of the table's concept entries, so
   # its type comes from the table, not the choice (whose type is "table").
+  # The answers to choices of concepts the character has, as they count
+  # toward its effects. A concept attributed but not applied (a creature's
+  # race) isn't one, so the language its subrace chose isn't listed.
+  defp held_answers(system, character) do
+    held =
+      for %Decision{scope: {_type, _id} = scope} <- Enum.uniq_by(character.decisions, & &1.scope),
+          Characters.has_concept?(system, character, scope),
+          into: MapSet.new(),
+          do: scope
+
+    Enum.filter(character.decisions, &MapSet.member?(held, &1.scope))
+  end
+
   defp chosen_by_type(decisions, concept_metadata, type) do
     Enum.flat_map(decisions, fn
       %Decision{scope: {scope_type, scope_id}, choice: choice_id, selection: selection} ->
