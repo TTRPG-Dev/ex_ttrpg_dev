@@ -1,0 +1,56 @@
+# Alignment (SRD "Alignment"). The nine alignments combine morality (good,
+# neutral, evil) with attitude toward order (lawful, neutral, chaotic). No
+# rule computes from alignment, so these carry no nodes.
+#
+# Unaligned is for creatures without the capacity for rational thought, so
+# it is kept from player-character building.
+
+[alignment.lawful_good]
+name = "Lawful Good"
+abbreviation = "LG"
+description = "Can be counted on to do the right thing as expected by society."
+
+[alignment.neutral_good]
+name = "Neutral Good"
+abbreviation = "NG"
+description = "Does the best they can to help others according to their needs."
+
+[alignment.chaotic_good]
+name = "Chaotic Good"
+abbreviation = "CG"
+description = "Acts as their conscience directs, with little regard for what others expect."
+
+[alignment.lawful_neutral]
+name = "Lawful Neutral"
+abbreviation = "LN"
+description = "Acts in accordance with law, tradition, or personal codes."
+
+[alignment.neutral]
+name = "Neutral"
+abbreviation = "N"
+description = "Prefers to steer clear of moral questions and doesn't take sides, doing what seems best at the time."
+
+[alignment.chaotic_neutral]
+name = "Chaotic Neutral"
+abbreviation = "CN"
+description = "Follows their whims, holding their personal freedom above all else."
+
+[alignment.lawful_evil]
+name = "Lawful Evil"
+abbreviation = "LE"
+description = "Methodically takes what they want, within the limits of a code of tradition, loyalty, or order."
+
+[alignment.neutral_evil]
+name = "Neutral Evil"
+abbreviation = "NE"
+description = "Does whatever they can get away with, without compassion or qualms."
+
+[alignment.chaotic_evil]
+name = "Chaotic Evil"
+abbreviation = "CE"
+description = "Acts with arbitrary violence, spurred by greed, hatred, or bloodlust."
+
+[alignment.unaligned]
+name = "Unaligned"
+description = "Lacks the capacity for rational thought, so makes no moral or ethical choice."
+pc_available = false
