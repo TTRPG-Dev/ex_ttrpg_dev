@@ -1,5 +1,6 @@
 [race.halfling]
 name = "Halfling"
+size = "Small"
 languages = ["common", "halfling"]
 
 [race.halfling.choices.subrace]

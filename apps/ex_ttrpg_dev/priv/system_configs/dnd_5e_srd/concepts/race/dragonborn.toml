@@ -1,5 +1,6 @@
 [race.dragonborn]
 name = "Dragonborn"
+size = "Medium"
 languages = ["common", "draconic"]
 
 # Breath Weapon: save DC and damage dice (d6s) by character level.

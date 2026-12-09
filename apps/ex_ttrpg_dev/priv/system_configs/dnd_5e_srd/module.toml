@@ -32,7 +32,7 @@ custom_metadata_keys = [
   # spell display / rules
   "school", "casting_time", "duration", "range",
   "concentration", "ritual", "verbal", "somatic", "material",
-  # creature stat blocks
+  # creature stat blocks (size also on races)
   "size", "creature_type", "alignment", "hit_dice", "other_speeds",
   "traits", "actions",
   # challenge rating

@@ -687,6 +687,25 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
   end
 
   describe "races" do
+    test "every race states its SRD size: Small for halflings and gnomes", %{system: system} do
+      sizes =
+        Map.new(Characters.root_concept_ids(system.concept_metadata, "race"), fn id ->
+          {id, system.concept_metadata[{"race", id}]["size"]}
+        end)
+
+      assert sizes == %{
+               "dragonborn" => "Medium",
+               "dwarf" => "Medium",
+               "elf" => "Medium",
+               "gnome" => "Small",
+               "half_elf" => "Medium",
+               "half_orc" => "Medium",
+               "halfling" => "Small",
+               "human" => "Medium",
+               "tiefling" => "Medium"
+             }
+    end
+
     test "Elf Keen Senses grants Perception proficiency", %{system: system} do
       values = resolve(system, decisions: [root("race", "elf")])
       assert node(values, "skill", "perception", "modifier") == 2
