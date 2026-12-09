@@ -122,8 +122,15 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
     It never invalidates a decision: a saved character that selects such a
     concept still loads and evaluates, and an instantiable concept's
-    `"decisions"` may select it (a creature-only race). A non-boolean value
-    fails the load with `{:invalid_pc_available, message}`.
+    `"decisions"` may select it (a creature-only race).
+
+    The load fails with `{:invalid_pc_available, message}` when the value
+    isn't a boolean, when every root concept of a character-building
+    choice's type is hidden, or when every option of a choice on an offered
+    concept is hidden (a choice that could never be answered). Choices on
+    a hidden or instantiable concept aren't checked, since only creatures
+    reach them; a concept reached only through hidden concepts should be
+    marked hidden too.
 
   ### Keys on concepts with starting inventory
 
