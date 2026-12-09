@@ -56,9 +56,14 @@ defmodule ExTTRPGDev.Characters.Effects do
   """
   def has_concept?(%LoadedSystem{} = system, %Character{} = character, {_type, _id} = key) do
     system
-    |> held_concepts(character, active_concepts(system, character))
+    |> held_concepts(character)
     |> MapSet.member?(key)
   end
+
+  @doc false
+  # The concepts the character has (see has_concept?/3).
+  def held_concepts(%LoadedSystem{} = system, %Character{} = character),
+    do: held_concepts(system, character, active_concepts(system, character))
 
   # The active concepts plus those picked through a progression, each with
   # the concepts its own decided choices select. Progression picks aren't
@@ -115,10 +120,10 @@ defmodule ExTTRPGDev.Characters.Effects do
   end
 
   # An answer to a concept's choice counts while the character has the
-  # concept. It's kept once the concept is gone (a removed applied concept,
-  # with everything its choices selected), so the concept coming back
-  # brings it back, but it mustn't contribute meanwhile. Root decisions
-  # and progression scopes always count.
+  # concept. Removing an applied concept deletes the answers under it (see
+  # AppliedConcepts), but answers for a concept the character doesn't have
+  # can still turn up in older or hand-built data, and mustn't contribute.
+  # Root decisions and progression scopes always count.
   defp answer_counts?(nil, _held), do: true
   defp answer_counts?({@progression_type, _id}, _held), do: true
   defp answer_counts?(scope, held), do: MapSet.member?(held, scope)

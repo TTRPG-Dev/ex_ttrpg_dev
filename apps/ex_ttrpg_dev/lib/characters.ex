@@ -733,7 +733,13 @@ defmodule ExTTRPGDev.Characters do
 
   @doc """
   Removes a concept applied with `apply_concept/5`. Removing a concept
-  that isn't applied changes nothing. Removing doesn't undo how it was
+  that isn't applied changes nothing.
+
+  The answers to the concept's choices go with it, along with the answers
+  under every concept the character had only through it, so applying the
+  concept again asks its choices again (most states with a choice make it
+  afresh: *hex*'s ability, *enlarge* or *reduce*). Answers under concepts
+  the character still has another way are kept. Removing doesn't undo how it was
   applied: a resource spent by the `resource_action` that applied it (see
   `perform/4`) stays spent.
 

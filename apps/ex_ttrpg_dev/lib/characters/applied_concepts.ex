@@ -10,7 +10,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   implementation.
   """
 
-  alias ExTTRPGDev.Characters.{AppliedConcept, Character}
+  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Effects}
   alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -36,7 +36,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     # An applied entry can always be removed, even one the system no
     # longer declares or can no longer apply.
     cond do
-      applied? -> {:ok, delete_entry(character, key)}
+      applied? -> {:ok, delete_entry(system, character, key)}
       not AppliedRules.appliable?(system, type_id) -> {:error, {:not_appliable, type_id}}
       Map.has_key?(system.concept_metadata, key) -> {:ok, character}
       true -> {:error, {:unknown_concept, key}}
@@ -78,8 +78,26 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   defp reapply(existing, entry), do: %{existing | level: entry.level}
 
-  defp delete_entry(%Character{applied_concepts: applied} = character, key) do
-    %{character | applied_concepts: Enum.reject(applied, &(AppliedConcept.key(&1) == key))}
+  @doc false
+  # Takes a concept off the character's applied list, with the answers to
+  # its choices and to the choices of every concept the character has only
+  # through it. Most states with a choice make it afresh each time (hex's
+  # ability, enlarge or reduce), so applying it again asks again. Answers
+  # under concepts the character still has some other way are kept.
+  @spec delete_entry(struct(), Character.t(), {String.t(), String.t()}) :: Character.t()
+  def delete_entry(system, %Character{applied_concepts: applied} = character, key) do
+    removed = %{
+      character
+      | applied_concepts: Enum.reject(applied, &(AppliedConcept.key(&1) == key))
+    }
+
+    lost =
+      MapSet.difference(
+        Effects.held_concepts(system, character),
+        Effects.held_concepts(system, removed)
+      )
+
+    %{removed | decisions: Enum.reject(removed.decisions, &MapSet.member?(lost, &1.scope))}
   end
 
   @doc """

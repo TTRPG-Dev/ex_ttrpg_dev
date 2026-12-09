@@ -189,7 +189,8 @@ applies = {type = "condition", id = "raging"} # leveled concepts need level = n
 ```
 
 `Characters.apply_concept/5` (`level:` required for a leveled concept;
-re-applying sets the level), `remove_concept/4` (no-op when not applied).
+re-applying sets the level), `remove_concept/4` (no-op when not applied; deletes the answers under what it
+removes).
 `perform/4` spends and applies together or neither, and spends even when the
 concept is already applied (re-applying will refresh durations, #259).
 Durations are #259/#260.

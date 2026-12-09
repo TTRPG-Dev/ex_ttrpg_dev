@@ -79,12 +79,12 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       {:ok, removed} = Characters.remove_concept(system, decided, "condition", "empowered")
       assert resolved(system, removed)[{"ability", "strength", "bonus"}] == 0
 
-      # The answer is kept, so applying the concept again brings it back.
-      assert removed.decisions == decided.decisions
+      # The answer goes with it, so applying the concept again asks again.
+      assert removed.decisions == AppliedFixture.character().decisions
 
       assert resolved(system, apply!(system, removed, "empowered"))[
                {"ability", "strength", "bonus"}
-             ] == 2
+             ] == 0
     end
 
     test "stops counting answers anywhere under a removed concept", %{system: system} do
@@ -102,6 +102,25 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
 
       {:ok, removed} = Characters.remove_concept(system, character, "condition", "inspired")
       assert resolved(system, removed)[{"ability", "strength", "bonus"}] == 0
+      assert removed.decisions == AppliedFixture.character().decisions
+    end
+
+    test "keeps answers when re-applying changes a level", %{system: system} do
+      decision = %Decision{scope: {"condition", "exhaustion"}, choice: "x", selection: "y"}
+      character = apply!(system, AppliedFixture.character(), "exhaustion", level: 1)
+      character = %{character | decisions: character.decisions ++ [decision]}
+
+      assert decision in apply!(system, character, "exhaustion", level: 3).decisions
+    end
+
+    test "keeps answers under concepts the character still has", %{system: system} do
+      # The background is the character's anyway, so its answer stays.
+      decision = %Decision{scope: {"background", "soldier"}, choice: "x", selection: "y"}
+      character = apply!(system, AppliedFixture.character(), "poisoned")
+      character = %{character | decisions: character.decisions ++ [decision]}
+
+      {:ok, removed} = Characters.remove_concept(system, character, "condition", "poisoned")
+      assert decision in removed.decisions
     end
 
     test "re-applying a concept without levels changes nothing", %{system: system} do
