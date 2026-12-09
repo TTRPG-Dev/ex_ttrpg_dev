@@ -4,6 +4,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.CLI.RequiredChoices
   alias ExTTRPGDev.CLI.Test.TablesSystem
+  alias ExTTRPGDev.RuleSystems
 
   describe "random_resolve/2" do
     test "leaves a table choice it can't roll pending and answers the rest" do
@@ -57,6 +58,18 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
       {_effects, resolved} = Characters.resolved_state(system, character)
       assert {:ok, %{choices: []}} = Characters.pending_choices(system, character, resolved)
       assert RequiredChoices.pending(system, character) == []
+    end
+  end
+
+  describe "answer_building_choice/4" do
+    test "refuses an instantiated character: its root decisions are its concept's" do
+      srd = RuleSystems.load_system!("dnd_5e_srd")
+      {:ok, wolf} = Characters.instantiate(srd, "creature", "wolf")
+
+      assert RequiredChoices.missing_building_choices(srd, wolf) == []
+
+      assert RequiredChoices.answer_building_choice(srd, wolf, "class", "fighter") ==
+               {:error, {:instantiated, "class"}}
     end
   end
 end

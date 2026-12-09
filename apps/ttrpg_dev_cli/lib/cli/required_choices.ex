@@ -14,7 +14,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision}
-  alias ExTTRPGDev.CLI.Serializer
+  alias ExTTRPGDev.CLI.{InstanceSheet, Serializer}
   alias ExTTRPGDev.CLI.Server.Common
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -38,6 +38,68 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
       Serializer.serialize_concept_sub_choices(type, id, character, system)
     end)
     |> Enum.filter(&answerable?/1)
+  end
+
+  @doc """
+  The system's character building choices (`[[character_choice]]`) the
+  character has no root decision for, required or not, in the system's
+  order. A character built before its system added a building choice
+  lacks it. An instantiated character has none: its root decisions are
+  its concept's, not a builder's.
+  """
+  def missing_building_choices(%LoadedSystem{} = system, %Character{} = character) do
+    if InstanceSheet.source(system, character) do
+      []
+    else
+      made = MapSet.new(for %Decision{scope: nil, choice: type} <- character.decisions, do: type)
+
+      Enum.reject(
+        system.module.character_building_choices,
+        &MapSet.member?(made, &1.concept_type)
+      )
+    end
+  end
+
+  @doc """
+  Answers a building choice the character is missing with `selection`,
+  one of the options the builder offers for it
+  (`ExTTRPGDev.CLI.Serializer.building_choice_options/2`), as a root
+  decision (`scope: nil`, like the builder's).
+
+  Returns `{:ok, character, inventory_errors}` (see
+  `ExTTRPGDev.CLI.Server.Common.record_decision/3`), or `{:error, reason}`
+  when `type` isn't a building choice of the system, the character already
+  made it, the character was instantiated, or `selection` isn't offered.
+  """
+  def answer_building_choice(%LoadedSystem{} = system, %Character{} = character, type, selection) do
+    with :ok <- check_missing(system, character, type),
+         :ok <- check_offered(system, type, selection) do
+      decision = %Decision{scope: nil, choice: type, selection: selection}
+      {updated, inventory_errors} = Common.record_decision(system, character, decision)
+      {:ok, updated, inventory_errors}
+    end
+  end
+
+  defp check_missing(system, character, type) do
+    cond do
+      not Enum.any?(system.module.character_building_choices, &(&1.concept_type == type)) ->
+        {:error, {:not_a_building_choice, type}}
+
+      InstanceSheet.source(system, character) ->
+        {:error, {:instantiated, type}}
+
+      Enum.any?(missing_building_choices(system, character), &(&1.concept_type == type)) ->
+        :ok
+
+      true ->
+        {:error, {:building_choice_made, type}}
+    end
+  end
+
+  defp check_offered(system, type, selection) do
+    if Enum.any?(Serializer.building_choice_options(system, type), &(&1.id == selection)),
+      do: :ok,
+      else: {:error, {:not_a_building_option, type, selection}}
   end
 
   @doc """

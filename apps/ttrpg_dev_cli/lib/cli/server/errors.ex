@@ -63,6 +63,20 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:inventory_error, reason}),
     do: "failed to add to inventory: " <> message(reason)
 
+  # --- building choices answered after creation ---
+
+  def message({:not_a_building_choice, type}),
+    do: "#{inspect(type)} is not a character building choice of this system"
+
+  def message({:building_choice_made, type}),
+    do: "the character already has a #{type}"
+
+  def message({:instantiated, _type}),
+    do: "an instantiated character makes no character building choices"
+
+  def message({:not_a_building_option, type, selection}),
+    do: "#{inspect(selection)} is not a #{type} this character can choose"
+
   # --- preparation / activation ---
 
   def message({:ineligible_items, ids}), do: "ineligible items: #{Enum.join(ids, ", ")}"
