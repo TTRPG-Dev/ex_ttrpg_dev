@@ -988,6 +988,9 @@ defmodule ExTTRPGDev.Characters do
   like `"berserker"` appear in `barbarian`'s `choices.subclass.options`, so they are
   excluded. Only the top-level selectable concepts (e.g. `"barbarian"`, `"wizard"`)
   are returned.
+
+  A concept with `pc_available = false` (a creature-only race) isn't returned:
+  these are the options player-character building offers.
   """
   defdelegate root_concept_ids(concept_metadata, type_id), to: Generation
 end

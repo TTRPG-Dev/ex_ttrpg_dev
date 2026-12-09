@@ -1,0 +1,28 @@
+[race.human]
+name = "Human"
+
+[race.elf]
+name = "Elf"
+
+[race.elf.choices.subrace]
+type = "race"
+options = ["high_elf", "drow"]
+
+[race.high_elf]
+name = "High Elf"
+
+[race.drow]
+name = "Drow"
+pc_available = false
+
+[[race.drow.contributes]]
+target = "ability('dexterity').total"
+value = 2
+
+[race.kobold]
+name = "Kobold"
+pc_available = false
+
+[[race.kobold.contributes]]
+target = "ability('dexterity').total"
+value = 2

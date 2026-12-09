@@ -108,6 +108,16 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"requires"` *(list of `%{"node" => expr, "min" => number}`, optional)* —
     prerequisites that must all be satisfied for the concept to be selectable.
     Each entry checks that `expr` evaluates to a value `>= min`.
+  - `"pc_available"` *(boolean, optional)* — `false` keeps the concept out of
+    what player-character building offers. Defaults to `true`. A concept
+    with `pc_available = false` isn't:
+    - a root option of a character-building choice
+      (`ExTTRPGDev.Characters.root_concept_ids/2`, random generation).
+
+    It never invalidates a decision: a saved character that selects such a
+    concept still loads and evaluates, and an instantiable concept's
+    `"decisions"` may select it (a creature-only race). A non-boolean value
+    fails the load with `{:invalid_pc_available, message}`.
 
   ### Keys on concepts with starting inventory
 

@@ -32,6 +32,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @applied_level_field "level"
   @applied_field "applied"
   @levels_key "levels"
+  @pc_available_key "pc_available"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -43,7 +44,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores applies
-    entries fixed_values decisions levels
+    entries fixed_values decisions levels pc_available
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -137,6 +138,12 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   (exhaustion's 6). A concept without it is applied or not.
   """
   def levels_key, do: @levels_key
+
+  @doc """
+  The metadata key that, set to `false` on a concept, keeps it out of the
+  options player-character building offers. Creatures may still select it.
+  """
+  def pc_available_key, do: @pc_available_key
 
   @doc """
   The structural metadata keys that mean something only on a concept of
