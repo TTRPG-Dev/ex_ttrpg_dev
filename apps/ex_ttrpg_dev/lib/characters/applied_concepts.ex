@@ -95,15 +95,6 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
         do: key
   end
 
-  @doc false
-  # Whether a decision scope is a concept of an appliable type that isn't
-  # active. Answers to its choices are kept while it's removed, so applying
-  # it again brings them back, but they mustn't contribute meanwhile.
-  def unapplied_scope?(system, active, {type_id, _id} = scope),
-    do: AppliedRules.appliable?(system, type_id) and not MapSet.member?(active, scope)
-
-  def unapplied_scope?(_system, _active, _scope), do: false
-
   @doc """
   The effects through which the character's applied list reaches each
   applied concept's `level` node. They're fixed values with no source, so

@@ -24,3 +24,10 @@ type = "ability"
 contributes_field = "bonus"
 contributes_value = 2
 options = ["strength"]
+
+[condition.inspired]
+name = "Inspired"
+
+[condition.inspired.choices.boon]
+type = "boon"
+options = ["mighty"]

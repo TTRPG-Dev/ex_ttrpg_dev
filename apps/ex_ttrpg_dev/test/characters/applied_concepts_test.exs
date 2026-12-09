@@ -87,6 +87,23 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
              ] == 2
     end
 
+    test "stops counting answers anywhere under a removed concept", %{system: system} do
+      decisions = [
+        %Decision{scope: {"condition", "inspired"}, choice: "boon", selection: "mighty"},
+        %Decision{scope: {"boon", "mighty"}, choice: "mighty_ability", selection: "strength"}
+      ]
+
+      character = AppliedFixture.character()
+
+      character =
+        apply!(system, %{character | decisions: character.decisions ++ decisions}, "inspired")
+
+      assert resolved(system, character)[{"ability", "strength", "bonus"}] == 1
+
+      {:ok, removed} = Characters.remove_concept(system, character, "condition", "inspired")
+      assert resolved(system, removed)[{"ability", "strength", "bonus"}] == 0
+    end
+
     test "re-applying a concept without levels changes nothing", %{system: system} do
       character =
         system

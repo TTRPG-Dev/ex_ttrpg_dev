@@ -24,6 +24,10 @@ id = "background"
 name = "Background"
 
 [[concept_type]]
+id = "boon"
+name = "Boon"
+
+[[concept_type]]
 id = "condition"
 name = "Condition"
 

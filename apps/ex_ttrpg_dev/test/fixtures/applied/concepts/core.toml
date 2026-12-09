@@ -21,3 +21,12 @@ feet.base = "30"
 
 [background.soldier]
 name = "Soldier"
+
+[boon.mighty]
+name = "Mighty"
+
+[boon.mighty.choices.mighty_ability]
+type = "ability"
+contributes_field = "bonus"
+contributes_value = 1
+options = ["strength"]

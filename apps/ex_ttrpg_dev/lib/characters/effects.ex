@@ -20,7 +20,10 @@ defmodule ExTTRPGDev.Characters.Effects do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Evaluator
   alias ExTTRPGDev.RuleSystem.TableRules
+  alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @progression_type Vocabulary.progression_type()
 
   @doc """
   Returns the set of active `{type_id, concept_id}` pairs for a character.
@@ -53,7 +56,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   """
   def has_concept?(%LoadedSystem{} = system, %Character{} = character, {_type, _id} = key) do
     system
-    |> held_concepts(character)
+    |> held_concepts(character, active_concepts(system, character))
     |> MapSet.member?(key)
   end
 
@@ -61,11 +64,11 @@ defmodule ExTTRPGDev.Characters.Effects do
   # the concepts its own decided choices select. Progression picks aren't
   # active (their contributes don't apply), but they're still the
   # character's.
-  defp held_concepts(system, character) do
+  defp held_concepts(system, character, active) do
     character.decisions
     |> Progression.progression_selection_counts(system.concept_metadata)
     |> Map.keys()
-    |> Enum.reduce(active_concepts(system, character), fn key, acc ->
+    |> Enum.reduce(active, fn key, acc ->
       collect_active_concepts(key, character.decisions, system.concept_metadata, acc)
     end)
   end
@@ -78,9 +81,11 @@ defmodule ExTTRPGDev.Characters.Effects do
   def active_effects(%LoadedSystem{} = system, %Character{} = character) do
     active = active_concepts(system, character)
 
+    held = held_concepts(system, character, active)
+
     decision_effects =
       character.decisions
-      |> Enum.reject(&AppliedConcepts.unapplied_scope?(system, active, &1.scope))
+      |> Enum.filter(&answer_counts?(&1.scope, held))
       |> effects_from_decisions(system.concept_metadata)
 
     applies? = ClassLevels.class_role_filter(system, character)
@@ -108,6 +113,15 @@ defmodule ExTTRPGDev.Characters.Effects do
     effects = active_effects(system, character)
     {effects, Evaluator.evaluate!(system, character.generated_values, effects)}
   end
+
+  # An answer to a concept's choice counts while the character has the
+  # concept. It's kept once the concept is gone (a removed applied concept,
+  # with everything its choices selected), so the concept coming back
+  # brings it back, but it mustn't contribute meanwhile. Root decisions
+  # and progression scopes always count.
+  defp answer_counts?(nil, _held), do: true
+  defp answer_counts?({@progression_type, _id}, _held), do: true
+  defp answer_counts?(scope, held), do: MapSet.member?(held, scope)
 
   # A concept already collected has had its choices followed, so it's
   # skipped. Otherwise a choice that leads back to a concept already on
