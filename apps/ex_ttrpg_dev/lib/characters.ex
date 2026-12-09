@@ -695,7 +695,8 @@ defmodule ExTTRPGDev.Characters do
   While applied, the concept is active as if chosen through a decision:
   its `contributes` and metadata apply, and its decided sub-choices are
   followed. Its choices are the character's to answer while it's applied
-  (see `has_concept?/3`). Formulas read the state
+  (see `has_concept?/3`), and those it hasn't answered are listed by
+  `pending_choices/3`. Formulas read the state
   through `type('id').level` and `type('id').applied` (see "Applied
   concepts" in `ExTTRPGDev.RuleSystem.Loader`).
 
@@ -781,6 +782,10 @@ defmodule ExTTRPGDev.Characters do
   For `:pending` entries, `:count` is also included indicating how many choices remain.
   A pending sub-choice that rolls on a table also has `:table` (the table ID) and
   `:allow_custom_text`, and empty `:options`; answer it with `resolve_table_choice/5`.
+
+  Pending sub-choices come from concepts picked through a progression,
+  classes taken by multiclassing, and concepts applied to the character
+  (see `apply_concept/5`), each with `:scope_type` and `:scope_id`.
 
   A pending sub-choice's `:options` are those `valid_sub_choices/4` accepts.
 

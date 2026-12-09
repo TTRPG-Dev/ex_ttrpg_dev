@@ -16,6 +16,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.ClassLevels
   alias ExTTRPGDev.Characters.Decision
@@ -73,10 +74,11 @@ defmodule ExTTRPGDev.Characters.Progression do
 
     {sub_choices, sub_errors} = pending_sub_choices(context)
     {class_choices, class_errors} = pending_additional_class_choices(system, character, context)
-    errors = errors ++ sub_errors ++ class_errors
+    {applied_choices, applied_errors} = pending_applied_choices(system, character, context)
+    errors = errors ++ sub_errors ++ class_errors ++ applied_errors
 
     choices =
-      (progression_choices ++ sub_choices ++ class_choices)
+      (progression_choices ++ sub_choices ++ class_choices ++ applied_choices)
       |> Enum.sort_by(& &1.id)
 
     {:ok, %{choices: choices, errors: errors}}
@@ -303,6 +305,21 @@ defmodule ExTTRPGDev.Characters.Progression do
         choice_id in allowed and choice_def["grants_to"] != "inventory"
       end)
       |> Enum.map(&pending_choice_entry(&1, context, {type, id}, 1))
+    end)
+    |> merge_entries()
+  end
+
+  # An applied concept's choices, made once per application. Inventory
+  # grants are left out: applying a state grants no items.
+  defp pending_applied_choices(system, character, context) do
+    system
+    |> AppliedConcepts.active_keys(character)
+    |> Enum.flat_map(fn key ->
+      system.concept_metadata
+      |> Map.get(key, %{})
+      |> Map.get("choices", %{})
+      |> Enum.reject(fn {_choice_id, choice_def} -> choice_def["grants_to"] == "inventory" end)
+      |> Enum.map(&pending_choice_entry(&1, context, key, 1))
     end)
     |> merge_entries()
   end

@@ -234,6 +234,36 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
   end
 
+  describe "pending choices" do
+    defp pending(system, character) do
+      {:ok, %{choices: choices}} =
+        Characters.pending_choices(system, character, resolved(system, character))
+
+      Enum.filter(choices, &(&1[:scope_type] == "condition"))
+    end
+
+    test "list an applied concept's unanswered choices", %{system: system} do
+      assert pending(system, AppliedFixture.character()) == []
+
+      character = apply!(system, AppliedFixture.character(), "empowered")
+
+      assert [%{id: "empowered_ability", scope_id: "empowered", options: ["strength"], count: 1}] =
+               pending(system, character)
+    end
+
+    test "are answered by resolving pending choices", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "empowered")
+
+      {resolved_character, _resolutions} = Characters.random_resolve_all(system, character)
+
+      assert %Decision{selection: "strength"} =
+               Enum.find(resolved_character.decisions, &(&1.scope == {"condition", "empowered"}))
+
+      assert pending(system, resolved_character) == []
+      assert resolved(system, resolved_character)[{"ability", "strength", "bonus"}] == 2
+    end
+  end
+
   describe "remove_concept/4" do
     test "makes the concept inactive again", %{system: system} do
       character = apply!(system, AppliedFixture.character(), "poisoned")

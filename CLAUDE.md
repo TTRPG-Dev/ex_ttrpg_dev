@@ -168,7 +168,8 @@ restore nothing).
 `appliable_concept_types` in `[module]` lists the concept types a character
 can have applied and removed (not reserved types, the class type, or a
 creation choice). An applied concept is active like a chosen one, so its
-`contributes`, metadata and decided choices apply. The loader adds `level`
+`contributes`, metadata and decided choices apply, and its unanswered choices
+are listed by `pending_choices/3`. The loader adds `level`
 (0 when not applied) and `applied` nodes to every concept of those types, fed
 by `Character.applied_concepts` (`%AppliedConcept{type, id, level}`), so
 `when` reads them without DAG cycles. Content may not author or contribute to
