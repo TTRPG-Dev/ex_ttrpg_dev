@@ -103,6 +103,24 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
   end
 
   describe "answer_building_choice/4" do
+    test "recomputes the progression slots the new concept brings" do
+      srd = RuleSystems.load_system!("dnd_5e_srd")
+      built = Characters.random_character!(srd)
+
+      classless = %{
+        built
+        | decisions: Enum.reject(built.decisions, &class_decision?/1),
+          pending_choice_slots: []
+      }
+
+      {:ok, wizard, _inventory_errors} =
+        RequiredChoices.answer_building_choice(srd, classless, "class", "wizard")
+
+      {:ok, %{slots: slots}} = Characters.compute_pending_choice_slots(srd, wizard)
+      assert slots != []
+      assert wizard.pending_choice_slots == slots
+    end
+
     test "refuses an instantiated character: its root decisions are its concept's" do
       srd = RuleSystems.load_system!("dnd_5e_srd")
       {:ok, wolf} = Characters.instantiate(srd, "creature", "wolf")
@@ -113,4 +131,8 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
                {:error, {:instantiated, "class"}}
     end
   end
+
+  defp class_decision?(%{scope: nil, choice: "class"}), do: true
+  defp class_decision?(%{scope: {"class", _id}}), do: true
+  defp class_decision?(_decision), do: false
 end

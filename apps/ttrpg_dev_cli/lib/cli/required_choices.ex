@@ -76,6 +76,11 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   (`ExTTRPGDev.CLI.Serializer.building_choice_options/2`), as a root
   decision (`scope: nil`, like the builder's).
 
+  The character's `pending_choice_slots` are recomputed, as build_finish
+  and leveling do: the new concept can bring selection progressions (a
+  class's spells known), whose options are capped by the level each slot
+  was earned at.
+
   Returns `{:ok, character, inventory_errors}` (see
   `ExTTRPGDev.CLI.Server.Common.record_decision/3`), or `{:error, reason}`
   when `type` isn't a building choice of the system, the character already
@@ -86,7 +91,11 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
          :ok <- check_offered(system, type, selection) do
       decision = %Decision{scope: nil, choice: type, selection: selection}
       {updated, inventory_errors} = Common.record_decision(system, character, decision)
-      {:ok, updated, inventory_errors}
+
+      # A slot whose expression fails is left out; the same expression
+      # failing is reported in the response's pending_choice_errors.
+      {:ok, %{slots: slots}} = Characters.compute_pending_choice_slots(system, updated)
+      {:ok, %{updated | pending_choice_slots: slots}, inventory_errors}
     end
   end
 
