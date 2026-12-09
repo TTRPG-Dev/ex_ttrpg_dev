@@ -687,6 +687,25 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
   end
 
   describe "races" do
+    test "every race states its SRD size: Small for halflings and gnomes", %{system: system} do
+      sizes =
+        Map.new(Characters.root_concept_ids(system.concept_metadata, "race"), fn id ->
+          {id, system.concept_metadata[{"race", id}]["size"]}
+        end)
+
+      assert sizes == %{
+               "dragonborn" => "Medium",
+               "dwarf" => "Medium",
+               "elf" => "Medium",
+               "gnome" => "Small",
+               "half_elf" => "Medium",
+               "half_orc" => "Medium",
+               "halfling" => "Small",
+               "human" => "Medium",
+               "tiefling" => "Medium"
+             }
+    end
+
     test "Elf Keen Senses grants Perception proficiency", %{system: system} do
       values = resolve(system, decisions: [root("race", "elf")])
       assert node(values, "skill", "perception", "modifier") == 2
@@ -749,6 +768,28 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
 
       assert system.concept_metadata[{"draconic_ancestry", "red"}]["damage_resistances"] ==
                ["fire"]
+    end
+  end
+
+  describe "alignment" do
+    @alignments ~w(chaotic_evil chaotic_good chaotic_neutral lawful_evil lawful_good
+                   lawful_neutral neutral neutral_evil neutral_good)
+
+    test "a new character chooses one of the nine alignments, never unaligned",
+         %{system: system} do
+      assert "alignment" in Enum.map(system.module.character_building_choices, & &1.concept_type)
+
+      assert Enum.sort(Characters.root_concept_ids(system.concept_metadata, "alignment")) ==
+               @alignments
+    end
+
+    test "a random character gets an alignment", %{system: system} do
+      decisions = Characters.random_decisions(system)
+
+      assert [%Decision{selection: alignment}] =
+               Enum.filter(decisions, &(&1.scope == nil and &1.choice == "alignment"))
+
+      assert alignment in @alignments
     end
   end
 

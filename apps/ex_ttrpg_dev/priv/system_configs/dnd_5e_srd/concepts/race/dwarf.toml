@@ -1,5 +1,6 @@
 [race.dwarf]
 name = "Dwarf"
+size = "Medium"
 languages = ["common", "dwarvish"]
 weapon_proficiencies = ["Battleaxe", "Handaxe", "Light Hammer", "Warhammer"]
 damage_resistances = ["poison"]

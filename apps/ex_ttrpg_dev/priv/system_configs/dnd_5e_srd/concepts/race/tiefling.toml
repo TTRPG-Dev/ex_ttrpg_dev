@@ -1,5 +1,6 @@
 [race.tiefling]
 name = "Tiefling"
+size = "Medium"
 languages = ["common", "infernal"]
 damage_resistances = ["fire"]
 

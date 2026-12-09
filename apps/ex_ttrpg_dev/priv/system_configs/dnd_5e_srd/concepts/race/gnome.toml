@@ -1,5 +1,6 @@
 [race.gnome]
 name = "Gnome"
+size = "Small"
 languages = ["common", "gnomish"]
 
 [race.gnome.choices.subrace]

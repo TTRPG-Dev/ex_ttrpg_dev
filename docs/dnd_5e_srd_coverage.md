@@ -53,7 +53,7 @@ omitted from the encoding rather than filled in from another source.
 | Races (9 races, 7 subraces) | 245–1055 | Partial | Ability increases, speed, darkvision, languages, weapon/tool proficiencies, resistances encoded. See [Races](#races). |
 | Classes (12 classes, 1 subclass each) | 1056–12649 | Partial | Hit points, proficiencies, saves, skills, starting equipment, ASI slots, spellcasting encoded. Class *features* largely absent. See [Classes](#classes). |
 | Multiclassing | 12650–13615 | Encoded | Class levels, prerequisites, reduced proficiencies and choices, hit dice per class, multiclass spell slots, per-class DC/attack, Unarmored Defense not stacking. Per-class spell lists G14 (#222). |
-| Alignment | 13616–13727 | Encodable | Concept type + character choice. Nothing in the SRD keys mechanics off it for PCs. |
+| Alignment | 13616–13727 | Encoded | `alignment` concept type and a required building choice; unaligned is kept from player characters (`pc_available = false`). Nothing in the SRD keys mechanics off it for PCs. |
 | Languages | 13728–13921 | Encoded | |
 | Inspiration | 13922–13975 | Gap | G7 (play state: a boolean the GM awards and the player spends). |
 | Backgrounds (Acolyte only) | 13976–14236 | Partial | Skills (with proficiency bonus), languages, equipment, and the personality trait / ideal / bond / flaw tables (roll, pick, or write your own) encoded. Starting gold (15 gp) is not: there's no currency-holdings model. |
@@ -99,7 +99,8 @@ omitted from the encoding rather than filled in from another source.
 | Tiefling: Infernal Legacy (thaumaturgy; *hellish rebuke* at 3rd, *darkness* at 5th) | G1 (level-gated grants), G14 |
 | Fey Ancestry, Brave, Gnome Cunning, Dwarven Resilience (advantage) | G5 |
 | Lucky (reroll 1s), Stonecunning / Artificer's Lore (conditional double proficiency) | G5 |
-| Size, age, alignment tendencies | Encodable as metadata (no mechanics) |
+| Size | Encoded as `size` metadata (no mechanics; not yet shown on the sheet) |
+| Age, alignment tendencies | Encodable as metadata (no mechanics) |
 
 ## Classes
 

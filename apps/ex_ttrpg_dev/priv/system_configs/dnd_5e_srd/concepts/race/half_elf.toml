@@ -1,5 +1,6 @@
 [race.half_elf]
 name = "Half-Elf"
+size = "Medium"
 languages = ["common", "elvish"]
 
 [race.half_elf.choices.extra_language]

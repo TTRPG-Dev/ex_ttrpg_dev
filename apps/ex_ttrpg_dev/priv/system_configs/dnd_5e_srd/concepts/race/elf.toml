@@ -1,5 +1,6 @@
 [race.elf]
 name = "Elf"
+size = "Medium"
 languages = ["common", "elvish"]
 # Keen Senses
 skill_proficiencies = ["perception"]
