@@ -79,7 +79,7 @@ omitted from the encoding rather than filled in from another source.
 | Poisons | 38724–39040 | Encodable / Gap | Purchasable as equipment (Encodable); effects G7. |
 | Magic items A–Z (~240) | 39041–46959 | Encodable / Gap | Name, type, rarity, attunement Encodable as equipment metadata. Flat bonuses (`+1` armor, Ring/Cloak of Protection) Encodable via `when = "item.equipped"`. "Set a score to N" items (Gauntlets of Ogre Power, Belt of Giant Strength, Amulet of Health) Encodable via an intermediate node: `total_score = max(score_before_items, set_score)`, with items contributing N to `set_score`. Contributing `max(0, N - total_score)` to `total_score` directly would be a cycle. Exact for one set-score item per ability; two would sum, which needs a max-combining accumulator. Attunement limit is G9. Charges are G7. |
 | Sentient items, artifacts | 46960–47362 | Reference | |
-| Monsters (rules + ~210 stat blocks) | 47363–61763 | Encodable | Stat blocks as creatures (G11, fixed). The challenge rating table (XP, proficiency bonus) is encoded. Legendary actions, lair actions, innate spellcasting are Encodable as metadata text. |
+| Monsters (rules + ~210 stat blocks) | 47363–61763 | Partial | Drow and kobold encoded as creatures; the rest Encodable as creatures (G11, fixed). A humanoid's race is attributed without applying its mechanics (`apply = false`, drow) or is a creature-only race (`pc_available = false`, kobold). The challenge rating table (XP, proficiency bonus) is encoded. Legendary actions, lair actions, innate spellcasting are Encodable as metadata text. |
 | Appendix: Misc. creatures (~97) | 61764–65798 | Partial | Mastiff, riding horse, wolf, brown bear and mammoth encoded as creatures; the rest Encodable the same way. |
 | Appendix: NPCs (21) | 65799–66952 | Encodable | As creatures (G11, fixed). |
 
@@ -379,7 +379,9 @@ natural armor and skill proficiencies are contributions, and a
 proficiency bonus. Size, type, alignment, traits and actions are metadata.
 `Character.linked_characters` holds other characters embedded in the owner
 (a Wild Shape form, a familiar, a mount), saved and loaded with it. Applying
-a form's stats while it is active is G12 (#216).
+a form's stats while it is active is G12 (#216). A stat block's race is a
+decision too: with `apply = false` (#255) it's attributed without applying,
+since the stat block already includes it (a drow is an elf).
 
 ### G12. State-dependent effects (stances, forms) — stances fixed (#216)
 
