@@ -220,7 +220,8 @@ defmodule ExTTRPGDev.Characters.Preparation do
 
   defp find_prep_concept(decisions, concept_metadata, type_id, mode_field) do
     Enum.find_value(decisions, fn
-      %Decision{scope: nil, choice: ^type_id, selection: concept_id} ->
+      # A concept attributed but not applied isn't the character's caster.
+      %Decision{scope: nil, choice: ^type_id, selection: concept_id, apply: true} ->
         meta = Map.get(concept_metadata, {type_id, concept_id}, %{})
         if Map.has_key?(meta, mode_field), do: {type_id, concept_id}, else: nil
 

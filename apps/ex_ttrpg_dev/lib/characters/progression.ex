@@ -584,8 +584,8 @@ defmodule ExTTRPGDev.Characters.Progression do
     end
   end
 
-  # The concept of `type_id` a roll reference reads: the root decision of
-  # that type. For the class concept type with class levels, it's the class
+  # The concept of `type_id` a roll reference reads: the applied root
+  # decision of that type (an attributed concept's fields don't apply). For the class concept type with class levels, it's the class
   # that gained the level the next decision is for, taking the
   # progression's decisions as one per level after the first (decision n is
   # for level n + 1), as a per-level hit point roll is.
@@ -595,7 +595,7 @@ defmodule ExTTRPGDev.Characters.Progression do
       ClassLevels.class_at_level(system, character, level)
     else
       Enum.find_value(character.decisions, fn
-        %Decision{scope: nil, choice: ^type_id, selection: concept_id} -> concept_id
+        %Decision{scope: nil, choice: ^type_id, selection: concept_id, apply: true} -> concept_id
         _ -> nil
       end)
     end

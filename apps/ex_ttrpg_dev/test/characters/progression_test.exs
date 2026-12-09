@@ -208,7 +208,7 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       assert entry.name == "hp_per_level"
     end
 
-    test "resolves roll_reference from the character's active root decision" do
+    test "resolves roll_reference from the character's applied root decision" do
       concept_metadata = %{
         {"character_progression", "hp_per_level"} =>
           Map.put(@hp_progression, "roll_reference", "class.hit_die"),
@@ -216,9 +216,16 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       }
 
       system = minimal_system([], concept_metadata)
-      decisions = [%Decision{scope: nil, choice: "class", selection: "fighter"}]
-      [entry] = pending_choices!(system, minimal_character(decisions), @level_binding)
-      assert entry.roll == "d10"
+
+      roll = fn apply ->
+        decisions = [%Decision{scope: nil, choice: "class", selection: "fighter", apply: apply}]
+        [entry] = pending_choices!(system, minimal_character(decisions), @level_binding)
+        entry.roll
+      end
+
+      assert roll.(true) == "d10"
+      # A concept attributed but not applied lends the roll nothing.
+      assert roll.(false) == nil
     end
 
     test "roll is nil when roll_reference has no matching decision on the character" do

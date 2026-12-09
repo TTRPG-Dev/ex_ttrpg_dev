@@ -111,6 +111,18 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
                Characters.activate(spell_system(), minimal_character([]), "spell", [])
     end
 
+    test "a root decision that isn't applied isn't the preparation class" do
+      meta = %{{"class", "wizard"} => %{"preparation_mode" => "prepared"}}
+
+      character =
+        minimal_character([
+          %Decision{scope: nil, choice: "class", selection: "wizard", apply: false}
+        ])
+
+      assert {:error, :no_preparation_class} =
+               Characters.activate(spell_system(meta), character, "spell", [])
+    end
+
     test "returns error when class preparation mode is not prepared" do
       meta = %{{"class", "bard"} => %{"preparation_mode" => "all"}}
       character = minimal_character([%Decision{scope: nil, choice: "class", selection: "bard"}])
