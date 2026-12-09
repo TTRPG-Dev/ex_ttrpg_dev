@@ -463,6 +463,30 @@ defmodule ExTTRPGDev.Characters do
   defdelegate active_concepts(system_or_decisions, character_or_concept_metadata), to: Effects
 
   @doc """
+  Returns the set of `{type_id, concept_id}` pairs attributed to a
+  character but not applied: the concepts of its root decisions with
+  `apply: false`, and those their decided choices reach, less any that are
+  active (`active_concepts/2`) through another decision.
+
+  The character *is* such a concept (a drow creature is an elf), so a
+  frontend can show it and its descriptive metadata as the character's
+  identity. Its mechanics don't apply: it contributes nothing, adds
+  nothing to the character's lists, grants no starting equipment and has
+  no pending choices.
+
+  Called as `attributed_concepts(system, character)` or
+  `attributed_concepts(decisions, concept_metadata)`, as `active_concepts/2`.
+
+  ```elixir
+  {:ok, drow} = Characters.instantiate(system, "creature", "drow")
+  MapSet.member?(Characters.attributed_concepts(system, drow), {"race", "elf"})
+  #=> true
+  ```
+  """
+  defdelegate attributed_concepts(system_or_decisions, character_or_concept_metadata),
+    to: Effects
+
+  @doc """
   Whether a character has the concept `key` (`{type_id, concept_id}`), so
   the choices it declares are the character's to answer.
 

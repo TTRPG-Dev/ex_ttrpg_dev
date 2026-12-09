@@ -55,4 +55,31 @@ defmodule ExTTRPGDev.Characters.UnappliedDecisionsTest do
     assert MapSet.member?(active, {"race", "high_elf"})
     assert resolved(system, character)[{"ability", "dexterity", "total"}] == 17
   end
+
+  describe "attributed_concepts/2" do
+    test "lists an unapplied decision's concept and those its choices reach", %{system: system} do
+      assert Characters.attributed_concepts(system, elf_wolf(system)) ==
+               MapSet.new([{"race", "elf"}, {"race", "high_elf"}])
+    end
+
+    test "is empty for a character whose decisions all apply", %{system: system} do
+      {:ok, wolf} = Characters.instantiate(system, "creature", "wolf")
+
+      assert Characters.attributed_concepts(system, wolf) == MapSet.new()
+    end
+
+    test "leaves out a concept that's active through an applied decision too", %{system: system} do
+      character =
+        elf_wolf(system, more: [%Decision{scope: nil, choice: "race", selection: "elf"}])
+
+      assert Characters.attributed_concepts(system, character) == MapSet.new()
+    end
+
+    test "walks decisions alone when given concept metadata", %{system: system} do
+      character = elf_wolf(system)
+
+      assert Characters.attributed_concepts(character.decisions, system.concept_metadata) ==
+               Characters.attributed_concepts(system, character)
+    end
+  end
 end
