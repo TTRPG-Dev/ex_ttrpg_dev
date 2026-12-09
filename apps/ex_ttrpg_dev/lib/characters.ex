@@ -381,6 +381,8 @@ defmodule ExTTRPGDev.Characters do
   Returns the currently valid selections for a concept sub-choice of
   `character`: the choice's options (see `sub_choice_options/2`) minus
 
+  - options that set `pc_available = false`, which player-character
+    building doesn't offer (a subrace only creatures have),
   - selections already made for same-type choices under the same scope
     (siblings share an exclusion pool: two skill-proficiency choices cannot
     both pick the same skill), and

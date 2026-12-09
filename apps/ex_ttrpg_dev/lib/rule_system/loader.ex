@@ -112,7 +112,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     what player-character building offers. Defaults to `true`. A concept
     with `pc_available = false` isn't:
     - a root option of a character-building choice
-      (`ExTTRPGDev.Characters.root_concept_ids/2`, random generation).
+      (`ExTTRPGDev.Characters.root_concept_ids/2`, random generation);
+    - an option of a concept's choice: it's left out of pending sub-choices
+      and random resolution, and refused when the choice is answered
+      (`ExTTRPGDev.Characters.valid_sub_choices/4`). A subrace or subclass
+      only creatures have can still be listed in its parent's `options`.
 
     It never invalidates a decision: a saved character that selects such a
     concept still loads and evaluates, and an instantiable concept's

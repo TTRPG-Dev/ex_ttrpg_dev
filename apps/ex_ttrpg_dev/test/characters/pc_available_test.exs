@@ -30,6 +30,34 @@ defmodule ExTTRPGDev.Characters.PcAvailableTest do
     end
   end
 
+  describe "sub-choice options" do
+    defp elf(system) do
+      %Character{
+        Character.gen_character!(system)
+        | decisions: [%Decision{scope: nil, choice: "race", selection: "elf"}]
+      }
+    end
+
+    defp subrace_def(system), do: Characters.fetch_choice_def!(system, {"race", "elf"}, "subrace")
+
+    test "leave out a concept with pc_available = false", %{system: system} do
+      assert Characters.valid_sub_choices(
+               system,
+               {"race", "elf"},
+               subrace_def(system),
+               elf(system)
+             ) ==
+               ["high_elf"]
+    end
+
+    test "random generation never picks one", %{system: system} do
+      for _ <- 1..20 do
+        decisions = Characters.random_decisions(system)
+        refute Enum.any?(decisions, &(&1.selection == "drow"))
+      end
+    end
+  end
+
   describe "existing data" do
     test "a saved character that selects one still evaluates", %{system: system} do
       character = %Character{
@@ -46,6 +74,19 @@ defmodule ExTTRPGDev.Characters.PcAvailableTest do
 
       assert %Decision{scope: nil, choice: "race", selection: "kobold"} in scout.decisions
       assert dexterity(system, scout) == 15
+    end
+
+    test "a saved elf whose subrace is one still evaluates", %{system: system} do
+      character = %Character{
+        elf(system)
+        | generated_values: %{{"ability", "dexterity", "score"} => 10},
+          decisions: [
+            %Decision{scope: nil, choice: "race", selection: "elf"},
+            %Decision{scope: {"race", "elf"}, choice: "subrace", selection: "drow"}
+          ]
+      }
+
+      assert dexterity(system, character) == 12
     end
   end
 end

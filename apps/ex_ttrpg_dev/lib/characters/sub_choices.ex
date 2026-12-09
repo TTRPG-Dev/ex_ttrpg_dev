@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.Characters.SubChoices do
 
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.PcAvailability
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
@@ -53,9 +54,10 @@ defmodule ExTTRPGDev.Characters.SubChoices do
   @doc """
   The valid options of a sub-choice and the gate errors met finding them.
 
-  An option is valid when no same-type choice under the same scope already
-  selected it and, if the choice has `option_available_when`, that formula
-  is true for it against the context's `resolved`.
+  An option is valid when player-character building offers it (it doesn't
+  set `pc_available = false`), no same-type choice under the same scope
+  already selected it and, if the choice has `option_available_when`, that
+  formula is true for it against the context's `resolved`.
 
   See `ExTTRPGDev.Characters.valid_sub_choices/4` for documentation.
   """
@@ -63,6 +65,7 @@ defmodule ExTTRPGDev.Characters.SubChoices do
   def valid(%{concept_metadata: concept_metadata} = context, scope, choice_def) do
     concept_metadata
     |> options(choice_def)
+    |> Enum.filter(&PcAvailability.available?(concept_metadata, choice_def["type"], &1))
     |> reject_sibling_selections(concept_metadata, scope, choice_def, context.decisions)
     |> apply_gate(choice_def, context.resolved)
   end
