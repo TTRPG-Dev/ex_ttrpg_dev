@@ -849,7 +849,8 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
   end
 
   describe "creatures" do
-    # Values each stat block states, from "Appendix: Miscellaneous Creatures".
+    # Values each stat block states, from "Appendix: Miscellaneous Creatures"
+    # and the "Monsters" section (drow, kobold).
     @stat_blocks %{
       "mastiff" => %{
         scores: [13, 14, 12, 3, 12, 7],
@@ -858,6 +859,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         speed: 40,
         proficiency_bonus: 2,
         passive_perception: 13,
+        darkvision: 0,
         skills: %{"perception" => 3}
       },
       "riding_horse" => %{
@@ -867,6 +869,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         speed: 60,
         proficiency_bonus: 2,
         passive_perception: 10,
+        darkvision: 0,
         skills: %{}
       },
       "wolf" => %{
@@ -876,6 +879,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         speed: 40,
         proficiency_bonus: 2,
         passive_perception: 13,
+        darkvision: 0,
         skills: %{"perception" => 3, "stealth" => 4}
       },
       "brown_bear" => %{
@@ -885,6 +889,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         speed: 40,
         proficiency_bonus: 2,
         passive_perception: 13,
+        darkvision: 0,
         skills: %{"perception" => 3}
       },
       "mammoth" => %{
@@ -894,6 +899,27 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         speed: 40,
         proficiency_bonus: 3,
         passive_perception: 10,
+        darkvision: 0,
+        skills: %{}
+      },
+      "drow" => %{
+        scores: [10, 14, 10, 11, 11, 12],
+        ac: 15,
+        hp: 13,
+        speed: 30,
+        proficiency_bonus: 2,
+        passive_perception: 12,
+        darkvision: 120,
+        skills: %{"perception" => 2, "stealth" => 4}
+      },
+      "kobold" => %{
+        scores: [7, 15, 9, 8, 7, 8],
+        ac: 12,
+        hp: 5,
+        speed: 30,
+        proficiency_bonus: 2,
+        passive_perception: 8,
+        darkvision: 60,
         skills: %{}
       }
     }
@@ -927,6 +953,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         speed: trait.("speed", "amount"),
         proficiency_bonus: trait.("proficiency_bonus", "bonus"),
         passive_perception: trait.("passive_perception", "score"),
+        darkvision: trait.("darkvision", "range"),
         skills: Map.new(skills, &{&1, node(values, "skill", &1, "modifier")})
       }
     end
@@ -969,6 +996,20 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         assert node(values, "character_trait", "proficiency_bonus", "bonus") == expected,
                "challenge #{meta["name"]}"
       end
+    end
+
+    test "a drow is an elf without the elf's mechanics", %{system: system} do
+      {:ok, drow} = Characters.instantiate(system, "creature", "drow")
+
+      assert Characters.attributed_concepts(system, drow) == MapSet.new([{"race", "elf"}])
+      refute MapSet.member?(Characters.active_concepts(system, drow), {"race", "elf"})
+    end
+
+    test "a kobold's race is kept from player characters", %{system: system} do
+      {:ok, kobold} = Characters.instantiate(system, "creature", "kobold")
+
+      assert MapSet.member?(Characters.active_concepts(system, kobold), {"race", "kobold"})
+      refute "kobold" in Characters.root_concept_ids(system.concept_metadata, "race")
     end
 
     test "a druid holds a wolf Wild Shape form through save and load", %{system: system} do

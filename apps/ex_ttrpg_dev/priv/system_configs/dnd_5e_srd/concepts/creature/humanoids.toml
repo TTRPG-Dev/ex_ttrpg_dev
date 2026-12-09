@@ -1,0 +1,109 @@
+# Humanoid stat blocks from the SRD's "Monsters" section, instantiated as
+# characters like the beasts (see beasts.toml for how a stat block maps onto
+# the character DAG). A humanoid's stat block names its race, so the
+# creature selects one in its `decisions`:
+#
+# - The drow is an elf, but its stat block already includes what the elf
+#   race gives (Dexterity, speed, darkvision, Perception), so the race is
+#   attributed with `apply = false`: it's the drow's identity, and none of
+#   its contributions, languages or required subrace choice apply.
+# - The kobold's race exists only for creatures (`pc_available = false`)
+#   and has no mechanics, so it applies as usual.
+#
+# Darkvision and languages are the stat block's own: contributed and
+# listed on the creature.
+
+[creature.drow]
+name = "Drow"
+size = "Medium"
+creature_type = "humanoid (elf)"
+alignment = "neutral evil"
+hit_dice = "3d8"
+skill_proficiencies = ["perception", "stealth"]
+languages = ["elvish", "undercommon"]
+decisions = [
+  {choice = "race", selection = "elf", apply = false},
+  {choice = "challenge_rating", selection = "cr_1_4"},
+]
+traits = [
+  {name = "Fey Ancestry", description = "The drow has advantage on saving throws against being charmed, and magic can't put the drow to sleep."},
+  {name = "Innate Spellcasting", description = "The drow's spellcasting ability is Charisma (spell save DC 11). It can innately cast the following spells, requiring no material components: At will: dancing lights. 1/day each: darkness, faerie fire."},
+  {name = "Sunlight Sensitivity", description = "While in sunlight, the drow has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."},
+]
+actions = [
+  {name = "Shortsword", description = "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage."},
+  {name = "Hand Crossbow", description = "Ranged Weapon Attack: +4 to hit, range 30/120 ft., one target. Hit: 5 (1d6 + 2) piercing damage, and the target must succeed on a DC 13 Constitution saving throw or be poisoned for 1 hour. If the saving throw fails by 5 or more, the target is also unconscious while poisoned in this way. The target wakes up if it takes damage or if another creature takes an action to shake it awake."},
+]
+
+[creature.drow.fixed_values]
+"ability('strength').base_score" = 10
+"ability('dexterity').base_score" = 14
+"ability('constitution').base_score" = 10
+"ability('intelligence').base_score" = 11
+"ability('wisdom').base_score" = 11
+"ability('charisma').base_score" = 12
+
+[[creature.drow.contributes]]
+target = "character_trait('max_hit_points').points"
+value = 13
+
+[[creature.drow.contributes]]
+target = "character_trait('speed').amount"
+value = 30
+
+[[creature.drow.contributes]]
+target = "character_trait('darkvision').range"
+value = 120
+
+# Chain shirt: AC 15 (13 + Dex) against 10 + Dex 12.
+[[creature.drow.contributes]]
+target = "character_trait('armor_class').base"
+value = 3
+
+[[creature.drow.contributes]]
+target = "skill('perception').proficiency"
+value = 1
+
+[[creature.drow.contributes]]
+target = "skill('stealth').proficiency"
+value = 1
+
+[creature.kobold]
+name = "Kobold"
+size = "Small"
+creature_type = "humanoid (kobold)"
+alignment = "lawful evil"
+hit_dice = "2d6 - 2"
+languages = ["common", "draconic"]
+decisions = [
+  {choice = "race", selection = "kobold"},
+  {choice = "challenge_rating", selection = "cr_1_8"},
+]
+traits = [
+  {name = "Sunlight Sensitivity", description = "While in sunlight, the kobold has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."},
+  {name = "Pack Tactics", description = "The kobold has advantage on an attack roll against a creature if at least one of the kobold's allies is within 5 feet of the creature and the ally isn't incapacitated."},
+]
+actions = [
+  {name = "Dagger", description = "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 4 (1d4 + 2) piercing damage."},
+  {name = "Sling", description = "Ranged Weapon Attack: +4 to hit, range 30/120 ft., one target. Hit: 4 (1d4 + 2) bludgeoning damage."},
+]
+
+[creature.kobold.fixed_values]
+"ability('strength').base_score" = 7
+"ability('dexterity').base_score" = 15
+"ability('constitution').base_score" = 9
+"ability('intelligence').base_score" = 8
+"ability('wisdom').base_score" = 7
+"ability('charisma').base_score" = 8
+
+[[creature.kobold.contributes]]
+target = "character_trait('max_hit_points').points"
+value = 5
+
+[[creature.kobold.contributes]]
+target = "character_trait('speed').amount"
+value = 30
+
+[[creature.kobold.contributes]]
+target = "character_trait('darkvision').range"
+value = 60

@@ -1,0 +1,8 @@
+# A creature-only race: the SRD's kobold stat block ("Monsters (K)") is a
+# Small humanoid (kobold), but the SRD has no kobold player race. It's kept
+# out of player-character building, and has no mechanics of its own: a
+# kobold creature's stat block states them.
+[race.kobold]
+name = "Kobold"
+size = "Small"
+pc_available = false
