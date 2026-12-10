@@ -1,7 +1,9 @@
 defmodule ExTTRPGDevTest.Characters.UnknownFields do
   use ExUnit.Case, async: true
 
+  alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, UnknownFields}
+  alias ExTTRPGDevTest.{AppliedFixture, UnknownFieldsFixture}
 
   doctest UnknownFields
 
@@ -154,5 +156,19 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
                %{progression_id: "feats", earned_at_level: 4, max_level_cap: 1}
              ]
     end
+  end
+
+  test "unknown fields don't change evaluation" do
+    system = AppliedFixture.system!()
+    json_map = UnknownFieldsFixture.json_map("misu")
+    plain = json_map |> Jason.encode!() |> Character.from_json!()
+
+    with_unknowns =
+      json_map |> UnknownFieldsFixture.add_unknowns() |> Jason.encode!() |> Character.from_json!()
+
+    assert with_unknowns != plain
+
+    {_effects, resolved} = Characters.resolved_state(system, plain)
+    assert {_effects, ^resolved} = Characters.resolved_state(system, with_unknowns)
   end
 end

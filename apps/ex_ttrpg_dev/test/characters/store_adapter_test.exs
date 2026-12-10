@@ -4,6 +4,7 @@ defmodule ExTTRPGDevTest.Characters.StoreAdapter do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Metadata, Store}
+  alias ExTTRPGDevTest.UnknownFieldsFixture
 
   defmodule InMemory do
     @moduledoc false
@@ -97,6 +98,18 @@ defmodule ExTTRPGDevTest.Characters.StoreAdapter do
     assert Characters.list_characters!() == ["hero"]
 
     refute File.exists?(tmp_dir)
+  end
+
+  test "unknown fields at every level survive load, modify and save" do
+    json_map = UnknownFieldsFixture.json_map("misu") |> UnknownFieldsFixture.add_unknowns()
+    InMemory.put_raw("misu", Jason.encode!(json_map))
+
+    character = Characters.load_character!("misu")
+    Characters.save_character!(%{character | name: "Misu Park"}, true)
+
+    saved = Agent.get(InMemory, & &1["misu"]) |> Jason.decode!()
+    assert saved["name"] == "Misu Park"
+    assert UnknownFieldsFixture.unknowns(saved) == UnknownFieldsFixture.unknowns(json_map)
   end
 
   test "save_character/2 respects overwrite" do
