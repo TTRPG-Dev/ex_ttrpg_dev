@@ -478,6 +478,16 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert [%AppliedConcept{id: "exhaustion", level: 3}] = character.applied_concepts
     end
 
+    test "applies with the action's ends_on", %{system: system} do
+      {:ok, character, _result} =
+        Characters.perform(system, AppliedFixture.character(), "frenzy")
+
+      assert [%AppliedConcept{id: "raging", durations: [duration]}] =
+               character.applied_concepts
+
+      assert duration == %Duration{ends_on: [%Countdown{event: "turn_end", remaining: 10}]}
+    end
+
     test "removing the applied concept doesn't refund the spend", %{system: system} do
       {:ok, raging, _} = Characters.perform(system, AppliedFixture.character(), "rage")
       {:ok, calm} = Characters.remove_concept(system, raging, "condition", "raging")

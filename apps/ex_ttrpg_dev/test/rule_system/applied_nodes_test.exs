@@ -295,6 +295,11 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
       assert {:ok, _} = build_with_rage(~s|{type = "condition", id = "exhaustion", level = 6}|)
 
       assert {:ok, _} =
+               build_with_rage(
+                 ~s|{type = "condition", id = "raging", ends_on = [{event = "turn_end", after = 10}]}|
+               )
+
+      assert {:ok, _} =
                build_with_rage(~s|{type = "condition", id = "exhaustion", add_levels = -1}|)
     end
 
@@ -311,6 +316,10 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
             {~s|{type = "condition", id = "exhaustion", level = 7}|, "within 1..6"},
             {~s|{type = "condition", id = "raging", level = 1}|, "has no levels"},
             {~s|{type = "condition", id = "raging", for = 3}|, "unknown keys: for"},
+            {~s|{type = "condition", id = "raging", ends_on = ["dawn"]}|,
+             ~s(ends_on names "dawn", which isn't a declared event)},
+            {~s|{type = "condition", id = "raging", ends_on = "turn_end"}|,
+             "ends_on must be a list"},
             {~s|"raging"|, "must be a table of type and id"}
           ] do
         assert {:error, {:invalid_resource_action, message}} = build_with_rage(applies)

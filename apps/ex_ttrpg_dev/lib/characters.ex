@@ -674,7 +674,7 @@ defmodule ExTTRPGDev.Characters do
   spend, then rolled if it's dice. A result below 0 (a low roll with a
   negative modifier) restores nothing rather than dealing damage. The
   concept is applied as `apply_concept/5` would, with the action's `level`
-  or `add_levels` for a leveled one. The action spends, restores and applies together, or
+  or `add_levels` for a leveled one, and its `ends_on` when it gives one. The action spends, restores and applies together, or
   changes nothing. Removing the applied concept later doesn't refund the
   spend.
 

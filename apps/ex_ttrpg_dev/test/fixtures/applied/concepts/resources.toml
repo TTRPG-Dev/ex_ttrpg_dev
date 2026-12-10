@@ -37,3 +37,8 @@ applies = {type = "condition", id = "exhaustion", level = 2}
 name = "Push On"
 spends = {resource = "rages", amount = 1}
 applies = {type = "condition", id = "exhaustion", add_levels = 1}
+
+[resource_action.frenzy]
+name = "Frenzy"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "raging", ends_on = [{event = "turn_end", after = 10}]}
