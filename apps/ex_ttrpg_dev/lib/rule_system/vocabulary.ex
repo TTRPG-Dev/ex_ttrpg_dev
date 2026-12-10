@@ -140,6 +140,12 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   def levels_key, do: @levels_key
 
   @doc """
+  The metadata keys read only on concepts of an appliable type (`levels`).
+  The loader warns when one turns up elsewhere.
+  """
+  def appliable_metadata_keys, do: [@levels_key]
+
+  @doc """
   The metadata key that, set to `false` on a concept, keeps it out of the
   options player-character building offers. Creatures may still select it.
   """

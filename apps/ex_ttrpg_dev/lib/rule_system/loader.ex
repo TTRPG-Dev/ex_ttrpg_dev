@@ -527,7 +527,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
       warn_misplaced_multiclass_tables(data.concept_metadata, rule_module)
       warn_misplaced_type_scoped_keys(data.concept_metadata, rule_module)
-      warn_misplaced_levels(data.concept_metadata, rule_module)
+      warn_misplaced_appliable_keys(data.concept_metadata, rule_module)
       warn_uninstantiable_decisions(data.concept_metadata, rule_module)
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)
@@ -1171,28 +1171,27 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     end)
   end
 
-  # `levels` is read only on concepts of an appliable type; elsewhere it's
-  # silently ignored.
-  defp warn_misplaced_levels(concept_metadata, rule_module) do
-    key = Vocabulary.levels_key()
+  # `levels`, `ends_on` and `reduced_on` are read only on concepts of an
+  # appliable type; elsewhere they're silently ignored.
+  defp warn_misplaced_appliable_keys(concept_metadata, rule_module) do
     types = AppliedRules.appliable_types(rule_module)
 
-    unless key in rule_module.custom_metadata_keys do
-      for {{type_id, id}, meta} <- concept_metadata,
-          type_id not in types and Map.has_key?(meta, key) do
-        {type_id, id}
-      end
-      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-      |> Enum.sort()
-      |> Enum.each(fn {type_id, ids} ->
-        Logger.warning(
-          "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
-            "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-            "It's ignored: only concepts of an appliable_concept_types type read it. " <>
-            "If intentional, add #{inspect(key)} to custom_metadata_keys in module.toml."
-        )
-      end)
+    for key <- Vocabulary.appliable_metadata_keys(),
+        key not in rule_module.custom_metadata_keys,
+        {{type_id, id}, meta} <- concept_metadata,
+        type_id not in types and Map.has_key?(meta, key) do
+      {key, type_id, id}
     end
+    |> Enum.group_by(fn {key, type_id, _id} -> {key, type_id} end, &elem(&1, 2))
+    |> Enum.sort()
+    |> Enum.each(fn {{key, type_id}, ids} ->
+      Logger.warning(
+        "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
+          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
+          "It's ignored: only concepts of an appliable_concept_types type read it. " <>
+          "If intentional, add #{inspect(key)} to custom_metadata_keys in module.toml."
+      )
+    end)
   end
 
   # `decisions` is read only on a concept with `fixed_values`. Elsewhere
