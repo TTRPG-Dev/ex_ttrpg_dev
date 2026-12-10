@@ -158,6 +158,46 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
     end
   end
 
+  # Guards against a field being written but not declared known: it would
+  # come back as unknown as well. Every optional field is set, so every
+  # key to_json_map/1 can write is written.
+  test "nothing the library writes reads back as unknown" do
+    character =
+      UnknownFieldsFixture.json_map("misu")
+      |> Map.merge(%{
+        "level_classes" => ["fighter"],
+        "decisions" => [
+          %{
+            "scope" => "background:soldier",
+            "choice" => "bond",
+            "selection" => nil,
+            "text" => "Loyal",
+            "apply" => false
+          }
+        ]
+      })
+      |> Map.update!("metadata", &Map.put(&1, "rule_system_version", "0.0.1"))
+      |> Jason.encode!()
+      |> Character.from_json!()
+
+    character = %{character | linked_characters: %{"form" => character}}
+
+    restored = round_trip(character)
+
+    assert restored == character
+    assert all_unknown_fields(restored) |> Enum.all?(&(&1 == %{}))
+  end
+
+  defp all_unknown_fields(%Character{} = c) do
+    [c.unknown_fields, c.metadata.unknown_fields] ++
+      Enum.map(c.decisions ++ c.effects ++ c.inventory ++ c.applied_concepts, & &1.unknown_fields) ++
+      Enum.map(
+        c.pending_choice_slots ++ Map.values(c.resource_usage),
+        &Map.get(&1, :unknown_fields, %{})
+      ) ++
+      Enum.flat_map(Map.values(c.linked_characters), &all_unknown_fields/1)
+  end
+
   test "unknown fields don't change evaluation" do
     system = AppliedFixture.system!()
     json_map = UnknownFieldsFixture.json_map("misu")
