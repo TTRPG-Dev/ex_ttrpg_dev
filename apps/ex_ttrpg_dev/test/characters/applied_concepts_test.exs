@@ -449,6 +449,14 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert applied_ids(rested) == ["raging"]
     end
 
+    test "an entry listed twice ends without crashing", %{system: system} do
+      entry = %AppliedConcept{type: "condition", id: "cursed", level: 1, durations: nil}
+      character = AppliedFixture.character(applied_concepts: [entry, entry])
+
+      assert {:ok, %{applied_concepts: []}} =
+               Characters.trigger_event(system, character, "long_rest")
+    end
+
     test "leaves an entry the system can't apply", %{system: system} do
       stale = %AppliedConcept{type: "condition", id: "charmed", level: 1, durations: nil}
       character = AppliedFixture.character(applied_concepts: [stale])

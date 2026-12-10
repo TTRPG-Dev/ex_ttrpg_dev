@@ -180,8 +180,17 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     end
   end
 
+  # An entry already gone (removed with a duplicate of it, which a
+  # hand-edited save can hold) has nothing left to count.
   defp count_durations(character, system, key, event_id) do
-    entry = find_entry(character, key)
+    case find_entry(character, key) do
+      nil -> character
+      entry -> count_entry(character, system, entry, event_id)
+    end
+  end
+
+  defp count_entry(character, system, entry, event_id) do
+    key = AppliedConcept.key(entry)
     durations = entry.durations || default_durations(system.concept_metadata[key])
 
     if Enum.any?(durations, &Duration.counts?(&1, event_id)) do
