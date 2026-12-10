@@ -165,6 +165,59 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   end
 
   @doc false
+  # Counts one occurrence of an event against every applied concept: each
+  # duration counting it down drops by one, and the concept is removed
+  # when its last duration ends (see delete_entry/3). Then a concept that
+  # is still applied loses the levels its `reduced_on` gives for the
+  # event, and is removed at 0. An entry the system can't apply is left
+  # as it is.
+  def count_event(system, %Character{} = character, event_id) do
+    for key <- active_keys(system, character), reduce: character do
+      character ->
+        character
+        |> count_durations(system, key, event_id)
+        |> reduce_level(system, key, event_id)
+    end
+  end
+
+  defp count_durations(character, system, key, event_id) do
+    entry = find_entry(character, key)
+    durations = entry.durations || default_durations(system.concept_metadata[key])
+
+    if Enum.any?(durations, &Duration.counts?(&1, event_id)) do
+      running =
+        for duration <- durations,
+            {:running, counted} <- [Duration.count(duration, event_id)],
+            do: counted
+
+      if running == [],
+        do: delete_entry(system, character, key),
+        else: put_entry(character, key, entry.level, running)
+    else
+      character
+    end
+  end
+
+  defp reduce_level(character, system, key, event_id) do
+    reductions = AppliedRules.reduced_on(system.concept_metadata[key])
+    amount = for {^event_id, n} <- reductions, reduce: 0, do: (sum -> sum + n)
+
+    case find_entry(character, key) do
+      %AppliedConcept{level: level} when amount > 0 and level <= amount ->
+        delete_entry(system, character, key)
+
+      %AppliedConcept{level: level, durations: durations} when amount > 0 ->
+        put_entry(character, key, level - amount, durations)
+
+      _ ->
+        character
+    end
+  end
+
+  defp find_entry(%Character{applied_concepts: applied}, key),
+    do: Enum.find(applied, &(AppliedConcept.key(&1) == key))
+
+  @doc false
   # Takes a concept off the character's applied list, with the answers to
   # its choices and to the choices of every concept the character has only
   # through it. Most states with a choice make it afresh each time (hex's

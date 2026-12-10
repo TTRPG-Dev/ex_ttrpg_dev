@@ -112,7 +112,8 @@ defmodule ExTTRPGDev.Characters.Resources do
   end
 
   @doc """
-  Applies a recovery event's automatic recoveries.
+  Applies an event's automatic recoveries, and counts it against applied
+  concepts' durations.
 
   See `ExTTRPGDev.Characters.trigger_event/3` for documentation.
   """
@@ -122,7 +123,8 @@ defmodule ExTTRPGDev.Characters.Resources do
 
       with :ok <- check_event_requirement(event_id, event_meta, resolved),
            {:ok, character} <- apply_recoveries(system, character, resolved, event_id) do
-        {:ok, expire_temporary_pools(system, character, event_id)}
+        character = expire_temporary_pools(system, character, event_id)
+        {:ok, AppliedConcepts.count_event(system, character, event_id)}
       end
     end
   end

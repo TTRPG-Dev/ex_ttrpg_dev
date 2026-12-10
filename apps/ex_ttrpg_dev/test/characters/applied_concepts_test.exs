@@ -345,6 +345,117 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
   end
 
+  describe "trigger_event/3" do
+    defp trigger!(system, character, event_id, times \\ 1) do
+      Enum.reduce(1..times, character, fn _, character ->
+        {:ok, character} = Characters.trigger_event(system, character, event_id)
+        character
+      end)
+    end
+
+    defp applied_ids(character), do: Enum.map(character.applied_concepts, & &1.id)
+
+    test "a bare event ends the concept on its first occurrence", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "cursed")
+      assert trigger!(system, character, "long_rest").applied_concepts == []
+    end
+
+    test "after = n ends it on the nth occurrence", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "blessed")
+
+      character = trigger!(system, character, "turn_end", 9)
+      assert durations(character, "blessed") == [duration([{"turn_end", 1}])]
+
+      assert trigger!(system, character, "turn_end").applied_concepts == []
+    end
+
+    test "other events don't count", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "dodging")
+      assert trigger!(system, character, "turn_end") == character
+    end
+
+    test "whichever of a duration's events comes first ends it", %{system: system} do
+      character =
+        apply!(system, AppliedFixture.character(), "poisoned",
+          ends_on: ["long_rest", %{"event" => "turn_end", "after" => 600}]
+        )
+
+      counted = trigger!(system, character, "turn_end")
+      assert durations(counted, "poisoned") == [duration([{"long_rest", 1}, {"turn_end", 599}])]
+
+      assert trigger!(system, counted, "long_rest").applied_concepts == []
+    end
+
+    test "the concept stays applied while another duration runs", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "blessed", ends_on: ["turn_end"]))
+        |> then(&apply!(system, &1, "blessed", ends_on: ["long_rest"]))
+
+      character = trigger!(system, character, "turn_end")
+      assert durations(character, "blessed") == [duration([{"long_rest", 1}])]
+
+      assert trigger!(system, character, "long_rest").applied_concepts == []
+    end
+
+    test "an entry without recorded durations counts down the concept's own",
+         %{system: system} do
+      unrecorded = %AppliedConcept{type: "condition", id: "blessed", level: 1, durations: nil}
+      character = AppliedFixture.character(applied_concepts: [unrecorded])
+
+      assert trigger!(system, character, "long_rest") == character
+
+      assert durations(trigger!(system, character, "turn_end"), "blessed") ==
+               [duration([{"turn_end", 9}])]
+    end
+
+    test "a concept without ends_on stays applied", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "poisoned")
+      assert applied_ids(trigger!(system, character, "long_rest")) == ["poisoned"]
+    end
+
+    test "ending a concept removes it as remove_concept/4 does", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "cursed")
+      decision = %Decision{scope: {"condition", "cursed"}, choice: "x", selection: "y"}
+      character = %{character | decisions: character.decisions ++ [decision]}
+
+      {:ok, removed} = Characters.remove_concept(system, character, "condition", "cursed")
+      assert trigger!(system, character, "long_rest") == removed
+    end
+
+    test "reduced_on lowers the level, and removes the concept at 0", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "exhaustion", level: 2)
+
+      character = trigger!(system, character, "long_rest")
+      assert [%AppliedConcept{id: "exhaustion", level: 1}] = character.applied_concepts
+      assert trigger!(system, character, "turn_end") == character
+
+      assert trigger!(system, character, "long_rest").applied_concepts == []
+    end
+
+    test "a duration ending removes the concept before reduced_on applies", %{system: system} do
+      character =
+        apply!(system, AppliedFixture.character(), "exhaustion", level: 3, ends_on: ["long_rest"])
+
+      assert trigger!(system, character, "long_rest").applied_concepts == []
+    end
+
+    test "recovers resources and counts durations in one call", %{system: system} do
+      {:ok, character, _} = Characters.perform(system, AppliedFixture.character(), "rage")
+      character = apply!(system, character, "cursed")
+
+      rested = trigger!(system, character, "long_rest")
+      assert rested.resource_usage == %{}
+      assert applied_ids(rested) == ["raging"]
+    end
+
+    test "leaves an entry the system can't apply", %{system: system} do
+      stale = %AppliedConcept{type: "condition", id: "charmed", level: 1, durations: nil}
+      character = AppliedFixture.character(applied_concepts: [stale])
+      assert trigger!(system, character, "long_rest") == character
+    end
+  end
+
   describe "pending choices" do
     defp pending(system, character) do
       {:ok, %{choices: choices}} =

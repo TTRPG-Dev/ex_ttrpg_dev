@@ -60,6 +60,39 @@ defmodule ExTTRPGDev.Characters.Duration do
   def indefinite?(%__MODULE__{ends_on: [], unknown_fields: unknown}), do: unknown == %{}
   def indefinite?(%__MODULE__{}), do: false
 
+  @doc """
+  Counts one occurrence of `event_id` against the duration: every
+  countdown of that event drops by one. Returns `{:running, duration}`, or
+  `:ended` when a countdown reached 0.
+
+  ## Examples
+
+      iex> alias ExTTRPGDev.Characters.Duration
+      iex> Duration.count(Duration.new([{"turn_end", 2}]), "turn_end")
+      {:running, Duration.new([{"turn_end", 1}])}
+      iex> Duration.count(Duration.new([{"turn_end", 2}, {"long_rest", 1}]), "long_rest")
+      :ended
+
+  """
+  @spec count(t(), String.t()) :: {:running, t()} | :ended
+  def count(%__MODULE__{ends_on: countdowns} = duration, event_id) do
+    counted =
+      for %Countdown{event: event} = countdown <- countdowns do
+        if event == event_id,
+          do: %{countdown | remaining: countdown.remaining - 1},
+          else: countdown
+      end
+
+    if Enum.any?(counted, &(&1.remaining < 1)),
+      do: :ended,
+      else: {:running, %{duration | ends_on: counted}}
+  end
+
+  @doc "Whether the duration counts down `event_id`."
+  @spec counts?(t(), String.t()) :: boolean()
+  def counts?(%__MODULE__{ends_on: countdowns}, event_id),
+    do: Enum.any?(countdowns, &(&1.event == event_id))
+
   @doc "Encodes a duration for character JSON."
   @spec to_json_map(t()) :: map()
   def to_json_map(%__MODULE__{} = duration) do

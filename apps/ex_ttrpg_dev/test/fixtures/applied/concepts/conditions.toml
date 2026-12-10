@@ -10,6 +10,7 @@ contributes = [{target = "character_trait('attack_bonus').bonus", value = 2}]
 [condition.exhaustion]
 name = "Exhaustion"
 levels = 6
+reduced_on = [{event = "long_rest", amount = 1}]
 
 [[condition.exhaustion.contributes]]
 target = "character_trait('speed').feet"

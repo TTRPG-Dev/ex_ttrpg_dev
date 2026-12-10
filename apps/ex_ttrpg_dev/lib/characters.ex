@@ -618,18 +618,31 @@ defmodule ExTTRPGDev.Characters do
   defdelegate set_temporary(system, character, resource_id, amount), to: Resources
 
   @doc """
-  Triggers a recovery event (a short rest, a long rest, dawn) and applies
-  its automatic recoveries: every resource whose `recovers_on` names the
-  event recovers fully, or by its `amount` (rolled if it's dice, and never
-  below 0). Resources whose `temporary_expires_on` names the event lose
-  their temporary pool.
+  Triggers an event (a short rest, a long rest, dawn, the end of the
+  character's turn) and applies what follows from it automatically:
+
+  1. Every resource whose `recovers_on` names the event recovers fully, or
+     by its `amount` (rolled if it's dice, and never below 0).
+  2. Resources whose `temporary_expires_on` names the event lose their
+     temporary pool.
+  3. Applied concepts' durations that count the event down drop by one
+     (see `apply_concept/5`). A duration ends when any of its counts
+     reaches 0, and a concept whose last duration ends is removed, as
+     `remove_concept/4` removes it.
+  4. Applied concepts still applied lose the levels their `reduced_on`
+     gives for the event (exhaustion's one per long rest), and are removed
+     at 0.
 
   The event's `requires` must hold first; if it doesn't, nothing changes.
   Every amount is computed from the character as it was before the event.
 
+  To find which concepts ended or lost levels, compare the character's
+  `applied_concepts` before and after.
+
   The library keeps no clock. It doesn't know how long a rest lasts or
   whether the character already had a long rest today; enforcing that is
-  the caller's. Choices made during a rest (spending Hit Dice) are
+  the caller's. A turn boundary is an event like any other: the caller
+  triggers it for the character whose turn it is. Choices made during a rest (spending Hit Dice) are
   resource actions; see `perform/4`.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`:
