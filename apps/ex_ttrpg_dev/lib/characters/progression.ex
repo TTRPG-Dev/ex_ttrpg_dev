@@ -152,8 +152,32 @@ defmodule ExTTRPGDev.Characters.Progression do
         {slots_acc ++ Enum.drop(slots, decisions_made), errors_acc ++ slot_errors}
       end)
 
+    slots = keep_unknown_fields(slots, character.pending_choice_slots)
     {:ok, %{slots: slots, errors: Enum.uniq(errors)}}
   end
+
+  # Slots are recomputed from scratch, so a slot the character was loaded
+  # with keys this version doesn't know (see
+  # ExTTRPGDev.Characters.UnknownFields) passes them to the recomputed slot
+  # for the same progression and level. Each old slot passes them on once.
+  defp keep_unknown_fields(slots, previous) do
+    carrying = Enum.filter(previous, &Map.has_key?(&1, :unknown_fields))
+    {kept, _unmatched} = Enum.map_reduce(slots, carrying, &carry_unknown_fields/2)
+    kept
+  end
+
+  defp carry_unknown_fields(slot, carrying) do
+    case Enum.split_while(carrying, &(not same_slot?(&1, slot))) do
+      {before, [match | rest]} ->
+        {Map.put(slot, :unknown_fields, match.unknown_fields), before ++ rest}
+
+      {_all, []} ->
+        {slot, carrying}
+    end
+  end
+
+  defp same_slot?(a, b),
+    do: a.progression_id == b.progression_id and a.earned_at_level == b.earned_at_level
 
   @doc """
   Returns the concept IDs that are valid options for a selection progression.
