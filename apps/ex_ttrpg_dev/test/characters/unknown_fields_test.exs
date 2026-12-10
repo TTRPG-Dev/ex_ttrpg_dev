@@ -73,4 +73,86 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
       assert character.metadata.unknown_fields == %{"future_meta" => true}
     end
   end
+
+  describe "nested fields" do
+    setup do
+      json =
+        future_json(%{
+          "decisions" => [
+            %{"scope" => nil, "choice" => "class", "selection" => "wizard", "future_key" => 3}
+          ],
+          "effects" => [%{"target" => "ability:strength:bonus", "value" => 1, "future_key" => 4}],
+          "inventory" => [
+            %{
+              "concept_type" => "item",
+              "concept_id" => "rope",
+              "fields" => %{"length" => 50, "knotted" => true},
+              "future_key" => 5
+            }
+          ],
+          "pending_choice_slots" => [
+            %{
+              "progression_id" => "feats",
+              "earned_at_level" => 4,
+              "max_level_cap" => nil,
+              "future_key" => 6
+            }
+          ],
+          "applied_concepts" => [
+            %{"type" => "condition", "id" => "poisoned", "level" => 1, "future_key" => 7}
+          ]
+        })
+
+      {:ok, character: Character.from_json!(json)}
+    end
+
+    test "are kept on load and written back on save", %{character: character} do
+      json_map = Character.to_json_map(%{character | name: "Misu Park"})
+
+      assert hd(json_map["decisions"])["future_key"] == 3
+      assert hd(json_map["effects"])["future_key"] == 4
+      assert hd(json_map["inventory"])["future_key"] == 5
+      assert hd(json_map["pending_choice_slots"])["future_key"] == 6
+      assert hd(json_map["applied_concepts"])["future_key"] == 7
+    end
+
+    test "leave the known fields as they were", %{character: character} do
+      assert [%{selection: "wizard", apply: true}] = character.decisions
+      assert [%{target: {"ability", "strength", "bonus"}, value: 1}] = character.effects
+
+      assert [%{concept_id: "rope", fields: %{"length" => 50, "knotted" => true}}] =
+               character.inventory
+
+      assert [%{progression_id: "feats", earned_at_level: 4}] = character.pending_choice_slots
+      assert [%{id: "poisoned", level: 1}] = character.applied_concepts
+    end
+
+    test "survive repeated round trips", %{character: character} do
+      assert round_trip(round_trip(character)) == character
+    end
+
+    test "never shadow a known field", %{character: character} do
+      [decision] = character.decisions
+      shadowing = %{"text" => "impostor", "apply" => false, "selection" => "rogue"}
+      decision = %{decision | unknown_fields: Map.merge(decision.unknown_fields, shadowing)}
+
+      [encoded] = Character.to_json_map(%{character | decisions: [decision]})["decisions"]
+
+      assert encoded == %{
+               "scope" => nil,
+               "choice" => "class",
+               "selection" => "wizard",
+               "future_key" => 3
+             }
+    end
+
+    test "a slot without unknown keys loads like a freshly earned one" do
+      slot = %{"progression_id" => "feats", "earned_at_level" => 4, "max_level_cap" => 1}
+      character = Character.from_json!(future_json(%{"pending_choice_slots" => [slot]}))
+
+      assert character.pending_choice_slots == [
+               %{progression_id: "feats", earned_at_level: 4, max_level_cap: 1}
+             ]
+    end
+  end
 end

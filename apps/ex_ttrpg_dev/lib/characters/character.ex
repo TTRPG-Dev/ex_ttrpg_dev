@@ -30,8 +30,8 @@ defmodule ExTTRPGDev.Characters.Character do
   - `inventory` — list of `%InventoryItem{}` representing items the character is carrying
     (defaults to [])
   - `pending_choice_slots` — list of `%{progression_id: string, earned_at_level: integer, max_level_cap: integer}`
-    tracking unresolved selection slots with the max concept level available when they were earned
-    (defaults to [])
+    tracking unresolved selection slots with the max concept level available when they were earned.
+    A slot loaded with JSON keys this version doesn't know also has `unknown_fields` (defaults to [])
   - `level_classes` — the class concept IDs that gained each level after the first, in order
     (`["fighter", "wizard"]` means level 2 went to fighter and level 3 to wizard). Level 1 is
     the class chosen at creation. Levels the character has but this list doesn't reach went to
@@ -59,9 +59,10 @@ defmodule ExTTRPGDev.Characters.Character do
     `to_json_map/1` and `ExTTRPGDev.Characters.UnknownFields`) (defaults to %{})
   """
   @type pending_choice_slot :: %{
-          progression_id: String.t(),
-          earned_at_level: integer(),
-          max_level_cap: integer() | nil
+          optional(:unknown_fields) => UnknownFields.t(),
+          required(:progression_id) => String.t(),
+          required(:earned_at_level) => integer(),
+          required(:max_level_cap) => integer() | nil
         }
 
   @type resource_usage :: %{used: non_neg_integer(), temporary: non_neg_integer()}
@@ -76,7 +77,8 @@ defmodule ExTTRPGDev.Characters.Character do
             %InventoryItem{
               concept_type: String.t() | nil,
               concept_id: String.t() | nil,
-              fields: %{optional(String.t()) => term()} | nil
+              fields: %{optional(String.t()) => term()} | nil,
+              unknown_fields: UnknownFields.t()
             }
           ],
           pending_choice_slots: [pending_choice_slot()],
@@ -105,6 +107,9 @@ defmodule ExTTRPGDev.Characters.Character do
   @json_keys ~w(name generated_values effects inventory decisions pending_choice_slots
                 level_classes resource_usage applied_concepts linked_characters metadata)
   @metadata_json_keys ~w(slug rule_system rule_system_version)
+  @effect_json_keys ~w(target value)
+  @inventory_item_json_keys ~w(concept_type concept_id fields)
+  @pending_choice_slot_json_keys ~w(progression_id earned_at_level max_level_cap)
 
   @doc """
   Generates a character for the given loaded rule system.
@@ -177,8 +182,9 @@ defmodule ExTTRPGDev.Characters.Character do
           {"#{type}:#{id}:#{field}", value}
         end),
       "effects" =>
-        Enum.map(char.effects, fn %Effect{target: {type, id, field}, value: v} ->
+        Enum.map(char.effects, fn %Effect{target: {type, id, field}, value: v} = effect ->
           %{"target" => "#{type}:#{id}:#{field}", "value" => v}
+          |> UnknownFields.put(effect.unknown_fields, @effect_json_keys)
         end),
       "inventory" =>
         Enum.map(char.inventory, fn %InventoryItem{} = item ->
@@ -187,16 +193,11 @@ defmodule ExTTRPGDev.Characters.Character do
             "concept_id" => item.concept_id,
             "fields" => item.fields
           }
+          |> UnknownFields.put(item.unknown_fields, @inventory_item_json_keys)
         end),
       "decisions" => Enum.map(char.decisions, &Decision.to_json_map/1),
       "pending_choice_slots" =>
-        Enum.map(char.pending_choice_slots, fn %{
-                                                 progression_id: pid,
-                                                 earned_at_level: level,
-                                                 max_level_cap: cap
-                                               } ->
-          %{"progression_id" => pid, "earned_at_level" => level, "max_level_cap" => cap}
-        end),
+        Enum.map(char.pending_choice_slots, &pending_choice_slot_to_json_map/1),
       "level_classes" => char.level_classes,
       "resource_usage" =>
         Map.new(char.resource_usage, fn {id, %{used: used, temporary: temporary}} ->
@@ -208,6 +209,14 @@ defmodule ExTTRPGDev.Characters.Character do
       "metadata" => metadata_to_json_map(char.metadata)
     }
     |> UnknownFields.put(char.unknown_fields, @json_keys)
+  end
+
+  # Slots are plain maps, so only one loaded with unknown keys has them.
+  defp pending_choice_slot_to_json_map(
+         %{progression_id: pid, earned_at_level: level, max_level_cap: cap} = slot
+       ) do
+    %{"progression_id" => pid, "earned_at_level" => level, "max_level_cap" => cap}
+    |> UnknownFields.put(Map.get(slot, :unknown_fields, %{}), @pending_choice_slot_json_keys)
   end
 
   defp metadata_to_json_map(%Metadata{} = metadata) do
@@ -333,9 +342,14 @@ defmodule ExTTRPGDev.Characters.Character do
       end)
 
     effects =
-      Enum.map(map["effects"] || [], fn %{"target" => target, "value" => v} ->
+      Enum.map(map["effects"] || [], fn %{"target" => target, "value" => v} = effect ->
         [type, id, field] = String.split(target, ":", parts: 3)
-        %Effect{target: {type, id, field}, value: v}
+
+        %Effect{
+          target: {type, id, field},
+          value: v,
+          unknown_fields: UnknownFields.take(effect, @effect_json_keys)
+        }
       end)
 
     inventory =
@@ -343,20 +357,15 @@ defmodule ExTTRPGDev.Characters.Character do
         %InventoryItem{
           concept_type: item["concept_type"],
           concept_id: item["concept_id"],
-          fields: item["fields"] || %{}
+          fields: item["fields"] || %{},
+          unknown_fields: UnknownFields.take(item, @inventory_item_json_keys)
         }
       end)
 
     decisions = Enum.map(map["decisions"] || [], &Decision.from_json_map/1)
 
     pending_choice_slots =
-      Enum.map(map["pending_choice_slots"] || [], fn slot ->
-        %{
-          progression_id: slot["progression_id"],
-          earned_at_level: slot["earned_at_level"],
-          max_level_cap: slot["max_level_cap"]
-        }
-      end)
+      Enum.map(map["pending_choice_slots"] || [], &parse_pending_choice_slot/1)
 
     %Character{
       name: map["name"],
@@ -372,6 +381,21 @@ defmodule ExTTRPGDev.Characters.Character do
       metadata: parse_metadata(map["metadata"]),
       unknown_fields: UnknownFields.take(map, @json_keys)
     }
+  end
+
+  # A slot without unknown keys is shaped like one the library builds, so
+  # loaded and freshly earned slots compare equal.
+  defp parse_pending_choice_slot(slot) do
+    parsed = %{
+      progression_id: slot["progression_id"],
+      earned_at_level: slot["earned_at_level"],
+      max_level_cap: slot["max_level_cap"]
+    }
+
+    case UnknownFields.take(slot, @pending_choice_slot_json_keys) do
+      unknown when unknown == %{} -> parsed
+      unknown -> Map.put(parsed, :unknown_fields, unknown)
+    end
   end
 
   # A character saved without metadata reads as having empty metadata.
