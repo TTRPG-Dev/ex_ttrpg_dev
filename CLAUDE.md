@@ -190,14 +190,20 @@ creation choice). An applied concept is active like a chosen one, so its
 `contributes`, metadata and decided choices apply, and its unanswered choices
 are listed by `pending_choices/3`. The loader adds `level`
 (0 when not applied) and `applied` nodes to every concept of those types, fed
-by `Character.applied_concepts` (`%AppliedConcept{type, id, level}`), so
+by `Character.applied_concepts` (`%AppliedConcept{type, id, level, durations}`), so
 `when` reads them without DAG cycles. Content may not author or contribute to
 those nodes, or select such a concept any way but applying it (a choice,
 progression, table entry or creature decision of that type fails the load).
 
 ```toml
+[event.turn_start]                             # a turn boundary is just an event
+
+[condition.dodging]
+ends_on = [{event = "turn_start", after = 1}] # bare "long_rest" = first occurrence
+
 [condition.exhaustion]
 levels = 6                                    # 1..6; without it, applied or not
+reduced_on = [{event = "long_rest", amount = 1}]  # leveled only; removed at 0
 [[condition.exhaustion.contributes]]
 target = "character_trait('speed').feet"
 value = -15
@@ -205,15 +211,25 @@ when = "condition('exhaustion').level >= 2"
 
 [resource_action.rage]                        # restores optional; needs restores and/or applies
 spends = {resource = "rages", amount = 1}
-applies = {type = "condition", id = "raging"} # leveled: add_levels = n or level = n
+applies = {type = "condition", id = "raging"} # leveled: add_levels = n or level = n; may give ends_on
 ```
 
 `Characters.apply_concept/5` (a leveled concept takes `add_levels:` to gain or
 lose levels, capped at `levels` and removed at 0, or `level:` to set one), `remove_concept/4` (no-op when not applied; deletes the answers under what it
 removes).
 `perform/4` spends and applies together or neither, and spends even when the
-concept is already applied (re-applying will refresh durations, #259).
-Durations are #259/#260.
+concept is already applied.
+
+Durations: `ends_on` is a default; `apply_concept/5`'s `ends_on:` (and
+`applies.ends_on`) overrides it per application. Each application adds a
+`%Duration{ends_on: [%Countdown{event, remaining}]}` to the entry (SRD:
+"each instance of the condition has its own duration"); a duration ends when
+any countdown hits 0, and the concept is removed when its last duration ends.
+An identical duration isn't added twice, one that never ends (`ends_on = []`)
+replaces the rest, and losing levels adds none. `durations: nil` (saved before
+#259) stands for the concept's default. `trigger_event/3` counts down
+durations, then applies `reduced_on`; compare `applied_concepts` before and
+after to see what ended. Time-based durations (`lasts`) are #260.
 
 ### Random tables and free text
 

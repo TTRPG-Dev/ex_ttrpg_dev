@@ -65,11 +65,11 @@ omitted from the encoding rather than filled in from another source.
 | Adventuring: time, movement, environment | 19683–20210 | Reference / Gap | Travel pace, falling, suffocation, vision — procedure. Exhaustion-producing hazards are G7. |
 | Resting | 20211–20278 | Encodable | Resources, rest events and Hit Dice spending (G7, #215). Song of Rest's bonus die is still G7. |
 | Between adventures (downtime) | 20279–20470 | Reference | |
-| Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack/damage rolls G10; death saves G7 (#243); conditions Encodable (#216, durations #259); cover and two-weapon fighting G5/G10. |
+| Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack/damage rolls G10; death saves G7 (#243); conditions Encodable (#216; event-counted durations #259, time #260); cover and two-weapon fighting G5/G10. |
 | Spellcasting rules | 21882–22487 | Encoded | Slots, known/prepared, save DC, attack bonus, multiclass slot table, per-class DC and attack bonus. Per-class spell lists and per-source ability for non-class sources G14. |
 | Spell lists | 22488–24131 | Encoded | `classes` on each spell. |
 | Spell descriptions (304) | 24132–35812 | Partial | All 304, and only these, are encoded. Name, level, school, casting time, range, components, duration, concentration, ritual, classes encoded. Description text, material component text, "at higher levels" scaling, damage/save info are Encodable as metadata. Cantrip damage scaling is Encodable as a mapping node. |
-| Appendix: Conditions (14 + exhaustion) | 35813–36062 | Encodable | Encodable as an appliable concept type (#226): applying and removing them, and exhaustion's levels, are fixed (G7, #216). Their durations are #259; their advantage/disadvantage effects G5. |
+| Appendix: Conditions (14 + exhaustion) | 35813–36062 | Encodable | Encodable as an appliable concept type (#226): applying and removing them, and exhaustion's levels, are fixed (G7, #216). Durations counted in events ("until the start of your next turn", "until a long rest") and exhaustion's long-rest reduction are fixed (#259); durations in time are #260; their advantage/disadvantage effects G5. |
 | Appendix: Pantheons | 36063–37114 | Reference | |
 | Appendix: Planes of existence | 37115–37399 | Reference | |
 | Traps | 37400–38021 | Reference | |
@@ -277,7 +277,7 @@ definition rolls a dice-valued field with `dice_field`. Dice show as notation
 (`2d6+3`) on the sheet and in JSON. This system's content still encodes these
 features numerically; moving it onto dice values is content work.
 
-### G7. Play state and resources — resources fixed (#215), applied concepts fixed (#216)
+### G7. Play state and resources — resources fixed (#215), applied concepts fixed (#216), event-counted durations fixed (#259)
 
 **Problem.** A character is a build (decisions, inventory, rolled values,
 effects). The SRD's table-time state has nowhere to live: current and
@@ -320,10 +320,12 @@ and `condition('poisoned').applied`, which are inputs, so `when` conditions
 read them without cycles. A `resource_action` may `applies` a concept, so
 Rage spends a use and applies raging in one step. There are no separate
 toggles: every SRD toggle is an applied concept without levels, and
-Inspiration fits a resource (max 1). Still open: durations and automatic
-removal (#259, #260), death saves and dropping to 0 (#243), concentration
-(one state replacing another), and the conditions themselves as content
-(#226).
+Inspiration fits a resource (max 1). Durations counted in events end
+applied concepts automatically (#259: `ends_on`, `reduced_on`, an
+override per application, each application with its own duration as the
+SRD's conditions have). Still open: durations in time (#260), death
+saves and dropping to 0 (#243), concentration (one state replacing
+another), and the conditions themselves as content (#226).
 
 ### G8. Conditional expressions
 
