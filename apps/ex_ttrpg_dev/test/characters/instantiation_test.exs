@@ -34,6 +34,14 @@ defmodule ExTTRPGDev.Characters.InstantiationTest do
            ]
   end
 
+  test "a decision the concept doesn't apply is attributed, not applied", %{system: system} do
+    {:ok, drow} = Characters.instantiate(system, "creature", "drow")
+
+    assert %Decision{choice: "race", selection: "elf", apply: false} in drow.decisions
+    assert Characters.attributed_concepts(system, drow) == MapSet.new([{"race", "elf"}])
+    assert resolved(system, drow)[{"ability", "dexterity", "total"}] == 14
+  end
+
   test "the creature's contributes and its decisions' contributes apply", %{system: system} do
     {:ok, wolf} = Characters.instantiate(system, "creature", "wolf")
     {:ok, ogre} = Characters.instantiate(system, "creature", "ogre")

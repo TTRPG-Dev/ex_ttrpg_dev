@@ -265,6 +265,20 @@ contributes = [{target = "character_trait('max_hit_points').points", value = 11}
 "ability('strength').base_score" = 12   # every generated node, keyed by node ref
 ```
 
+A decision with `apply = false` is attributed, not applied: the creature *is*
+that concept (a drow is an elf), but its stat block already includes the
+concept's mechanics. `active_concepts/2` skips it, so it and every concept
+reached only through its choices contribute nothing, add nothing to the
+sheet's lists, grant no starting equipment and have no pending choices.
+`Characters.attributed_concepts/2` lists them; the CLI sheet marks them
+"(identity only)". Stored on `Decision.apply` (default `true`, JSON only when
+false). Not allowed on the `class_concept_type`.
+
+```toml
+[creature.drow]
+decisions = [{choice = "race", selection = "elf", apply = false}]
+```
+
 `Character.linked_characters` (`%{label => Character}`) embeds other characters
 (a Wild Shape form, a familiar), saved and loaded with their owner. A linked
 character must be of the owner's rule system and release line

@@ -15,3 +15,17 @@ decisions = [{choice = "size", selection = "large"}]
 [[creature.ogre.contributes]]
 target = "character_trait('hit_points').max"
 value = 59
+
+# An elf whose stat block already includes the elf's Dexterity: the race
+# is attributed, not applied.
+[creature.drow]
+name = "Drow"
+fixed_values = {"ability('strength').score" = 10, "ability('dexterity').score" = 14}
+decisions = [
+  {choice = "size", selection = "medium"},
+  {choice = "race", selection = "elf", apply = false},
+]
+
+[[creature.drow.contributes]]
+target = "character_trait('hit_points').max"
+value = 13

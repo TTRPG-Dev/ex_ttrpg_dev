@@ -174,6 +174,51 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
     end
   end
 
+  describe "a concept attributed but not applied" do
+    test "adds nothing to the sheet's lists, nor do the answers under it" do
+      srd = ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")
+      {:ok, horse} = Characters.instantiate(srd, "creature", "riding_horse")
+
+      lists_for = fn apply ->
+        decisions =
+          horse.decisions ++
+            [
+              %Decision{scope: nil, choice: "race", selection: "elf", apply: apply},
+              %Decision{scope: {"race", "elf"}, choice: "subrace", selection: "high_elf"},
+              %Decision{scope: {"race", "high_elf"}, choice: "extra_language", selection: "giant"}
+            ]
+
+        srd
+        |> Serializer.serialize_character(%{horse | decisions: decisions}, "horse", :default)
+        |> Map.fetch!(:character_lists)
+        |> Map.new(&{&1.label, &1.items})
+      end
+
+      assert %{"Languages" => [_, _, _], "Skill Proficiencies" => [_]} = lists_for.(true)
+      assert lists_for.(false) == %{}
+    end
+
+    test "shows as the character's choice, marked attributed" do
+      srd = ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")
+      {:ok, horse} = Characters.instantiate(srd, "creature", "riding_horse")
+
+      choices_for = fn apply ->
+        elf = %Decision{scope: nil, choice: "race", selection: "elf", apply: apply}
+
+        Serializer.serialize_character(
+          srd,
+          %{horse | decisions: horse.decisions ++ [elf]},
+          "horse",
+          :default
+        ).choices
+      end
+
+      assert %{type_name: "Race", value: "Elf", attributed: true} in choices_for.(false)
+      assert %{type_name: "Race", value: "Elf"} in choices_for.(true)
+      assert %{type_name: "Challenge Rating", value: "1/4"} in choices_for.(false)
+    end
+  end
+
   describe "text answers" do
     setup do
       {:ok, system: TablesSystem.system!()}

@@ -448,7 +448,11 @@ defmodule ExTTRPGDev.Characters do
 
   Called as `active_concepts(system, character)`: walks the decisions tree
   starting from root decisions (scope: nil), adding each selected concept and
-  recursing into any sub-choices that concept declares. In a system with class
+  recursing into any sub-choices that concept declares. A root decision with
+  `apply: false` starts no walk: its concept is attributed to the character,
+  not applied, so it and the concepts reached only through its choices
+  contribute nothing, add nothing to the sheet's lists and have no pending
+  choices. A concept reached through an applied decision too is active. In a system with class
   levels, classes the character took after its first (see `level_up/3`) are
   active too, along with their decided sub-choices, and so are the concepts
   applied to the character (see `apply_concept/5`).
@@ -457,6 +461,30 @@ defmodule ExTTRPGDev.Characters do
   from decisions alone, which can't see classes taken by multiclassing.
   """
   defdelegate active_concepts(system_or_decisions, character_or_concept_metadata), to: Effects
+
+  @doc """
+  Returns the set of `{type_id, concept_id}` pairs attributed to a
+  character but not applied: the concepts of its root decisions with
+  `apply: false`, and those their decided choices reach, less any that are
+  active (`active_concepts/2`) through another decision.
+
+  The character *is* such a concept (a drow creature is an elf), so a
+  frontend can show it and its descriptive metadata as the character's
+  identity. Its mechanics don't apply: it contributes nothing, adds
+  nothing to the character's lists, grants no starting equipment and has
+  no pending choices.
+
+  Called as `attributed_concepts(system, character)` or
+  `attributed_concepts(decisions, concept_metadata)`, as `active_concepts/2`.
+
+  ```elixir
+  {:ok, drow} = Characters.instantiate(system, "creature", "drow")
+  MapSet.member?(Characters.attributed_concepts(system, drow), {"race", "elf"})
+  #=> true
+  ```
+  """
+  defdelegate attributed_concepts(system_or_decisions, character_or_concept_metadata),
+    to: Effects
 
   @doc """
   Whether a character has the concept `key` (`{type_id, concept_id}`), so
@@ -965,8 +993,10 @@ defmodule ExTTRPGDev.Characters do
   The character's generated values are the concept's `fixed_values`, so
   nothing is rolled. Its root decisions are the concept itself, which
   makes the concept's `contributes` apply, followed by the concept's
-  `decisions`. Inventory is the `starting_equipment` of those concepts, as
-  for a generated character. The character is named after the concept,
+  `decisions`, each keeping its `apply` (a decision with `apply = false`
+  is attributed, not applied: see `attributed_concepts/2`). Inventory is
+  the `starting_equipment` of the applied concepts, as for a generated
+  character. The character is named after the concept,
   and its slug follows from the name; rename it before saving more than
   one.
 

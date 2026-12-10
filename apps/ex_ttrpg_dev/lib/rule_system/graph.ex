@@ -59,7 +59,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              AppliedRules.appliable_types(loader_data)
            ),
          :ok <- TableRules.validate(concept_metadata),
-         :ok <- InstanceRules.validate(nodes, concept_metadata),
+         :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
          {:ok, graph} <- add_node_edges(graph, nodes),
          {:ok, graph} <- add_effect_edges(graph, nodes, effects),
@@ -77,6 +77,13 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
       else
         {:error, {:cycle_detected, "The rule system contains circular dependencies"}}
       end
+    end
+  end
+
+  defp class_type(loader_data) do
+    case Map.get(loader_data, :module) do
+      %RuleModule{class_concept_type: type} -> type
+      _ -> nil
     end
   end
 

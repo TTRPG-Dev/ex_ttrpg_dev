@@ -3,11 +3,23 @@
 //! Also provides `page_output` for piping long content through the system pager.
 
 use crate::protocol::{
-    CharacterData, CharacterListCategory, CharacterSummary, ClassLevelEntry, ConceptDetail,
-    ConceptFields, ConceptsList, ContributeEntry, InstanceSection, InventoryItemData,
-    LinkedCharacterEntry, PendingChoice, PreparationStateResponse, RequiredChoice, SelectedConcept,
-    SystemInfo,
+    CharacterData, CharacterListCategory, CharacterSummary, ChoiceEntry, ClassLevelEntry,
+    ConceptDetail, ConceptFields, ConceptsList, ContributeEntry, InstanceSection,
+    InventoryItemData, LinkedCharacterEntry, PendingChoice, PreparationStateResponse,
+    RequiredChoice, SelectedConcept, SystemInfo,
 };
+
+/// One of the character's choices. A concept attributed but not applied
+/// (a drow's race, whose mechanics its stat block already includes) is
+/// marked as identity only.
+fn format_choice(choice: &ChoiceEntry) -> String {
+    let marker = if choice.attributed {
+        " (identity only)"
+    } else {
+        ""
+    };
+    format!("{}: {}{}\n", choice.type_name, choice.value, marker)
+}
 
 pub(crate) fn format_character(c: &CharacterData) -> String {
     use std::fmt::Write;
@@ -20,7 +32,7 @@ pub(crate) fn format_character(c: &CharacterData) -> String {
         writeln!(out, "Levels: {}", format_class_levels(&c.class_levels)).unwrap();
     }
     for choice in &c.choices {
-        writeln!(out, "{}: {}", choice.type_name, choice.value).unwrap();
+        out.push_str(&format_choice(choice));
     }
     out.push_str(&format_character_lists(&c.character_lists));
     out.push_str(&format_selected_concepts(&c.selected_concepts));
@@ -559,10 +571,26 @@ mod tests {
             choices: vec![ChoiceEntry {
                 type_name: "Race".to_string(),
                 value: "Elf".to_string(),
+                attributed: false,
             }],
             ..minimal_character("Aria")
         };
-        assert!(format_character(&c).contains("Race: Elf"));
+        let out = format_character(&c);
+        assert!(out.contains("Race: Elf\n"));
+        assert!(!out.contains("identity only"));
+    }
+
+    #[test]
+    fn format_character_marks_attributed_choices_identity_only() {
+        let c = CharacterData {
+            choices: vec![ChoiceEntry {
+                type_name: "Race".to_string(),
+                value: "Elf".to_string(),
+                attributed: true,
+            }],
+            ..minimal_character("Drow")
+        };
+        assert!(format_character(&c).contains("Race: Elf (identity only)\n"));
     }
 
     #[test]

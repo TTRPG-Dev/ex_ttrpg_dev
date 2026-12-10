@@ -60,6 +60,17 @@ defmodule ExTTRPGDev.CLI.InstanceSheetTest do
       refute Enum.any?(sheet.choices, &(&1.type_name == "Creature"))
     end
 
+    test "shows a drow's race as identity only, with its stat block's own lists", %{srd: srd} do
+      sheet =
+        Serializer.serialize_character(srd, instance(srd, "creature", "drow"), nil, :default)
+
+      assert %{type_name: "Race", value: "Elf", attributed: true} in sheet.choices
+
+      assert %{label: "Languages", items: ["Elvish (Elvish)", "Undercommon (Elvish)"]} in sheet.character_lists
+
+      assert %{label: "Skill Proficiencies", items: ["Perception", "Stealth"]} in sheet.character_lists
+    end
+
     test "is absent for a character built the usual way", %{srd: srd} do
       pc = Character.gen_character!(srd, Characters.random_decisions(srd))
 

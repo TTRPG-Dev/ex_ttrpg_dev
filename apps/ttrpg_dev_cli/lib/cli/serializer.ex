@@ -306,15 +306,26 @@ defmodule ExTTRPGDev.CLI.Serializer do
   # The root building choices, then the character's other root decisions
   # (an instantiated creature's challenge rating), then each choice
   # answered with text (a bond, a personality trait) on an active concept,
-  # in the order they were made.
+  # in the order they were made. A root decision whose concept is
+  # attributed but not applied (a drow's race) is marked `attributed`:
+  # the character is that concept, without its mechanics.
   defp serialize_choices(%LoadedSystem{} = system, %Character{} = character, active) do
+    attributed = Characters.attributed_concepts(system, character)
+
     building =
       Enum.flat_map(
         system.module.character_building_choices,
         &serialize_choice_entry(system, character, &1)
       )
 
-    building ++ other_root_decisions(system, character) ++ text_answers(system, character, active)
+    (building ++ other_root_decisions(system, character))
+    |> Enum.map(&mark_attributed(&1, attributed))
+    |> Kernel.++(text_answers(system, character, active))
+  end
+
+  defp mark_attributed(%{concept: concept} = entry, attributed) do
+    entry = Map.delete(entry, :concept)
+    if MapSet.member?(attributed, concept), do: Map.put(entry, :attributed, true), else: entry
   end
 
   # Root decisions of types character building doesn't ask for, which only
@@ -332,7 +343,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
         Enum.find_value(system.module.concept_types, type, &if(&1.id == type, do: &1.name))
 
       chain = concept_name_chain(character.decisions, system.concept_metadata, type, id)
-      %{type_name: type_name, value: Enum.join(chain, " / ")}
+      %{type_name: type_name, value: Enum.join(chain, " / "), concept: {type, id}}
     end
   end
 
@@ -355,7 +366,13 @@ defmodule ExTTRPGDev.CLI.Serializer do
       chain =
         concept_name_chain(character.decisions, system.concept_metadata, type_id, root.selection)
 
-      [%{type_name: type_name, value: Enum.join(chain, " / ")}]
+      [
+        %{
+          type_name: type_name,
+          value: Enum.join(chain, " / "),
+          concept: {type_id, root.selection}
+        }
+      ]
     else
       []
     end
@@ -421,7 +438,8 @@ defmodule ExTTRPGDev.CLI.Serializer do
           []
 
         concept_type ->
-          character.decisions
+          system
+          |> held_answers(character)
           |> chosen_by_type(system.concept_metadata, concept_type)
           |> Enum.map(fn id ->
             meta = system.concept_metadata[{concept_type, id}] || %{"name" => id}
@@ -445,6 +463,19 @@ defmodule ExTTRPGDev.CLI.Serializer do
 
   # A table choice's selection is one of the table's concept entries, so
   # its type comes from the table, not the choice (whose type is "table").
+  # The answers to choices of concepts the character has, as they count
+  # toward its effects. A concept attributed but not applied (a creature's
+  # race) isn't one, so the language its subrace chose isn't listed.
+  defp held_answers(system, character) do
+    held =
+      for %Decision{scope: {_type, _id} = scope} <- Enum.uniq_by(character.decisions, & &1.scope),
+          Characters.has_concept?(system, character, scope),
+          into: MapSet.new(),
+          do: scope
+
+    Enum.filter(character.decisions, &MapSet.member?(held, &1.scope))
+  end
+
   defp chosen_by_type(decisions, concept_metadata, type) do
     Enum.flat_map(decisions, fn
       %Decision{scope: {scope_type, scope_id}, choice: choice_id, selection: selection} ->

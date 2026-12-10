@@ -276,6 +276,10 @@ pub(crate) struct ChoicesResponse {
 pub(crate) struct ChoiceEntry {
     pub(crate) type_name: String,
     pub(crate) value: String,
+    /// The concept is attributed to the character but not applied (a
+    /// drow's race): it's who the character is, without its mechanics.
+    #[serde(default)]
+    pub(crate) attributed: bool,
 }
 
 #[derive(Deserialize)]
@@ -1458,12 +1462,20 @@ mod tests {
         let c: CharacterData = serde_json::from_str(json).unwrap();
         assert_eq!(c.slug.as_deref(), Some("aria-1"));
         assert_eq!(c.choices[0].type_name, "Race");
+        assert!(!c.choices[0].attributed);
         assert_eq!(c.character_lists[0].label, "Skill Proficiencies");
         assert_eq!(c.character_lists[0].items, vec!["Stealth"]);
         let pending = &c.pending_choices;
         assert_eq!(pending[0].id, "hp_1");
         assert_eq!(pending[0].roll.as_deref(), Some("d8"));
         assert_eq!(pending[0].count, Some(1));
+    }
+
+    #[test]
+    fn deserialize_attributed_choice() {
+        let json = r#"{"type_name":"Race","value":"Elf","attributed":true}"#;
+        let choice: ChoiceEntry = serde_json::from_str(json).unwrap();
+        assert!(choice.attributed);
     }
 
     #[test]

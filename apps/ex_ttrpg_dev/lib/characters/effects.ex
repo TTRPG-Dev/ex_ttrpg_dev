@@ -43,10 +43,44 @@ defmodule ExTTRPGDev.Characters.Effects do
 
   def active_concepts(decisions, concept_metadata) do
     decisions
-    |> Enum.filter(fn d -> d.scope == nil end)
+    |> Enum.filter(&match?(%Decision{scope: nil, apply: true}, &1))
     |> Enum.reduce(MapSet.new(), fn %{choice: type, selection: id}, acc ->
       collect_active_concepts({type, id}, decisions, concept_metadata, acc)
     end)
+  end
+
+  @doc """
+  Returns the `{type_id, concept_id}` pairs attributed to a character but
+  not applied.
+
+  See `ExTTRPGDev.Characters.attributed_concepts/2` for documentation.
+  """
+  def attributed_concepts(%LoadedSystem{} = system, %Character{} = character),
+    do:
+      attributed_concepts(
+        character.decisions,
+        system.concept_metadata,
+        active_concepts(system, character)
+      )
+
+  def attributed_concepts(decisions, concept_metadata),
+    do:
+      attributed_concepts(
+        decisions,
+        concept_metadata,
+        active_concepts(decisions, concept_metadata)
+      )
+
+  # The walk from the unapplied root decisions, starting from the active
+  # set so an active concept (and what its choices reach) is skipped, then
+  # leaving the active set out.
+  defp attributed_concepts(decisions, concept_metadata, active) do
+    decisions
+    |> Enum.filter(&match?(%Decision{scope: nil, apply: false}, &1))
+    |> Enum.reduce(active, fn %{choice: type, selection: id}, acc ->
+      collect_active_concepts({type, id}, decisions, concept_metadata, acc)
+    end)
+    |> MapSet.difference(active)
   end
 
   @doc """

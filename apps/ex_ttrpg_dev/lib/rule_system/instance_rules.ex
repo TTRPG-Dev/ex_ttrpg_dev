@@ -14,20 +14,23 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRules do
 
   @doc """
   Checks every concept's `fixed_values` and `decisions` against the
-  system's nodes and concepts.
+  system's nodes and concepts. `class_type` is the module's
+  `class_concept_type` (`nil` without class levels): a decision of that
+  type must apply.
 
   Returns `:ok`, or `{:error, {:invalid_instantiable_concept, message}}`
   for the first problem found.
   """
-  @spec validate(map(), map()) :: :ok | {:error, {:invalid_instantiable_concept, String.t()}}
-  def validate(nodes, concept_metadata) do
+  @spec validate(map(), map(), String.t() | nil) ::
+          :ok | {:error, {:invalid_instantiable_concept, String.t()}}
+  def validate(nodes, concept_metadata, class_type \\ nil) do
     generated =
       for {key, %Node{type: :generated}} <- nodes, into: MapSet.new(), do: key
 
     concept_metadata
     |> Enum.sort()
     |> Enum.find_value(:ok, fn {key, meta} ->
-      case check_concept(key, meta, generated, concept_metadata) do
+      case check_concept(key, meta, generated, {concept_metadata, class_type}) do
         :ok -> nil
         {:error, message} -> {:error, {:invalid_instantiable_concept, message}}
       end
@@ -51,24 +54,27 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRules do
   end
 
   @doc """
-  An instantiable concept's decisions, as `{choice, selection}` pairs, in
-  the order the concept lists them.
+  An instantiable concept's decisions, as `{choice, selection, apply}`, in
+  the order the concept lists them. `apply` is the decision's `apply`,
+  `true` when it has none.
   """
-  @spec decisions(map()) :: [{String.t(), String.t()}]
+  @spec decisions(map()) :: [{String.t(), String.t(), boolean()}]
   def decisions(meta) do
     meta
     |> Map.get("decisions", [])
-    |> Enum.map(fn %{"choice" => choice, "selection" => selection} -> {choice, selection} end)
+    |> Enum.map(fn %{"choice" => choice, "selection" => selection} = decision ->
+      {choice, selection, Map.get(decision, "apply", true)}
+    end)
   end
 
-  defp check_concept({type, id}, meta, generated, concept_metadata) do
+  defp check_concept({type, id}, meta, generated, context) do
     path = "#{type}('#{id}')"
 
     # `decisions` without `fixed_values` is never read; the loader warns
     # about it instead of failing, as a system may use the key for itself.
     if instantiable?(meta) do
       with :ok <- check_fixed_values(path, meta["fixed_values"], generated) do
-        check_decisions(path, Map.get(meta, "decisions", []), concept_metadata)
+        check_decisions(path, Map.get(meta, "decisions", []), context)
       end
     else
       :ok
@@ -133,29 +139,49 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRules do
     end
   end
 
-  defp check_decisions(path, decisions, concept_metadata) when is_list(decisions) do
+  defp check_decisions(path, decisions, context) when is_list(decisions) do
     decisions
     |> Enum.with_index(1)
     |> Enum.find_value(:ok, fn {decision, n} ->
-      case check_decision("#{path}.decisions[#{n}]", decision, concept_metadata) do
+      case check_decision("#{path}.decisions[#{n}]", decision, context) do
         :ok -> nil
         error -> error
       end
     end)
   end
 
-  defp check_decisions(path, decisions, _concept_metadata) do
+  defp check_decisions(path, decisions, _context) do
     {:error, "#{path}.decisions must be a list, got: #{inspect(decisions)}"}
   end
 
-  defp check_decision(path, %{"choice" => choice, "selection" => selection}, concept_metadata)
+  defp check_decision(
+         path,
+         %{"choice" => choice, "selection" => selection} = decision,
+         {concept_metadata, class_type}
+       )
        when is_binary(choice) and is_binary(selection) do
-    if Map.has_key?(concept_metadata, {choice, selection}),
-      do: :ok,
-      else: {:error, "#{path} selects #{choice}('#{selection}'), which isn't defined"}
+    apply = Map.get(decision, "apply", true)
+
+    cond do
+      not Map.has_key?(concept_metadata, {choice, selection}) ->
+        {:error, "#{path} selects #{choice}('#{selection}'), which isn't defined"}
+
+      not is_boolean(apply) ->
+        {:error, "#{path} apply must be true or false, got: #{inspect(apply)}"}
+
+      # Class levels read the first class decision whether it applies or
+      # not, so an unapplied class would still hold every level.
+      apply == false and choice == class_type ->
+        {:error,
+         "#{path} can't set apply = false on #{choice}('#{selection}'): " <>
+           "#{choice} is the class concept type, and class levels always apply"}
+
+      true ->
+        :ok
+    end
   end
 
-  defp check_decision(path, decision, _concept_metadata) do
+  defp check_decision(path, decision, _context) do
     {:error,
      "#{path} must be {choice = type_id, selection = concept_id}, got: #{inspect(decision)}"}
   end

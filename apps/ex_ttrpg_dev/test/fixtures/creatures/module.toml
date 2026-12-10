@@ -28,3 +28,7 @@ name = "Size"
 [[concept_type]]
 id = "creature"
 name = "Creature"
+
+[[concept_type]]
+id = "race"
+name = "Race"
