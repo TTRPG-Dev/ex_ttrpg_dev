@@ -1,7 +1,16 @@
 defmodule ExTTRPGDev.Characters.Character do
   alias __MODULE__
   alias DiceLib.Basic, as: Dice
-  alias ExTTRPGDev.Characters.{AppliedConcept, Decision, Effects, InventoryItem, Metadata}
+
+  alias ExTTRPGDev.Characters.{
+    AppliedConcept,
+    Decision,
+    Effects,
+    InventoryItem,
+    Metadata,
+    UnknownFields
+  }
+
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
@@ -44,6 +53,10 @@ defmodule ExTTRPGDev.Characters.Character do
     values, decisions and resource usage, and has no existence of its own in the
     store. It must be of the owner's rule system, on the same release line (see
     `check_linked_characters/1`) (defaults to %{})
+  - `unknown_fields` — the saved character's top-level JSON keys this version
+    of the library doesn't know (written by a newer one), kept so saving the
+    character back doesn't lose them. Never read by the library (see
+    `to_json_map/1` and `ExTTRPGDev.Characters.UnknownFields`) (defaults to %{})
   """
   @type pending_choice_slot :: %{
           progression_id: String.t(),
@@ -70,7 +83,8 @@ defmodule ExTTRPGDev.Characters.Character do
           level_classes: [String.t()],
           resource_usage: %{optional(String.t()) => resource_usage()},
           applied_concepts: [AppliedConcept.t()],
-          linked_characters: %{optional(String.t()) => t()}
+          linked_characters: %{optional(String.t()) => t()},
+          unknown_fields: UnknownFields.t()
         }
 
   defstruct [
@@ -84,8 +98,13 @@ defmodule ExTTRPGDev.Characters.Character do
     level_classes: [],
     resource_usage: %{},
     applied_concepts: [],
-    linked_characters: %{}
+    linked_characters: %{},
+    unknown_fields: %{}
   ]
+
+  @json_keys ~w(name generated_values effects inventory decisions pending_choice_slots
+                level_classes resource_usage applied_concepts linked_characters metadata)
+  @metadata_json_keys ~w(slug rule_system rule_system_version)
 
   @doc """
   Generates a character for the given loaded rule system.
@@ -136,6 +155,19 @@ defmodule ExTTRPGDev.Characters.Character do
   Tuple keys in `generated_values` are encoded as `"type:id:field"` strings.
   Decision scopes are encoded as `null` (for nil) or `"type:id"` strings.
   Linked characters are encoded the same way, nested under their labels.
+
+  ## Unknown fields
+
+  A character saved by a newer version of the library can have fields this
+  version doesn't know. `from_json/1` ignores them, but keeps them (in
+  `unknown_fields`, on the character and on each nested object that can
+  gain fields), and this writes them back unchanged, so loading and saving
+  a character never loses what a newer version wrote. A field this version
+  knows is always written from the struct, never from `unknown_fields`.
+
+  A host that stores characters itself (see `ExTTRPGDev.Characters.Store`)
+  must therefore persist the whole map this returns, not just the fields it
+  recognises.
   """
   def to_json_map(%Character{} = char) do
     %{
@@ -173,12 +205,18 @@ defmodule ExTTRPGDev.Characters.Character do
       "applied_concepts" => Enum.map(char.applied_concepts, &AppliedConcept.to_json_map/1),
       "linked_characters" =>
         Map.new(char.linked_characters, fn {label, linked} -> {label, to_json_map(linked)} end),
-      "metadata" => %{
-        "slug" => char.metadata.slug,
-        "rule_system" => char.metadata.rule_system,
-        "rule_system_version" => char.metadata.rule_system_version
-      }
+      "metadata" => metadata_to_json_map(char.metadata)
     }
+    |> UnknownFields.put(char.unknown_fields, @json_keys)
+  end
+
+  defp metadata_to_json_map(%Metadata{} = metadata) do
+    %{
+      "slug" => metadata.slug,
+      "rule_system" => metadata.rule_system,
+      "rule_system_version" => metadata.rule_system_version
+    }
+    |> UnknownFields.put(metadata.unknown_fields, @metadata_json_keys)
   end
 
   @doc """
@@ -188,6 +226,9 @@ defmodule ExTTRPGDev.Characters.Character do
   if `json` is malformed or doesn't match the expected character shape,
   including a linked character of another rule system (see
   `check_linked_characters/1`).
+
+  Fields the library doesn't know (written by a newer version) are ignored
+  but kept, so `to_json_map/1` writes them back: see its "Unknown fields".
   """
   def from_json(json) when is_bitstring(json) do
     {:ok, parse_json!(json)}
@@ -328,11 +369,20 @@ defmodule ExTTRPGDev.Characters.Character do
       resource_usage: parse_resource_usage(map["resource_usage"]),
       applied_concepts: parse_applied_concepts(map["applied_concepts"]),
       linked_characters: parse_linked_characters(map["linked_characters"]),
-      metadata: %Metadata{
-        slug: map["metadata"]["slug"],
-        rule_system: map["metadata"]["rule_system"],
-        rule_system_version: map["metadata"]["rule_system_version"]
-      }
+      metadata: parse_metadata(map["metadata"]),
+      unknown_fields: UnknownFields.take(map, @json_keys)
+    }
+  end
+
+  # A character saved without metadata reads as having empty metadata.
+  defp parse_metadata(nil), do: %Metadata{}
+
+  defp parse_metadata(metadata) do
+    %Metadata{
+      slug: metadata["slug"],
+      rule_system: metadata["rule_system"],
+      rule_system_version: metadata["rule_system_version"],
+      unknown_fields: UnknownFields.take(metadata, @metadata_json_keys)
     }
   end
 
