@@ -21,7 +21,12 @@ defmodule ExTTRPGDev.Characters.Decision do
     character's values (a creature's stat block). Only meaningful on a root
     decision. See `ExTTRPGDev.Characters.attributed_concepts/2`. Defaults
     to `true`.
+  - `:unknown_fields` — the saved decision's JSON keys this version of the
+    library doesn't know, kept so they're written back on save (see
+    `ExTTRPGDev.Characters.UnknownFields`). Defaults to `%{}`.
   """
+
+  alias ExTTRPGDev.Characters.UnknownFields
 
   @type scope :: nil | {String.t(), String.t()}
 
@@ -30,10 +35,13 @@ defmodule ExTTRPGDev.Characters.Decision do
           choice: String.t(),
           selection: String.t() | nil,
           text: String.t() | nil,
-          apply: boolean()
+          apply: boolean(),
+          unknown_fields: UnknownFields.t()
         }
 
-  defstruct [:scope, :choice, :selection, text: nil, apply: true]
+  defstruct [:scope, :choice, :selection, text: nil, apply: true, unknown_fields: %{}]
+
+  @json_keys ~w(scope choice selection text apply)
 
   @doc "Builds a decision."
   def new(scope, choice, selection),
@@ -43,7 +51,7 @@ defmodule ExTTRPGDev.Characters.Decision do
   Encodes a decision for character JSON. A `nil` scope stays `null`; a
   `{type, id}` scope is encoded as `"type:id"`. `"text"` is written only
   when the decision has text, and `"apply"` only when it's `false`, so
-  other decisions keep their shape.
+  other decisions keep their shape. Unknown fields are written back.
   """
   def to_json_map(%__MODULE__{} = decision) do
     %{
@@ -53,11 +61,13 @@ defmodule ExTTRPGDev.Characters.Decision do
     }
     |> put_text(decision.text)
     |> put_apply(decision.apply)
+    |> UnknownFields.put(decision.unknown_fields, @json_keys)
   end
 
   @doc """
   Decodes a decision from its character-JSON map form. A decision without
-  `"apply"` (every decision saved before it existed) is applied.
+  `"apply"` (every decision saved before it existed) is applied. Keys it
+  doesn't know are kept in `:unknown_fields`.
 
   Raises `ArgumentError` when `"apply"` isn't a boolean (a hand-edited
   file): reading it as either value would silently change what the
@@ -69,7 +79,8 @@ defmodule ExTTRPGDev.Characters.Decision do
       choice: choice,
       selection: Map.get(map, "selection"),
       text: Map.get(map, "text"),
-      apply: decode_apply(map, choice)
+      apply: decode_apply(map, choice),
+      unknown_fields: UnknownFields.take(map, @json_keys)
     }
   end
 

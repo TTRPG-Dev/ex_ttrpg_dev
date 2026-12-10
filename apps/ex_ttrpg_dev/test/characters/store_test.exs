@@ -10,6 +10,7 @@ defmodule ExTTRPGDevTest.Characters.Store do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Metadata}
   alias ExTTRPGDev.RuleSystems
+  alias ExTTRPGDevTest.UnknownFieldsFixture
 
   doctest ExTTRPGDev.Characters.Store
 
@@ -45,6 +46,20 @@ defmodule ExTTRPGDevTest.Characters.Store do
 
   def delete_test_character(%Character{} = character) do
     File.rm(Characters.character_file_path(character))
+  end
+
+  test "unknown fields at every level survive load, modify and save" do
+    json_map = UnknownFieldsFixture.json_map("misu") |> UnknownFieldsFixture.add_unknowns()
+    path = Characters.character_file_path("misu")
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, Jason.encode!(json_map))
+
+    character = Characters.load_character!("misu")
+    Characters.save_character!(%{character | name: "Misu Park"}, true)
+
+    saved = path |> File.read!() |> Jason.decode!()
+    assert saved["name"] == "Misu Park"
+    assert UnknownFieldsFixture.unknowns(saved) == UnknownFieldsFixture.unknowns(json_map)
   end
 
   test "character_file_path!/1 is a deprecated delegate to character_file_path/1" do

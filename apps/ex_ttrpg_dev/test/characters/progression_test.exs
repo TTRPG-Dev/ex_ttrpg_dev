@@ -443,6 +443,26 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       {:ok, system: system, character: character}
     end
 
+    test "a recomputed slot keeps the unknown fields of the slot it replaces",
+         %{system: system, character: character} do
+      [first, second | _] =
+        system
+        |> pending_choice_slots!(character)
+        |> Enum.filter(&(&1.progression_id == "spells_known"))
+
+      loaded = Map.put(first, :unknown_fields, %{"future_key" => 1})
+      character = %{character | pending_choice_slots: [loaded, second]}
+
+      spells_known =
+        system
+        |> pending_choice_slots!(character)
+        |> Enum.filter(&(&1.progression_id == "spells_known"))
+
+      # Two identical slots, but only one was loaded with unknown fields.
+      assert Enum.count(spells_known, &Map.has_key?(&1, :unknown_fields)) == 1
+      assert %{"future_key" => 1} in Enum.map(spells_known, &Map.get(&1, :unknown_fields))
+    end
+
     test "level 1 character gets slots with cap 1 for initial spell choices",
          %{system: system, character: character} do
       slots = pending_choice_slots!(system, character)

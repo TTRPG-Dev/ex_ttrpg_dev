@@ -5,12 +5,17 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
   Holds a reference to a concept (by type and id) and a map of instance fields
   as defined by the rule system's `inventory_rules.toml`. Field values are
   validated against the per-type schema when creating or updating items.
+
+  `unknown_fields` holds the saved item's JSON keys this version of the
+  library doesn't know, kept so they're written back on save (see
+  `ExTTRPGDev.Characters.UnknownFields`). `fields` is free-form, so it's
+  saved and loaded whole and needs no such handling.
   """
 
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.InventoryRules.FieldSchema
 
-  defstruct [:concept_type, :concept_id, :fields]
+  defstruct [:concept_type, :concept_id, :fields, unknown_fields: %{}]
 
   @doc """
   Creates a new `InventoryItem`, merging defaults with any provided fields and

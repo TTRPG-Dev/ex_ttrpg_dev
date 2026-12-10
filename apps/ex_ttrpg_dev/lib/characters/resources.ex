@@ -309,8 +309,9 @@ defmodule ExTTRPGDev.Characters.Resources do
 
         {:ok,
          put_usage(character, id, %{
-           used: used + amount - absorbed,
-           temporary: temporary - absorbed
+           usage
+           | used: used + amount - absorbed,
+             temporary: temporary - absorbed
          })}
       end
     end
@@ -352,9 +353,16 @@ defmodule ExTTRPGDev.Characters.Resources do
     do: Map.get(usage, id, %{used: 0, temporary: 0})
 
   # An unused resource has no entry, so a fully recovered character
-  # serializes the same as one that never spent anything.
-  defp put_usage(%Character{resource_usage: usage} = character, id, %{used: 0, temporary: 0}),
-    do: %{character | resource_usage: Map.delete(usage, id)}
+  # serializes the same as one that never spent anything. An entry loaded
+  # with keys this version doesn't know is kept for them (see
+  # ExTTRPGDev.Characters.UnknownFields).
+  defp put_usage(
+         %Character{resource_usage: usage} = character,
+         id,
+         %{used: 0, temporary: 0} = entry
+       )
+       when not is_map_key(entry, :unknown_fields),
+       do: %{character | resource_usage: Map.delete(usage, id)}
 
   defp put_usage(%Character{resource_usage: usage} = character, id, entry),
     do: %{character | resource_usage: Map.put(usage, id, entry)}

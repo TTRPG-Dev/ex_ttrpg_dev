@@ -19,6 +19,10 @@ defmodule ExTTRPGDev.RuleSystem.Effect do
   - `:item_fields` — field map of the inventory item that granted this
     effect (`%{}` otherwise); the substitution source for `item.<field>`
     references in `:value` and `:when`.
+  - `:unknown_fields` — only for an effect saved on a character: the saved
+    entry's JSON keys this version of the library doesn't know, kept so
+    they're written back on save (see `ExTTRPGDev.Characters.UnknownFields`).
+    Never read in evaluation.
   """
 
   @type node_key :: {String.t(), String.t(), String.t()}
@@ -29,8 +33,9 @@ defmodule ExTTRPGDev.RuleSystem.Effect do
           value: number() | String.t(),
           when: String.t() | nil,
           class_role: :first | :additional | nil,
-          item_fields: %{optional(String.t()) => term()}
+          item_fields: %{optional(String.t()) => term()},
+          unknown_fields: %{optional(String.t()) => term()}
         }
 
-  defstruct [:source, :target, :value, :when, :class_role, item_fields: %{}]
+  defstruct [:source, :target, :value, :when, :class_role, item_fields: %{}, unknown_fields: %{}]
 end

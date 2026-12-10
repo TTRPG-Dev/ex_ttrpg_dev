@@ -10,12 +10,18 @@ defmodule ExTTRPGDev.Characters.Metadata do
     `{slug, version}` is answerable. `nil` for characters saved before this
     field existed; such characters are treated as depending on every
     version of their system.
+  - `unknown_fields` — the saved metadata's JSON keys this version of the
+    library doesn't know, kept so they're written back on save (see
+    `ExTTRPGDev.Characters.UnknownFields`).
   """
-  defstruct [:slug, :rule_system, :rule_system_version]
+  alias ExTTRPGDev.Characters.UnknownFields
+
+  defstruct [:slug, :rule_system, :rule_system_version, unknown_fields: %{}]
 
   @type t :: %__MODULE__{
           slug: String.t() | nil,
           rule_system: String.t() | nil,
-          rule_system_version: String.t() | nil
+          rule_system_version: String.t() | nil,
+          unknown_fields: UnknownFields.t()
         }
 end

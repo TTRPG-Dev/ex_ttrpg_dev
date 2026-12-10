@@ -2,6 +2,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDevTest.ResourcesFixture, as: Fixture
 
@@ -198,6 +199,36 @@ defmodule ExTTRPGDevTest.Characters.Resources do
     test "is only allowed on resources with a temporary pool", %{system: system} do
       assert Characters.set_temporary(system, Fixture.character(), "hit_dice", 3) ==
                {:error, {:no_temporary_pool, "hit_dice"}}
+    end
+  end
+
+  describe "a usage entry loaded with unknown fields" do
+    setup do
+      json =
+        %{
+          "name" => "Misu",
+          "metadata" => %{"slug" => "misu", "rule_system" => "sys"},
+          "resource_usage" => %{"hit_points" => %{"used" => 4, "future_key" => 1}}
+        }
+        |> Jason.encode!()
+
+      %{resource_usage: usage} = Character.from_json!(json)
+      {:ok, character: Fixture.character(resource_usage: usage)}
+    end
+
+    test "keeps them through spending and restoring", %{system: system, character: character} do
+      {:ok, character} = Characters.spend(system, character, "hit_points", 2)
+      {:ok, character} = Characters.restore(system, character, "hit_points", 1)
+
+      assert character.resource_usage["hit_points"] ==
+               Map.put(usage(5), :unknown_fields, %{"future_key" => 1})
+    end
+
+    test "is kept, for them, when fully recovered", %{system: system, character: character} do
+      {:ok, character} = Characters.trigger_event(system, character, "long_rest")
+
+      assert %{"hit_points" => %{"used" => 0, "temporary" => 0, "future_key" => 1}} =
+               Character.to_json_map(character)["resource_usage"]
     end
   end
 
