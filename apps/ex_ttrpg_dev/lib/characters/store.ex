@@ -57,6 +57,12 @@ defmodule ExTTRPGDev.Characters.Store do
   round-trip the filesystem adapter uses, so an adapter needn't track the
   struct's fields itself.
 
+  Store the whole JSON map, not just the fields you recognise: a character
+  saved by a newer version of the library can carry fields this one
+  doesn't know, which `from_json/1` keeps and `to_json_map/1` writes back
+  (see its "Unknown fields"). An adapter that picks fields out of the map,
+  say into database columns, must keep the rest too, or it loses them.
+
   Rule system content is pluggable the same way, through
   `ExTTRPGDev.RuleSystem.Store`.
   """
