@@ -32,6 +32,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @applied_level_field "level"
   @applied_field "applied"
   @levels_key "levels"
+  @ends_on_key "ends_on"
+  @reduced_on_key "reduced_on"
   @pc_available_key "pc_available"
 
   # All concept metadata keys read by the library at runtime. Keys not in
@@ -44,7 +46,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores applies
-    entries fixed_values decisions levels pc_available
+    entries fixed_values decisions levels ends_on reduced_on pc_available
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -140,10 +142,22 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   def levels_key, do: @levels_key
 
   @doc """
-  The metadata keys read only on concepts of an appliable type (`levels`).
-  The loader warns when one turns up elsewhere.
+  The metadata key on an appliable concept listing the events that end it
+  (e.g. `ends_on = ["long_rest"]`).
   """
-  def appliable_metadata_keys, do: [@levels_key]
+  def ends_on_key, do: @ends_on_key
+
+  @doc """
+  The metadata key on a leveled appliable concept listing the events that
+  lower its level (e.g. exhaustion's `reduced_on`).
+  """
+  def reduced_on_key, do: @reduced_on_key
+
+  @doc """
+  The metadata keys read only on concepts of an appliable type (`levels`,
+  `ends_on`, `reduced_on`). The loader warns when one turns up elsewhere.
+  """
+  def appliable_metadata_keys, do: [@levels_key, @ends_on_key, @reduced_on_key]
 
   @doc """
   The metadata key that, set to `false` on a concept, keeps it out of the

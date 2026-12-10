@@ -338,8 +338,26 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"levels"` *(positive integer, optional)* — the concept has levels
     `1..levels` (exhaustion's 6): applying it gains or loses levels, or
     sets one. Without
-    it the concept is applied or not. Found on a concept of any other type,
-    it's ignored with a warning.
+    it the concept is applied or not.
+  - `"ends_on"` *(list, optional)* — the events that end the concept (see
+    `"event"` above): an event ID, which ends it on the event's first
+    occurrence, or `{event = id, after = n}`, which ends it on the `n`th (a
+    positive integer). With several entries, whichever comes first ends it.
+    It's a default: applying the concept may give another. A turn boundary
+    is an event the content declares (`[event.turn_start]`), so "until the
+    start of your next turn" is `ends_on = [{event = "turn_start", after = 1}]`.
+    Without it the concept stays applied until removed. See
+    `ExTTRPGDev.Characters.trigger_event/3`.
+  - `"reduced_on"` *(list of `{event = id, amount = n}`, optional)* — on a
+    concept with `levels`, the events that lower its level by `amount` (a
+    positive integer), removing it at 0: exhaustion's
+    `reduced_on = [{event = "long_rest", amount = 1}]`.
+
+  Found on a concept of any other type, these keys are ignored with a
+  warning. An `ends_on` or `reduced_on` naming an event the system doesn't
+  declare, or otherwise malformed, fails the load with
+  `{:invalid_ends_on, message}` or `{:invalid_reduced_on, message}`, as
+  does a `reduced_on` on a concept without `levels`.
 
   The loader adds these nodes to every concept of an appliable type, so
   formulas, including `when` conditions, can read the character's state
