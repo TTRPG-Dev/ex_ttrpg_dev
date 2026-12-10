@@ -41,7 +41,8 @@ defmodule ExTTRPGDev.Characters.Character do
     `%{resource_id => %{used: n, temporary: n}}`: how much of each resource is spent, and
     its temporary pool (e.g. temporary hit points). Only usage is stored; the current value
     is derived from the resource's max (see `ExTTRPGDev.Characters.resources/2`). A
-    resource without an entry is unused (defaults to %{})
+    resource without an entry is unused. An entry loaded with JSON keys this version
+    doesn't know also has `unknown_fields` (defaults to %{})
   - `applied_concepts` — the concepts applied to the character (conditions, states such as
     raging), as `%AppliedConcept{}` entries in the order they were first applied, at most one
     per concept. Each is active while applied (see
@@ -65,7 +66,11 @@ defmodule ExTTRPGDev.Characters.Character do
           required(:max_level_cap) => integer() | nil
         }
 
-  @type resource_usage :: %{used: non_neg_integer(), temporary: non_neg_integer()}
+  @type resource_usage :: %{
+          optional(:unknown_fields) => UnknownFields.t(),
+          required(:used) => non_neg_integer(),
+          required(:temporary) => non_neg_integer()
+        }
 
   @type t :: %__MODULE__{
           name: String.t() | nil,
@@ -110,6 +115,7 @@ defmodule ExTTRPGDev.Characters.Character do
   @effect_json_keys ~w(target value)
   @inventory_item_json_keys ~w(concept_type concept_id fields)
   @pending_choice_slot_json_keys ~w(progression_id earned_at_level max_level_cap)
+  @resource_usage_json_keys ~w(used temporary)
 
   @doc """
   Generates a character for the given loaded rule system.
@@ -200,8 +206,10 @@ defmodule ExTTRPGDev.Characters.Character do
         Enum.map(char.pending_choice_slots, &pending_choice_slot_to_json_map/1),
       "level_classes" => char.level_classes,
       "resource_usage" =>
-        Map.new(char.resource_usage, fn {id, %{used: used, temporary: temporary}} ->
-          {id, %{"used" => used, "temporary" => temporary}}
+        Map.new(char.resource_usage, fn {id, %{used: used, temporary: temporary} = entry} ->
+          {id,
+           %{"used" => used, "temporary" => temporary}
+           |> UnknownFields.put(Map.get(entry, :unknown_fields, %{}), @resource_usage_json_keys)}
         end),
       "applied_concepts" => Enum.map(char.applied_concepts, &AppliedConcept.to_json_map/1),
       "linked_characters" =>
@@ -426,8 +434,16 @@ defmodule ExTTRPGDev.Characters.Character do
 
   defp parse_resource_usage(usage) do
     Map.new(usage, fn {id, entry} ->
-      {id,
-       %{used: usage_count!(id, entry, "used"), temporary: usage_count!(id, entry, "temporary")}}
+      parsed = %{
+        used: usage_count!(id, entry, "used"),
+        temporary: usage_count!(id, entry, "temporary")
+      }
+
+      # Only an entry with unknown keys has them, as with pending-choice slots.
+      case UnknownFields.take(entry, @resource_usage_json_keys) do
+        unknown when unknown == %{} -> {id, parsed}
+        unknown -> {id, Map.put(parsed, :unknown_fields, unknown)}
+      end
     end)
   end
 
