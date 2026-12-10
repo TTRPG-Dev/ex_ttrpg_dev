@@ -31,3 +31,15 @@ name = "Inspired"
 [condition.inspired.choices.boon]
 type = "boon"
 options = ["mighty"]
+
+[condition.dodging]
+name = "Dodging"
+ends_on = [{event = "turn_start", after = 1}]
+
+[condition.blessed]
+name = "Blessed"
+ends_on = [{event = "turn_end", after = 10}]
+
+[condition.cursed]
+name = "Cursed"
+ends_on = ["long_rest"]

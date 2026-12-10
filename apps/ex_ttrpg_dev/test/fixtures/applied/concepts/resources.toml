@@ -1,6 +1,12 @@
 [event.long_rest]
 name = "Long Rest"
 
+[event.turn_start]
+name = "Start of Turn"
+
+[event.turn_end]
+name = "End of Turn"
+
 [resource.rages]
 name = "Rages"
 max = 2

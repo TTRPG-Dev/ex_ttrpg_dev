@@ -1,7 +1,10 @@
 defmodule ExTTRPGDev.Characters.AppliedConceptTest do
   use ExUnit.Case, async: true
 
-  alias ExTTRPGDev.Characters.{AppliedConcept, Character}
+  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration}
+  alias ExTTRPGDev.Characters.Duration.Countdown
+
+  doctest Duration
 
   describe "character JSON" do
     test "round-trip through JSON in order" do
@@ -33,9 +36,49 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
                Character.from_json(json)
     end
 
+    test "round-trip durations, and leave unrecorded ones unrecorded" do
+      applied = [
+        %AppliedConcept{
+          type: "condition",
+          id: "blessed",
+          level: 1,
+          durations: [
+            %Duration{ends_on: [%Countdown{event: "turn_end", remaining: 4}]},
+            %Duration{ends_on: []}
+          ]
+        },
+        %AppliedConcept{type: "condition", id: "poisoned", level: 1, durations: nil}
+      ]
+
+      original = ExTTRPGDevTest.AppliedFixture.character(applied_concepts: applied)
+      json_map = Character.to_json_map(original)
+
+      assert [%{"durations" => [blessed, indefinite]}, poisoned] = json_map["applied_concepts"]
+      assert blessed == %{"ends_on" => [%{"event" => "turn_end", "remaining" => 4}]}
+      assert indefinite == %{"ends_on" => []}
+      refute Map.has_key?(poisoned, "durations")
+
+      assert {:ok, %Character{applied_concepts: ^applied}} =
+               Character.from_json(Jason.encode!(json_map))
+    end
+
     test "a malformed entry is refused" do
       for {entry, expected} <- [
             {%{"type" => "condition", "id" => "exhaustion", "level" => 0}, "level"},
+            {%{"type" => "condition", "id" => "cursed", "durations" => %{}}, "must be a list"},
+            {%{"type" => "condition", "id" => "cursed", "durations" => [[]]}, "an object"},
+            {%{"type" => "condition", "id" => "cursed", "durations" => [%{"ends_on" => 1}]},
+             "ends_on must be a list"},
+            {%{
+               "type" => "condition",
+               "id" => "cursed",
+               "durations" => [%{"ends_on" => [%{"event" => "long_rest", "remaining" => 0}]}]
+             }, "positive integer remaining"},
+            {%{
+               "type" => "condition",
+               "id" => "cursed",
+               "durations" => [%{"ends_on" => [%{"remaining" => 1}]}]
+             }, "string event"},
             {%{"type" => "condition", "id" => "exhaustion", "level" => "2"}, "level"},
             {%{"type" => "condition"}, "string type and id"}
           ] do

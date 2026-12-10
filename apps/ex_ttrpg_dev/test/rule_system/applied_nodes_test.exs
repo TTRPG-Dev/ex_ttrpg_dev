@@ -124,7 +124,7 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
     test "load when they name declared events" do
       assert {:ok, _} =
                build_with_conditions("""
-               [condition.cursed]
+               [condition.doomed]
                ends_on = ["long_rest", {event = "long_rest", after = 3}]
 
                [condition.weary]
@@ -145,9 +145,9 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
             {~s|[1]|, "must be an event ID"}
           ] do
         assert {:error, {:invalid_ends_on, message}} =
-                 build_with_conditions("[condition.cursed]\nends_on = #{ends_on}")
+                 build_with_conditions("[condition.doomed]\nends_on = #{ends_on}")
 
-        assert message =~ "condition('cursed').ends_on"
+        assert message =~ "condition('doomed').ends_on"
         assert message =~ expected
       end
     end
@@ -173,11 +173,11 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
     test "reduced_on needs levels" do
       assert {:error, {:invalid_reduced_on, message}} =
                build_with_conditions("""
-               [condition.cursed]
+               [condition.doomed]
                reduced_on = [{event = "long_rest", amount = 1}]
                """)
 
-      assert message =~ "condition('cursed').reduced_on is set, but the concept has no levels"
+      assert message =~ "condition('doomed').reduced_on is set, but the concept has no levels"
     end
 
     test "are warned about outside an appliable type" do

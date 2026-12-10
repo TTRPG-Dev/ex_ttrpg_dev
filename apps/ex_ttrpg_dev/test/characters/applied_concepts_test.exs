@@ -2,7 +2,8 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{AppliedConcept, Decision}
+  alias ExTTRPGDev.Characters.{AppliedConcept, Decision, Duration}
+  alias ExTTRPGDev.Characters.Duration.Countdown
   alias ExTTRPGDevTest.AppliedFixture
 
   setup_all do
@@ -30,7 +31,12 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       character = apply!(system, character, "poisoned")
 
       assert character.applied_concepts == [
-               %AppliedConcept{type: "condition", id: "poisoned", level: 1}
+               %AppliedConcept{
+                 type: "condition",
+                 id: "poisoned",
+                 level: 1,
+                 durations: [%Duration{ends_on: []}]
+               }
              ]
 
       assert MapSet.member?(
@@ -123,7 +129,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert decision in removed.decisions
     end
 
-    test "re-applying a concept without levels changes nothing", %{system: system} do
+    test "re-applying a concept without levels or ends_on changes nothing", %{system: system} do
       character =
         system
         |> apply!(AppliedFixture.character(), "poisoned")
@@ -231,6 +237,111 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
           ] do
         assert {:error, ^reason} = Characters.apply_concept(system, character, type, id, opts)
       end
+    end
+  end
+
+  describe "durations" do
+    defp durations(character, id) do
+      Enum.find(character.applied_concepts, &(&1.id == id)).durations
+    end
+
+    defp duration(countdowns),
+      do: %Duration{ends_on: for({e, n} <- countdowns, do: %Countdown{event: e, remaining: n})}
+
+    test "applying records the concept's ends_on", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "blessed")
+      assert durations(character, "blessed") == [duration([{"turn_end", 10}])]
+
+      character = apply!(system, character, "cursed")
+      assert durations(character, "cursed") == [duration([{"long_rest", 1}])]
+    end
+
+    test "an ends_on given when applying replaces the concept's", %{system: system} do
+      character =
+        apply!(system, AppliedFixture.character(), "poisoned",
+          ends_on: ["long_rest", %{"event" => "turn_end", "after" => 600}]
+        )
+
+      assert durations(character, "poisoned") ==
+               [duration([{"long_rest", 1}, {"turn_end", 600}])]
+
+      # An empty one lasts until removed.
+      character = apply!(system, AppliedFixture.character(), "blessed", ends_on: [])
+      assert durations(character, "blessed") == [%Duration{ends_on: []}]
+    end
+
+    test "a bad ends_on is refused", %{system: system} do
+      key = {"condition", "poisoned"}
+
+      for {ends_on, reason} <- [
+            {"long_rest", {:not_a_list, "long_rest"}},
+            {["dawn"], {:unknown_event, "dawn"}},
+            {[%{"event" => "turn_end", "after" => 0}],
+             {:invalid_entry, %{"event" => "turn_end", "after" => 0}}},
+            {[%{event: "turn_end", after: 1}], {:invalid_entry, %{event: "turn_end", after: 1}}}
+          ] do
+        character = AppliedFixture.character()
+
+        assert {:error, {:invalid_ends_on, ^key, ^reason}} =
+                 Characters.apply_concept(system, character, "condition", "poisoned",
+                   ends_on: ends_on
+                 )
+      end
+    end
+
+    test "re-applying adds a duration of its own", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "blessed"))
+        |> then(&apply!(system, &1, "blessed", ends_on: ["long_rest"]))
+
+      assert durations(character, "blessed") ==
+               [duration([{"turn_end", 10}]), duration([{"long_rest", 1}])]
+
+      # The same duration again would end with the first, so it isn't added.
+      assert apply!(system, character, "blessed") == character
+    end
+
+    test "a duration that never ends replaces the others", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "blessed"))
+        |> then(&apply!(system, &1, "blessed", ends_on: []))
+
+      assert durations(character, "blessed") == [%Duration{ends_on: []}]
+      assert apply!(system, character, "blessed") == character
+    end
+
+    test "an entry without recorded durations counts as the concept's own", %{system: system} do
+      unrecorded = %AppliedConcept{type: "condition", id: "blessed", level: 1, durations: nil}
+      character = AppliedFixture.character(applied_concepts: [unrecorded])
+
+      character = apply!(system, character, "blessed", ends_on: ["long_rest"])
+
+      assert durations(character, "blessed") ==
+               [duration([{"turn_end", 10}]), duration([{"long_rest", 1}])]
+    end
+
+    test "gaining or setting levels adds a duration; losing them doesn't", %{system: system} do
+      long_rest = [ends_on: ["long_rest"]]
+      two_rests = [ends_on: [%{"event" => "long_rest", "after" => 2}]]
+
+      character =
+        apply!(system, AppliedFixture.character(), "exhaustion", [level: 2] ++ long_rest)
+
+      assert durations(character, "exhaustion") == [duration([{"long_rest", 1}])]
+
+      character = apply!(system, character, "exhaustion", [add_levels: 1] ++ two_rests)
+      both = [duration([{"long_rest", 1}]), duration([{"long_rest", 2}])]
+      assert durations(character, "exhaustion") == both
+
+      lowered = apply!(system, character, "exhaustion", [add_levels: -1] ++ [ends_on: []])
+      assert [%AppliedConcept{level: 2, durations: ^both}] = lowered.applied_concepts
+
+      set = apply!(system, character, "exhaustion", level: 1, ends_on: [])
+
+      assert [%AppliedConcept{level: 1, durations: [%Duration{ends_on: []}]}] =
+               set.applied_concepts
     end
   end
 
