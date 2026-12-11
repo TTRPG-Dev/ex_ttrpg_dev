@@ -35,6 +35,16 @@ defmodule ExTTRPGDev.RuleSystem.TimeRulesTest do
     assert TimeRules.base_unit(data.concept_metadata) == "second"
   end
 
+  test "dnd_5e_srd declares second, round, minute, hour and day" do
+    {:ok, data} =
+      Loader.load(Application.app_dir(:ex_ttrpg_dev, "priv/system_configs/dnd_5e_srd"))
+
+    assert {:ok, _} = Graph.build(data)
+
+    assert TimeRules.units(data.concept_metadata) ==
+             %{"second" => 1, "round" => 6, "minute" => 60, "hour" => 3600, "day" => 86_400}
+  end
+
   test "a system without time units builds" do
     assert {:ok, built} = build(&remove_units/1)
     assert TimeRules.units(built.concept_metadata) == %{}

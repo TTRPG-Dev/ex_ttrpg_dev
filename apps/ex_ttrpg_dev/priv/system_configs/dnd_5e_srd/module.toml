@@ -129,6 +129,10 @@ name = "Creature"
 id = "challenge_rating"
 name = "Challenge Rating"
 
+[[concept_type]]
+id = "time_unit"
+name = "Time Unit"
+
 [[character_list]]
 label = "Skill Proficiencies"
 metadata_key = "skill_proficiencies"

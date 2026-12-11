@@ -1,0 +1,23 @@
+# Units of time (SRD 5.0, "Time" and "Combat": a round "represents about
+# 6 seconds in the game world"). Durations count down in seconds, the
+# base unit. A turn is a creature's slot within a round, not a length of
+# time, so it's an event a system declares, not a unit.
+
+[time_unit.second]
+name = "Second"
+
+[time_unit.round]
+name = "Round"
+equals = {amount = 6, unit = "second"}
+
+[time_unit.minute]
+name = "Minute"
+equals = {amount = 60, unit = "second"}
+
+[time_unit.hour]
+name = "Hour"
+equals = {amount = 60, unit = "minute"}
+
+[time_unit.day]
+name = "Day"
+equals = {amount = 24, unit = "hour"}
