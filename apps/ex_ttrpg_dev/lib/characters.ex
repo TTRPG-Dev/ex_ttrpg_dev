@@ -632,6 +632,9 @@ defmodule ExTTRPGDev.Characters do
   4. Applied concepts still applied lose the levels their `reduced_on`
      gives for the event (exhaustion's one per long rest), and are removed
      at 0.
+  5. An event that `takes` time passes it, as `pass_time/4` does, so a
+     long rest that takes 8 hours ends 8-hour effects without the caller
+     passing the hours as well.
 
   The event's `requires` must hold first; if it doesn't, nothing changes.
   Every amount is computed from the character as it was before the event.

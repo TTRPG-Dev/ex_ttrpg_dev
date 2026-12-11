@@ -186,6 +186,19 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   @spec temporary?(map()) :: boolean()
   def temporary?(meta), do: Map.get(meta, "temporary") == true
 
+  @doc """
+  How much time an event `takes`, in base units (see
+  `ExTTRPGDev.RuleSystem.TimeRules`), or `nil` when it takes none.
+  Assumes validated metadata.
+  """
+  @spec event_takes(map(), %{String.t() => pos_integer()}) :: pos_integer() | nil
+  def event_takes(meta, units) do
+    case Map.fetch(meta, "takes") do
+      {:ok, takes} -> elem(TimeRules.parse_amount(takes, units), 1)
+      :error -> nil
+    end
+  end
+
   @doc "An event's `requires` formula, or `nil` when it has none."
   @spec event_requirement(map()) :: String.t() | nil
   def event_requirement(meta), do: Map.get(meta, "requires")

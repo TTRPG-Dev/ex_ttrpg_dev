@@ -623,6 +623,21 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
                Characters.trigger_event(system, character, "long_rest")
     end
 
+    test "an event that takes time passes it", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "mage_armored"))
+        |> then(&apply!(system, &1, "frightened"))
+
+      rested = trigger!(system, character, "short_rest")
+      assert applied_ids(rested) == ["mage_armored"]
+      assert durations(rested, "mage_armored") == [timed([], 7 * 3600)]
+
+      # An event without takes passes no time.
+      assert durations(trigger!(system, character, "turn_start"), "mage_armored") ==
+               [timed([], 8 * 3600)]
+    end
+
     test "leaves an entry the system can't apply", %{system: system} do
       stale = %AppliedConcept{type: "condition", id: "charmed", level: 1, durations: nil}
       character = AppliedFixture.character(applied_concepts: [stale])

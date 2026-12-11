@@ -1,4 +1,4 @@
-# Conditions and actions limited in time: they need concepts/time.toml's units.
+# Conditions, actions and events with time: they need concepts/time.toml's units.
 [condition.mage_armored]
 name = "Mage Armored"
 lasts = {amount = 8, unit = "hour"}
@@ -12,3 +12,7 @@ ends_on = [{event = "turn_end", after = 3}]
 name = "Ward"
 spends = {resource = "rages", amount = 1}
 applies = {type = "condition", id = "mage_armored", lasts = {amount = 1, unit = "hour"}}
+
+[event.short_rest]
+name = "Short Rest"
+takes = {amount = 1, unit = "hour"}
