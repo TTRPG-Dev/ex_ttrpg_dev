@@ -11,7 +11,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   """
 
   alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration, Effects}
-  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -45,23 +45,23 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   @doc false
   # Checks that `{type_id, id}` can be applied with `opts` (`:level` or
-  # `:add_levels`, and `:ends_on`), returning what applying it would do.
-  # Applying what this returns can't fail, so a caller that applies
-  # alongside other changes (a resource action) checks first and changes
-  # nothing on an error.
+  # `:add_levels`, and `:ends_on` / `:lasts`), returning what applying it
+  # would do. Applying what this returns can't fail, so a caller that
+  # applies alongside other changes (a resource action) checks first and
+  # changes nothing on an error.
   def application(system, {type_id, _id} = key, opts) do
     with :ok <- check_appliable(system, type_id),
          {:ok, meta} <- fetch_concept(system, key),
          levels = AppliedRules.levels(meta),
          {:ok, change} <- level_change(key, levels, opts),
-         {:ok, ends_on} <- ends_on(system, key, meta, opts) do
+         {:ok, duration} <- duration(system, key, meta, opts) do
       {:ok,
        %{
          key: key,
          levels: levels,
          change: change,
-         duration: Duration.new(ends_on),
-         default: default_durations(meta)
+         duration: duration,
+         default: default_durations(system, meta)
        }}
     end
   end
@@ -74,17 +74,34 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     end
   end
 
-  # The caller's `ends_on`, when given, replaces the concept's own.
-  defp ends_on(system, key, meta, opts) do
-    case Keyword.fetch(opts, :ends_on) do
-      :error ->
-        {:ok, AppliedRules.ends_on(meta)}
+  # A caller's `:ends_on` or `:lasts` replaces the concept's whole
+  # duration: what it doesn't give, the duration doesn't have. Overriding
+  # one and keeping the concept's other would leave a default limit in
+  # place that the caller may not know about.
+  defp duration(system, key, meta, opts) do
+    if Keyword.has_key?(opts, :ends_on) or Keyword.has_key?(opts, :lasts) do
+      with {:ok, ends_on} <- parse_ends_on(system, key, Keyword.get(opts, :ends_on, [])),
+           {:ok, time_left} <- parse_lasts(system, key, Keyword.get(opts, :lasts)) do
+        {:ok, Duration.new(ends_on, time_left)}
+      end
+    else
+      {:ok, default_duration(system, meta)}
+    end
+  end
 
-      {:ok, ends_on} ->
-        case AppliedRules.parse_ends_on(ends_on, event_ids(system)) do
-          {:ok, parsed} -> {:ok, parsed}
-          {:error, reason} -> {:error, {:invalid_ends_on, key, reason}}
-        end
+  defp parse_ends_on(system, key, ends_on) do
+    case AppliedRules.parse_ends_on(ends_on, event_ids(system)) do
+      {:ok, parsed} -> {:ok, parsed}
+      {:error, reason} -> {:error, {:invalid_ends_on, key, reason}}
+    end
+  end
+
+  defp parse_lasts(_system, _key, nil), do: {:ok, nil}
+
+  defp parse_lasts(system, key, lasts) do
+    case TimeRules.parse_amount(lasts, TimeRules.units(system.concept_metadata)) do
+      {:ok, base} -> {:ok, {base, TimeRules.base_unit(system.concept_metadata)}}
+      {:error, reason} -> {:error, {:invalid_lasts, key, reason}}
     end
   end
 
@@ -96,7 +113,19 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   @doc false
   # The durations an entry with none recorded stands for: the one its
   # concept's own `ends_on` gives.
-  def default_durations(meta), do: [Duration.new(AppliedRules.ends_on(meta))]
+  def default_durations(system, meta), do: [default_duration(system, meta)]
+
+  defp default_duration(system, meta) do
+    units = TimeRules.units(system.concept_metadata)
+
+    time_left =
+      case AppliedRules.lasts(meta, units) do
+        nil -> nil
+        base -> {base, TimeRules.base_unit(system.concept_metadata)}
+      end
+
+    Duration.new(AppliedRules.ends_on(meta), time_left)
+  end
 
   @doc false
   # Applies what application/3 returned. A set level replaces the current
@@ -195,7 +224,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   defp advance_entry(character, system, entry, step) do
     key = AppliedConcept.key(entry)
-    durations = entry.durations || default_durations(system.concept_metadata[key])
+    durations = entry.durations || default_durations(system, system.concept_metadata[key])
     running = for duration <- durations, {:running, d} <- [step.(duration)], do: d
 
     cond do

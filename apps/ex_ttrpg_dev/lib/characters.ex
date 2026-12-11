@@ -753,13 +753,22 @@ defmodule ExTTRPGDev.Characters do
     result of 0 or below removes the concept as `remove_concept/4` does.
   - `:level` — the level to set, within `1..levels`, whatever it was.
 
-  - `:ends_on` — how long this application lasts, in place of the
-    concept's own `ends_on` (see "Applied concepts" in
-    `ExTTRPGDev.RuleSystem.Loader`): a list of event IDs and
-    `%{"event" => id, "after" => n}` maps, as the TOML key takes them. The
-    same condition can last differently by source (poisoned by a poison
-    for an hour, by a bite until a save), so the caller can say. `[]`
-    lasts until removed.
+  Options for how long this application lasts, in place of the concept's
+  own `ends_on` and `lasts` (see "Applied concepts" in
+  `ExTTRPGDev.RuleSystem.Loader`). The same condition can last differently
+  by source (poisoned by a poison for an hour, by a bite until a save), so
+  the caller can say. Giving either replaces the concept's whole default
+  duration: what isn't given, this application doesn't have. So
+  `ends_on: ["long_rest"]` on a concept that `lasts` an hour ends only on
+  a long rest. Giving neither uses the concept's own.
+
+  - `:ends_on` — a list of event IDs and `%{"event" => id, "after" => n}`
+    maps, as the TOML key takes them. `[]` (or leaving it out, with
+    `:lasts`) ends on no event.
+  - `:lasts` — `%{"amount" => n, "unit" => id}`, an amount of one of the
+    system's time units, as the TOML key takes it, counted down by
+    `pass_time/4`. `nil` (or leaving it out, with `:ends_on`) isn't
+    limited in time.
 
   Each application gets a duration of its own (an
   `ExTTRPGDev.Characters.Duration` on the applied entry), and the concept
@@ -791,6 +800,11 @@ defmodule ExTTRPGDev.Characters do
     neither an event ID nor an `event`/`after` map with a positive integer
     `after` (`{:invalid_entry, entry}`), or names an event the system
     doesn't declare (`{:unknown_event, id}`)
+  - `{:invalid_lasts, {type_id, concept_id}, reason}` — the `:lasts` given
+    isn't an amount and unit with a positive integer amount
+    (`{:invalid_amount, value}`), names a unit the system doesn't declare
+    (`{:unknown_time_unit, unit}`), or the system has no time units
+    (`:no_time_units`)
 
   ```elixir
   {:ok, character} = Characters.apply_concept(system, character, "condition", "poisoned")

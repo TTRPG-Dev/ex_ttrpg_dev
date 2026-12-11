@@ -10,31 +10,38 @@ defmodule ExTTRPGDev.Characters.Duration do
 
   - `:ends_on` — the events this duration counts down
     (`ExTTRPGDev.Characters.Duration.Countdown`). It ends when any of them
-    reaches 0. With none, it never ends, and the concept stays applied
-    until it's removed.
+    reaches 0.
+  - `:time_left` — the time it has left
+    (`ExTTRPGDev.Characters.Duration.TimeLeft`), or `nil` when it isn't
+    limited in time. It ends when that reaches 0.
+
+  A duration ends on whichever comes first. With neither, it never ends,
+  and the concept stays applied until it's removed.
   - `:unknown_fields` — the saved duration's JSON keys this version of the
     library doesn't know (see `ExTTRPGDev.Characters.UnknownFields`).
 
-  Saved as a JSON object, so a duration can gain kinds of countdown (time,
-  #260) without changing the shape of the ones already saved.
+  Saved as a JSON object, so a duration can gain kinds of countdown
+  without changing the shape of the ones already saved.
   """
 
-  alias ExTTRPGDev.Characters.Duration.Countdown
+  alias ExTTRPGDev.Characters.Duration.{Countdown, TimeLeft}
   alias ExTTRPGDev.Characters.UnknownFields
   alias ExTTRPGDev.RuleSystem.AppliedRules
 
   @type t :: %__MODULE__{
           ends_on: [Countdown.t()],
+          time_left: TimeLeft.t() | nil,
           unknown_fields: UnknownFields.t()
         }
 
-  defstruct ends_on: [], unknown_fields: %{}
+  defstruct ends_on: [], time_left: nil, unknown_fields: %{}
 
-  @json_keys ~w(ends_on)
+  @json_keys ~w(ends_on time_left)
 
   @doc """
   A fresh duration from a parsed `ends_on` (see
-  `ExTTRPGDev.RuleSystem.AppliedRules.parse_ends_on/2`).
+  `ExTTRPGDev.RuleSystem.AppliedRules.parse_ends_on/2`) and, when it's
+  limited in time, `{remaining, unit}` (`nil` when it isn't).
 
   ## Examples
 
@@ -44,20 +51,26 @@ defmodule ExTTRPGDev.Characters.Duration do
       }
 
   """
-  @spec new(AppliedRules.ends_on()) :: t()
-  def new(ends_on) do
+  @spec new(AppliedRules.ends_on(), {pos_integer(), String.t()} | nil) :: t()
+  def new(ends_on, time_left \\ nil) do
     %__MODULE__{
-      ends_on: for({event, n} <- ends_on, do: %Countdown{event: event, remaining: n})
+      ends_on: for({event, n} <- ends_on, do: %Countdown{event: event, remaining: n}),
+      time_left: new_time_left(time_left)
     }
   end
 
+  defp new_time_left(nil), do: nil
+  defp new_time_left({remaining, unit}), do: %TimeLeft{remaining: remaining, unit: unit}
+
   @doc """
-  Whether the duration never ends: it counts down nothing, and carries no
-  saved fields this version doesn't know (which might count something
-  down in a newer one).
+  Whether the duration never ends: it counts down nothing, has no time
+  limit, and carries no saved fields this version doesn't know (which
+  might count something down in a newer one).
   """
   @spec indefinite?(t()) :: boolean()
-  def indefinite?(%__MODULE__{ends_on: [], unknown_fields: unknown}), do: unknown == %{}
+  def indefinite?(%__MODULE__{ends_on: [], time_left: nil, unknown_fields: unknown}),
+    do: unknown == %{}
+
   def indefinite?(%__MODULE__{}), do: false
 
   @doc """
@@ -97,12 +110,14 @@ defmodule ExTTRPGDev.Characters.Duration do
   @spec to_json_map(t()) :: map()
   def to_json_map(%__MODULE__{} = duration) do
     %{"ends_on" => Enum.map(duration.ends_on, &Countdown.to_json_map/1)}
+    |> put_time_left(duration.time_left)
     |> UnknownFields.put(duration.unknown_fields, @json_keys)
   end
 
   @doc """
   Decodes a duration from its character-JSON map form. A duration without
-  `"ends_on"` counts nothing down.
+  `"ends_on"` counts no events down, and one without `"time_left"` isn't
+  limited in time.
 
   Raises `ArgumentError` on a malformed duration (a hand-edited file).
   """
@@ -112,6 +127,7 @@ defmodule ExTTRPGDev.Characters.Duration do
       countdowns when is_list(countdowns) ->
         %__MODULE__{
           ends_on: Enum.map(countdowns, &Countdown.from_json_map!/1),
+          time_left: parse_time_left(map["time_left"]),
           unknown_fields: UnknownFields.take(map, @json_keys)
         }
 
@@ -122,4 +138,12 @@ defmodule ExTTRPGDev.Characters.Duration do
 
   def from_json_map!(other),
     do: raise(ArgumentError, "a duration must be an object, got: #{inspect(other)}")
+
+  defp put_time_left(map, nil), do: map
+
+  defp put_time_left(map, time_left),
+    do: Map.put(map, "time_left", TimeLeft.to_json_map(time_left))
+
+  defp parse_time_left(nil), do: nil
+  defp parse_time_left(map), do: TimeLeft.from_json_map!(map)
 end

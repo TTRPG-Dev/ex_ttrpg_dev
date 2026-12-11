@@ -3,7 +3,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{AppliedConcept, Decision, Duration}
-  alias ExTTRPGDev.Characters.Duration.Countdown
+  alias ExTTRPGDev.Characters.Duration.{Countdown, TimeLeft}
   alias ExTTRPGDevTest.AppliedFixture
 
   setup_all do
@@ -342,6 +342,73 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
 
       assert [%AppliedConcept{level: 1, durations: [%Duration{ends_on: []}]}] =
                set.applied_concepts
+    end
+  end
+
+  describe "lasts" do
+    defp timed(countdowns, seconds),
+      do: %{duration(countdowns) | time_left: %TimeLeft{remaining: seconds, unit: "second"}}
+
+    test "applying records the concept's lasts in base units", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "mage_armored")
+      assert durations(character, "mage_armored") == [timed([], 8 * 3600)]
+
+      character = apply!(system, character, "frightened")
+      assert durations(character, "frightened") == [timed([{"turn_end", 3}], 60)]
+    end
+
+    test "a lasts given when applying replaces the whole duration", %{system: system} do
+      character =
+        apply!(system, AppliedFixture.character(), "frightened",
+          lasts: %{"amount" => 2, "unit" => "round"}
+        )
+
+      assert durations(character, "frightened") == [timed([], 12)]
+    end
+
+    test "an ends_on given when applying drops the concept's lasts", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "frightened", ends_on: ["long_rest"])
+      assert durations(character, "frightened") == [duration([{"long_rest", 1}])]
+
+      character = apply!(system, AppliedFixture.character(), "mage_armored", lasts: nil)
+      assert durations(character, "mage_armored") == [%Duration{}]
+    end
+
+    test "both given when applying make one duration", %{system: system} do
+      character =
+        apply!(system, AppliedFixture.character(), "poisoned",
+          lasts: %{"amount" => 1, "unit" => "hour"},
+          ends_on: ["long_rest"]
+        )
+
+      assert durations(character, "poisoned") == [timed([{"long_rest", 1}], 3600)]
+    end
+
+    test "re-applying with another lasts adds a duration", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "mage_armored"))
+        |> then(&apply!(system, &1, "mage_armored", lasts: %{"amount" => 1, "unit" => "minute"}))
+
+      assert durations(character, "mage_armored") == [timed([], 8 * 3600), timed([], 60)]
+    end
+
+    test "a bad lasts is refused", %{system: system} do
+      key = {"condition", "poisoned"}
+
+      for {lasts, reason} <- [
+            {%{"amount" => 1, "unit" => "day"}, {:unknown_time_unit, "day"}},
+            {%{"amount" => 0, "unit" => "hour"},
+             {:invalid_amount, %{"amount" => 0, "unit" => "hour"}}},
+            {"1 hour", {:invalid_amount, "1 hour"}}
+          ] do
+        character = AppliedFixture.character()
+
+        assert {:error, {:invalid_lasts, ^key, ^reason}} =
+                 Characters.apply_concept(system, character, "condition", "poisoned",
+                   lasts: lasts
+                 )
+      end
     end
   end
 

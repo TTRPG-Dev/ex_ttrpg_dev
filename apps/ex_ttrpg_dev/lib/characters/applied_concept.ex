@@ -12,7 +12,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcept do
     per application still running, in the order they were applied. The
     concept is removed when the last one ends. `nil` when not recorded (an
     entry saved before durations existed), which stands for the one
-    duration the concept's `ends_on` gives.
+    duration the concept's `ends_on` and `lasts` give.
 
   - `:unknown_fields` — the saved entry's JSON keys this version of the
     library doesn't know, kept so they're written back on save (see

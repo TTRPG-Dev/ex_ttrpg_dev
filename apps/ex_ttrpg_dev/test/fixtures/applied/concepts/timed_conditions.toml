@@ -1,0 +1,9 @@
+# Conditions limited in time: they need concepts/time.toml's units.
+[condition.mage_armored]
+name = "Mage Armored"
+lasts = {amount = 8, unit = "hour"}
+
+[condition.frightened]
+name = "Frightened"
+lasts = {amount = 1, unit = "minute"}
+ends_on = [{event = "turn_end", after = 3}]

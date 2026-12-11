@@ -11,7 +11,19 @@ defmodule ExTTRPGDev.RuleSystem.TimeRulesTest do
     Graph.build(data)
   end
 
-  defp write_units(dir, toml), do: File.write!(Path.join(dir, "concepts/time.toml"), toml)
+  # The timed conditions read the fixture's units, so they go too.
+  defp write_units(dir, toml) do
+    remove_timed_conditions(dir)
+    File.write!(Path.join(dir, "concepts/time.toml"), toml)
+  end
+
+  defp remove_units(dir) do
+    remove_timed_conditions(dir)
+    File.rm!(Path.join(dir, "concepts/time.toml"))
+  end
+
+  defp remove_timed_conditions(dir),
+    do: File.rm!(Path.join(dir, "concepts/timed_conditions.toml"))
 
   test "the fixture's units convert to seconds" do
     {:ok, data} = Loader.load(AppliedFixture.path())
@@ -24,7 +36,7 @@ defmodule ExTTRPGDev.RuleSystem.TimeRulesTest do
   end
 
   test "a system without time units builds" do
-    assert {:ok, built} = build(&File.rm!(Path.join(&1, "concepts/time.toml")))
+    assert {:ok, built} = build(&remove_units/1)
     assert TimeRules.units(built.concept_metadata) == %{}
     assert TimeRules.base_unit(built.concept_metadata) == nil
   end
@@ -93,7 +105,7 @@ defmodule ExTTRPGDev.RuleSystem.TimeRulesTest do
       assert {:ok, _} =
                build(fn dir ->
                  with_conditions(dir, """
-                 [condition.mage_armored]
+                 [condition.shielded]
                  lasts = {amount = 8, unit = "hour"}
                  ends_on = ["long_rest"]
                  """)
@@ -125,7 +137,7 @@ defmodule ExTTRPGDev.RuleSystem.TimeRulesTest do
     end
 
     test "are refused in a system without time units" do
-      no_units = &File.rm!(Path.join(&1, "concepts/time.toml"))
+      no_units = &remove_units/1
 
       assert {:error, {:invalid_lasts, message}} =
                build(fn dir ->
