@@ -139,6 +139,34 @@ defmodule ExTTRPGDev.Characters.Duration do
   defp pass_known(%__MODULE__{time_left: time_left} = duration, left, base_unit),
     do: {:running, %{duration | time_left: %{time_left | remaining: left, unit: base_unit}}}
 
+  @doc """
+  The duration with its time left counted in the base unit, given the
+  system's units (see `ExTTRPGDev.RuleSystem.TimeRules.units/1`) and base
+  unit, so two durations can be compared whatever unit each was saved
+  in. Time left in a unit the system no longer declares is left as it is.
+
+  ## Examples
+
+      iex> alias ExTTRPGDev.Characters.Duration
+      iex> units = %{"second" => 1, "minute" => 60}
+      iex> Duration.in_base_units(Duration.new([], {2, "minute"}), units, "second")
+      Duration.new([], {120, "second"})
+
+  """
+  @spec in_base_units(t(), %{String.t() => pos_integer()}, String.t() | nil) :: t()
+  def in_base_units(%__MODULE__{time_left: nil} = duration, _units, _base_unit), do: duration
+
+  def in_base_units(%__MODULE__{time_left: time_left} = duration, units, base_unit) do
+    case Map.fetch(units, time_left.unit) do
+      {:ok, factor} ->
+        converted = %{time_left | remaining: time_left.remaining * factor, unit: base_unit}
+        %{duration | time_left: converted}
+
+      :error ->
+        duration
+    end
+  end
+
   @doc "Whether the duration counts down `event_id`."
   @spec counts?(t(), String.t()) :: boolean()
   def counts?(%__MODULE__{ends_on: countdowns}, event_id),

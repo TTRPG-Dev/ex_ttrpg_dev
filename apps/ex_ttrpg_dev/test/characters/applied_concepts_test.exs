@@ -393,6 +393,15 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert durations(character, "mage_armored") == [timed([], 8 * 3600), timed([], 60)]
     end
 
+    test "the same time limit saved in another unit isn't added twice", %{system: system} do
+      in_minutes = %Duration{time_left: %TimeLeft{remaining: 2, unit: "minute"}}
+      entry = %AppliedConcept{type: "condition", id: "poisoned", durations: [in_minutes]}
+      character = AppliedFixture.character(applied_concepts: [entry])
+
+      assert apply!(system, character, "poisoned", lasts: %{"amount" => 120, "unit" => "second"}) ==
+               character
+    end
+
     test "a bad lasts is refused", %{system: system} do
       key = {"condition", "poisoned"}
 

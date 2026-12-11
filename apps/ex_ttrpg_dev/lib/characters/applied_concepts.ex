@@ -61,7 +61,8 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
          levels: levels,
          change: change,
          duration: duration,
-         default: default_durations(system, meta)
+         default: default_durations(system, meta),
+         in_base_units: in_base_units(system)
        }}
     end
   end
@@ -159,19 +160,29 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   defp durations_after(nil, %{duration: duration}), do: [duration]
   defp durations_after(current, %{change: {:add, n}}) when n < 0, do: current.durations
 
-  defp durations_after(current, %{duration: duration, default: default}),
-    do: add_duration(current.durations || default, duration)
+  defp durations_after(current, %{duration: duration, default: default} = application),
+    do: add_duration(current.durations || default, duration, application.in_base_units)
 
   # A duration that never ends makes the others moot, so it replaces them.
   # One the same as a duration already running would end with it, so it
-  # isn't added twice.
-  defp add_duration(durations, duration) do
+  # isn't added twice. Time left is compared in base units, as a saved
+  # duration may count it in another unit than a fresh one.
+  defp add_duration(durations, duration, in_base_units) do
+    running? = fn -> Enum.any?(durations, &(in_base_units.(&1) == in_base_units.(duration))) end
+
     cond do
       Duration.indefinite?(duration) -> [duration]
       Enum.any?(durations, &Duration.indefinite?/1) -> durations
-      duration in durations -> durations
+      running?.() -> durations
       true -> durations ++ [duration]
     end
+  end
+
+  # Converts a duration's time left to the system's base unit.
+  defp in_base_units(system) do
+    units = TimeRules.units(system.concept_metadata)
+    base_unit = TimeRules.base_unit(system.concept_metadata)
+    &Duration.in_base_units(&1, units, base_unit)
   end
 
   # Sets an applied concept's level and durations, keeping its place in
