@@ -485,6 +485,16 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert durations(character, "poisoned") == [timed([], 90), gone]
     end
 
+    test "an entry listed twice has the time passed once", %{system: system} do
+      entry = %AppliedConcept{type: "condition", id: "mage_armored", level: 1, durations: nil}
+      character = AppliedFixture.character(applied_concepts: [entry, entry])
+
+      assert [%{durations: [passed]}, ^entry] =
+               pass!(system, character, 5, "hour").applied_concepts
+
+      assert passed == timed([], 3 * 3600)
+    end
+
     test "refuses a bad amount or unit", %{system: system} do
       character = AppliedFixture.character()
 
@@ -613,6 +623,16 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       rested = trigger!(system, character, "long_rest")
       assert rested.resource_usage == %{}
       assert applied_ids(rested) == ["raging"]
+    end
+
+    test "an entry listed twice counts the event once", %{system: system} do
+      entry = %AppliedConcept{type: "condition", id: "blessed", level: 1, durations: nil}
+      character = AppliedFixture.character(applied_concepts: [entry, entry])
+
+      assert [%{durations: [counted]}, ^entry] =
+               trigger!(system, character, "turn_end").applied_concepts
+
+      assert counted == duration([{"turn_end", 9}])
     end
 
     test "an entry listed twice ends without crashing", %{system: system} do

@@ -247,9 +247,8 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   # Runs `step` on each of an applied concept's durations: it returns
   # `{:running, duration}` or `:ended`. The concept is removed when none
   # is left running. An entry the step doesn't change is left as it is,
-  # so unrecorded durations stay unrecorded. An entry already gone
-  # (removed with a duplicate of it, which a hand-edited save can hold)
-  # has nothing left to advance.
+  # so unrecorded durations stay unrecorded. An entry already gone has
+  # nothing left to advance.
   defp advance_durations(character, system, key, step) do
     case find_entry(character, key) do
       nil -> character
@@ -312,14 +311,21 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   @doc """
   The `{type_id, concept_id}` keys of the character's applied concepts
-  that the system can apply. An entry for a concept the system no longer
-  declares, or of a type it no longer lists as appliable, is left out.
+  that the system can apply, each once. An entry for a concept the system
+  no longer declares, or of a type it no longer lists as appliable, is
+  left out.
+
+  The library keeps one entry per concept, but a hand-edited save can
+  hold two. Listing the key once keeps every walk over the applied
+  concepts from handling that concept twice (counting an event or
+  passing time against its first entry twice, listing its choices twice).
   """
   def active_keys(%LoadedSystem{} = system, %Character{} = character) do
     for entry <- character.applied_concepts,
         key = AppliedConcept.key(entry),
         AppliedRules.appliable?(system, entry.type),
         Map.has_key?(system.concept_metadata, key),
+        uniq: true,
         do: key
   end
 
