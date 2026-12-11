@@ -101,6 +101,44 @@ defmodule ExTTRPGDev.Characters.Duration do
       else: {:running, %{duration | ends_on: counted}}
   end
 
+  @doc """
+  Passes `amount` base units of time (a non-negative integer) against the
+  duration's time left, given the system's units (see
+  `ExTTRPGDev.RuleSystem.TimeRules.units/1`) and base unit. Returns
+  `{:running, duration}`, with what's left counted in the base unit, or
+  `:ended` when no time is left. Event countdowns aren't touched.
+
+  A duration not limited in time, or limited in a unit the system no
+  longer declares, can't count down and keeps running unchanged.
+
+  ## Examples
+
+      iex> alias ExTTRPGDev.Characters.Duration
+      iex> units = %{"second" => 1, "minute" => 60}
+      iex> Duration.pass(Duration.new([], {2, "minute"}), 30, units, "second")
+      {:running, Duration.new([], {90, "second"})}
+      iex> Duration.pass(Duration.new([], {60, "second"}), 60, units, "second")
+      :ended
+
+  """
+  @spec pass(t(), non_neg_integer(), %{String.t() => pos_integer()}, String.t()) ::
+          {:running, t()} | :ended
+  def pass(%__MODULE__{time_left: nil} = duration, _amount, _units, _base_unit),
+    do: {:running, duration}
+
+  def pass(%__MODULE__{time_left: time_left} = duration, amount, units, base_unit) do
+    case Map.fetch(units, time_left.unit) do
+      :error -> {:running, duration}
+      {:ok, _factor} when amount == 0 -> {:running, duration}
+      {:ok, factor} -> pass_known(duration, time_left.remaining * factor - amount, base_unit)
+    end
+  end
+
+  defp pass_known(_duration, left, _base_unit) when left < 1, do: :ended
+
+  defp pass_known(%__MODULE__{time_left: time_left} = duration, left, base_unit),
+    do: {:running, %{duration | time_left: %{time_left | remaining: left, unit: base_unit}}}
+
   @doc "Whether the duration counts down `event_id`."
   @spec counts?(t(), String.t()) :: boolean()
   def counts?(%__MODULE__{ends_on: countdowns}, event_id),

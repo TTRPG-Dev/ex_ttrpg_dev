@@ -209,6 +209,41 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     end
   end
 
+  @doc """
+  Passes time for a character's applied concepts.
+
+  See `ExTTRPGDev.Characters.pass_time/4` for documentation.
+  """
+  def pass_time(%LoadedSystem{} = system, %Character{} = character, amount, unit) do
+    units = TimeRules.units(system.concept_metadata)
+
+    with :ok <- check_time_units(units),
+         :ok <- check_time_amount(amount),
+         {:ok, base} <- TimeRules.to_base(units, amount, unit) do
+      {:ok, pass_base_time(system, character, base)}
+    end
+  end
+
+  defp check_time_units(units) when units == %{}, do: {:error, :no_time_units}
+  defp check_time_units(_units), do: :ok
+
+  defp check_time_amount(amount) when is_integer(amount) and amount >= 0, do: :ok
+  defp check_time_amount(amount), do: {:error, {:invalid_amount, amount}}
+
+  @doc false
+  # Passes `base` base units of time against every applied concept's
+  # durations, removing a concept when its last duration runs out. An
+  # entry the system can't apply is left as it is.
+  def pass_base_time(system, %Character{} = character, base) do
+    units = TimeRules.units(system.concept_metadata)
+    base_unit = TimeRules.base_unit(system.concept_metadata)
+
+    for key <- active_keys(system, character), reduce: character do
+      character ->
+        advance_durations(character, system, key, &Duration.pass(&1, base, units, base_unit))
+    end
+  end
+
   # Runs `step` on each of an applied concept's durations: it returns
   # `{:running, duration}` or `:ended`. The concept is removed when none
   # is left running. An entry the step doesn't change is left as it is,

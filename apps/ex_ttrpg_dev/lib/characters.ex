@@ -821,6 +821,39 @@ defmodule ExTTRPGDev.Characters do
     do: AppliedConcepts.apply_concept(system, character, {type_id, concept_id}, opts)
 
   @doc """
+  Passes time for a character: `amount` (a non-negative integer) of one
+  of the system's time units (see "Time units" in
+  `ExTTRPGDev.RuleSystem.Loader`). Every applied concept's duration that
+  is limited in time loses that much (see `apply_concept/5`), in one
+  step rather than one round at a time. A duration whose time runs out
+  ends, and a concept whose last duration ends is removed, as
+  `remove_concept/4` removes it.
+
+  Passing time triggers no events and leaves event countdowns
+  (`ends_on`) alone: the library keeps no calendar or turn order, so dawn
+  or the end of a turn is the caller's to announce with
+  `trigger_event/3`. A tool running combat passes 1 round each round, and
+  triggers each creature's turn events itself. Resources don't recover
+  over time.
+
+  To find which concepts ended, compare the character's
+  `applied_concepts` before and after.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `:no_time_units` — the system declares none
+  - `{:unknown_time_unit, unit}`
+  - `{:invalid_amount, amount}` — not a non-negative integer
+
+  ```elixir
+  {:ok, character} = Characters.apply_concept(system, character, "condition", "raging")
+  {:ok, character} = Characters.pass_time(system, character, 10, "round")
+  ```
+  """
+  def pass_time(system, character, amount, unit),
+    do: AppliedConcepts.pass_time(system, character, amount, unit)
+
+  @doc """
   Removes a concept applied with `apply_concept/5`. Removing a concept
   that isn't applied changes nothing.
 

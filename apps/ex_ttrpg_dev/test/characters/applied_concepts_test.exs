@@ -412,6 +412,105 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
   end
 
+  describe "pass_time/4" do
+    defp pass!(system, character, amount, unit) do
+      {:ok, character} = Characters.pass_time(system, character, amount, unit)
+      character
+    end
+
+    test "counts down time and ends the concept when it runs out", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "mage_armored")
+
+      character = pass!(system, character, 7, "hour")
+      assert durations(character, "mage_armored") == [timed([], 3600)]
+
+      assert pass!(system, character, 60, "minute").applied_concepts == []
+    end
+
+    test "passes it in one step, in any unit", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "frightened")
+      assert pass!(system, character, 9, "round").applied_concepts != []
+      assert pass!(system, character, 10, "round").applied_concepts == []
+    end
+
+    test "triggers no events and leaves event countdowns alone", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "blessed")
+      assert pass!(system, character, 24, "hour") == character
+    end
+
+    test "a duration with both ends on whichever comes first", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "frightened")
+
+      {:ok, by_turns} = Characters.trigger_event(system, character, "turn_end")
+      {:ok, by_turns} = Characters.trigger_event(system, by_turns, "turn_end")
+      assert durations(by_turns, "frightened") == [timed([{"turn_end", 1}], 60)]
+      {:ok, by_turns} = Characters.trigger_event(system, by_turns, "turn_end")
+      assert by_turns.applied_concepts == []
+
+      assert pass!(system, character, 1, "minute").applied_concepts == []
+    end
+
+    test "the concept stays applied while another duration runs", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "mage_armored"))
+        |> then(&apply!(system, &1, "mage_armored", ends_on: ["long_rest"]))
+
+      character = pass!(system, character, 8, "hour")
+      assert durations(character, "mage_armored") == [duration([{"long_rest", 1}])]
+    end
+
+    test "an entry without recorded durations counts down the concept's own",
+         %{system: system} do
+      unrecorded = %AppliedConcept{type: "condition", id: "mage_armored", durations: nil}
+      character = AppliedFixture.character(applied_concepts: [unrecorded])
+
+      assert durations(pass!(system, character, 1, "hour"), "mage_armored") ==
+               [timed([], 7 * 3600)]
+
+      assert pass!(system, character, 0, "hour") == character
+    end
+
+    test "time left saved in another unit converts", %{system: system} do
+      in_minutes = %Duration{time_left: %TimeLeft{remaining: 2, unit: "minute"}}
+      gone = %Duration{time_left: %TimeLeft{remaining: 1, unit: "fortnight"}}
+
+      entry = %AppliedConcept{
+        type: "condition",
+        id: "poisoned",
+        durations: [in_minutes, gone]
+      }
+
+      character = pass!(system, AppliedFixture.character(applied_concepts: [entry]), 30, "second")
+      assert durations(character, "poisoned") == [timed([], 90), gone]
+    end
+
+    test "refuses a bad amount or unit", %{system: system} do
+      character = AppliedFixture.character()
+
+      for {amount, unit, reason} <- [
+            {1, "day", {:unknown_time_unit, "day"}},
+            {-1, "hour", {:invalid_amount, -1}},
+            {1.5, "hour", {:invalid_amount, 1.5}}
+          ] do
+        assert {:error, ^reason} = Characters.pass_time(system, character, amount, unit)
+      end
+    end
+
+    test "refuses a system without time units" do
+      {:ok, data} =
+        AppliedFixture.load_modified(fn dir ->
+          File.rm!(Path.join(dir, "concepts/time.toml"))
+          File.rm!(Path.join(dir, "concepts/timed_conditions.toml"))
+        end)
+
+      system = ExTTRPGDevTest.ClassLevelsFixture.build_system!(data)
+
+      assert {:error, :no_time_units} =
+               Characters.pass_time(system, AppliedFixture.character(), 1, "hour")
+    end
+  end
+
   describe "trigger_event/3" do
     defp trigger!(system, character, event_id, times \\ 1) do
       Enum.reduce(1..times, character, fn _, character ->
