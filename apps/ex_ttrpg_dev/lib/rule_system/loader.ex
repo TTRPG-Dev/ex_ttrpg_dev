@@ -289,9 +289,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     concept with `levels` needs exactly one of `add_levels = n` (a non-zero
     integer, to gain or lose levels) or `level = n` (within `1..levels`, to
     set it), as `ExTTRPGDev.Characters.apply_concept/5` takes them; one
-    without levels takes neither. `ends_on` (as on the concept, see
-    "Applied concepts" below) replaces the concept's own for what this
-    action applies. Performing the action spends even when the concept is
+    without levels takes neither. `ends_on` and `lasts` (as on the
+    concept, see "Applied concepts" below) replace the concept's whole
+    default duration for what this action applies, as
+    `ExTTRPGDev.Characters.apply_concept/5`'s options do. Performing the action spends even when the concept is
     already applied (see `ExTTRPGDev.Characters.perform/4`).
 
   An action needs `restores`, `applies`, or both.

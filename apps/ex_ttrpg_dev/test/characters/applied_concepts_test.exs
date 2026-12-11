@@ -664,6 +664,15 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert [%AppliedConcept{id: "exhaustion", level: 3}] = character.applied_concepts
     end
 
+    test "applies with the action's lasts", %{system: system} do
+      {:ok, character, _result} = Characters.perform(system, AppliedFixture.character(), "ward")
+
+      assert [%AppliedConcept{id: "mage_armored", durations: [duration]}] =
+               character.applied_concepts
+
+      assert duration == %Duration{time_left: %TimeLeft{remaining: 3600, unit: "second"}}
+    end
+
     test "applies with the action's ends_on", %{system: system} do
       {:ok, character, _result} =
         Characters.perform(system, AppliedFixture.character(), "frenzy")
