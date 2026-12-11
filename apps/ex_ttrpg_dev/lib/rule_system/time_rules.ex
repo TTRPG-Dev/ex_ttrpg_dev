@@ -37,7 +37,7 @@ defmodule ExTTRPGDev.RuleSystem.TimeRules do
     equals = equals_by_unit(concept_metadata)
 
     for {id, _} <- equals,
-        factor = in_base_units(equals, id, MapSet.new()),
+        factor = in_base_units(equals, id, []),
         is_integer(factor),
         into: %{},
         do: {id, factor}
@@ -57,9 +57,9 @@ defmodule ExTTRPGDev.RuleSystem.TimeRules do
   # read units/1 before it runs, so it must not loop.
   defp in_base_units(equals, id, seen) do
     cond do
-      MapSet.member?(seen, id) or not Map.has_key?(equals, id) -> nil
+      id in seen or not Map.has_key?(equals, id) -> nil
       equals[id] == nil -> 1
-      true -> scale(equals[id], equals, MapSet.put(seen, id))
+      true -> scale(equals[id], equals, [id | seen])
     end
   end
 
