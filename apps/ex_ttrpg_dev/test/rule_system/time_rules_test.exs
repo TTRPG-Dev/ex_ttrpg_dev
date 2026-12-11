@@ -76,4 +76,76 @@ defmodule ExTTRPGDev.RuleSystem.TimeRulesTest do
       assert message =~ expected
     end
   end
+
+  describe "lasts and takes" do
+    defp with_conditions(dir, toml), do: AppliedFixture.append_conditions(dir, toml)
+
+    defp with_rest_taking(dir, takes) do
+      AppliedFixture.replace_in(
+        dir,
+        "concepts/resources.toml",
+        ~s(name = "Long Rest"),
+        ~s(name = "Long Rest"\ntakes = #{takes})
+      )
+    end
+
+    test "load when they name declared units" do
+      assert {:ok, _} =
+               build(fn dir ->
+                 with_conditions(dir, """
+                 [condition.mage_armored]
+                 lasts = {amount = 8, unit = "hour"}
+                 ends_on = ["long_rest"]
+                 """)
+
+                 with_rest_taking(dir, ~s({amount = 8, unit = "hour"}))
+               end)
+    end
+
+    test "a bad lasts fails the build" do
+      for {lasts, expected} <- [
+            {~s({amount = 1, unit = "day"}), ~s("day", which isn't a declared time_unit)},
+            {~s({amount = 0, unit = "minute"}), "positive integer amount"},
+            {~s({amount = 1}), "positive integer amount"},
+            {~s("1 minute"), "positive integer amount"}
+          ] do
+        assert {:error, {:invalid_lasts, message}} =
+                 build(&with_conditions(&1, "[condition.doomed]\nlasts = #{lasts}"))
+
+        assert message =~ "condition('doomed').lasts"
+        assert message =~ expected
+      end
+    end
+
+    test "a bad takes fails the build" do
+      assert {:error, {:invalid_event, message}} =
+               build(&with_rest_taking(&1, ~s({amount = 8, unit = "day"})))
+
+      assert message =~ ~s{event('long_rest').takes names "day"}
+    end
+
+    test "are refused in a system without time units" do
+      no_units = &File.rm!(Path.join(&1, "concepts/time.toml"))
+
+      assert {:error, {:invalid_lasts, message}} =
+               build(fn dir ->
+                 no_units.(dir)
+
+                 with_conditions(
+                   dir,
+                   ~s([condition.doomed]\nlasts = {amount = 1, unit = "minute"})
+                 )
+               end)
+
+      assert message =~ "the system declares no time_unit"
+
+      assert {:error, {:invalid_event, message}} =
+               build(fn dir ->
+                 no_units.(dir)
+                 with_rest_taking(dir, ~s({amount = 8, unit = "hour"}))
+               end)
+
+      assert message =~ "the system declares no time_unit"
+    end
+  end
 end

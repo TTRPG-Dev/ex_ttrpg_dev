@@ -9,11 +9,12 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
   and assume metadata the loader has validated.
   """
 
-  alias ExTTRPGDev.RuleSystem.{Effect, InstanceRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Effect, InstanceRules, TimeRules, Vocabulary}
 
   @levels_key Vocabulary.levels_key()
   @ends_on_key Vocabulary.ends_on_key()
   @reduced_on_key Vocabulary.reduced_on_key()
+  @lasts_key Vocabulary.lasts_key()
   @event_type Vocabulary.event_type()
   @progression_type Vocabulary.progression_type()
   @table_type Vocabulary.table_type()
@@ -185,23 +186,51 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
 
   @doc """
   Checks every appliable concept's `ends_on` and `reduced_on` against the
-  system's events. `reduced_on` needs a concept with `levels`.
+  system's events, and its `lasts` against its time units. `reduced_on`
+  needs a concept with `levels`.
 
-  Returns `:ok`, or the first problem found: `{:invalid_ends_on, message}`
-  or `{:invalid_reduced_on, message}`.
+  Returns `:ok`, or the first problem found: `{:invalid_ends_on, message}`,
+  `{:invalid_reduced_on, message}` or `{:invalid_lasts, message}`.
   """
   @spec validate_durations(map(), [String.t()]) :: :ok | {:error, term()}
   def validate_durations(concept_metadata, appliable_types) do
-    events = for {{@event_type, id}, _meta} <- concept_metadata, into: MapSet.new(), do: id
+    known = %{
+      events: for({{@event_type, id}, _meta} <- concept_metadata, into: MapSet.new(), do: id),
+      units: TimeRules.units(concept_metadata)
+    }
 
     concept_metadata
     |> Enum.sort()
     |> Enum.find_value(:ok, fn {{type_id, id}, meta} ->
-      if type_id in appliable_types do
-        path = "#{type_id}('#{id}')"
-        check_ends_on(path, meta, events) || check_reduced_on(path, meta, events)
-      end
+      if type_id in appliable_types, do: check_duration_keys("#{type_id}('#{id}')", meta, known)
     end)
+  end
+
+  defp check_duration_keys(path, meta, known) do
+    check_ends_on(path, meta, known.events) || check_reduced_on(path, meta, known.events) ||
+      check_lasts(path, meta, known.units)
+  end
+
+  @doc """
+  A concept's own `lasts` in base units (see
+  `ExTTRPGDev.RuleSystem.TimeRules`), or `nil` when it has none. Assumes
+  validated metadata.
+  """
+  @spec lasts(map(), %{String.t() => pos_integer()}) :: pos_integer() | nil
+  def lasts(meta, units) do
+    case Map.fetch(meta, @lasts_key) do
+      {:ok, lasts} -> elem(TimeRules.parse_amount(lasts, units), 1)
+      :error -> nil
+    end
+  end
+
+  defp check_lasts(path, meta, units) do
+    with {:ok, lasts} <- Map.fetch(meta, @lasts_key),
+         {:error, reason} <- TimeRules.parse_amount(lasts, units) do
+      {:error, {:invalid_lasts, TimeRules.describe_amount_error("#{path}.#{@lasts_key}", reason)}}
+    else
+      _ -> nil
+    end
   end
 
   defp check_ends_on(path, meta, events) do

@@ -18,7 +18,9 @@ defmodule ExTTRPGDev.RuleSystem.TimeRules do
 
   @doc """
   Every time unit the system declares, with how many base units it is.
-  Empty for a system without time units.
+  Empty for a system without time units. A unit that doesn't convert
+  (its `equals` loops or names an undeclared unit, which `validate/1`
+  refuses) is left out.
 
   ## Examples
 
@@ -33,7 +35,12 @@ defmodule ExTTRPGDev.RuleSystem.TimeRules do
   @spec units(map()) :: %{String.t() => pos_integer()}
   def units(concept_metadata) do
     equals = equals_by_unit(concept_metadata)
-    Map.new(equals, fn {id, _} -> {id, in_base_units(equals, id)} end)
+
+    for {id, _} <- equals,
+        factor = in_base_units(equals, id, MapSet.new()),
+        is_integer(factor),
+        into: %{},
+        do: {id, factor}
   end
 
   defp equals_by_unit(concept_metadata) do
@@ -45,10 +52,21 @@ defmodule ExTTRPGDev.RuleSystem.TimeRules do
     end
   end
 
-  defp in_base_units(equals, id) do
-    case equals[id] do
-      nil -> 1
-      {amount, unit} -> amount * in_base_units(equals, unit)
+  # A unit whose chain loops or names an undeclared unit has no
+  # conversion (nil). validate/1 refuses such systems, but other checks
+  # read units/1 before it runs, so it must not loop.
+  defp in_base_units(equals, id, seen) do
+    cond do
+      MapSet.member?(seen, id) or not Map.has_key?(equals, id) -> nil
+      equals[id] == nil -> 1
+      true -> scale(equals[id], equals, MapSet.put(seen, id))
+    end
+  end
+
+  defp scale({amount, unit}, equals, seen) do
+    case in_base_units(equals, unit, seen) do
+      factor when is_integer(factor) and is_integer(amount) -> amount * factor
+      _ -> nil
     end
   end
 
@@ -83,6 +101,49 @@ defmodule ExTTRPGDev.RuleSystem.TimeRules do
       :error -> {:error, {:unknown_time_unit, unit}}
     end
   end
+
+  @doc """
+  Parses an amount of time, `%{"amount" => n, "unit" => id}` with `n` a
+  positive integer (as `lasts` and `takes` give it), into base units,
+  given `units/1`.
+
+  Returns `{:ok, base_units}` or `{:error, reason}`, where `reason` is
+  `:no_time_units` (the system declares none), `{:invalid_amount, value}`
+  or `{:unknown_time_unit, unit}`.
+
+  ## Examples
+
+      iex> ExTTRPGDev.RuleSystem.TimeRules.parse_amount(
+      ...>   %{"amount" => 2, "unit" => "round"},
+      ...>   %{"second" => 1, "round" => 6}
+      ...> )
+      {:ok, 12}
+
+  """
+  @spec parse_amount(term(), %{String.t() => pos_integer()}) ::
+          {:ok, pos_integer()} | {:error, term()}
+  def parse_amount(_value, units) when units == %{}, do: {:error, :no_time_units}
+
+  def parse_amount(%{"amount" => amount, "unit" => unit} = value, units)
+      when map_size(value) == 2 and is_integer(amount) and amount >= 1,
+      do: to_base(units, amount, unit)
+
+  def parse_amount(value, _units), do: {:error, {:invalid_amount, value}}
+
+  @doc """
+  Describes an error from `parse_amount/2` for a message, given where the
+  amount came from.
+  """
+  @spec describe_amount_error(String.t(), term()) :: String.t()
+  def describe_amount_error(path, :no_time_units),
+    do: "#{path} is an amount of time, but the system declares no #{@time_unit_type}"
+
+  def describe_amount_error(path, {:invalid_amount, value}) do
+    "#{path} must be {amount, unit} with a positive integer amount, got: #{inspect(value)}"
+  end
+
+  def describe_amount_error(path, {:unknown_time_unit, unit}),
+    do: "#{path} names #{inspect(unit)}, which isn't a declared #{@time_unit_type}"
 
   @doc """
   Checks the system's time units: every `equals` is `{amount, unit}` with a

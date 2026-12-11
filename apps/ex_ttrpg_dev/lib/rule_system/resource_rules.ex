@@ -11,7 +11,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   require Logger
 
-  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Expression, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Expression, TimeRules, Vocabulary}
 
   @resource_type Vocabulary.resource_type()
   @event_type Vocabulary.event_type()
@@ -50,7 +50,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
       resources: ids.(@resource_type),
       nodes: nodes,
       concepts: concept_metadata,
-      appliable_types: appliable_types
+      appliable_types: appliable_types,
+      units: TimeRules.units(concept_metadata)
     }
 
     concept_metadata
@@ -282,7 +283,17 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   defp check_event(id, meta, known) do
     check_no_contributes("#{@event_type}('#{id}')", meta, :invalid_event) ||
-      check_event_requires(id, meta, known)
+      check_event_requires(id, meta, known) ||
+      check_event_takes(id, meta, known)
+  end
+
+  defp check_event_takes(id, meta, known) do
+    with {:ok, takes} <- Map.fetch(meta, "takes"),
+         {:error, reason} <- TimeRules.parse_amount(takes, known.units) do
+      event_error(TimeRules.describe_amount_error("#{@event_type}('#{id}').takes", reason))
+    else
+      _ -> nil
+    end
   end
 
   defp check_event_requires(id, meta, known) do
