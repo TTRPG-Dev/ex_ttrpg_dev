@@ -383,6 +383,30 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   reads `false` and `remove_concept/4` couldn't take it away, so it fails
   the load with `{:appliable_concept_selected, message}`.
 
+  ### Time units
+
+  Concepts of the reserved `"time_unit"` type are amounts of time that
+  convert by ratio: a 6-second round, a 60-second minute, a 10-minute
+  turn in a system that has one. Which units exist, and their ratios,
+  are the system's. A system without them (Blades in the Dark, PbtA) loads
+  unchanged. Keys:
+
+  - `"equals"` *(`{amount = n, unit = id}`, optional)* — how many of
+    another unit this one is, a positive integer: `[time_unit.minute]`
+    with `equals = {amount = 60, unit = "second"}`.
+
+  Exactly one unit has no `equals`: the base unit, which durations are
+  counted in. Every other unit is a whole multiple of another, so every
+  unit is a whole number of base units, with no fractions. Time units
+  are separate from events (see `"event"` above): an event marks a moment
+  the caller announces (dawn, the end of a turn), and has no length.
+
+  A time unit is never active, so it may not declare `contributes`. A
+  malformed `equals`, one naming an undeclared unit, a chain of `equals`
+  that loops, or a count of base units other than one fails the load with
+  `{:invalid_time_unit, message}`. `"equals"` on a concept of another type
+  logs a warning, unless the system lists it in `custom_metadata_keys`.
+
   ### Random tables
 
   Concepts of the reserved `"table"` type are random tables: a

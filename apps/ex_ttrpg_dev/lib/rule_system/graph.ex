@@ -15,6 +15,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.ResourceRules
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystem.TableRules
+  alias ExTTRPGDev.RuleSystem.TimeRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
   @table_type Vocabulary.table_type()
@@ -63,6 +64,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              concept_metadata,
              AppliedRules.appliable_types(loader_data)
            ),
+         :ok <- TimeRules.validate(concept_metadata),
          :ok <- TableRules.validate(concept_metadata),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),

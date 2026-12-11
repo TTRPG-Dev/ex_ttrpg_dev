@@ -50,3 +50,7 @@ name = "Table"
 [[concept_type]]
 id = "character_progression"
 name = "Character Progression"
+
+[[concept_type]]
+id = "time_unit"
+name = "Time Unit"
