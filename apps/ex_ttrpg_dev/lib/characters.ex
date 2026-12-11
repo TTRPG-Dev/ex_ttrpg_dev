@@ -632,6 +632,9 @@ defmodule ExTTRPGDev.Characters do
   4. Applied concepts still applied lose the levels their `reduced_on`
      gives for the event (exhaustion's one per long rest), and are removed
      at 0.
+  5. An event that `takes` time passes it, as `pass_time/4` does, so a
+     long rest that takes 8 hours ends 8-hour effects without the caller
+     passing the hours as well.
 
   The event's `requires` must hold first; if it doesn't, nothing changes.
   Every amount is computed from the character as it was before the event.
@@ -687,7 +690,8 @@ defmodule ExTTRPGDev.Characters do
   spend, then rolled if it's dice. A result below 0 (a low roll with a
   negative modifier) restores nothing rather than dealing damage. The
   concept is applied as `apply_concept/5` would, with the action's `level`
-  or `add_levels` for a leveled one, and its `ends_on` when it gives one. The action spends, restores and applies together, or
+  or `add_levels` for a leveled one, and its `ends_on` and `lasts` when
+  it gives either. The action spends, restores and applies together, or
   changes nothing. Removing the applied concept later doesn't refund the
   spend.
 
@@ -753,13 +757,22 @@ defmodule ExTTRPGDev.Characters do
     result of 0 or below removes the concept as `remove_concept/4` does.
   - `:level` — the level to set, within `1..levels`, whatever it was.
 
-  - `:ends_on` — how long this application lasts, in place of the
-    concept's own `ends_on` (see "Applied concepts" in
-    `ExTTRPGDev.RuleSystem.Loader`): a list of event IDs and
-    `%{"event" => id, "after" => n}` maps, as the TOML key takes them. The
-    same condition can last differently by source (poisoned by a poison
-    for an hour, by a bite until a save), so the caller can say. `[]`
-    lasts until removed.
+  Options for how long this application lasts, in place of the concept's
+  own `ends_on` and `lasts` (see "Applied concepts" in
+  `ExTTRPGDev.RuleSystem.Loader`). The same condition can last differently
+  by source (poisoned by a poison for an hour, by a bite until a save), so
+  the caller can say. Giving either replaces the concept's whole default
+  duration: what isn't given, this application doesn't have. So
+  `ends_on: ["long_rest"]` on a concept that `lasts` an hour ends only on
+  a long rest. Giving neither uses the concept's own.
+
+  - `:ends_on` — a list of event IDs and `%{"event" => id, "after" => n}`
+    maps, as the TOML key takes them. `[]` (or leaving it out, with
+    `:lasts`) ends on no event.
+  - `:lasts` — `%{"amount" => n, "unit" => id}`, an amount of one of the
+    system's time units, as the TOML key takes it, counted down by
+    `pass_time/4`. `nil` (or leaving it out, with `:ends_on`) isn't
+    limited in time.
 
   Each application gets a duration of its own (an
   `ExTTRPGDev.Characters.Duration` on the applied entry), and the concept
@@ -791,6 +804,11 @@ defmodule ExTTRPGDev.Characters do
     neither an event ID nor an `event`/`after` map with a positive integer
     `after` (`{:invalid_entry, entry}`), or names an event the system
     doesn't declare (`{:unknown_event, id}`)
+  - `{:invalid_lasts, {type_id, concept_id}, reason}` — the `:lasts` given
+    isn't an amount and unit with a positive integer amount
+    (`{:invalid_amount, value}`), names a unit the system doesn't declare
+    (`{:unknown_time_unit, unit}`), or the system has no time units
+    (`:no_time_units`)
 
   ```elixir
   {:ok, character} = Characters.apply_concept(system, character, "condition", "poisoned")
@@ -804,6 +822,39 @@ defmodule ExTTRPGDev.Characters do
   """
   def apply_concept(system, character, type_id, concept_id, opts \\ []),
     do: AppliedConcepts.apply_concept(system, character, {type_id, concept_id}, opts)
+
+  @doc """
+  Passes time for a character: `amount` (a non-negative integer) of one
+  of the system's time units (see "Time units" in
+  `ExTTRPGDev.RuleSystem.Loader`). Every applied concept's duration that
+  is limited in time loses that much (see `apply_concept/5`), in one
+  step rather than one round at a time. A duration whose time runs out
+  ends, and a concept whose last duration ends is removed, as
+  `remove_concept/4` removes it.
+
+  Passing time triggers no events and leaves event countdowns
+  (`ends_on`) alone: the library keeps no calendar or turn order, so dawn
+  or the end of a turn is the caller's to announce with
+  `trigger_event/3`. A tool running combat passes 1 round each round, and
+  triggers each creature's turn events itself. Resources don't recover
+  over time.
+
+  To find which concepts ended, compare the character's
+  `applied_concepts` before and after.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `:no_time_units` — the system declares none
+  - `{:unknown_time_unit, unit}`
+  - `{:invalid_amount, amount}` — not a non-negative integer
+
+  ```elixir
+  {:ok, character} = Characters.apply_concept(system, character, "condition", "raging")
+  {:ok, character} = Characters.pass_time(system, character, 10, "round")
+  ```
+  """
+  def pass_time(system, character, amount, unit),
+    do: AppliedConcepts.pass_time(system, character, amount, unit)
 
   @doc """
   Removes a concept applied with `apply_concept/5`. Removing a concept

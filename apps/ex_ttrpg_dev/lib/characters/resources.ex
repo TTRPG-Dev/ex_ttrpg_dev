@@ -17,7 +17,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
-  alias ExTTRPGDev.RuleSystem.{Dice, Effect, Expression, ResourceRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Dice, Effect, Expression, ResourceRules, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @resource_type Vocabulary.resource_type()
@@ -124,8 +124,18 @@ defmodule ExTTRPGDev.Characters.Resources do
       with :ok <- check_event_requirement(event_id, event_meta, resolved),
            {:ok, character} <- apply_recoveries(system, character, resolved, event_id) do
         character = expire_temporary_pools(system, character, event_id)
-        {:ok, AppliedConcepts.count_event(system, character, event_id)}
+        character = AppliedConcepts.count_event(system, character, event_id)
+        {:ok, pass_event_time(system, character, event_meta)}
       end
+    end
+  end
+
+  # An event that `takes` time passes it after everything else the event
+  # does, so a long rest's 8 hours end 8-hour effects too.
+  defp pass_event_time(system, character, event_meta) do
+    case ResourceRules.event_takes(event_meta, TimeRules.units(system.concept_metadata)) do
+      nil -> character
+      base -> AppliedConcepts.pass_base_time(system, character, base)
     end
   end
 

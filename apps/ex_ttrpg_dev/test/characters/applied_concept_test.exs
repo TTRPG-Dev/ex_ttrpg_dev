@@ -2,7 +2,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration}
-  alias ExTTRPGDev.Characters.Duration.Countdown
+  alias ExTTRPGDev.Characters.Duration.{Countdown, TimeLeft}
 
   doctest Duration
 
@@ -44,7 +44,8 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
           level: 1,
           durations: [
             %Duration{ends_on: [%Countdown{event: "turn_end", remaining: 4}]},
-            %Duration{ends_on: []}
+            %Duration{ends_on: []},
+            %Duration{ends_on: [], time_left: %TimeLeft{remaining: 600, unit: "second"}}
           ]
         },
         %AppliedConcept{type: "condition", id: "poisoned", level: 1, durations: nil}
@@ -53,7 +54,10 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
       original = ExTTRPGDevTest.AppliedFixture.character(applied_concepts: applied)
       json_map = Character.to_json_map(original)
 
-      assert [%{"durations" => [blessed, indefinite]}, poisoned] = json_map["applied_concepts"]
+      assert [%{"durations" => [blessed, indefinite, timed]}, poisoned] =
+               json_map["applied_concepts"]
+
+      assert timed == %{"ends_on" => [], "time_left" => %{"remaining" => 600, "unit" => "second"}}
       assert blessed == %{"ends_on" => [%{"event" => "turn_end", "remaining" => 4}]}
       assert indefinite == %{"ends_on" => []}
       refute Map.has_key?(poisoned, "durations")
@@ -79,6 +83,11 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
                "id" => "cursed",
                "durations" => [%{"ends_on" => [%{"remaining" => 1}]}]
              }, "string event"},
+            {%{
+               "type" => "condition",
+               "id" => "cursed",
+               "durations" => [%{"time_left" => %{"remaining" => 0, "unit" => "second"}}]
+             }, "positive integer remaining and a string unit"},
             {%{"type" => "condition", "id" => "exhaustion", "level" => "2"}, "level"},
             {%{"type" => "condition"}, "string type and id"}
           ] do

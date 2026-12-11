@@ -11,7 +11,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   """
 
   alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration, Effects}
-  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -45,23 +45,24 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   @doc false
   # Checks that `{type_id, id}` can be applied with `opts` (`:level` or
-  # `:add_levels`, and `:ends_on`), returning what applying it would do.
-  # Applying what this returns can't fail, so a caller that applies
-  # alongside other changes (a resource action) checks first and changes
-  # nothing on an error.
+  # `:add_levels`, and `:ends_on` / `:lasts`), returning what applying it
+  # would do. Applying what this returns can't fail, so a caller that
+  # applies alongside other changes (a resource action) checks first and
+  # changes nothing on an error.
   def application(system, {type_id, _id} = key, opts) do
     with :ok <- check_appliable(system, type_id),
          {:ok, meta} <- fetch_concept(system, key),
          levels = AppliedRules.levels(meta),
          {:ok, change} <- level_change(key, levels, opts),
-         {:ok, ends_on} <- ends_on(system, key, meta, opts) do
+         {:ok, duration} <- duration(system, key, meta, opts) do
       {:ok,
        %{
          key: key,
          levels: levels,
          change: change,
-         duration: Duration.new(ends_on),
-         default: default_durations(meta)
+         duration: duration,
+         default: default_durations(system, meta),
+         in_base_units: in_base_units(system)
        }}
     end
   end
@@ -74,17 +75,34 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     end
   end
 
-  # The caller's `ends_on`, when given, replaces the concept's own.
-  defp ends_on(system, key, meta, opts) do
-    case Keyword.fetch(opts, :ends_on) do
-      :error ->
-        {:ok, AppliedRules.ends_on(meta)}
+  # A caller's `:ends_on` or `:lasts` replaces the concept's whole
+  # duration: what it doesn't give, the duration doesn't have. Overriding
+  # one and keeping the concept's other would leave a default limit in
+  # place that the caller may not know about.
+  defp duration(system, key, meta, opts) do
+    if Keyword.has_key?(opts, :ends_on) or Keyword.has_key?(opts, :lasts) do
+      with {:ok, ends_on} <- parse_ends_on(system, key, Keyword.get(opts, :ends_on, [])),
+           {:ok, time_left} <- parse_lasts(system, key, Keyword.get(opts, :lasts)) do
+        {:ok, Duration.new(ends_on, time_left)}
+      end
+    else
+      {:ok, default_duration(system, meta)}
+    end
+  end
 
-      {:ok, ends_on} ->
-        case AppliedRules.parse_ends_on(ends_on, event_ids(system)) do
-          {:ok, parsed} -> {:ok, parsed}
-          {:error, reason} -> {:error, {:invalid_ends_on, key, reason}}
-        end
+  defp parse_ends_on(system, key, ends_on) do
+    case AppliedRules.parse_ends_on(ends_on, event_ids(system)) do
+      {:ok, parsed} -> {:ok, parsed}
+      {:error, reason} -> {:error, {:invalid_ends_on, key, reason}}
+    end
+  end
+
+  defp parse_lasts(_system, _key, nil), do: {:ok, nil}
+
+  defp parse_lasts(system, key, lasts) do
+    case TimeRules.parse_amount(lasts, TimeRules.units(system.concept_metadata)) do
+      {:ok, base} -> {:ok, {base, TimeRules.base_unit(system.concept_metadata)}}
+      {:error, reason} -> {:error, {:invalid_lasts, key, reason}}
     end
   end
 
@@ -96,7 +114,19 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   @doc false
   # The durations an entry with none recorded stands for: the one its
   # concept's own `ends_on` gives.
-  def default_durations(meta), do: [Duration.new(AppliedRules.ends_on(meta))]
+  def default_durations(system, meta), do: [default_duration(system, meta)]
+
+  defp default_duration(system, meta) do
+    units = TimeRules.units(system.concept_metadata)
+
+    time_left =
+      case AppliedRules.lasts(meta, units) do
+        nil -> nil
+        base -> {base, TimeRules.base_unit(system.concept_metadata)}
+      end
+
+    Duration.new(AppliedRules.ends_on(meta), time_left)
+  end
 
   @doc false
   # Applies what application/3 returned. A set level replaces the current
@@ -130,19 +160,29 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   defp durations_after(nil, %{duration: duration}), do: [duration]
   defp durations_after(current, %{change: {:add, n}}) when n < 0, do: current.durations
 
-  defp durations_after(current, %{duration: duration, default: default}),
-    do: add_duration(current.durations || default, duration)
+  defp durations_after(current, %{duration: duration, default: default} = application),
+    do: add_duration(current.durations || default, duration, application.in_base_units)
 
   # A duration that never ends makes the others moot, so it replaces them.
   # One the same as a duration already running would end with it, so it
-  # isn't added twice.
-  defp add_duration(durations, duration) do
+  # isn't added twice. Time left is compared in base units, as a saved
+  # duration may count it in another unit than a fresh one.
+  defp add_duration(durations, duration, in_base_units) do
+    running? = fn -> Enum.any?(durations, &(in_base_units.(&1) == in_base_units.(duration))) end
+
     cond do
       Duration.indefinite?(duration) -> [duration]
       Enum.any?(durations, &Duration.indefinite?/1) -> durations
-      duration in durations -> durations
+      running?.() -> durations
       true -> durations ++ [duration]
     end
+  end
+
+  # Converts a duration's time left to the system's base unit.
+  defp in_base_units(system) do
+    units = TimeRules.units(system.concept_metadata)
+    base_unit = TimeRules.base_unit(system.concept_metadata)
+    &Duration.in_base_units(&1, units, base_unit)
   end
 
   # Sets an applied concept's level and durations, keeping its place in
@@ -175,35 +215,67 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     for key <- active_keys(system, character), reduce: character do
       character ->
         character
-        |> count_durations(system, key, event_id)
+        |> advance_durations(system, key, &Duration.count(&1, event_id))
         |> reduce_level(system, key, event_id)
     end
   end
 
-  # An entry already gone (removed with a duplicate of it, which a
-  # hand-edited save can hold) has nothing left to count.
-  defp count_durations(character, system, key, event_id) do
-    case find_entry(character, key) do
-      nil -> character
-      entry -> count_entry(character, system, entry, event_id)
+  @doc """
+  Passes time for a character's applied concepts.
+
+  See `ExTTRPGDev.Characters.pass_time/4` for documentation.
+  """
+  def pass_time(%LoadedSystem{} = system, %Character{} = character, amount, unit) do
+    units = TimeRules.units(system.concept_metadata)
+
+    with :ok <- check_time_units(units),
+         :ok <- check_time_amount(amount),
+         {:ok, base} <- TimeRules.to_base(units, amount, unit) do
+      {:ok, pass_base_time(system, character, base)}
     end
   end
 
-  defp count_entry(character, system, entry, event_id) do
+  defp check_time_units(units) when units == %{}, do: {:error, :no_time_units}
+  defp check_time_units(_units), do: :ok
+
+  defp check_time_amount(amount) when is_integer(amount) and amount >= 0, do: :ok
+  defp check_time_amount(amount), do: {:error, {:invalid_amount, amount}}
+
+  @doc false
+  # Passes `base` base units of time against every applied concept's
+  # durations, removing a concept when its last duration runs out. An
+  # entry the system can't apply is left as it is.
+  def pass_base_time(system, %Character{} = character, base) do
+    units = TimeRules.units(system.concept_metadata)
+    base_unit = TimeRules.base_unit(system.concept_metadata)
+
+    for key <- active_keys(system, character), reduce: character do
+      character ->
+        advance_durations(character, system, key, &Duration.pass(&1, base, units, base_unit))
+    end
+  end
+
+  # Runs `step` on each of an applied concept's durations: it returns
+  # `{:running, duration}` or `:ended`. The concept is removed when none
+  # is left running. An entry the step doesn't change is left as it is,
+  # so unrecorded durations stay unrecorded. An entry already gone has
+  # nothing left to advance.
+  defp advance_durations(character, system, key, step) do
+    case find_entry(character, key) do
+      nil -> character
+      entry -> advance_entry(character, system, entry, step)
+    end
+  end
+
+  defp advance_entry(character, system, entry, step) do
     key = AppliedConcept.key(entry)
-    durations = entry.durations || default_durations(system.concept_metadata[key])
+    durations = entry.durations || default_durations(system, system.concept_metadata[key])
+    running = for duration <- durations, {:running, d} <- [step.(duration)], do: d
 
-    if Enum.any?(durations, &Duration.counts?(&1, event_id)) do
-      running =
-        for duration <- durations,
-            {:running, counted} <- [Duration.count(duration, event_id)],
-            do: counted
-
-      if running == [],
-        do: delete_entry(system, character, key),
-        else: put_entry(character, key, entry.level, running)
-    else
-      character
+    cond do
+      running == durations -> character
+      running == [] -> delete_entry(system, character, key)
+      true -> put_entry(character, key, entry.level, running)
     end
   end
 
@@ -250,14 +322,21 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   @doc """
   The `{type_id, concept_id}` keys of the character's applied concepts
-  that the system can apply. An entry for a concept the system no longer
-  declares, or of a type it no longer lists as appliable, is left out.
+  that the system can apply, each once. An entry for a concept the system
+  no longer declares, or of a type it no longer lists as appliable, is
+  left out.
+
+  The library keeps one entry per concept, but a hand-edited save can
+  hold two. Listing the key once keeps every walk over the applied
+  concepts from handling that concept twice (counting an event or
+  passing time against its first entry twice, listing its choices twice).
   """
   def active_keys(%LoadedSystem{} = system, %Character{} = character) do
     for entry <- character.applied_concepts,
         key = AppliedConcept.key(entry),
         AppliedRules.appliable?(system, entry.type),
         Map.has_key?(system.concept_metadata, key),
+        uniq: true,
         do: key
   end
 

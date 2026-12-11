@@ -194,7 +194,7 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
       for(
         entry <- c.applied_concepts,
         duration <- entry.durations || [],
-        object <- [duration | duration.ends_on],
+        object <- [duration | duration.ends_on] ++ List.wrap(duration.time_left),
         do: object.unknown_fields
       ) ++
       Enum.map(

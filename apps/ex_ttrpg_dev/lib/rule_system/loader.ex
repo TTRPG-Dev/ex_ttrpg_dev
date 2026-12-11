@@ -264,6 +264,12 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"requires"` *(formula string, optional)* — must evaluate truthy for the
     event to apply (e.g. `"resource('hit_points').current >= 1"`). Unlike
     `"requires"` on selectable concepts, this is a single formula.
+  - `"takes"` *(`{amount = n, unit = id}`, optional)* — how much time the
+    event takes (see "Time units" below): triggering it also passes that
+    much time, so a long rest with `{amount = 8, unit = "hour"}` ends
+    8-hour effects without the caller passing the hours as well. Needs a
+    system with time units; a bad one fails the load with
+    `{:invalid_event, message}`.
 
   Keys on `"resource_action"` concepts, exchanges the caller performs with
   `ExTTRPGDev.Characters.perform/4` (e.g. spending a Hit Die to regain hit
@@ -283,9 +289,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     concept with `levels` needs exactly one of `add_levels = n` (a non-zero
     integer, to gain or lose levels) or `level = n` (within `1..levels`, to
     set it), as `ExTTRPGDev.Characters.apply_concept/5` takes them; one
-    without levels takes neither. `ends_on` (as on the concept, see
-    "Applied concepts" below) replaces the concept's own for what this
-    action applies. Performing the action spends even when the concept is
+    without levels takes neither. `ends_on` and `lasts` (as on the
+    concept, see "Applied concepts" below) replace the concept's whole
+    default duration for what this action applies, as
+    `ExTTRPGDev.Characters.apply_concept/5`'s options do. Performing the action spends even when the concept is
     already applied (see `ExTTRPGDev.Characters.perform/4`).
 
   An action needs `restores`, `applies`, or both.
@@ -350,6 +357,12 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     start of your next turn" is `ends_on = [{event = "turn_start", after = 1}]`.
     Without it the concept stays applied until removed. See
     `ExTTRPGDev.Characters.trigger_event/3`.
+  - `"lasts"` *(`{amount = n, unit = id}`, optional)* — how long the
+    concept lasts in time (see "Time units" below), e.g. *mage armor*'s
+    `{amount = 8, unit = "hour"}`. It counts down as the caller passes
+    time (`ExTTRPGDev.Characters.pass_time/4`), and is a default like
+    `ends_on`. With both, whichever comes first ends the concept. Needs a
+    system with time units.
   - `"reduced_on"` *(list of `{event = id, amount = n}`, optional)* — on a
     concept with `levels`, the events that lower its level by `amount` (a
     positive integer), removing it at 0: exhaustion's
@@ -359,7 +372,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   warning. An `ends_on` or `reduced_on` naming an event the system doesn't
   declare, or otherwise malformed, fails the load with
   `{:invalid_ends_on, message}` or `{:invalid_reduced_on, message}`, as
-  does a `reduced_on` on a concept without `levels`.
+  does a `reduced_on` on a concept without `levels`. A `lasts` naming an
+  undeclared unit, with an amount that isn't a positive integer, or in a
+  system without time units fails it with `{:invalid_lasts, message}`.
 
   The loader adds these nodes to every concept of an appliable type, so
   formulas, including `when` conditions, can read the character's state
@@ -382,6 +397,30 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   such a root decision) would make it active while its `applied` node
   reads `false` and `remove_concept/4` couldn't take it away, so it fails
   the load with `{:appliable_concept_selected, message}`.
+
+  ### Time units
+
+  Concepts of the reserved `"time_unit"` type are amounts of time that
+  convert by ratio: a 6-second round, a 60-second minute, a 10-minute
+  turn in a system that has one. Which units exist, and their ratios,
+  are the system's. A system without them (Blades in the Dark, PbtA) loads
+  unchanged. Keys:
+
+  - `"equals"` *(`{amount = n, unit = id}`, optional)* — how many of
+    another unit this one is, a positive integer: `[time_unit.minute]`
+    with `equals = {amount = 60, unit = "second"}`.
+
+  Exactly one unit has no `equals`: the base unit, which durations are
+  counted in. Every other unit is a whole multiple of another, so every
+  unit is a whole number of base units, with no fractions. Time units
+  are separate from events (see `"event"` above): an event marks a moment
+  the caller announces (dawn, the end of a turn), and has no length.
+
+  A time unit is never active, so it may not declare `contributes`. A
+  malformed `equals`, one naming an undeclared unit, a chain of `equals`
+  that loops, or a count of base units other than one fails the load with
+  `{:invalid_time_unit, message}`. `"equals"` on a concept of another type
+  logs a warning, unless the system lists it in `custom_metadata_keys`.
 
   ### Random tables
 
