@@ -42,6 +42,9 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
 
     with :ok <- validate_choice_options(concept_metadata, nodes),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
+         # Before the checks that read units, so a broken unit is reported as
+         # itself rather than as an undeclared unit named by `lasts` or `takes`.
+         :ok <- TimeRules.validate(concept_metadata),
          :ok <-
            ResourceRules.validate(
              nodes,
@@ -64,7 +67,6 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              concept_metadata,
              AppliedRules.appliable_types(loader_data)
            ),
-         :ok <- TimeRules.validate(concept_metadata),
          :ok <- TableRules.validate(concept_metadata),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),

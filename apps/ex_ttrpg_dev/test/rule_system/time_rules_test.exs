@@ -139,6 +139,20 @@ defmodule ExTTRPGDev.RuleSystem.TimeRulesTest do
       end
     end
 
+    test "a broken unit is reported as itself, not as an undeclared one" do
+      assert {:error, {:invalid_time_unit, message}} =
+               build(fn dir ->
+                 AppliedFixture.replace_in(
+                   dir,
+                   "concepts/time.toml",
+                   ~s|equals = {amount = 60, unit = "minute"}|,
+                   ~s|equals = {amount = 1.5, unit = "minute"}|
+                 )
+               end)
+
+      assert message =~ "time_unit('hour').equals.amount must be a positive integer"
+    end
+
     test "a bad takes fails the build" do
       assert {:error, {:invalid_event, message}} =
                build(&with_rest_taking(&1, ~s({amount = 8, unit = "day"})))
