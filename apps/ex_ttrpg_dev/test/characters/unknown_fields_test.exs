@@ -191,6 +191,12 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
   defp all_unknown_fields(%Character{} = c) do
     [c.unknown_fields, c.metadata.unknown_fields] ++
       Enum.map(c.decisions ++ c.effects ++ c.inventory ++ c.applied_concepts, & &1.unknown_fields) ++
+      for(
+        entry <- c.applied_concepts,
+        duration <- entry.durations || [],
+        object <- [duration | duration.ends_on],
+        do: object.unknown_fields
+      ) ++
       Enum.map(
         c.pending_choice_slots ++ Map.values(c.resource_usage),
         &Map.get(&1, :unknown_fields, %{})

@@ -17,7 +17,14 @@ defmodule ExTTRPGDevTest.UnknownFieldsFixture do
         %{"progression_id" => "feats", "earned_at_level" => 4, "max_level_cap" => nil}
       ],
       "resource_usage" => %{"hit_points" => %{"used" => 2, "temporary" => 0}},
-      "applied_concepts" => [%{"type" => "condition", "id" => "poisoned", "level" => 1}],
+      "applied_concepts" => [
+        %{
+          "type" => "condition",
+          "id" => "poisoned",
+          "level" => 1,
+          "durations" => [%{"ends_on" => [%{"event" => "long_rest", "remaining" => 2}]}]
+        }
+      ],
       "metadata" => %{"slug" => slug, "rule_system" => "applied_test"}
     }
   end
@@ -33,9 +40,21 @@ defmodule ExTTRPGDevTest.UnknownFieldsFixture do
     |> update_each("inventory")
     |> update_each("pending_choice_slots")
     |> update_each("applied_concepts")
+    |> Map.update!("applied_concepts", fn entries ->
+      Enum.map(entries, &add_duration_unknowns/1)
+    end)
     |> Map.update!("resource_usage", fn usage ->
       Map.new(usage, fn {id, entry} -> {id, Map.put(entry, "future", "resource_usage")} end)
     end)
+  end
+
+  defp add_duration_unknowns(entry),
+    do: Map.update!(entry, "durations", &Enum.map(&1, fn d -> add_countdown_unknowns(d) end))
+
+  defp add_countdown_unknowns(duration) do
+    duration
+    |> Map.put("future", "duration")
+    |> Map.update!("ends_on", &Enum.map(&1, fn c -> Map.put(c, "future", "countdown") end))
   end
 
   defp update_each(json_map, key),
@@ -52,7 +71,13 @@ defmodule ExTTRPGDevTest.UnknownFieldsFixture do
 
     usage = for {id, entry} <- json_map["resource_usage"], do: {id, entry["future"]}
 
+    durations =
+      for entry <- json_map["applied_concepts"],
+          duration <- entry["durations"],
+          object <- [duration | duration["ends_on"]],
+          do: {"durations", object["future"]}
+
     [{"character", json_map["future"]}, {"metadata", json_map["metadata"]["future"]}] ++
-      entries ++ usage
+      entries ++ usage ++ durations
   end
 end

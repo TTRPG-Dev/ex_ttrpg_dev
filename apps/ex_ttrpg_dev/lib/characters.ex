@@ -618,18 +618,31 @@ defmodule ExTTRPGDev.Characters do
   defdelegate set_temporary(system, character, resource_id, amount), to: Resources
 
   @doc """
-  Triggers a recovery event (a short rest, a long rest, dawn) and applies
-  its automatic recoveries: every resource whose `recovers_on` names the
-  event recovers fully, or by its `amount` (rolled if it's dice, and never
-  below 0). Resources whose `temporary_expires_on` names the event lose
-  their temporary pool.
+  Triggers an event (a short rest, a long rest, dawn, the end of the
+  character's turn) and applies what follows from it automatically:
+
+  1. Every resource whose `recovers_on` names the event recovers fully, or
+     by its `amount` (rolled if it's dice, and never below 0).
+  2. Resources whose `temporary_expires_on` names the event lose their
+     temporary pool.
+  3. Applied concepts' durations that count the event down drop by one
+     (see `apply_concept/5`). A duration ends when any of its counts
+     reaches 0, and a concept whose last duration ends is removed, as
+     `remove_concept/4` removes it.
+  4. Applied concepts still applied lose the levels their `reduced_on`
+     gives for the event (exhaustion's one per long rest), and are removed
+     at 0.
 
   The event's `requires` must hold first; if it doesn't, nothing changes.
   Every amount is computed from the character as it was before the event.
 
+  To find which concepts ended or lost levels, compare the character's
+  `applied_concepts` before and after.
+
   The library keeps no clock. It doesn't know how long a rest lasts or
   whether the character already had a long rest today; enforcing that is
-  the caller's. Choices made during a rest (spending Hit Dice) are
+  the caller's. A turn boundary is an event like any other: the caller
+  triggers it for the character whose turn it is. Choices made during a rest (spending Hit Dice) are
   resource actions; see `perform/4`.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`:
@@ -674,16 +687,17 @@ defmodule ExTTRPGDev.Characters do
   spend, then rolled if it's dice. A result below 0 (a low roll with a
   negative modifier) restores nothing rather than dealing damage. The
   concept is applied as `apply_concept/5` would, with the action's `level`
-  or `add_levels` for a leveled one. The action spends, restores and applies together, or
+  or `add_levels` for a leveled one, and its `ends_on` when it gives one. The action spends, restores and applies together, or
   changes nothing. Removing the applied concept later doesn't refund the
   spend.
 
-  Performing an action whose concept is already applied still spends:
-  re-applying a concept without levels changes nothing, so the use is
-  gone for no effect (raging twice spends two rages). Check
-  `type('id').applied` first when that matters. It isn't refused, because
-  re-applying is how a state is refreshed once durations exist (re-casting
-  *bless*; #259 decides what re-applying does to a duration).
+  Performing an action whose concept is already applied still spends. It
+  isn't refused, because re-applying starts a duration of its own (see
+  `apply_concept/5`), which can keep the concept applied for longer. But
+  when the new duration adds nothing (the concept has no `ends_on`, or the
+  same one is already running), the use is gone for no effect: raging
+  twice spends two rages. Check `type('id').applied` first when that
+  matters.
 
   Returns `{:ok, updated_character, %{rolled: rolled, restored: restored}}`,
   where `rolled` is the sum of the dice rolled before any modifier (`nil`
@@ -739,11 +753,24 @@ defmodule ExTTRPGDev.Characters do
     result of 0 or below removes the concept as `remove_concept/4` does.
   - `:level` — the level to set, within `1..levels`, whatever it was.
 
-  Applying a concept without levels that is already applied changes
-  nothing.
+  - `:ends_on` — how long this application lasts, in place of the
+    concept's own `ends_on` (see "Applied concepts" in
+    `ExTTRPGDev.RuleSystem.Loader`): a list of event IDs and
+    `%{"event" => id, "after" => n}` maps, as the TOML key takes them. The
+    same condition can last differently by source (poisoned by a poison
+    for an hour, by a bite until a save), so the caller can say. `[]`
+    lasts until removed.
 
-  Durations aren't tracked: the concept stays applied until
-  `remove_concept/4` (#259 adds them).
+  Each application gets a duration of its own (an
+  `ExTTRPGDev.Characters.Duration` on the applied entry), and the concept
+  stays applied until the last one ends, as the SRD has it for
+  conditions: "each instance of the condition has its own duration". So
+  re-applying never shortens how long a concept lasts. `trigger_event/3`
+  counts durations down. A duration the same as one already running, or
+  any duration while one that never ends is running, changes nothing, so
+  re-applying a concept without levels or `ends_on` changes nothing.
+  Losing levels (a negative `:add_levels`) isn't an application and adds
+  no duration; gaining or setting them is, and does.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
@@ -759,10 +786,20 @@ defmodule ExTTRPGDev.Characters do
     isn't an integer within `1..levels`
   - `{:invalid_add_levels, {type_id, concept_id}, n, levels}` — `n` isn't
     a non-zero integer
+  - `{:invalid_ends_on, {type_id, concept_id}, reason}` — the `:ends_on`
+    given isn't a list (`{:not_a_list, value}`), has an entry that is
+    neither an event ID nor an `event`/`after` map with a positive integer
+    `after` (`{:invalid_entry, entry}`), or names an event the system
+    doesn't declare (`{:unknown_event, id}`)
 
   ```elixir
   {:ok, character} = Characters.apply_concept(system, character, "condition", "poisoned")
   {:ok, character} = Characters.apply_concept(system, character, "condition", "exhaustion", add_levels: 1)
+
+  {:ok, character} =
+    Characters.apply_concept(system, character, "condition", "poisoned",
+      ends_on: [%{"event" => "turn_end", "after" => 600}]
+    )
   ```
   """
   def apply_concept(system, character, type_id, concept_id, opts \\ []),

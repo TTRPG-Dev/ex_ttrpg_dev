@@ -115,6 +115,90 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
     end
   end
 
+  describe "ends_on and reduced_on" do
+    defp build_with_conditions(toml) do
+      {:ok, data} = load_modified(&AppliedFixture.append_conditions(&1, toml))
+      Graph.build(data)
+    end
+
+    test "load when they name declared events" do
+      assert {:ok, _} =
+               build_with_conditions("""
+               [condition.doomed]
+               ends_on = ["long_rest", {event = "long_rest", after = 3}]
+
+               [condition.weary]
+               levels = 3
+               reduced_on = [{event = "long_rest", amount = 1}]
+               ends_on = []
+               """)
+    end
+
+    test "a bad ends_on fails the build" do
+      for {ends_on, expected} <- [
+            {~s|"long_rest"|, "must be a list"},
+            {~s|["dawn"]|, ~s("dawn", which isn't a declared event)},
+            {~s|[{event = "dawn", after = 1}]|, ~s("dawn", which isn't a declared event)},
+            {~s|[{event = "long_rest", after = 0}]|, "positive integer after"},
+            {~s|[{event = "long_rest"}]|, "positive integer after"},
+            {~s|[{event = "long_rest", after = 1, amount = 1}]|, "positive integer after"},
+            {~s|[1]|, "must be an event ID"}
+          ] do
+        assert {:error, {:invalid_ends_on, message}} =
+                 build_with_conditions("[condition.doomed]\nends_on = #{ends_on}")
+
+        assert message =~ "condition('doomed').ends_on"
+        assert message =~ expected
+      end
+    end
+
+    test "a bad reduced_on fails the build" do
+      for {reduced_on, expected} <- [
+            {~s|{event = "long_rest", amount = 1}|, "must be a list"},
+            {~s|["long_rest"]|, "{event, amount}"},
+            {~s|[{event = "long_rest", amount = 0}]|, "positive integer amount"},
+            {~s|[{event = "long_rest", after = 1}]|, "positive integer amount"},
+            {~s|[{event = "dawn", amount = 1}]|, ~s("dawn", which isn't a declared event)}
+          ] do
+        assert {:error, {:invalid_reduced_on, message}} =
+                 build_with_conditions(
+                   "[condition.weary]\nlevels = 3\nreduced_on = #{reduced_on}"
+                 )
+
+        assert message =~ "condition('weary').reduced_on"
+        assert message =~ expected
+      end
+    end
+
+    test "reduced_on needs levels" do
+      assert {:error, {:invalid_reduced_on, message}} =
+               build_with_conditions("""
+               [condition.doomed]
+               reduced_on = [{event = "long_rest", amount = 1}]
+               """)
+
+      assert message =~ "condition('doomed').reduced_on is set, but the concept has no levels"
+    end
+
+    test "are warned about outside an appliable type" do
+      log =
+        capture_log(fn ->
+          {:ok, _} =
+            load_modified(fn dir ->
+              AppliedFixture.replace_in(
+                dir,
+                "concepts/core.toml",
+                ~s(name = "Soldier"),
+                ~s|name = "Soldier"\nends_on = ["long_rest"]\nreduced_on = []|
+              )
+            end)
+        end)
+
+      assert log =~ ~s{"ends_on" on "background" concept(s)}
+      assert log =~ ~s{"reduced_on" on "background" concept(s)}
+    end
+  end
+
   describe "contributions to the synthesized nodes" do
     test "a contributes entry fails the build" do
       {:ok, data} =
@@ -211,6 +295,11 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
       assert {:ok, _} = build_with_rage(~s|{type = "condition", id = "exhaustion", level = 6}|)
 
       assert {:ok, _} =
+               build_with_rage(
+                 ~s|{type = "condition", id = "raging", ends_on = [{event = "turn_end", after = 10}]}|
+               )
+
+      assert {:ok, _} =
                build_with_rage(~s|{type = "condition", id = "exhaustion", add_levels = -1}|)
     end
 
@@ -227,6 +316,10 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
             {~s|{type = "condition", id = "exhaustion", level = 7}|, "within 1..6"},
             {~s|{type = "condition", id = "raging", level = 1}|, "has no levels"},
             {~s|{type = "condition", id = "raging", for = 3}|, "unknown keys: for"},
+            {~s|{type = "condition", id = "raging", ends_on = ["dawn"]}|,
+             ~s(ends_on names "dawn", which isn't a declared event)},
+            {~s|{type = "condition", id = "raging", ends_on = "turn_end"}|,
+             "ends_on must be a list"},
             {~s|"raging"|, "must be a table of type and id"}
           ] do
         assert {:error, {:invalid_resource_action, message}} = build_with_rage(applies)

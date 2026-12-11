@@ -283,7 +283,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     concept with `levels` needs exactly one of `add_levels = n` (a non-zero
     integer, to gain or lose levels) or `level = n` (within `1..levels`, to
     set it), as `ExTTRPGDev.Characters.apply_concept/5` takes them; one
-    without levels takes neither. Performing the action spends even when the concept is
+    without levels takes neither. `ends_on` (as on the concept, see
+    "Applied concepts" below) replaces the concept's own for what this
+    action applies. Performing the action spends even when the concept is
     already applied (see `ExTTRPGDev.Characters.perform/4`).
 
   An action needs `restores`, `applies`, or both.
@@ -338,8 +340,26 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"levels"` *(positive integer, optional)* — the concept has levels
     `1..levels` (exhaustion's 6): applying it gains or loses levels, or
     sets one. Without
-    it the concept is applied or not. Found on a concept of any other type,
-    it's ignored with a warning.
+    it the concept is applied or not.
+  - `"ends_on"` *(list, optional)* — the events that end the concept (see
+    `"event"` above): an event ID, which ends it on the event's first
+    occurrence, or `{event = id, after = n}`, which ends it on the `n`th (a
+    positive integer). With several entries, whichever comes first ends it.
+    It's a default: applying the concept may give another. A turn boundary
+    is an event the content declares (`[event.turn_start]`), so "until the
+    start of your next turn" is `ends_on = [{event = "turn_start", after = 1}]`.
+    Without it the concept stays applied until removed. See
+    `ExTTRPGDev.Characters.trigger_event/3`.
+  - `"reduced_on"` *(list of `{event = id, amount = n}`, optional)* — on a
+    concept with `levels`, the events that lower its level by `amount` (a
+    positive integer), removing it at 0: exhaustion's
+    `reduced_on = [{event = "long_rest", amount = 1}]`.
+
+  Found on a concept of any other type, these keys are ignored with a
+  warning. An `ends_on` or `reduced_on` naming an event the system doesn't
+  declare, or otherwise malformed, fails the load with
+  `{:invalid_ends_on, message}` or `{:invalid_reduced_on, message}`, as
+  does a `reduced_on` on a concept without `levels`.
 
   The loader adds these nodes to every concept of an appliable type, so
   formulas, including `when` conditions, can read the character's state
@@ -527,7 +547,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
       warn_misplaced_multiclass_tables(data.concept_metadata, rule_module)
       warn_misplaced_type_scoped_keys(data.concept_metadata, rule_module)
-      warn_misplaced_levels(data.concept_metadata, rule_module)
+      warn_misplaced_appliable_keys(data.concept_metadata, rule_module)
       warn_uninstantiable_decisions(data.concept_metadata, rule_module)
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)
@@ -1171,28 +1191,27 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     end)
   end
 
-  # `levels` is read only on concepts of an appliable type; elsewhere it's
-  # silently ignored.
-  defp warn_misplaced_levels(concept_metadata, rule_module) do
-    key = Vocabulary.levels_key()
+  # `levels`, `ends_on` and `reduced_on` are read only on concepts of an
+  # appliable type; elsewhere they're silently ignored.
+  defp warn_misplaced_appliable_keys(concept_metadata, rule_module) do
     types = AppliedRules.appliable_types(rule_module)
 
-    unless key in rule_module.custom_metadata_keys do
-      for {{type_id, id}, meta} <- concept_metadata,
-          type_id not in types and Map.has_key?(meta, key) do
-        {type_id, id}
-      end
-      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-      |> Enum.sort()
-      |> Enum.each(fn {type_id, ids} ->
-        Logger.warning(
-          "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
-            "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-            "It's ignored: only concepts of an appliable_concept_types type read it. " <>
-            "If intentional, add #{inspect(key)} to custom_metadata_keys in module.toml."
-        )
-      end)
+    for key <- Vocabulary.appliable_metadata_keys(),
+        key not in rule_module.custom_metadata_keys,
+        {{type_id, id}, meta} <- concept_metadata,
+        type_id not in types and Map.has_key?(meta, key) do
+      {key, type_id, id}
     end
+    |> Enum.group_by(fn {key, type_id, _id} -> {key, type_id} end, &elem(&1, 2))
+    |> Enum.sort()
+    |> Enum.each(fn {{key, type_id}, ids} ->
+      Logger.warning(
+        "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
+          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
+          "It's ignored: only concepts of an appliable_concept_types type read it. " <>
+          "If intentional, add #{inspect(key)} to custom_metadata_keys in module.toml."
+      )
+    end)
   end
 
   # `decisions` is read only on a concept with `fixed_values`. Elsewhere

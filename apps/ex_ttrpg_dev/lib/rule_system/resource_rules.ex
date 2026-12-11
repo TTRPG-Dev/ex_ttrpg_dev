@@ -193,7 +193,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   Parses a resource action's metadata. `restores` and `applies` are `nil`
   when the action doesn't declare them. `applies` is the concept's key and
   the options `ExTTRPGDev.Characters.apply_concept/5` takes (`:level` or
-  `:add_levels`).
+  `:add_levels`, and `:ends_on`).
   """
   @spec action(map()) :: action()
   def action(meta) do
@@ -212,7 +212,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   defp parse_applies(%{"type" => type, "id" => id} = applies) do
     opts =
-      for {key, opt} <- [{"level", :level}, {"add_levels", :add_levels}],
+      for {key, opt} <- [{"level", :level}, {"add_levels", :add_levels}, {"ends_on", :ends_on}],
           Map.has_key?(applies, key),
           do: {opt, applies[key]}
 
@@ -347,7 +347,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   defp check_applies(path, %{"type" => type, "id" => id} = applies, known)
        when is_binary(type) and is_binary(id) do
-    extra = applies |> Map.keys() |> Enum.reject(&(&1 in ~w(type id level add_levels)))
+    extra = applies |> Map.keys() |> Enum.reject(&(&1 in ~w(type id level add_levels ends_on)))
 
     cond do
       extra != [] ->
@@ -367,12 +367,21 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
           path,
           AppliedRules.levels(known.concepts[{type, id}]),
           applies
-        )
+        ) || check_applies_ends_on(path, applies, known)
     end
   end
 
   defp check_applies(path, other, _known) do
     action_error("#{path} must be a table of type and id, got: #{inspect(other)}")
+  end
+
+  defp check_applies_ends_on(path, applies, known) do
+    with {:ok, ends_on} <- Map.fetch(applies, "ends_on"),
+         {:error, reason} <- AppliedRules.parse_ends_on(ends_on, known.events) do
+      action_error(AppliedRules.describe_ends_on_error(path <> ".ends_on", reason))
+    else
+      _ -> nil
+    end
   end
 
   # The same rule applying the concept directly follows (see

@@ -12,6 +12,9 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
   alias ExTTRPGDev.RuleSystem.{Effect, InstanceRules, Vocabulary}
 
   @levels_key Vocabulary.levels_key()
+  @ends_on_key Vocabulary.ends_on_key()
+  @reduced_on_key Vocabulary.reduced_on_key()
+  @event_type Vocabulary.event_type()
   @progression_type Vocabulary.progression_type()
   @table_type Vocabulary.table_type()
 
@@ -95,6 +98,165 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
             "got: #{inspect(other)}"}}
     end
   end
+
+  @typedoc """
+  A parsed `ends_on`: the events that end a concept, each with how many
+  occurrences it takes (`1` for a bare event name).
+  """
+  @type ends_on :: [{event_id :: String.t(), occurrences :: pos_integer()}]
+
+  @doc """
+  A concept's own `ends_on`, parsed (see `parse_ends_on/2`): empty when it
+  has none, so it stays applied until removed. Assumes validated metadata.
+  """
+  @spec ends_on(map()) :: ends_on()
+  def ends_on(meta) do
+    {:ok, parsed} = parse_ends_on(Map.get(meta, @ends_on_key, []), nil)
+    parsed
+  end
+
+  @doc """
+  Parses an `ends_on` list: each entry is an event ID (ends on its first
+  occurrence) or `%{"event" => id, "after" => n}` (ends on its `n`th, a
+  positive integer). `events` is the set of declared event IDs the entries
+  must name, or `nil` to skip that check.
+
+  Returns `{:ok, ends_on}` or `{:error, reason}`, where `reason` is
+  `{:not_a_list, value}`, `{:invalid_entry, entry}` or
+  `{:unknown_event, event_id}`.
+  """
+  @spec parse_ends_on(term(), MapSet.t() | nil) :: {:ok, ends_on()} | {:error, term()}
+  def parse_ends_on(entries, events) when is_list(entries) do
+    Enum.reduce_while(entries, {:ok, []}, fn entry, {:ok, acc} ->
+      with {:ok, {event_id, _after} = parsed} <- parse_ends_on_entry(entry),
+           :ok <- check_known_event(event_id, events) do
+        {:cont, {:ok, [parsed | acc]}}
+      else
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, parsed} -> {:ok, Enum.reverse(parsed)}
+      error -> error
+    end
+  end
+
+  def parse_ends_on(other, _events), do: {:error, {:not_a_list, other}}
+
+  defp parse_ends_on_entry(event_id) when is_binary(event_id), do: {:ok, {event_id, 1}}
+
+  defp parse_ends_on_entry(%{"event" => event_id, "after" => n} = entry)
+       when map_size(entry) == 2 and is_binary(event_id) and is_integer(n) and n >= 1,
+       do: {:ok, {event_id, n}}
+
+  defp parse_ends_on_entry(entry), do: {:error, {:invalid_entry, entry}}
+
+  defp check_known_event(_event_id, nil), do: :ok
+
+  defp check_known_event(event_id, events) do
+    if MapSet.member?(events, event_id), do: :ok, else: {:error, {:unknown_event, event_id}}
+  end
+
+  @doc """
+  Describes an error from `parse_ends_on/2` for a message, given where the
+  `ends_on` came from.
+  """
+  @spec describe_ends_on_error(String.t(), term()) :: String.t()
+  def describe_ends_on_error(path, {:not_a_list, other}),
+    do: "#{path} must be a list, got: #{inspect(other)}"
+
+  def describe_ends_on_error(path, {:invalid_entry, entry}) do
+    "#{path} entries must be an event ID or {event, after} with a positive integer " <>
+      "after, got: #{inspect(entry)}"
+  end
+
+  def describe_ends_on_error(path, {:unknown_event, event_id}),
+    do: "#{path} names #{inspect(event_id)}, which isn't a declared #{@event_type}"
+
+  @doc """
+  A leveled concept's `reduced_on`: the events that lower its level, each
+  with by how much. Empty when it has none. Assumes validated metadata.
+  """
+  @spec reduced_on(map()) :: [{event_id :: String.t(), amount :: pos_integer()}]
+  def reduced_on(meta) do
+    for %{"event" => event_id, "amount" => amount} <- Map.get(meta, @reduced_on_key, []),
+        do: {event_id, amount}
+  end
+
+  @doc """
+  Checks every appliable concept's `ends_on` and `reduced_on` against the
+  system's events. `reduced_on` needs a concept with `levels`.
+
+  Returns `:ok`, or the first problem found: `{:invalid_ends_on, message}`
+  or `{:invalid_reduced_on, message}`.
+  """
+  @spec validate_durations(map(), [String.t()]) :: :ok | {:error, term()}
+  def validate_durations(concept_metadata, appliable_types) do
+    events = for {{@event_type, id}, _meta} <- concept_metadata, into: MapSet.new(), do: id
+
+    concept_metadata
+    |> Enum.sort()
+    |> Enum.find_value(:ok, fn {{type_id, id}, meta} ->
+      if type_id in appliable_types do
+        path = "#{type_id}('#{id}')"
+        check_ends_on(path, meta, events) || check_reduced_on(path, meta, events)
+      end
+    end)
+  end
+
+  defp check_ends_on(path, meta, events) do
+    with {:ok, entries} <- Map.fetch(meta, @ends_on_key),
+         {:error, reason} <- parse_ends_on(entries, events) do
+      {:error, {:invalid_ends_on, describe_ends_on_error("#{path}.#{@ends_on_key}", reason)}}
+    else
+      _ -> nil
+    end
+  end
+
+  defp check_reduced_on(path, meta, events) do
+    path = "#{path}.#{@reduced_on_key}"
+
+    case Map.fetch(meta, @reduced_on_key) do
+      :error ->
+        nil
+
+      {:ok, _entries} when not is_map_key(meta, @levels_key) ->
+        reduced_on_error(
+          "#{path} is set, but the concept has no levels to lower (it needs levels = n); " <>
+            "use #{@ends_on_key} to end a concept without levels"
+        )
+
+      {:ok, entries} when is_list(entries) ->
+        Enum.find_value(entries, &check_reduction(path, &1, events))
+
+      {:ok, other} ->
+        reduced_on_error("#{path} must be a list, got: #{inspect(other)}")
+    end
+  end
+
+  defp check_reduction(path, entry, events) do
+    with {:ok, event_id} <- reduction_event(entry),
+         {:error, reason} <- check_known_event(event_id, events) do
+      reduced_on_error(describe_ends_on_error(path, reason))
+    else
+      :ok ->
+        nil
+
+      :error ->
+        reduced_on_error(
+          "#{path} entries must be {event, amount} with a positive integer amount, " <>
+            "got: #{inspect(entry)}"
+        )
+    end
+  end
+
+  defp reduction_event(%{"event" => event_id, "amount" => amount} = entry)
+       when map_size(entry) == 2 and is_integer(amount) and amount >= 1,
+       do: {:ok, event_id}
+
+  defp reduction_event(_entry), do: :error
+
+  defp reduced_on_error(message), do: {:error, {:invalid_reduced_on, message}}
 
   @doc """
   Checks that no content contributes to the nodes the loader synthesizes

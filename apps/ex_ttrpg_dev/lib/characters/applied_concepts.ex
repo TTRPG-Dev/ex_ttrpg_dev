@@ -10,7 +10,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   implementation.
   """
 
-  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Effects}
+  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration, Effects}
   alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -45,16 +45,24 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   @doc false
   # Checks that `{type_id, id}` can be applied with `opts` (`:level` or
-  # `:add_levels`), returning what applying it would do. Applying what
-  # this returns can't fail, so a caller that applies alongside other
-  # changes (a resource action) checks first and changes nothing on an
-  # error.
+  # `:add_levels`, and `:ends_on`), returning what applying it would do.
+  # Applying what this returns can't fail, so a caller that applies
+  # alongside other changes (a resource action) checks first and changes
+  # nothing on an error.
   def application(system, {type_id, _id} = key, opts) do
     with :ok <- check_appliable(system, type_id),
          {:ok, meta} <- fetch_concept(system, key),
          levels = AppliedRules.levels(meta),
-         {:ok, change} <- level_change(key, levels, opts) do
-      {:ok, %{key: key, levels: levels, change: change}}
+         {:ok, change} <- level_change(key, levels, opts),
+         {:ok, ends_on} <- ends_on(system, key, meta, opts) do
+      {:ok,
+       %{
+         key: key,
+         levels: levels,
+         change: change,
+         duration: Duration.new(ends_on),
+         default: default_durations(meta)
+       }}
     end
   end
 
@@ -66,19 +74,52 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     end
   end
 
+  # The caller's `ends_on`, when given, replaces the concept's own.
+  defp ends_on(system, key, meta, opts) do
+    case Keyword.fetch(opts, :ends_on) do
+      :error ->
+        {:ok, AppliedRules.ends_on(meta)}
+
+      {:ok, ends_on} ->
+        case AppliedRules.parse_ends_on(ends_on, event_ids(system)) do
+          {:ok, parsed} -> {:ok, parsed}
+          {:error, reason} -> {:error, {:invalid_ends_on, key, reason}}
+        end
+    end
+  end
+
+  defp event_ids(system) do
+    event_type = Vocabulary.event_type()
+    for {{^event_type, id}, _meta} <- system.concept_metadata, into: MapSet.new(), do: id
+  end
+
   @doc false
-  # Applies what application/3 returned. A concept without levels that is
-  # already applied stays as it is. A set level replaces the current one.
-  # Added levels count from 0 when the concept isn't applied, stop at its
-  # `levels`, and remove it when they bring it to 0 or below.
+  # The durations an entry with none recorded stands for: the one its
+  # concept's own `ends_on` gives.
+  def default_durations(meta), do: [Duration.new(AppliedRules.ends_on(meta))]
+
+  @doc false
+  # Applies what application/3 returned. A set level replaces the current
+  # one. Added levels count from 0 when the concept isn't applied, stop at
+  # its `levels`, and remove it when they bring it to 0 or below.
+  #
+  # Every application but losing levels starts a duration of its own (see
+  # add_duration/2), so the concept lasts until the longest-running one
+  # ends.
   def put_application(system, %Character{} = character, %{key: key} = application) do
     current = Enum.find(character.applied_concepts, &(AppliedConcept.key(&1) == key))
     current_level = if current, do: current.level, else: 0
 
     case new_level(application, current_level) do
-      level when level >= 1 -> put_level(character, key, level)
-      _ when is_nil(current) -> character
-      _ -> delete_entry(system, character, key)
+      level when level >= 1 ->
+        durations = durations_after(current, application)
+        put_entry(character, key, level, durations)
+
+      _ when is_nil(current) ->
+        character
+
+      _ ->
+        delete_entry(system, character, key)
     end
   end
 
@@ -86,18 +127,104 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   defp new_level(%{change: {:set, level}}, _current), do: level
   defp new_level(%{change: {:add, n}, levels: levels}, current), do: min(current + n, levels)
 
-  # Keeps an applied concept's place in the list when its level changes.
-  defp put_level(%Character{applied_concepts: applied} = character, {type, id} = key, level) do
+  defp durations_after(nil, %{duration: duration}), do: [duration]
+  defp durations_after(current, %{change: {:add, n}}) when n < 0, do: current.durations
+
+  defp durations_after(current, %{duration: duration, default: default}),
+    do: add_duration(current.durations || default, duration)
+
+  # A duration that never ends makes the others moot, so it replaces them.
+  # One the same as a duration already running would end with it, so it
+  # isn't added twice.
+  defp add_duration(durations, duration) do
+    cond do
+      Duration.indefinite?(duration) -> [duration]
+      Enum.any?(durations, &Duration.indefinite?/1) -> durations
+      duration in durations -> durations
+      true -> durations ++ [duration]
+    end
+  end
+
+  # Sets an applied concept's level and durations, keeping its place in
+  # the list when it's already applied.
+  defp put_entry(
+         %Character{applied_concepts: applied} = character,
+         {type, id} = key,
+         level,
+         durations
+       ) do
     case Enum.find_index(applied, &(AppliedConcept.key(&1) == key)) do
       nil ->
-        entry = %AppliedConcept{type: type, id: id, level: level}
+        entry = %AppliedConcept{type: type, id: id, level: level, durations: durations}
         %{character | applied_concepts: applied ++ [entry]}
 
       index ->
-        updated = List.update_at(applied, index, &%{&1 | level: level})
+        updated = List.update_at(applied, index, &%{&1 | level: level, durations: durations})
         %{character | applied_concepts: updated}
     end
   end
+
+  @doc false
+  # Counts one occurrence of an event against every applied concept: each
+  # duration counting it down drops by one, and the concept is removed
+  # when its last duration ends (see delete_entry/3). Then a concept that
+  # is still applied loses the levels its `reduced_on` gives for the
+  # event, and is removed at 0. An entry the system can't apply is left
+  # as it is.
+  def count_event(system, %Character{} = character, event_id) do
+    for key <- active_keys(system, character), reduce: character do
+      character ->
+        character
+        |> count_durations(system, key, event_id)
+        |> reduce_level(system, key, event_id)
+    end
+  end
+
+  # An entry already gone (removed with a duplicate of it, which a
+  # hand-edited save can hold) has nothing left to count.
+  defp count_durations(character, system, key, event_id) do
+    case find_entry(character, key) do
+      nil -> character
+      entry -> count_entry(character, system, entry, event_id)
+    end
+  end
+
+  defp count_entry(character, system, entry, event_id) do
+    key = AppliedConcept.key(entry)
+    durations = entry.durations || default_durations(system.concept_metadata[key])
+
+    if Enum.any?(durations, &Duration.counts?(&1, event_id)) do
+      running =
+        for duration <- durations,
+            {:running, counted} <- [Duration.count(duration, event_id)],
+            do: counted
+
+      if running == [],
+        do: delete_entry(system, character, key),
+        else: put_entry(character, key, entry.level, running)
+    else
+      character
+    end
+  end
+
+  defp reduce_level(character, system, key, event_id) do
+    reductions = AppliedRules.reduced_on(system.concept_metadata[key])
+    amount = for {^event_id, n} <- reductions, reduce: 0, do: (sum -> sum + n)
+
+    case find_entry(character, key) do
+      %AppliedConcept{level: level} when amount > 0 and level <= amount ->
+        delete_entry(system, character, key)
+
+      %AppliedConcept{level: level, durations: durations} when amount > 0 ->
+        put_entry(character, key, level - amount, durations)
+
+      _ ->
+        character
+    end
+  end
+
+  defp find_entry(%Character{applied_concepts: applied}, key),
+    do: Enum.find(applied, &(AppliedConcept.key(&1) == key))
 
   @doc false
   # Takes a concept off the character's applied list, with the answers to

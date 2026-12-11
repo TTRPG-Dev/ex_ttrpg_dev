@@ -58,6 +58,11 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              effects,
              AppliedRules.appliable_types(loader_data)
            ),
+         :ok <-
+           AppliedRules.validate_durations(
+             concept_metadata,
+             AppliedRules.appliable_types(loader_data)
+           ),
          :ok <- TableRules.validate(concept_metadata),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
