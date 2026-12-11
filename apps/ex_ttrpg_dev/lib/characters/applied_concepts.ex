@@ -175,35 +175,33 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     for key <- active_keys(system, character), reduce: character do
       character ->
         character
-        |> count_durations(system, key, event_id)
+        |> advance_durations(system, key, &Duration.count(&1, event_id))
         |> reduce_level(system, key, event_id)
     end
   end
 
-  # An entry already gone (removed with a duplicate of it, which a
-  # hand-edited save can hold) has nothing left to count.
-  defp count_durations(character, system, key, event_id) do
+  # Runs `step` on each of an applied concept's durations: it returns
+  # `{:running, duration}` or `:ended`. The concept is removed when none
+  # is left running. An entry the step doesn't change is left as it is,
+  # so unrecorded durations stay unrecorded. An entry already gone
+  # (removed with a duplicate of it, which a hand-edited save can hold)
+  # has nothing left to advance.
+  defp advance_durations(character, system, key, step) do
     case find_entry(character, key) do
       nil -> character
-      entry -> count_entry(character, system, entry, event_id)
+      entry -> advance_entry(character, system, entry, step)
     end
   end
 
-  defp count_entry(character, system, entry, event_id) do
+  defp advance_entry(character, system, entry, step) do
     key = AppliedConcept.key(entry)
     durations = entry.durations || default_durations(system.concept_metadata[key])
+    running = for duration <- durations, {:running, d} <- [step.(duration)], do: d
 
-    if Enum.any?(durations, &Duration.counts?(&1, event_id)) do
-      running =
-        for duration <- durations,
-            {:running, counted} <- [Duration.count(duration, event_id)],
-            do: counted
-
-      if running == [],
-        do: delete_entry(system, character, key),
-        else: put_entry(character, key, entry.level, running)
-    else
-      character
+    cond do
+      running == durations -> character
+      running == [] -> delete_entry(system, character, key)
+      true -> put_entry(character, key, entry.level, running)
     end
   end
 
