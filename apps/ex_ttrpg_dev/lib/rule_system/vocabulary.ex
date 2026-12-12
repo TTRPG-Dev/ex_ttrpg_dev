@@ -27,6 +27,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @resource_current_field "current"
   @resource_temporary_field "temporary"
   @table_type "table"
+  @time_unit_type "time_unit"
   @option_available_when_key "option_available_when"
   @option_variable "option"
   @applied_level_field "level"
@@ -34,6 +35,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @levels_key "levels"
   @ends_on_key "ends_on"
   @reduced_on_key "reduced_on"
+  @lasts_key "lasts"
   @pc_available_key "pc_available"
 
   # All concept metadata keys read by the library at runtime. Keys not in
@@ -46,7 +48,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores applies
-    entries fixed_values decisions levels ends_on reduced_on pc_available
+    entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -85,6 +87,9 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @doc "Reserved type ID for random table concepts (personality traits, trinkets, madness)."
   def table_type, do: @table_type
 
+  @doc "Reserved type ID for time unit concepts (second, round, minute, hour)."
+  def time_unit_type, do: @time_unit_type
+
   @doc """
   The concept type IDs the library reserves for its own meaning. None of
   them can be a system's `appliable_concept_types`.
@@ -98,7 +103,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
       @resource_type,
       @event_type,
       @resource_action_type,
-      @table_type
+      @table_type,
+      @time_unit_type
     ]
   end
 
@@ -154,10 +160,17 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   def reduced_on_key, do: @reduced_on_key
 
   @doc """
-  The metadata keys read only on concepts of an appliable type (`levels`,
-  `ends_on`, `reduced_on`). The loader warns when one turns up elsewhere.
+  The metadata key on an appliable concept giving how long it lasts in
+  time (`lasts = {amount = 1, unit = "minute"}`).
   """
-  def appliable_metadata_keys, do: [@levels_key, @ends_on_key, @reduced_on_key]
+  def lasts_key, do: @lasts_key
+
+  @doc """
+  The metadata keys read only on concepts of an appliable type (`levels`,
+  `ends_on`, `reduced_on`, `lasts`). The loader warns when one turns up
+  elsewhere.
+  """
+  def appliable_metadata_keys, do: [@levels_key, @ends_on_key, @reduced_on_key, @lasts_key]
 
   @doc """
   The metadata key that, set to `false` on a concept, keeps it out of the
@@ -174,7 +187,9 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     %{
       @resource_type => ~w(max temporary recovers_on temporary_expires_on),
       @resource_action_type => ~w(during spends restores applies),
-      @table_type => ~w(entries)
+      @event_type => ~w(takes),
+      @table_type => ~w(entries),
+      @time_unit_type => ~w(equals)
     }
   end
 

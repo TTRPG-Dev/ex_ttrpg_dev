@@ -3,7 +3,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{AppliedConcept, Decision, Duration}
-  alias ExTTRPGDev.Characters.Duration.Countdown
+  alias ExTTRPGDev.Characters.Duration.{Countdown, TimeLeft}
   alias ExTTRPGDevTest.AppliedFixture
 
   setup_all do
@@ -345,6 +345,191 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
   end
 
+  describe "lasts" do
+    defp timed(countdowns, seconds),
+      do: %{duration(countdowns) | time_left: %TimeLeft{remaining: seconds, unit: "second"}}
+
+    test "applying records the concept's lasts in base units", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "mage_armored")
+      assert durations(character, "mage_armored") == [timed([], 8 * 3600)]
+
+      character = apply!(system, character, "frightened")
+      assert durations(character, "frightened") == [timed([{"turn_end", 3}], 60)]
+    end
+
+    test "a lasts given when applying replaces the whole duration", %{system: system} do
+      character =
+        apply!(system, AppliedFixture.character(), "frightened",
+          lasts: %{"amount" => 2, "unit" => "round"}
+        )
+
+      assert durations(character, "frightened") == [timed([], 12)]
+    end
+
+    test "an ends_on given when applying drops the concept's lasts", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "frightened", ends_on: ["long_rest"])
+      assert durations(character, "frightened") == [duration([{"long_rest", 1}])]
+
+      character = apply!(system, AppliedFixture.character(), "mage_armored", lasts: nil)
+      assert durations(character, "mage_armored") == [%Duration{}]
+    end
+
+    test "both given when applying make one duration", %{system: system} do
+      character =
+        apply!(system, AppliedFixture.character(), "poisoned",
+          lasts: %{"amount" => 1, "unit" => "hour"},
+          ends_on: ["long_rest"]
+        )
+
+      assert durations(character, "poisoned") == [timed([{"long_rest", 1}], 3600)]
+    end
+
+    test "re-applying with another lasts adds a duration", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "mage_armored"))
+        |> then(&apply!(system, &1, "mage_armored", lasts: %{"amount" => 1, "unit" => "minute"}))
+
+      assert durations(character, "mage_armored") == [timed([], 8 * 3600), timed([], 60)]
+    end
+
+    test "the same time limit saved in another unit isn't added twice", %{system: system} do
+      in_minutes = %Duration{time_left: %TimeLeft{remaining: 2, unit: "minute"}}
+      entry = %AppliedConcept{type: "condition", id: "poisoned", durations: [in_minutes]}
+      character = AppliedFixture.character(applied_concepts: [entry])
+
+      assert apply!(system, character, "poisoned", lasts: %{"amount" => 120, "unit" => "second"}) ==
+               character
+    end
+
+    test "a bad lasts is refused", %{system: system} do
+      key = {"condition", "poisoned"}
+
+      for {lasts, reason} <- [
+            {%{"amount" => 1, "unit" => "day"}, {:unknown_time_unit, "day"}},
+            {%{"amount" => 0, "unit" => "hour"},
+             {:invalid_amount, %{"amount" => 0, "unit" => "hour"}}},
+            {"1 hour", {:invalid_amount, "1 hour"}}
+          ] do
+        character = AppliedFixture.character()
+
+        assert {:error, {:invalid_lasts, ^key, ^reason}} =
+                 Characters.apply_concept(system, character, "condition", "poisoned",
+                   lasts: lasts
+                 )
+      end
+    end
+  end
+
+  describe "pass_time/4" do
+    defp pass!(system, character, amount, unit) do
+      {:ok, character} = Characters.pass_time(system, character, amount, unit)
+      character
+    end
+
+    test "counts down time and ends the concept when it runs out", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "mage_armored")
+
+      character = pass!(system, character, 7, "hour")
+      assert durations(character, "mage_armored") == [timed([], 3600)]
+
+      assert pass!(system, character, 60, "minute").applied_concepts == []
+    end
+
+    test "passes it in one step, in any unit", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "frightened")
+      assert pass!(system, character, 9, "round").applied_concepts != []
+      assert pass!(system, character, 10, "round").applied_concepts == []
+    end
+
+    test "triggers no events and leaves event countdowns alone", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "blessed")
+      assert pass!(system, character, 24, "hour") == character
+    end
+
+    test "a duration with both ends on whichever comes first", %{system: system} do
+      character = apply!(system, AppliedFixture.character(), "frightened")
+
+      {:ok, by_turns} = Characters.trigger_event(system, character, "turn_end")
+      {:ok, by_turns} = Characters.trigger_event(system, by_turns, "turn_end")
+      assert durations(by_turns, "frightened") == [timed([{"turn_end", 1}], 60)]
+      {:ok, by_turns} = Characters.trigger_event(system, by_turns, "turn_end")
+      assert by_turns.applied_concepts == []
+
+      assert pass!(system, character, 1, "minute").applied_concepts == []
+    end
+
+    test "the concept stays applied while another duration runs", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "mage_armored"))
+        |> then(&apply!(system, &1, "mage_armored", ends_on: ["long_rest"]))
+
+      character = pass!(system, character, 8, "hour")
+      assert durations(character, "mage_armored") == [duration([{"long_rest", 1}])]
+    end
+
+    test "an entry without recorded durations counts down the concept's own",
+         %{system: system} do
+      unrecorded = %AppliedConcept{type: "condition", id: "mage_armored", durations: nil}
+      character = AppliedFixture.character(applied_concepts: [unrecorded])
+
+      assert durations(pass!(system, character, 1, "hour"), "mage_armored") ==
+               [timed([], 7 * 3600)]
+
+      assert pass!(system, character, 0, "hour") == character
+    end
+
+    test "time left saved in another unit converts", %{system: system} do
+      in_minutes = %Duration{time_left: %TimeLeft{remaining: 2, unit: "minute"}}
+      gone = %Duration{time_left: %TimeLeft{remaining: 1, unit: "fortnight"}}
+
+      entry = %AppliedConcept{
+        type: "condition",
+        id: "poisoned",
+        durations: [in_minutes, gone]
+      }
+
+      character = pass!(system, AppliedFixture.character(applied_concepts: [entry]), 30, "second")
+      assert durations(character, "poisoned") == [timed([], 90), gone]
+    end
+
+    test "an entry listed twice has the time passed once", %{system: system} do
+      entry = %AppliedConcept{type: "condition", id: "mage_armored", level: 1, durations: nil}
+      character = AppliedFixture.character(applied_concepts: [entry, entry])
+
+      assert [%{durations: [passed]}, ^entry] =
+               pass!(system, character, 5, "hour").applied_concepts
+
+      assert passed == timed([], 3 * 3600)
+    end
+
+    test "refuses a bad amount or unit", %{system: system} do
+      character = AppliedFixture.character()
+
+      for {amount, unit, reason} <- [
+            {1, "day", {:unknown_time_unit, "day"}},
+            {-1, "hour", {:invalid_amount, -1}},
+            {1.5, "hour", {:invalid_amount, 1.5}}
+          ] do
+        assert {:error, ^reason} = Characters.pass_time(system, character, amount, unit)
+      end
+    end
+
+    test "refuses a system without time units" do
+      {:ok, data} =
+        AppliedFixture.load_modified(fn dir ->
+          File.rm!(Path.join(dir, "concepts/time.toml"))
+          File.rm!(Path.join(dir, "concepts/timed_conditions.toml"))
+        end)
+
+      system = ExTTRPGDevTest.ClassLevelsFixture.build_system!(data)
+
+      assert {:error, :no_time_units} =
+               Characters.pass_time(system, AppliedFixture.character(), 1, "hour")
+    end
+  end
+
   describe "trigger_event/3" do
     defp trigger!(system, character, event_id, times \\ 1) do
       Enum.reduce(1..times, character, fn _, character ->
@@ -449,12 +634,37 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert applied_ids(rested) == ["raging"]
     end
 
+    test "an entry listed twice counts the event once", %{system: system} do
+      entry = %AppliedConcept{type: "condition", id: "blessed", level: 1, durations: nil}
+      character = AppliedFixture.character(applied_concepts: [entry, entry])
+
+      assert [%{durations: [counted]}, ^entry] =
+               trigger!(system, character, "turn_end").applied_concepts
+
+      assert counted == duration([{"turn_end", 9}])
+    end
+
     test "an entry listed twice ends without crashing", %{system: system} do
       entry = %AppliedConcept{type: "condition", id: "cursed", level: 1, durations: nil}
       character = AppliedFixture.character(applied_concepts: [entry, entry])
 
       assert {:ok, %{applied_concepts: []}} =
                Characters.trigger_event(system, character, "long_rest")
+    end
+
+    test "an event that takes time passes it", %{system: system} do
+      character =
+        AppliedFixture.character()
+        |> then(&apply!(system, &1, "mage_armored"))
+        |> then(&apply!(system, &1, "frightened"))
+
+      rested = trigger!(system, character, "short_rest")
+      assert applied_ids(rested) == ["mage_armored"]
+      assert durations(rested, "mage_armored") == [timed([], 7 * 3600)]
+
+      # An event without takes passes no time.
+      assert durations(trigger!(system, character, "turn_start"), "mage_armored") ==
+               [timed([], 8 * 3600)]
     end
 
     test "leaves an entry the system can't apply", %{system: system} do
@@ -595,6 +805,15 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       character = apply!(system, AppliedFixture.character(), "exhaustion", level: 2)
       {:ok, character, _} = Characters.perform(system, character, "push_on")
       assert [%AppliedConcept{id: "exhaustion", level: 3}] = character.applied_concepts
+    end
+
+    test "applies with the action's lasts", %{system: system} do
+      {:ok, character, _result} = Characters.perform(system, AppliedFixture.character(), "ward")
+
+      assert [%AppliedConcept{id: "mage_armored", durations: [duration]}] =
+               character.applied_concepts
+
+      assert duration == %Duration{time_left: %TimeLeft{remaining: 3600, unit: "second"}}
     end
 
     test "applies with the action's ends_on", %{system: system} do

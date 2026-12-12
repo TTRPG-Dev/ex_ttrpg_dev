@@ -1,0 +1,14 @@
+[time_unit.second]
+name = "Second"
+
+[time_unit.round]
+name = "Round"
+equals = {amount = 6, unit = "second"}
+
+[time_unit.minute]
+name = "Minute"
+equals = {amount = 60, unit = "second"}
+
+[time_unit.hour]
+name = "Hour"
+equals = {amount = 60, unit = "minute"}

@@ -40,7 +40,7 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       data = run(%{"command" => "systems.show", "system" => "dnd_5e_srd"}).data
       assert data.name == "Dungeons and Dragons 5th Edition SRD"
       assert data.slug == "dnd_5e_srd"
-      assert data.version == "2.6.0"
+      assert data.version == "2.7.0"
     end
 
     test "systems.show returns concept list when concept_type given" do

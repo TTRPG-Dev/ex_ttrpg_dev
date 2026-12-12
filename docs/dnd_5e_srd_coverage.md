@@ -62,14 +62,14 @@ omitted from the encoding rather than filled in from another source.
 | Expenses, lifestyle, food, services | 17966–18440 | Encodable | Equipment-like price lists. |
 | Feats (Grappler only) | 18441–18492 | Encoded | Prerequisite (Str 13) encoded; the feat's benefits (advantage vs grappled, pin) are G5. |
 | Using Ability Scores | 18493–19682 | Encoded | Modifiers, proficiency bonus, checks, saves, passive checks, carrying capacity formula is Encodable. Advantage/disadvantage is G5. |
-| Adventuring: time, movement, environment | 19683–20210 | Reference / Gap | Travel pace, falling, suffocation, vision — procedure. Exhaustion-producing hazards are G7. |
+| Adventuring: time, movement, environment | 19683–20210 | Partial / Reference | Units of time (second, round, minute, hour, day) encoded as `time_unit` concepts (#260). Travel pace, falling, suffocation, vision — procedure. Exhaustion-producing hazards are G7. |
 | Resting | 20211–20278 | Encodable | Resources, rest events and Hit Dice spending (G7, #215). Song of Rest's bonus die is still G7. |
 | Between adventures (downtime) | 20279–20470 | Reference | |
-| Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack/damage rolls G10; death saves G7 (#243); conditions Encodable (#216; event-counted durations #259, time #260); cover and two-weapon fighting G5/G10. |
+| Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack/damage rolls G10; death saves G7 (#243); conditions Encodable (#216; durations in events #259 and time #260); cover and two-weapon fighting G5/G10. |
 | Spellcasting rules | 21882–22487 | Encoded | Slots, known/prepared, save DC, attack bonus, multiclass slot table, per-class DC and attack bonus. Per-class spell lists and per-source ability for non-class sources G14. |
 | Spell lists | 22488–24131 | Encoded | `classes` on each spell. |
 | Spell descriptions (304) | 24132–35812 | Partial | All 304, and only these, are encoded. Name, level, school, casting time, range, components, duration, concentration, ritual, classes encoded. Description text, material component text, "at higher levels" scaling, damage/save info are Encodable as metadata. Cantrip damage scaling is Encodable as a mapping node. |
-| Appendix: Conditions (14 + exhaustion) | 35813–36062 | Encodable | Encodable as an appliable concept type (#226): applying and removing them, and exhaustion's levels, are fixed (G7, #216). Durations counted in events ("until the start of your next turn", "until a long rest") and exhaustion's long-rest reduction are fixed (#259); durations in time are #260; their advantage/disadvantage effects G5. |
+| Appendix: Conditions (14 + exhaustion) | 35813–36062 | Encodable | Encodable as an appliable concept type (#226): applying and removing them, and exhaustion's levels, are fixed (G7, #216). Durations counted in events ("until the start of your next turn", "until a long rest") and exhaustion's long-rest reduction are fixed (#259), as are durations in time ("1 minute", #260); their advantage/disadvantage effects G5. |
 | Appendix: Pantheons | 36063–37114 | Reference | |
 | Appendix: Planes of existence | 37115–37399 | Reference | |
 | Traps | 37400–38021 | Reference | |
@@ -113,7 +113,7 @@ bonus and XP stay on the total level.
 
 | Class | Encoded | Still open |
 | --- | --- | --- |
-| Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself is Encodable (a resource plus an applied concept, #216; ending after 1 minute is #260); Reckless Attack / Danger Sense (G5); Berserker features (G7) |
+| Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself is Encodable (a resource plus an applied concept, #216, lasting 1 minute with `lasts`, #260); Reckless Attack / Danger Sense (G5); Berserker features (G7) |
 | Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (G1) |
 | Cleric | Channel Divinity uses, Destroy Undead CR | Life Domain always-prepared spells exist already; Disciple of Life healing bonus is G10 |
 | Druid | Wild Shape max CR, swim/fly unlock | Wild Shape replaces stats with a beast's: the form can be held as a linked character (G11, fixed); switching to it while active is G12 |
@@ -277,7 +277,7 @@ definition rolls a dice-valued field with `dice_field`. Dice show as notation
 (`2d6+3`) on the sheet and in JSON. This system's content still encodes these
 features numerically; moving it onto dice values is content work.
 
-### G7. Play state and resources — resources fixed (#215), applied concepts fixed (#216), event-counted durations fixed (#259)
+### G7. Play state and resources — resources fixed (#215), applied concepts fixed (#216), durations fixed (#259, #260)
 
 **Problem.** A character is a build (decisions, inventory, rolled values,
 effects). The SRD's table-time state has nowhere to live: current and
@@ -323,9 +323,11 @@ toggles: every SRD toggle is an applied concept without levels, and
 Inspiration fits a resource (max 1). Durations counted in events end
 applied concepts automatically (#259: `ends_on`, `reduced_on`, an
 override per application, each application with its own duration as the
-SRD's conditions have). Still open: durations in time (#260), death
-saves and dropping to 0 (#243), concentration (one state replacing
-another), and the conditions themselves as content (#226).
+SRD's conditions have), and so do durations in time (#260: `time_unit`
+concepts, `lasts`, `pass_time/4`, and `takes` on an event). Still open:
+death saves and dropping to 0 (#243), concentration (one state replacing
+another), resources recovering over time, and the conditions themselves
+as content (#226).
 
 ### G8. Conditional expressions
 

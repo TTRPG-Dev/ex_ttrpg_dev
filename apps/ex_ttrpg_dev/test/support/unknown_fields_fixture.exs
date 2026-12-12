@@ -22,7 +22,12 @@ defmodule ExTTRPGDevTest.UnknownFieldsFixture do
           "type" => "condition",
           "id" => "poisoned",
           "level" => 1,
-          "durations" => [%{"ends_on" => [%{"event" => "long_rest", "remaining" => 2}]}]
+          "durations" => [
+            %{
+              "ends_on" => [%{"event" => "long_rest", "remaining" => 2}],
+              "time_left" => %{"remaining" => 60, "unit" => "second"}
+            }
+          ]
         }
       ],
       "metadata" => %{"slug" => slug, "rule_system" => "applied_test"}
@@ -55,6 +60,7 @@ defmodule ExTTRPGDevTest.UnknownFieldsFixture do
     duration
     |> Map.put("future", "duration")
     |> Map.update!("ends_on", &Enum.map(&1, fn c -> Map.put(c, "future", "countdown") end))
+    |> Map.update!("time_left", &Map.put(&1, "future", "time_left"))
   end
 
   defp update_each(json_map, key),
@@ -74,7 +80,7 @@ defmodule ExTTRPGDevTest.UnknownFieldsFixture do
     durations =
       for entry <- json_map["applied_concepts"],
           duration <- entry["durations"],
-          object <- [duration | duration["ends_on"]],
+          object <- [duration, duration["time_left"] | duration["ends_on"]],
           do: {"durations", object["future"]}
 
     [{"character", json_map["future"]}, {"metadata", json_map["metadata"]["future"]}] ++

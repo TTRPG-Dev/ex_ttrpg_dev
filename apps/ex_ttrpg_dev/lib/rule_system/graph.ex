@@ -15,6 +15,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.ResourceRules
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystem.TableRules
+  alias ExTTRPGDev.RuleSystem.TimeRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
   @table_type Vocabulary.table_type()
@@ -41,6 +42,9 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
 
     with :ok <- validate_choice_options(concept_metadata, nodes),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
+         # Before the checks that read units, so a broken unit is reported as
+         # itself rather than as an undeclared unit named by `lasts` or `takes`.
+         :ok <- TimeRules.validate(concept_metadata),
          :ok <-
            ResourceRules.validate(
              nodes,

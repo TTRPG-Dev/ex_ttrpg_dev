@@ -220,16 +220,44 @@ removes).
 `perform/4` spends and applies together or neither, and spends even when the
 concept is already applied.
 
-Durations: `ends_on` is a default; `apply_concept/5`'s `ends_on:` (and
-`applies.ends_on`) overrides it per application. Each application adds a
-`%Duration{ends_on: [%Countdown{event, remaining}]}` to the entry (SRD:
-"each instance of the condition has its own duration"); a duration ends when
-any countdown hits 0, and the concept is removed when its last duration ends.
-An identical duration isn't added twice, one that never ends (`ends_on = []`)
-replaces the rest, and losing levels adds none. `durations: nil` (saved before
-#259) stands for the concept's default. `trigger_event/3` counts down
-durations, then applies `reduced_on`; compare `applied_concepts` before and
-after to see what ended. Time-based durations (`lasts`) are #260.
+Durations: `ends_on` and `lasts` (time, below) are defaults; giving either of
+`apply_concept/5`'s `ends_on:` / `lasts:` (or `applies.ends_on` / `.lasts`)
+replaces the *whole* default duration for that application (what isn't given,
+it doesn't have). Each application adds a
+`%Duration{ends_on: [%Countdown{event, remaining}], time_left: %TimeLeft{remaining, unit} | nil}`
+to the entry (SRD: "each instance of the condition has its own duration"); a
+duration ends when any countdown or its time left hits 0, and the concept is
+removed when its last duration ends. An identical duration isn't added twice,
+one that never ends replaces the rest, and losing levels adds none.
+`durations: nil` (saved before #259) stands for the concept's default.
+`trigger_event/3` counts down durations, then applies `reduced_on`, then
+passes the event's `takes` time; compare `applied_concepts` before and after
+to see what ended.
+
+### Time units
+
+`time_unit` is a reserved concept type (declare it in `module.toml` to use it).
+Exactly one unit has no `equals` (the base unit); every other is a whole
+multiple of another, so everything converts to whole base units. Time units
+aren't events: `pass_time/4` never triggers events or touches `ends_on`
+countdowns, and turn order/combat bookkeeping is the caller's.
+
+```toml
+[time_unit.second]                            # base unit
+[time_unit.round]
+equals = {amount = 6, unit = "second"}
+
+[condition.mage_armored]
+lasts = {amount = 8, unit = "hour"}           # needs time units; time_left saved in base units
+
+[event.long_rest]
+takes = {amount = 8, unit = "hour"}           # trigger_event also passes this much time
+```
+
+`Characters.pass_time(system, character, amount, unit)` (one subtraction;
+`{:error, :no_time_units}` in a system without units). `TimeLeft` keeps its
+unit so a save survives a base-unit change; a unit no longer declared doesn't
+count down. Resources recovering over time (`recovers_after`) are deferred.
 
 ### Random tables and free text
 
