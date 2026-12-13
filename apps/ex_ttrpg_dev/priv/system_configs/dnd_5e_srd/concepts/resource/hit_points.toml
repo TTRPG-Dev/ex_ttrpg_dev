@@ -32,9 +32,10 @@ apply = {type = "condition", id = "unconscious"}
 
 # Instant death: "when damage reduces you to 0 hit points and there is
 # damage remaining, you die if the remaining damage equals or exceeds your
-# hit point maximum."
+# hit point maximum." It needs damage remaining (overflow > 0): a maximum
+# halved to 0 (exhaustion 4 at 1 hit point) deals none.
 [[resource.hit_points.on_depleted]]
-when = "overflow >= resource('hit_points').max"
+when = "overflow > 0 and overflow >= resource('hit_points').max"
 apply = {type = "condition", id = "dead"}
 
 # "This unconsciousness ends if you regain any hit points", and death save
