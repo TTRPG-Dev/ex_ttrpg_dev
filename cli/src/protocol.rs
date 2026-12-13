@@ -324,13 +324,61 @@ pub(crate) struct InventoryItemData {
     pub(crate) fields: serde_json::Value,
 }
 
+/// One of a character's rolls, with the roll modifiers in effect for it.
 #[derive(Deserialize)]
 pub(crate) struct ConceptRollResult {
     pub(crate) concept_name: String,
+    pub(crate) roll_name: String,
     pub(crate) dice: String,
+    /// The kept dice as they count, after rerolls and minimums.
     pub(crate) rolls: Vec<i64>,
     pub(crate) bonus: i64,
     pub(crate) total: i64,
+    pub(crate) mode: RollMode,
+    /// The roll advantage or disadvantage didn't keep.
+    pub(crate) dropped: Option<DroppedRoll>,
+    pub(crate) rerolls: Vec<Reroll>,
+    /// `None` for a roll without criticals.
+    pub(crate) critical: Option<bool>,
+    pub(crate) modifiers: Vec<RollModifier>,
+    /// Modifiers that apply only in a situation the player judges: shown,
+    /// not applied.
+    pub(crate) situational: Vec<RollModifier>,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum RollMode {
+    Normal,
+    Advantage,
+    Disadvantage,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct DroppedRoll {
+    pub(crate) rolls: Vec<i64>,
+    pub(crate) total: i64,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Reroll {
+    pub(crate) from: i64,
+    pub(crate) to: i64,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct RollModifier {
+    pub(crate) kind: String,
+    pub(crate) value: Option<i64>,
+    #[serde(default)]
+    pub(crate) situation: Option<String>,
+    pub(crate) source: ModifierSource,
+}
+
+/// The concept that declares a roll modifier.
+#[derive(Deserialize)]
+pub(crate) struct ModifierSource {
+    pub(crate) name: String,
 }
 
 #[derive(Deserialize)]
@@ -1050,6 +1098,45 @@ mod tests {
                 "roll": "skill_check",
                 "concept": "acrobatics"
             })
+        );
+    }
+
+    #[test]
+    fn deserializes_a_roll_result_with_modifiers() {
+        let r: ConceptRollResult = serde_json::from_value(serde_json::json!({
+            "concept_name": "Stealth",
+            "roll_name": "Skill Check",
+            "dice": "1d20",
+            "rolls": [10],
+            "bonus": 3,
+            "total": 13,
+            "mode": "disadvantage",
+            "dropped": {"rolls": [18], "total": 21},
+            "rerolls": [{"from": 1, "to": 6}],
+            "critical": null,
+            "modifiers": [{
+                "kind": "minimum_die",
+                "value": 10,
+                "source": {"type": "class", "id": "rogue", "name": "Rogue"}
+            }],
+            "situational": [{
+                "kind": "advantage",
+                "value": null,
+                "situation": "against poison",
+                "source": {"type": "race", "id": "dwarf", "name": "Dwarf"}
+            }]
+        }))
+        .unwrap();
+        assert_eq!(
+            (r.mode, r.dropped.as_ref().map(|d| d.total), r.critical),
+            (RollMode::Disadvantage, Some(21), None)
+        );
+        assert_eq!(
+            (
+                r.modifiers[0].source.name.as_str(),
+                r.situational[0].situation.as_deref()
+            ),
+            ("Rogue", Some("against poison"))
         );
     }
 

@@ -4,9 +4,9 @@
 
 use crate::protocol::{
     CharacterData, CharacterListCategory, CharacterSummary, ChoiceEntry, ClassLevelEntry,
-    ConceptDetail, ConceptFields, ConceptsList, ContributeEntry, InstanceSection,
-    InventoryItemData, LinkedCharacterEntry, PendingChoice, PreparationStateResponse,
-    RequiredChoice, SelectedConcept, SystemInfo,
+    ConceptDetail, ConceptFields, ConceptRollResult, ConceptsList, ContributeEntry,
+    InstanceSection, InventoryItemData, LinkedCharacterEntry, PendingChoice,
+    PreparationStateResponse, RequiredChoice, RollMode, RollModifier, SelectedConcept, SystemInfo,
 };
 
 /// One of the character's choices. A concept attributed but not applied
@@ -157,6 +157,107 @@ pub(crate) fn format_selected_concepts(concepts: &[SelectedConcept]) -> String {
         writeln!(out, "  {}", concept.label).unwrap();
     }
     out
+}
+
+fn join_numbers(numbers: &[i64]) -> String {
+    numbers
+        .iter()
+        .map(i64::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What a roll modifier does, in words: "reroll dice below 2".
+fn describe_modifier(m: &RollModifier) -> String {
+    let text = match (m.kind.as_str(), m.value) {
+        ("reroll_below", Some(v)) => format!("reroll dice below {v}"),
+        ("minimum_die", Some(v)) => format!("dice count at least {v}"),
+        ("crit_range", Some(v)) => format!("critical on {v}+"),
+        (kind, Some(v)) => format!("{kind} {v}"),
+        (kind, None) => kind.to_string(),
+    };
+    match &m.situation {
+        Some(situation) => format!("{text} {situation} ({})", m.source.name),
+        None => format!("{text} ({})", m.source.name),
+    }
+}
+
+fn signed(n: i64) -> String {
+    if n >= 0 {
+        format!("+{n}")
+    } else {
+        n.to_string()
+    }
+}
+
+/// Any advantage and any disadvantage cancel out to a plain roll, which
+/// the applied list alone wouldn't make clear.
+fn advantage_cancelled(r: &ConceptRollResult) -> bool {
+    let has = |kind: &str| r.modifiers.iter().any(|m| m.kind == kind);
+    r.mode == RollMode::Normal && has("advantage") && has("disadvantage")
+}
+
+/// How the dice were rolled: the dropped roll, rerolls, a critical.
+fn dice_lines(r: &ConceptRollResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(dropped) = &r.dropped {
+        let mode = if r.mode == RollMode::Disadvantage {
+            "Disadvantage"
+        } else {
+            "Advantage"
+        };
+        lines.push(format!(
+            "{mode}: dropped {} (total {})",
+            join_numbers(&dropped.rolls),
+            dropped.total
+        ));
+    }
+    for reroll in &r.rerolls {
+        lines.push(format!("Rerolled {} -> {}", reroll.from, reroll.to));
+    }
+    if r.critical == Some(true) {
+        lines.push("Critical!".to_string());
+    }
+    lines
+}
+
+/// The modifiers in effect: applied, then situational.
+fn modifier_lines(r: &ConceptRollResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if advantage_cancelled(r) {
+        lines.push("Advantage and disadvantage cancel out: one roll".to_string());
+    }
+    if !r.modifiers.is_empty() {
+        let applied: Vec<String> = r.modifiers.iter().map(describe_modifier).collect();
+        lines.push(format!("Applied: {}", applied.join("; ")));
+    }
+    for m in &r.situational {
+        lines.push(format!(
+            "Situational, not applied: {}",
+            describe_modifier(m)
+        ));
+    }
+    lines
+}
+
+/// A roll's result: the total and dice, then how roll modifiers changed
+/// it (advantage's dropped roll, rerolls, a critical, the modifiers
+/// applied) and the situational ones left to the player.
+pub(crate) fn format_roll(r: &ConceptRollResult) -> String {
+    let header = format!(
+        "{} ({}): {} ({}: {}, bonus: {})",
+        r.concept_name,
+        r.roll_name,
+        r.total,
+        r.dice,
+        join_numbers(&r.rolls),
+        signed(r.bonus)
+    );
+    std::iter::once(header)
+        .chain(dice_lines(r).into_iter().map(|l| format!("  {l}")))
+        .chain(modifier_lines(r).into_iter().map(|l| format!("  {l}")))
+        .map(|l| l + "\n")
+        .collect()
 }
 
 pub(crate) fn print_inventory(inventory: &[InventoryItemData]) {
@@ -668,5 +769,113 @@ mod tests {
         let out = format_character(&c);
         assert!(out.contains("Skills: Stealth"));
         assert!(out.contains("Languages: Common"));
+    }
+
+    fn roll_result() -> ConceptRollResult {
+        ConceptRollResult {
+            concept_name: "Wisdom".to_string(),
+            roll_name: "Saving Throw".to_string(),
+            dice: "1d20".to_string(),
+            rolls: vec![14],
+            bonus: 2,
+            total: 16,
+            mode: RollMode::Normal,
+            dropped: None,
+            rerolls: vec![],
+            critical: None,
+            modifiers: vec![],
+            situational: vec![],
+        }
+    }
+
+    fn modifier(
+        kind: &str,
+        value: Option<i64>,
+        situation: Option<&str>,
+        source: &str,
+    ) -> RollModifier {
+        RollModifier {
+            kind: kind.to_string(),
+            value,
+            situation: situation.map(str::to_string),
+            source: ModifierSource {
+                name: source.to_string(),
+            },
+        }
+    }
+
+    #[test]
+    fn format_roll_plain() {
+        let mut r = roll_result();
+        r.bonus = -1;
+        r.total = 13;
+        assert_eq!(
+            format_roll(&r),
+            "Wisdom (Saving Throw): 13 (1d20: 14, bonus: -1)\n"
+        );
+    }
+
+    #[test]
+    fn format_roll_shows_the_dropped_roll_rerolls_and_a_critical() {
+        let mut r = roll_result();
+        r.mode = RollMode::Disadvantage;
+        r.dropped = Some(DroppedRoll {
+            rolls: vec![19],
+            total: 21,
+        });
+        r.rerolls = vec![Reroll { from: 1, to: 14 }];
+        r.critical = Some(true);
+        r.modifiers = vec![
+            modifier("disadvantage", None, None, "Chain Mail"),
+            modifier("reroll_below", Some(2), None, "Halfling"),
+        ];
+        let out = format_roll(&r);
+        assert!(out.contains("  Disadvantage: dropped 19 (total 21)\n"));
+        assert!(out.contains("  Rerolled 1 -> 14\n"));
+        assert!(out.contains("  Critical!\n"));
+        assert!(
+            out.contains("  Applied: disadvantage (Chain Mail); reroll dice below 2 (Halfling)\n")
+        );
+    }
+
+    #[test]
+    fn format_roll_shows_no_critical_when_there_is_none() {
+        let mut r = roll_result();
+        r.critical = Some(false);
+        assert!(!format_roll(&r).contains("Critical"));
+    }
+
+    #[test]
+    fn format_roll_describes_each_kind() {
+        let mut r = roll_result();
+        r.modifiers = vec![
+            modifier("minimum_die", Some(10), None, "Rogue"),
+            modifier("crit_range", Some(19), None, "Champion"),
+            modifier("advantage", None, None, "Bless"),
+        ];
+        assert!(format_roll(&r).contains(
+            "Applied: dice count at least 10 (Rogue); critical on 19+ (Champion); advantage (Bless)"
+        ));
+    }
+
+    #[test]
+    fn format_roll_says_when_advantage_and_disadvantage_cancel() {
+        let mut r = roll_result();
+        r.modifiers = vec![
+            modifier("advantage", None, None, "Barbarian"),
+            modifier("disadvantage", None, None, "Chain Mail"),
+        ];
+        assert!(format_roll(&r).contains("  Advantage and disadvantage cancel out: one roll\n"));
+    }
+
+    #[test]
+    fn format_roll_lists_situational_modifiers_as_not_applied() {
+        let mut r = roll_result();
+        r.situational = vec![modifier("advantage", None, Some("against poison"), "Dwarf")];
+        assert!(
+            format_roll(&r)
+                .contains("  Situational, not applied: advantage against poison (Dwarf)\n")
+        );
+        assert!(!format_roll(&r).contains("Applied:"));
     }
 }

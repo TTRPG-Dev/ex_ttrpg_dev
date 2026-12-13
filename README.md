@@ -182,7 +182,7 @@ ttrpg-dev characters copy misu_park
 # Make one of the system's rolls (skill_check, saving_throw,
 # weapon_attack, ...) for a character
 ttrpg-dev characters roll misu_park skill_check acrobatics
-# Acrobatics check: 18 (1d20: 14, bonus: +4)
+# Acrobatics (Skill Check): 18 (1d20: 14, bonus: +4)
 ```
 
 ### Creatures and linked characters
