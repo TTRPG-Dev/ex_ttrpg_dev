@@ -1,0 +1,18 @@
+# "Roll a d20. If the roll is 10 or higher, you succeed. Otherwise, you
+# fail." A 1 "counts as two failures"; a 20 means "you regain 1 hit point",
+# which (through hit points' on_replenished) ends unconsciousness and
+# resets both tallies. One roll per perform/4.
+#
+# Roll modifiers (#213) don't apply: they're for roll concepts, and this is
+# an action's roll. So the SRD's "spells and features that improve your
+# chances of succeeding on a saving throw" (bless) aren't added.
+[resource_action.death_save]
+name = "Death Saving Throw"
+available_when = "resource('hit_points').current == 0 and not condition('stable').applied and not condition('dead').applied"
+roll = "1d20"
+outcomes = [
+  {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
+  {when = "roll == 1", spend = {resource = "death_save_failures", amount = 2}},
+  {when = "roll >= 10", spend = {resource = "death_save_successes", amount = 1}},
+  {when = "true", spend = {resource = "death_save_failures", amount = 1}},
+]

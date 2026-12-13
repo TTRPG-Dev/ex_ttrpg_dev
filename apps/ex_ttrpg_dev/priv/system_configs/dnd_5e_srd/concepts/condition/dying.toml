@@ -8,3 +8,11 @@ description = """
 Massive damage can kill you instantly. When damage reduces you to 0 hit points and there is damage remaining, you die if the remaining damage equals or exceeds your hit point maximum.
 On your third death saving throw failure, you die.
 If you take any damage while you have 0 hit points and the damage equals or exceeds your hit point maximum, you suffer instant death."""
+
+# Applied on a third death save success. Also for the caller to apply: a
+# successful DC 10 Wisdom (Medicine) check to stabilize, or knocking a
+# creature out with a melee attack ("falls unconscious and is stable").
+[condition.stable]
+name = "Stable"
+description = """
+A stable creature doesn't make death saving throws, even though it has 0 hit points, but it does remain unconscious. The creature stops being stable, and must start making death saving throws again, if it takes any damage. A stable creature that isn't healed regains 1 hit point after 1d4 hours."""

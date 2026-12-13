@@ -1,0 +1,27 @@
+# Death saving throws (SRD 5.0, Combat, "Death Saving Throws"). The
+# successes and failures count down from 3: "On your third success, you
+# become stable. On your third failure, you die." Both are "reset to zero
+# when you regain any hit points or become stable": back to 3 here.
+#
+# What stays the caller's, since no hook runs while hit points are
+# already 0:
+# - Damage at 0 hit points: spend 1 death_save_failures (2 for a critical
+#   hit), and apply dead when the damage equals or exceeds the hit point
+#   maximum. Damage also ends stable (remove_concept/4).
+# - When to roll: "whenever you start your turn with 0 hit points".
+# - A stable character's 1 hit point after 1d4 hours.
+
+[resource.death_save_successes]
+name = "Death Save Successes"
+max = 3
+
+[[resource.death_save_successes.on_depleted]]
+apply = {type = "condition", id = "stable"}
+reset = ["death_save_successes", "death_save_failures"]
+
+[resource.death_save_failures]
+name = "Death Save Failures"
+max = 3
+
+[[resource.death_save_failures.on_depleted]]
+apply = {type = "condition", id = "dead"}

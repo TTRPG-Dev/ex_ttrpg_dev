@@ -79,4 +79,79 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
       assert conditions(healed) == []
     end
   end
+
+  describe "death saving throws" do
+    defp dying(system) do
+      {:ok, down, _} = damage(system, fighter(system), 12)
+      down
+    end
+
+    defp tallies(system, character) do
+      resources = Characters.resources(system, character)
+      {resources["death_save_successes"].current, resources["death_save_failures"].current}
+    end
+
+    test "each roll matches the SRD's outcome", %{system: system} do
+      for _ <- 1..60 do
+        {:ok, after_roll, %{roll: roll}} =
+          Characters.perform(system, dying(system), "death_save")
+
+        cond do
+          roll == 20 ->
+            assert current(system, after_roll, "hit_points") == 1
+            assert conditions(after_roll) == []
+
+          roll == 1 ->
+            assert tallies(system, after_roll) == {3, 1}
+
+          roll >= 10 ->
+            assert tallies(system, after_roll) == {2, 3}
+
+          true ->
+            assert tallies(system, after_roll) == {3, 2}
+        end
+      end
+    end
+
+    test "three successes make the character stable and reset both tallies", %{
+      system: system
+    } do
+      {:ok, failing} = Characters.spend(system, dying(system), "death_save_failures", 2)
+      {:ok, stable} = Characters.spend(system, failing, "death_save_successes", 3)
+
+      assert conditions(stable) == ["stable", "unconscious"]
+      assert tallies(system, stable) == {3, 3}
+    end
+
+    test "three failures kill", %{system: system} do
+      {:ok, dead} = Characters.spend(system, dying(system), "death_save_failures", 3)
+      assert "dead" in conditions(dead)
+    end
+
+    test "only a dying character rolls: not at full health, stable or dead", %{
+      system: system
+    } do
+      unavailable = {:error, {:action_unavailable, "death_save"}}
+
+      assert Characters.perform(system, fighter(system), "death_save") == unavailable
+
+      {:ok, stable} = Characters.spend(system, dying(system), "death_save_successes", 3)
+      assert Characters.perform(system, stable, "death_save") == unavailable
+
+      {:ok, dead} = Characters.spend(system, dying(system), "death_save_failures", 3)
+      assert Characters.perform(system, dead, "death_save") == unavailable
+    end
+
+    test "healing resets the tallies and ends unconscious and stable", %{system: system} do
+      {:ok, failing} = Characters.spend(system, dying(system), "death_save_failures", 2)
+      {:ok, healed} = Characters.restore(system, failing, "hit_points", 3)
+
+      assert conditions(healed) == []
+      assert tallies(system, healed) == {3, 3}
+
+      {:ok, stable} = Characters.spend(system, dying(system), "death_save_successes", 3)
+      {:ok, healed} = Characters.restore(system, stable, "hit_points", 1)
+      assert conditions(healed) == []
+    end
+  end
 end

@@ -34,6 +34,9 @@ apply = {type = "condition", id = "unconscious"}
 when = "overflow >= resource('hit_points').max"
 apply = {type = "condition", id = "dead"}
 
-# "This unconsciousness ends if you regain any hit points."
+# "This unconsciousness ends if you regain any hit points", and death save
+# successes and failures are "reset to zero when you regain any hit
+# points". A stable character healed is no longer stable either.
 [[resource.hit_points.on_replenished]]
-remove = [{type = "condition", id = "unconscious"}]
+remove = [{type = "condition", id = "unconscious"}, {type = "condition", id = "stable"}]
+reset = ["death_save_successes", "death_save_failures"]
