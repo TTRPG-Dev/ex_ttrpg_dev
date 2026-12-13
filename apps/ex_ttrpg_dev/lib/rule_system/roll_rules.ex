@@ -1,30 +1,70 @@
 defmodule ExTTRPGDev.RuleSystem.RollRules do
   @moduledoc """
-  Reads and validates a system's rolls (see "Keys on `"roll"` concepts" in
+  Reads and validates a system's rolls and the roll modifiers concepts
+  declare (see "Keys on `"roll"` concepts" and "Roll modifiers" in
   `ExTTRPGDev.RuleSystem.Loader`).
 
-  `validate/1` runs when the graph is built, so a crit range that can't be
-  read off the roll's dice fails the load instead of a roll at the table.
-  The readers assume validated metadata.
+  `validate/2` runs when the graph is built, so a crit range that can't be
+  read off the roll's dice, a modifier naming a roll the system doesn't
+  define, or a gate reading a node that doesn't exist fails the load
+  instead of a roll at the table. The readers assume validated metadata.
   """
 
-  alias ExTTRPGDev.RuleSystem.{Dice, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Dice, Expression, Vocabulary}
 
   @roll_type Vocabulary.roll_type()
   @crit_range_key Vocabulary.crit_range_key()
+  @modifiers_key Vocabulary.roll_modifiers_key()
+  @all_rolls Vocabulary.all_rolls()
+
+  @unvalued_kinds ~w(advantage disadvantage)
+  @valued_kinds ~w(reroll_below minimum_die crit_range)
+  @entry_keys ~w(roll kind value target when target_when situation)
+
+  @typedoc """
+  A roll modifier as declared, with the concept that declares it. `value`
+  is `nil` for `advantage` and `disadvantage`; `targets` is `nil` when the
+  modifier doesn't name its targets.
+  """
+  @type modifier :: %{
+          source: {String.t(), String.t()},
+          rolls: :all | [String.t()],
+          kind: String.t(),
+          value: pos_integer() | nil,
+          targets: [String.t()] | nil,
+          when: String.t() | nil,
+          target_when: String.t() | nil,
+          situation: String.t() | nil
+        }
 
   @doc """
-  Checks every roll's `crit_range`.
+  The kinds a roll modifier may have.
 
-  Returns `:ok`, or `{:error, {:invalid_roll, message}}` for the first
-  problem found.
+      iex> ExTTRPGDev.RuleSystem.RollRules.kinds()
+      ["advantage", "disadvantage", "reroll_below", "minimum_die", "crit_range"]
+
   """
-  @spec validate(map()) :: :ok | {:error, {:invalid_roll, String.t()}}
-  def validate(concept_metadata) do
-    concept_metadata
-    |> Enum.sort()
-    |> Enum.find_value(:ok, &check_roll/1)
+  @spec kinds() :: [String.t()]
+  def kinds, do: @unvalued_kinds ++ @valued_kinds
+
+  @doc """
+  Checks every roll's `crit_range`, then every concept's `roll_modifiers`
+  against the system's rolls, concepts and nodes.
+
+  Returns `:ok`, `{:error, {:invalid_roll, message}}` or
+  `{:error, {:invalid_roll_modifier, message}}` for the first problem found.
+  """
+  @spec validate(map(), map()) ::
+          :ok | {:error, {:invalid_roll | :invalid_roll_modifier, String.t()}}
+  def validate(concept_metadata, nodes) do
+    sorted = Enum.sort(concept_metadata)
+
+    with :ok <- Enum.find_value(sorted, :ok, &check_roll/1) do
+      Enum.find_value(sorted, :ok, &check_modifiers(&1, concept_metadata, nodes))
+    end
   end
+
+  # -- rolls ------------------------------------------------------------------
 
   defp check_roll({{@roll_type, id}, %{@crit_range_key => range} = meta}) do
     case crit_range_problem(range, meta) do
@@ -51,10 +91,256 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
   defp crit_range_problem(_range, _meta),
     do: "needs fixed \"dice\" of one die, such as \"1d20\""
 
+  # -- modifiers --------------------------------------------------------------
+
+  defp check_modifiers({{type, id}, %{@modifiers_key => entries}}, metadata, nodes) do
+    path = "#{type}('#{id}').#{@modifiers_key}"
+
+    if is_list(entries) do
+      entries
+      |> Enum.with_index(1)
+      |> Enum.find_value(&check_numbered(&1, path, metadata, nodes))
+    else
+      {:error, {:invalid_roll_modifier, "#{path} must be a list of tables"}}
+    end
+  end
+
+  defp check_modifiers(_entry, _metadata, _nodes), do: nil
+
+  defp check_numbered({entry, n}, path, metadata, nodes) do
+    case check_modifier(entry, metadata, nodes) do
+      nil -> nil
+      message -> {:error, {:invalid_roll_modifier, "#{path} entry #{n} #{message}"}}
+    end
+  end
+
+  defp check_modifier(entry, metadata, nodes) when is_map(entry) do
+    with nil <- unknown_keys(entry),
+         {:ok, rolls} <- entry_rolls(entry, metadata),
+         nil <- kind_problem(entry, rolls, metadata),
+         {:ok, targets} <- entry_targets(entry, rolls, metadata),
+         nil <- situation_problem(entry),
+         nil <- when_problem(entry, nodes) do
+      target_when_problem(entry, targets, nodes)
+    else
+      {:error, message} -> message
+      message -> message
+    end
+  end
+
+  defp check_modifier(entry, _metadata, _nodes), do: "must be a table, got: #{inspect(entry)}"
+
+  defp unknown_keys(entry) do
+    case Map.keys(entry) -- @entry_keys do
+      [] -> nil
+      keys -> "has unknown keys #{inspect(Enum.sort(keys))}"
+    end
+  end
+
+  # The roll IDs an entry names: every roll the system defines for "*".
+  defp entry_rolls(%{"roll" => @all_rolls}, metadata), do: {:ok, all_roll_ids(metadata)}
+  defp entry_rolls(%{"roll" => id}, metadata) when is_binary(id), do: named_rolls([id], metadata)
+  defp entry_rolls(%{"roll" => [_ | _] = ids}, metadata), do: named_rolls(ids, metadata)
+
+  defp entry_rolls(entry, _metadata),
+    do:
+      {:error,
+       "\"roll\" must be a roll ID, a list of them or #{inspect(@all_rolls)}, " <>
+         "got: #{inspect(entry["roll"])}"}
+
+  defp named_rolls(ids, metadata) do
+    cond do
+      not Enum.all?(ids, &is_binary/1) ->
+        {:error, "\"roll\" must list roll IDs, got: #{inspect(ids)}"}
+
+      missing = Enum.find(ids, &(not Map.has_key?(metadata, {@roll_type, &1}))) ->
+        {:error, "names roll #{inspect(missing)}, which the system doesn't define"}
+
+      true ->
+        {:ok, ids}
+    end
+  end
+
+  defp kind_problem(%{"kind" => kind} = entry, _rolls, _metadata) when kind in @unvalued_kinds do
+    if Map.has_key?(entry, "value"), do: "of kind #{inspect(kind)} takes no \"value\""
+  end
+
+  defp kind_problem(%{"kind" => kind} = entry, rolls, metadata) when kind in @valued_kinds do
+    value = entry["value"]
+
+    if is_integer(value) and value >= 1,
+      do: crit_range_roll_problem(entry, rolls, metadata),
+      else:
+        "of kind #{inspect(kind)} needs a whole number \"value\" of at least 1, " <>
+          "got: #{inspect(value)}"
+  end
+
+  defp kind_problem(entry, _rolls, _metadata),
+    do: "\"kind\" must be one of #{inspect(kinds())}, got: #{inspect(entry["kind"])}"
+
+  # A crit range modifier on every roll ("*") affects only the rolls that
+  # have a crit range; one naming a roll without a crit range is a mistake.
+  defp crit_range_roll_problem(%{"kind" => "crit_range", "roll" => roll}, rolls, metadata)
+       when roll != @all_rolls do
+    case Enum.find(rolls, &(not crit_roll?(metadata, &1))) do
+      nil -> nil
+      id -> "lowers the crit range of roll #{inspect(id)}, which has no #{@crit_range_key}"
+    end
+  end
+
+  defp crit_range_roll_problem(_entry, _rolls, _metadata), do: nil
+
+  # The concepts the modifier can be rolled for, as `{type, id}`: those
+  # `target` names, or every concept of the rolls' target types. A named
+  # target must be a concept of every roll's target type, so `target`
+  # can't go with "*".
+  defp entry_targets(%{"target" => _, "roll" => @all_rolls}, _rolls, _metadata),
+    do: {:error, "names a \"target\", which a modifier on every roll (\"*\") can't"}
+
+  defp entry_targets(%{"target" => target}, rolls, metadata) do
+    ids = List.wrap(target)
+
+    if ids != [] and Enum.all?(ids, &is_binary/1) do
+      named_targets(ids, target_types(rolls, metadata), metadata)
+    else
+      {:error, "\"target\" must be a concept ID or a list of them, got: #{inspect(target)}"}
+    end
+  end
+
+  defp entry_targets(_entry, rolls, metadata) do
+    types = target_types(rolls, metadata)
+    {:ok, for({{type, id}, _} <- metadata, type in types, do: {type, id})}
+  end
+
+  defp named_targets(ids, types, metadata) do
+    missing =
+      for type <- types, id <- ids, not Map.has_key?(metadata, {type, id}), do: {type, id}
+
+    case missing do
+      [] ->
+        {:ok, for(type <- types, id <- ids, do: {type, id})}
+
+      [{type, id} | _] ->
+        {:error, "names target #{inspect(id)}, which isn't a #{type} concept"}
+    end
+  end
+
+  defp target_types(rolls, metadata),
+    do: rolls |> Enum.map(&metadata[{@roll_type, &1}]["target_type"]) |> Enum.uniq()
+
+  defp situation_problem(%{"situation" => text}) when not is_binary(text) or text == "",
+    do: "\"situation\" must be text, got: #{inspect(text)}"
+
+  defp situation_problem(_entry), do: nil
+
+  defp when_problem(%{"when" => formula}, nodes), do: formula_problem("when", formula, nodes)
+  defp when_problem(_entry, _nodes), do: nil
+
+  # Checked once per concept it will be evaluated for, bound as it will be
+  # then: a reference that exists for one target may not for another.
+  defp target_when_problem(%{"target_when" => formula}, targets, nodes)
+       when is_binary(formula) do
+    targets
+    |> Enum.map(fn {_type, id} -> id end)
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.find_value(fn target ->
+      bound = Expression.bind_concept(formula, Vocabulary.target_variable(), target)
+
+      case formula_problem("target_when", bound, nodes) do
+        nil -> nil
+        message -> "#{message} for target #{inspect(target)}"
+      end
+    end)
+  end
+
+  defp target_when_problem(%{"target_when" => formula}, _targets, nodes),
+    do: formula_problem("target_when", formula, nodes)
+
+  defp target_when_problem(_entry, _targets, _nodes), do: nil
+
+  # `item.<field>` isn't a node reference: it's substituted at the roll
+  # from the inventory item declaring the modifier, so here it stands in
+  # as a number for parsing.
+  defp formula_problem(key, formula, nodes) when is_binary(formula) do
+    case Expression.parse(Regex.replace(~r/item\.\w+/, formula, "1")) do
+      {:ok, _ast} ->
+        case Enum.find(Expression.extract_refs(formula), &(not Map.has_key?(nodes, &1))) do
+          nil ->
+            nil
+
+          {type_id, concept_id, field} ->
+            "#{inspect(key)} reads #{type_id}('#{concept_id}').#{field}, which isn't a node"
+        end
+
+      {:error, {:parse_error, message}} ->
+        "#{inspect(key)} #{inspect(formula)} doesn't parse: #{message}"
+    end
+  end
+
+  defp formula_problem(key, formula, _nodes),
+    do: "#{inspect(key)} must be a formula string, got: #{inspect(formula)}"
+
+  # -- readers ----------------------------------------------------------------
+
   @doc """
   The crit range of a roll's metadata: the lowest natural face of its one
   die that is a critical, or `nil` for a roll without criticals.
   """
   @spec crit_range(map()) :: pos_integer() | nil
   def crit_range(roll_meta), do: Map.get(roll_meta, @crit_range_key)
+
+  @doc "Every roll ID the system defines, sorted."
+  @spec all_roll_ids(map()) :: [String.t()]
+  def all_roll_ids(concept_metadata) do
+    concept_metadata
+    |> Enum.flat_map(fn
+      {{@roll_type, id}, _meta} -> [id]
+      _ -> []
+    end)
+    |> Enum.sort()
+  end
+
+  defp crit_roll?(concept_metadata, id),
+    do: concept_metadata |> Map.get({@roll_type, id}, %{}) |> crit_range() != nil
+
+  @doc """
+  The roll modifiers concept `key` declares that can affect roll `roll_id`
+  for concept `target_id`, in declaration order: those naming the roll
+  (or `"*"`) and, if they name targets, the concept. A crit range
+  modifier on every roll (`"*"`) leaves out the rolls without a crit
+  range. `when` and `target_when` aren't evaluated.
+  """
+  @spec modifiers(map(), {String.t(), String.t()}, String.t(), String.t()) :: [modifier()]
+  def modifiers(concept_metadata, {_type, _id} = key, roll_id, target_id) do
+    concept_metadata
+    |> Map.get(key, %{})
+    |> Map.get(@modifiers_key, [])
+    |> Enum.map(&to_modifier(&1, key))
+    |> Enum.filter(&affects?(&1, roll_id, target_id, concept_metadata))
+  end
+
+  defp to_modifier(entry, source) do
+    %{
+      source: source,
+      rolls: if(entry["roll"] == @all_rolls, do: :all, else: List.wrap(entry["roll"])),
+      kind: entry["kind"],
+      value: entry["value"],
+      targets: entry["target"] && List.wrap(entry["target"]),
+      when: entry["when"],
+      target_when: entry["target_when"],
+      situation: entry["situation"]
+    }
+  end
+
+  defp affects?(modifier, roll_id, target_id, metadata) do
+    affects_roll?(modifier, roll_id, metadata) and
+      (modifier.targets == nil or target_id in modifier.targets)
+  end
+
+  defp affects_roll?(%{rolls: :all, kind: "crit_range"}, roll_id, metadata),
+    do: crit_roll?(metadata, roll_id)
+
+  defp affects_roll?(%{rolls: :all}, _roll_id, _metadata), do: true
+  defp affects_roll?(%{rolls: ids}, roll_id, _metadata), do: roll_id in ids
 end

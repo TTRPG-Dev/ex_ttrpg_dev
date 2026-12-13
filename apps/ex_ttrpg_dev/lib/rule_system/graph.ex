@@ -69,7 +69,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              AppliedRules.appliable_types(loader_data)
            ),
          :ok <- TableRules.validate(concept_metadata),
-         :ok <- RollRules.validate(concept_metadata),
+         :ok <- RollRules.validate(concept_metadata, nodes),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
          {:ok, graph} <- add_node_edges(graph, nodes),
