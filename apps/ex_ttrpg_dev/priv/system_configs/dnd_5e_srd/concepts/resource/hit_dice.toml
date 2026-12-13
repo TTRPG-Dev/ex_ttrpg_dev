@@ -18,3 +18,16 @@ max = "class('fighter').level + class('paladin').level + class('ranger').level"
 [resource.hit_dice_d12]
 name = "Hit Dice (d12)"
 max = "class('barbarian').level"
+
+# "The character also regains spent Hit Dice, up to a number of dice equal
+# to half of the character's total number of them (minimum of one die)."
+# The limit counts every pool together and the player picks which dice,
+# so a long rest regains none by itself. It refills this budget; each
+# regain_hit_die_dN action (during the long rest) spends 1 from it and
+# gives back one die of that size. Trigger long_rest first, then perform
+# the regains. Hidden: it's bookkeeping, not something the character has.
+[resource.hit_die_regains]
+name = "Hit Dice to Regain"
+hidden = true
+max = "max(1, floor(character_trait('character_level').level / 2))"
+recovers_on = ["long_rest"]

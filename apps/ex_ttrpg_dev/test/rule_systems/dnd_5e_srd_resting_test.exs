@@ -185,6 +185,86 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
     end
   end
 
+  describe "regaining Hit Dice on a long rest" do
+    defp spend_dice(system, character, size, count) do
+      Enum.reduce(1..count//1, character, fn _, acc ->
+        {:ok, acc, _} =
+          Characters.perform(system, acc, "spend_hit_die_" <> size, during: "short_rest")
+
+        acc
+      end)
+    end
+
+    defp regain(system, character, size),
+      do: Characters.perform(system, character, "regain_hit_die_" <> size, during: "long_rest")
+
+    test "a long rest regains no dice by itself", %{system: system} do
+      fighter = character(system, "fighter", levels: ["fighter", "fighter"])
+      fighter = spend_dice(system, fighter, "d10", 3)
+      {:ok, rested} = Characters.trigger_event(system, fighter, "long_rest")
+
+      assert current(system, rested, "hit_dice_d10") == 0
+    end
+
+    test "a fighter 3 / wizard 2 regains up to 2 dice, of the sizes the player picks", %{
+      system: system
+    } do
+      multiclass =
+        character(system, "fighter", levels: ["fighter", "fighter", "wizard", "wizard"])
+
+      multiclass = spend_dice(system, spend_dice(system, multiclass, "d10", 3), "d6", 2)
+      {:ok, multiclass} = Characters.trigger_event(system, multiclass, "long_rest")
+
+      {:ok, multiclass, _} = regain(system, multiclass, "d10")
+      {:ok, multiclass, _} = regain(system, multiclass, "d6")
+
+      assert {:error, {:insufficient_resource, "hit_die_regains", 0}} =
+               regain(system, multiclass, "d10")
+
+      assert current(system, multiclass, "hit_dice_d10") == 1
+      assert current(system, multiclass, "hit_dice_d6") == 1
+    end
+
+    test "a fighter 1 / wizard 1 regains 1 die in total", %{system: system} do
+      multiclass = character(system, "fighter", levels: ["wizard"])
+      multiclass = spend_dice(system, spend_dice(system, multiclass, "d10", 1), "d6", 1)
+      {:ok, multiclass} = Characters.trigger_event(system, multiclass, "long_rest")
+
+      {:ok, multiclass, _} = regain(system, multiclass, "d6")
+
+      assert {:error, {:insufficient_resource, "hit_die_regains", 0}} =
+               regain(system, multiclass, "d10")
+    end
+
+    test "the next long rest refills the budget", %{system: system} do
+      fighter = character(system, "fighter", levels: ["fighter", "fighter"])
+      fighter = spend_dice(system, fighter, "d10", 3)
+
+      {:ok, fighter} = Characters.trigger_event(system, fighter, "long_rest")
+      {:ok, fighter, _} = regain(system, fighter, "d10")
+      assert {:error, _} = regain(system, fighter, "d10")
+
+      {:ok, fighter} = Characters.trigger_event(system, fighter, "long_rest")
+      {:ok, fighter, _} = regain(system, fighter, "d10")
+      assert current(system, fighter, "hit_dice_d10") == 2
+    end
+
+    test "a pool with nothing spent can't be regained into", %{system: system} do
+      fighter = character(system, "fighter")
+      {:ok, fighter} = Characters.trigger_event(system, fighter, "long_rest")
+
+      assert regain(system, fighter, "d10") ==
+               {:error, {:action_unavailable, "regain_hit_die_d10"}}
+    end
+
+    test "dice are regained only during a long rest", %{system: system} do
+      fighter = spend_dice(system, character(system, "fighter"), "d10", 1)
+
+      assert {:error, {:not_available_during, "regain_hit_die_d10", ["long_rest"], "short_rest"}} =
+               Characters.perform(system, fighter, "regain_hit_die_d10", during: "short_rest")
+    end
+  end
+
   describe "exhaustion" do
     test "level 4 halves the hit point maximum, rounded down", %{system: system} do
       # Fighter 1 with Constitution 16: 10 + 3 = 13, an odd maximum
