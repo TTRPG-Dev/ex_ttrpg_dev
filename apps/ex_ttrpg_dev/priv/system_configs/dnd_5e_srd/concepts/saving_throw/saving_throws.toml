@@ -27,3 +27,15 @@ modifier.base = "ability('intelligence').modifier"
 name = "Charisma"
 modifier.type = "accumulator"
 modifier.base = "ability('charisma').modifier"
+
+# "A death saving throw ... isn't tied to any ability score." It's a
+# saving throw all the same, so resource_action('death_save') makes the
+# saving throw roll for this concept: what applies to every saving throw
+# (exhaustion's disadvantage, Lucky, Aura of Protection) applies to it,
+# and what names an ability doesn't. Hidden: it isn't one of the six on
+# the sheet, and no proficiency or ability adds to it.
+[saving_throw.death]
+name = "Death"
+hidden = true
+modifier.type = "accumulator"
+modifier.base = "0"

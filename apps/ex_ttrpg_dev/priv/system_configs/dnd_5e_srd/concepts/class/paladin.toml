@@ -153,6 +153,10 @@ value = "class('paladin').aura_of_protection"
 target = "saving_throw('charisma').modifier"
 value = "class('paladin').aura_of_protection"
 
+[[class.paladin.contributes]]
+target = "saving_throw('death').modifier"
+value = "class('paladin').aura_of_protection"
+
 [class.oath_of_devotion]
 name = "Oath of Devotion"
 always_prepared = [

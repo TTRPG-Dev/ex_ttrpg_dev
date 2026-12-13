@@ -9,6 +9,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision}
+  alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
 
   setup_all do
@@ -17,7 +18,12 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
 
   # A level 1 human fighter with every ability at 13 (14 with the human's
   # +1): 12 maximum hit points.
-  defp fighter(system) do
+  defp fighter(system), do: adventurer(system, "human", "fighter")
+
+  # A `race` `class` with every ability at 13, at level 1 or 6.
+  defp adventurer(system, race, class, level \\ 1) do
+    xp = %{1 => 0, 6 => 14_000}
+
     %{
       Character.gen_character!(system)
       | generated_values:
@@ -26,11 +32,16 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
             &{{"ability", &1, "base_score"}, 13}
           ),
         decisions: [
-          %Decision{scope: nil, choice: "race", selection: "human"},
-          %Decision{scope: nil, choice: "class", selection: "fighter"}
+          %Decision{scope: nil, choice: "race", selection: race},
+          %Decision{scope: nil, choice: "class", selection: class}
         ],
-        effects: [],
-        level_classes: []
+        effects: [
+          %Effect{
+            target: {"character_trait", "experience_points", "total"},
+            value: Map.fetch!(xp, level)
+          }
+        ],
+        level_classes: List.duplicate(class, level - 1)
     }
   end
 
@@ -93,7 +104,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
 
     test "each roll matches the SRD's outcome", %{system: system} do
       for _ <- 1..60 do
-        {:ok, after_roll, %{roll: roll}} =
+        {:ok, after_roll, %{roll: roll, total: total}} =
           Characters.perform(system, dying(system), "death_save")
 
         cond do
@@ -104,7 +115,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
           roll == 1 ->
             assert tallies(system, after_roll) == {3, 1}
 
-          roll >= 10 ->
+          total >= 10 ->
             assert tallies(system, after_roll) == {2, 3}
 
           true ->
@@ -152,6 +163,65 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
       {:ok, stable} = Characters.spend(system, dying(system), "death_save_successes", 3)
       {:ok, healed} = Characters.restore(system, stable, "hit_points", 1)
       assert conditions(healed) == []
+    end
+  end
+
+  describe "a death saving throw is a saving throw" do
+    defp death_save(system, character) do
+      {:ok, _character, %{roll_result: result}} =
+        Characters.perform(system, character, "death_save")
+
+      result
+    end
+
+    defp modifier_sources(result), do: Enum.map(result.modifiers, & &1.source)
+
+    # Dropped to exactly 0: unconscious, not killed outright.
+    defp down(system, character) do
+      {:ok, down, %{overflow: 0}} =
+        damage(system, character, current(system, character, "hit_points"))
+
+      down
+    end
+
+    test "it's the saving throw roll, with no ability behind it", %{system: system} do
+      result = death_save(system, dying(system))
+
+      assert %{roll_id: "saving_throw", concept_id: "death", bonus: 0, mode: :normal} = result
+    end
+
+    test "exhaustion's disadvantage on saving throws applies from level 3", %{system: system} do
+      {:ok, tired} =
+        Characters.apply_concept(system, dying(system), "condition", "exhaustion", level: 2)
+
+      assert death_save(system, tired).mode == :normal
+
+      {:ok, exhausted} =
+        Characters.apply_concept(system, tired, "condition", "exhaustion", level: 3)
+
+      assert death_save(system, exhausted).mode == :disadvantage
+    end
+
+    test "a halfling's Lucky applies", %{system: system} do
+      down = down(system, adventurer(system, "halfling", "fighter"))
+      assert {"race", "halfling"} in modifier_sources(death_save(system, down))
+    end
+
+    test "a modifier for named saving throws doesn't apply", %{system: system} do
+      # Gnome Cunning: Intelligence, Wisdom and Charisma saving throws.
+      result = death_save(system, down(system, adventurer(system, "gnome", "fighter")))
+
+      assert result.modifiers == []
+      assert result.situational == []
+    end
+
+    test "a paladin's Aura of Protection adds to it", %{system: system} do
+      # Charisma 14 (13, +1 human): +2 from level 6.
+      paladin = adventurer(system, "human", "paladin", 6)
+      {_effects, values} = Characters.resolved_state(system, paladin)
+      assert values[{"saving_throw", "death", "modifier"}] == 2
+
+      assert death_save(system, down(system, paladin)).bonus == 2
     end
   end
 end
