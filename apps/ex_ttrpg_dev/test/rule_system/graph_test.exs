@@ -389,7 +389,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + the dead condition (level, applied) = 365
     # + the stable condition (2) and 2 death save tallies * 3 = 373
     # + the death saving throw's modifier = 374
-    assert map_size(system.nodes) == 374
+    # + the blessed condition (level, applied) = 376
+    assert map_size(system.nodes) == 376
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end
