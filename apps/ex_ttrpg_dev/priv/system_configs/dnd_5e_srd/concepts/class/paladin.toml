@@ -27,7 +27,9 @@ aura_range.type = "mapping"
 aura_range.input = "class('paladin').level"
 aura_range.steps = [[0, 0], [1, 0], [6, 10], [18, 30]]
 # Aura of Protection: saving throw bonus (Cha modifier, minimum +1) from 6th level.
-aura_of_protection.formula = "max(1, ability('charisma').modifier) * min(1, max(0, class('paladin').level - 5))"
+# "You must be conscious to grant this bonus": 0 while unconscious, so a
+# dying paladin's own death saves never get it.
+aura_of_protection.formula = "max(1, ability('charisma').modifier) * min(1, max(0, class('paladin').level - 5)) * (1 - min(1, condition('unconscious').level))"
 
 # Spellcasting for this class: its own ability, DC and attack bonus. A
 # multiclassed caster has one of each per class (SRD 5.0 Multiclassing).
