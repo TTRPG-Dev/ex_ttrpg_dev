@@ -170,19 +170,48 @@ defmodule ExTTRPGDevTest.Characters.ResourceHooks do
       assert applied(character) == ["dead"]
     end
 
-    test "emptying then refilling on one event runs on_depleted, then on_replenished" do
+    test "emptying then refilling on one event runs neither hook" do
       system =
         Fixture.system_with(
           "concepts/resources.toml",
-          "recovers_on = [\"long_rest\"]",
-          "depletes_on = [\"long_rest\"]\nrecovers_on = [\"long_rest\"]"
+          "[[resource.death_save_failures.on_depleted]]",
+          "depletes_on = [\"long_rest\"]\nrecovers_on = [\"long_rest\"]\n\n" <>
+            "[[resource.death_save_failures.on_depleted]]"
         )
 
-      {:ok, character} = Characters.trigger_event(system, wounded(), "long_rest")
+      {:ok, character} = Characters.trigger_event(system, Fixture.character(), "long_rest")
 
-      # Emptied: unconscious was applied. Refilled: it was removed again.
+      # Full before and after: on_depleted would have applied dead.
+      assert character.resource_usage == %{}
       assert applied(character) == []
-      assert Characters.resources(system, character)["hit_points"].current == 67
+    end
+
+    test "hooks run for the net change: refilled from 0 runs on_replenished", %{
+      system: system
+    } do
+      {:ok, character} =
+        Characters.trigger_event(system, unconscious_at_zero(system), "long_rest")
+
+      assert applied(character) == []
+    end
+
+    test "every max is read before any hook runs" do
+      # Depleting death_save_failures applies dead, which raises
+      # death_save_successes' max to 4; successes is still emptied to the
+      # max of 3 it had before the event.
+      system =
+        Fixture.system_with("concepts/resources.toml", [
+          {"[[resource.death_save_failures.on_depleted]]",
+           "depletes_on = [\"long_rest\"]\n\n[[resource.death_save_failures.on_depleted]]"},
+          {"name = \"Death Save Successes\"\nmax = 3\n",
+           "name = \"Death Save Successes\"\nmax = \"3 + condition('dead').level\"\n" <>
+             "depletes_on = [\"long_rest\"]\n"}
+        ])
+
+      {:ok, character} = Characters.trigger_event(system, Fixture.character(), "long_rest")
+
+      assert character.resource_usage["death_save_successes"] == usage(3)
+      assert applied(character) == ["dead", "stable"]
     end
   end
 

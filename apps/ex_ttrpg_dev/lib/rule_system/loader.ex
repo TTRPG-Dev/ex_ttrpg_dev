@@ -423,7 +423,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   takes it from 0 to above 0. A change that doesn't cross 0 (a spend the
   temporary pool absorbs, a spend at 0) runs neither. The changes that
   run hooks are `spend`, `restore`, an event's depletions and recoveries
-  (`trigger_event`), and a resource action's spend and restore
+  (`trigger_event`, for the net change across them: a resource the event
+  empties and then refills runs neither), and a resource action's spend and restore
   (`perform`); a max that changes (a condition contributing to the node
   it reads) runs none. Each entry may:
 

@@ -233,8 +233,9 @@ restore nothing). `spend(..., overflow: :clamp)` stops at 0 and returns
 `{:ok, character, %{overflow: n}}` instead of `:insufficient_resource`.
 
 Resource hooks run when a usage change (spend, restore, recoveries, perform)
-takes `current` to 0 or up from it, emptying (`depletes_on`) included; a
-max that moves doesn't run them. Every
+takes `current` to 0 or up from it; a max that moves doesn't run them. An
+event's hooks run once, for the net change across its emptying and
+recoveries (emptied then refilled runs neither), after every usage change. Every
 entry's `when` is evaluated before any entry runs; a hook's `spend` clamps.
 Hooks that could trigger each other in a cycle fail the load (vertices are
 `{resource, :depleted | :replenished}`), so there's no runtime cycle error.

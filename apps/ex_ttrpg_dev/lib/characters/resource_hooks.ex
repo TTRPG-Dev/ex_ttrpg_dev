@@ -28,6 +28,24 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
     end
   end
 
+  @doc false
+  # Runs the hooks for several resources changed together (an event's
+  # depletions and recoveries): each resource's crossing is worked out
+  # from `before` to `changed` as a whole, so a resource emptied and
+  # refilled by the same change crossed neither way and runs nothing.
+  # Every crossing is found before any hook runs; the hooks then run in
+  # `ids` order, against the character as the earlier hooks left it.
+  def after_changes(system, before, changed, {ids, resolved}) do
+    ids
+    |> Enum.flat_map(fn id ->
+      case ResourceUsage.crossing(before, changed, resolved, id) do
+        nil -> []
+        kind -> [{id, kind, 0}]
+      end
+    end)
+    |> reduce_ok(changed, &run(system, &2, &1))
+  end
+
   # Every entry's `when` is evaluated against the character just after the
   # change, before any entry runs, so one entry's effects can't decide
   # whether a later one applies.
