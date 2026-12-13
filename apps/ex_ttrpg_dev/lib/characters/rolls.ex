@@ -43,6 +43,16 @@ defmodule ExTTRPGDev.Characters.Rolls do
     end
 
     {_effects, resolved} = Effects.resolved_state(system, character)
+    make(system, character, resolved, {roll_id, concept_id})
+  end
+
+  @doc false
+  # Makes roll `roll_id` for `concept_id` from the character's resolved
+  # nodes, for roll!/4 and for a resource action that makes a roll. The
+  # roll and the concept must exist.
+  def make(system, character, resolved, {roll_id, concept_id}) do
+    roll_meta = Map.fetch!(system.concept_metadata, {@roll_type, roll_id})
+    type_id = roll_meta["target_type"]
     node = &fetch_node!(resolved, {type_id, concept_id, &1}, roll_id)
 
     dice = roll_dice!(roll_meta, roll_id, node)

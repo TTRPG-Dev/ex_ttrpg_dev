@@ -11,6 +11,16 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
   alias ExTTRPGDev.RuleSystem.{Dice, ResourceRules, Vocabulary}
 
   @outcome_keys ~w(when spend restore)
+  @made_roll_keys ~w(id target)
+  @roll_type Vocabulary.roll_type()
+
+  @typedoc """
+  What a rolled action rolls: dice notation or a formula producing dice,
+  or `{roll_id, concept_id}`, one of the system's rolls made for a
+  concept of its target type (as `ExTTRPGDev.Characters.roll!/4` makes
+  it, with its bonus and roll modifiers).
+  """
+  @type roll :: String.t() | {roll_id :: String.t(), concept_id :: String.t()}
 
   @typedoc "A parsed outcome."
   @type outcome :: %{
@@ -18,6 +28,11 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
           spend: {resource_id :: String.t(), pos_integer()} | nil,
           restore: {resource_id :: String.t(), String.t() | non_neg_integer()} | nil
         }
+
+  @doc "An action's `roll`, parsed."
+  @spec roll(String.t() | map()) :: roll()
+  def roll(%{"id" => roll_id, "target" => concept_id}), do: {roll_id, concept_id}
+  def roll(roll) when is_binary(roll), do: roll
 
   @doc "An action's `outcomes`, parsed, in declaration order."
   @spec outcomes([map()]) :: [outcome()]
@@ -49,10 +64,67 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
     end
   end
 
+  defp check_roll(path, %{} = roll, known) do
+    extra = roll |> Map.keys() |> Enum.reject(&(&1 in @made_roll_keys)) |> Enum.sort()
+
+    cond do
+      extra != [] ->
+        action_error("#{path} has unknown keys: #{Enum.join(extra, ", ")}")
+
+      not (is_binary(roll["id"]) and is_binary(roll["target"])) ->
+        action_error("#{path} needs id and target, each a concept ID, got: #{inspect(roll)}")
+
+      true ->
+        check_made_roll(path, {roll["id"], roll["target"]}, known)
+    end
+  end
+
   defp check_roll(path, nil, _known), do: action_error("#{path} is required with outcomes")
 
-  defp check_roll(path, other, _known),
-    do: action_error("#{path} must be dice notation or a formula, got: #{inspect(other)}")
+  defp check_roll(path, other, _known) do
+    action_error(
+      "#{path} must be dice notation, a formula, or {id = roll, target = concept}, " <>
+        "got: #{inspect(other)}"
+    )
+  end
+
+  # One of the system's rolls, for a concept of its target type that has
+  # the fields the roll reads. Whether a dice_field resolves to dice is
+  # only known at the table, where Rolls.make/4 raises as roll!/4 does.
+  defp check_made_roll(path, {roll_id, concept_id}, known) do
+    case Map.fetch(known.concepts, {@roll_type, roll_id}) do
+      {:ok, meta} ->
+        type_id = meta["target_type"]
+
+        if Map.has_key?(known.concepts, {type_id, concept_id}) do
+          check_roll_fields(path, {roll_id, meta}, {type_id, concept_id}, known.nodes)
+        else
+          action_error(
+            "#{path}.target: roll #{inspect(roll_id)} targets #{type_id} concepts, " <>
+              "and #{type_id}('#{concept_id}') is not one"
+          )
+        end
+
+      :error ->
+        action_error("#{path}.id: no #{@roll_type} #{inspect(roll_id)} is defined")
+    end
+  end
+
+  defp check_roll_fields(path, {roll_id, meta}, {type_id, concept_id}, nodes) do
+    ~w(dice_field bonus_field)
+    |> Enum.map(&meta[&1])
+    |> Enum.reject(&(is_nil(&1) or Map.has_key?(nodes, {type_id, concept_id, &1})))
+    |> case do
+      [] ->
+        nil
+
+      [field | _] ->
+        action_error(
+          "#{path}.target: roll #{inspect(roll_id)} reads #{type_id}('#{concept_id}').#{field}, " <>
+            "which isn't defined"
+        )
+    end
+  end
 
   defp check_outcomes(path, [_ | _] = outcomes, known) do
     outcomes
@@ -86,7 +158,9 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
     do: action_error("#{path} must be a table, got: #{inspect(other)}")
 
   defp check_when(path, formula, known) when is_binary(formula) do
-    known = Map.put(known, :variables, [Vocabulary.roll_variable()])
+    known =
+      Map.put(known, :variables, [Vocabulary.roll_variable(), Vocabulary.total_variable()])
+
     ResourceRules.check_formula(path, formula, known, :invalid_resource_action)
   end
 

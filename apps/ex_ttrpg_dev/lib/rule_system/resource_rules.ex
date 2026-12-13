@@ -43,7 +43,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
           }
           | %{
               kind: :rolled,
-              roll: String.t(),
+              roll: RolledActionRules.roll(),
               outcomes: [RolledActionRules.outcome()],
               during: [String.t()] | nil,
               available_when: String.t() | nil
@@ -244,7 +244,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   def action(%{"roll" => roll, "outcomes" => outcomes} = meta) do
     %{
       kind: :rolled,
-      roll: roll,
+      roll: RolledActionRules.roll(roll),
       outcomes: RolledActionRules.outcomes(outcomes),
       during: meta["during"],
       available_when: meta["available_when"]

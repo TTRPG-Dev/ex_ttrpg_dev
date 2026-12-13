@@ -1,0 +1,20 @@
+# States from the SRD's hit point rules (SRD 5.0, Combat, "Dropping to 0
+# Hit Points"), not Appendix A conditions, kept as conditions so hooks can
+# apply and remove them.
+
+[condition.dead]
+name = "Dead"
+description = """
+Massive damage can kill you instantly. When damage reduces you to 0 hit points and there is damage remaining, you die if the remaining damage equals or exceeds your hit point maximum.
+On your third death saving throw failure, you die.
+If you take any damage while you have 0 hit points and the damage equals or exceeds your hit point maximum, you suffer instant death."""
+
+# Applied on a third death save success, which also resets both tallies.
+# A caller stabilizing a creature (a successful DC 10 Wisdom (Medicine)
+# check, or knocking it out with a melee attack: "falls unconscious and is
+# stable") spends its remaining death_save_successes rather than applying
+# this directly, so the tallies reset too (see death_saves.toml).
+[condition.stable]
+name = "Stable"
+description = """
+A stable creature doesn't make death saving throws, even though it has 0 hit points, but it does remain unconscious. The creature stops being stable, and must start making death saving throws again, if it takes any damage. A stable creature that isn't healed regains 1 hit point after 1d4 hours."""

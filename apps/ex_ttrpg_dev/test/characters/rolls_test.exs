@@ -95,6 +95,7 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
 
       {:ok, built} =
         Graph.build(%{
+          module: base.module,
           nodes: nodes,
           effects: base.effects,
           rolling_methods: base.rolling_methods,

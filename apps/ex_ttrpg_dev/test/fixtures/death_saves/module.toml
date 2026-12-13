@@ -34,3 +34,11 @@ name = "Event"
 [[concept_type]]
 id = "resource_action"
 name = "Resource Action"
+
+[[concept_type]]
+id = "roll"
+name = "Roll"
+
+[[concept_type]]
+id = "saving_throw"
+name = "Saving Throw"

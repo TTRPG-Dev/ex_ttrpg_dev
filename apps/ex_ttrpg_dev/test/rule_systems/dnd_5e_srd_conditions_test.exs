@@ -64,7 +64,8 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDConditions do
         id
       end
 
-    assert Enum.sort(declared) == @conditions
+    # Plus states from the hit point rules (dead, stable), not Appendix A
+    assert @conditions -- declared == []
     assert system.module.appliable_concept_types == ["condition"]
   end
 

@@ -13,23 +13,30 @@ defmodule ExTTRPGDevTest.DeathSavesFixture do
   def system!, do: ClassLevelsFixture.build_system!(Loader.load!(path()))
 
   # Loads a copy of the fixture with `from` replaced by `to` in
-  # `relative_path`. Returns what Loader.load/1 does.
-  def load_with(relative_path, from, to) do
+  # `relative_path` (or each `{from, to}` of a list, in order). Returns
+  # what Loader.load/1 does.
+  def load_with(relative_path, from, to), do: load_with(relative_path, [{from, to}])
+
+  def load_with(relative_path, replacements) do
     dir =
       Path.join(System.tmp_dir!(), "ex_ttrpg_death_saves_#{System.unique_integer([:positive])}")
 
     File.cp_r!(path(), dir)
 
     try do
-      ClassLevelsFixture.replace_in(dir, relative_path, from, to)
+      for {from, to} <- replacements,
+          do: ClassLevelsFixture.replace_in(dir, relative_path, from, to)
+
       Loader.load(dir)
     after
       File.rm_rf!(dir)
     end
   end
 
-  def system_with(relative_path, from, to) do
-    {:ok, data} = load_with(relative_path, from, to)
+  def system_with(relative_path, from, to), do: system_with(relative_path, [{from, to}])
+
+  def system_with(relative_path, replacements) do
+    {:ok, data} = load_with(relative_path, replacements)
     ClassLevelsFixture.build_system!(data)
   end
 
