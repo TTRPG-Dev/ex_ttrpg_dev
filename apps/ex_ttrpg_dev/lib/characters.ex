@@ -554,9 +554,30 @@ defmodule ExTTRPGDev.Characters do
   plus `:bonus`), and `:critical`: whether the die's natural face is in the
   roll's `crit_range`, or `nil` for a roll without one.
 
+  The roll modifiers in effect (see "Roll modifiers" in
+  `ExTTRPGDev.RuleSystem.Loader`) come from the character's active concepts
+  and inventory items, for this roll and concept, where `when` and
+  `target_when` hold. Those without a `situation` are applied: advantage
+  and disadvantage (any of each cancel out), rerolling dice below the
+  highest `reroll_below` once, raising dice below the highest
+  `minimum_die`, and lowering the crit range to the lowest `crit_range`.
+  The result adds:
+
+  - `:modifiers` — the applied ones, as `%{kind, value, source}`, `source`
+    being the declaring concept's `{type_id, concept_id}`.
+  - `:situational` — the others, with their `:situation` text, for the
+    caller to judge. They aren't applied.
+  - `:mode` — `:normal`, `:advantage` or `:disadvantage`.
+  - `:dropped` — with advantage or disadvantage, the roll not kept
+    (`:rolls`, `:rolls_by_term` and `:total`, bonus included); otherwise `nil`.
+  - `:rerolls` — the kept roll's rerolled dice, as `%{from: face, to: face}`.
+
+  `:rolls` are the kept dice as they count (after rerolls and minimums);
+  `:critical` reads the natural face, before a minimum.
+
   Raises if the system has no such roll, if the concept isn't one of the roll's
-  target type, or if the roll's dice or bonus field cannot be resolved for the
-  concept.
+  target type, if the roll's dice or bonus field cannot be resolved for the
+  concept, or if a modifier's gate can't be evaluated.
   """
   defdelegate roll!(system, character, roll_id, concept_id), to: Rolls
 

@@ -1,0 +1,198 @@
+defmodule ExTTRPGDev.Characters.RollModifiers do
+  @moduledoc """
+  The roll modifiers in effect for a character's roll, and rolling a roll's
+  dice with them (see "Roll modifiers" in `ExTTRPGDev.RuleSystem.Loader`).
+
+  Used by `ExTTRPGDev.Characters.Rolls`.
+  """
+
+  alias ExTTRPGDev.Characters.Character
+  alias ExTTRPGDev.Characters.Effects
+  alias ExTTRPGDev.Characters.InventoryItem
+  alias ExTTRPGDev.RuleSystem.{Dice, Evaluator, Expression, RollRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @typedoc """
+  A modifier in effect for a roll, as a roll result reports it: `situation`
+  is `nil` on an applied one.
+  """
+  @type reported :: %{
+          kind: String.t(),
+          value: pos_integer() | nil,
+          source: {String.t(), String.t()},
+          situation: String.t() | nil
+        }
+
+  @doc """
+  The modifiers in effect for the character's roll `{roll_id, concept_id}`
+  (roll `roll_id` for concept `concept_id`), given the character's resolved
+  nodes, as `{applied, situational}`: those whose `when` and
+  `target_when` hold, without and with a `situation`.
+
+  They come from the character's active concepts (sorted), then its
+  inventory items, whose gates may read `item.<field>`, each in
+  declaration order. Raises if a gate can't be evaluated.
+  """
+  @spec in_effect(map(), Character.t(), map(), {String.t(), String.t()}) ::
+          {[reported()], [reported()]}
+  def in_effect(
+        %LoadedSystem{} = system,
+        %Character{} = character,
+        resolved,
+        {roll_id, concept_id}
+      ) do
+    system
+    |> sources(character)
+    |> Enum.flat_map(fn {key, item_fields} ->
+      system.concept_metadata
+      |> RollRules.modifiers(key, roll_id, concept_id)
+      |> Enum.filter(&holds?(&1, {resolved, item_fields}, concept_id, roll_id))
+    end)
+    |> Enum.map(&Map.take(&1, [:kind, :value, :source, :situation]))
+    |> Enum.split_with(&is_nil(&1.situation))
+  end
+
+  defp sources(system, character) do
+    active =
+      system
+      |> Effects.active_concepts(character)
+      |> Enum.sort()
+      |> Enum.map(&{&1, %{}})
+
+    items =
+      Enum.map(character.inventory, fn %InventoryItem{} = item ->
+        {{item.concept_type, item.concept_id}, item.fields || %{}}
+      end)
+
+    active ++ items
+  end
+
+  defp holds?(modifier, state, concept_id, roll_id) do
+    target_when =
+      modifier.target_when &&
+        Expression.bind_concept(modifier.target_when, Vocabulary.target_variable(), concept_id)
+
+    Enum.all?([modifier.when, target_when], &condition!(&1, state, modifier, roll_id))
+  end
+
+  defp condition!(formula, {resolved, item_fields}, modifier, roll_id) do
+    case Evaluator.evaluate_condition(formula, resolved, item_fields) do
+      {:ok, holds} ->
+        holds
+
+      {:error, reason} ->
+        {type, id} = modifier.source
+
+        raise "Roll modifier #{inspect(modifier.kind)} of #{type}('#{id}') couldn't be " <>
+                "checked for roll #{inspect(roll_id)}: #{inspect(reason)}"
+    end
+  end
+
+  @doc """
+  Rolls `dice` with the applied modifiers.
+
+  - Advantage rolls the dice twice and keeps the higher total,
+    disadvantage the lower. Any of each cancel out to one roll, as the
+    SRD has it.
+  - Each die below the highest `reroll_below` value is rerolled once, and
+    the new face stands.
+  - Each die below the highest `minimum_die` value then counts as that
+    value.
+  - `crit_range` is the roll's own (`nil` for a roll without criticals),
+    lowered by the lowest `crit_range` modifier. A critical reads the
+    die's natural face: after a reroll, before a minimum.
+
+  Returns the kept roll's `:rolls`, `:rolls_by_term`, `:rerolls` (as
+  `%{from: face, to: face}`) and `:total` (dice only), with `:mode`
+  (`:normal`, `:advantage` or `:disadvantage`), `:dropped` (the other
+  roll's `:rolls`, `:rolls_by_term` and `:total`, or `nil`) and
+  `:critical`.
+  """
+  @spec roll(Dice.t(), [reported()], pos_integer() | nil) :: map()
+  def roll(%Dice{} = dice, applied, crit_range) do
+    mode = mode(applied)
+    settle = &settle(&1, &2, highest(applied, "reroll_below"), highest(applied, "minimum_die"))
+
+    {kept, dropped} =
+      mode
+      |> pool_count()
+      |> then(&for(_ <- 1..&1, do: roll_pool(dice, settle)))
+      |> keep(mode)
+
+    kept
+    |> Map.delete(:naturals)
+    |> Map.merge(%{
+      mode: mode,
+      dropped: dropped && Map.take(dropped, [:rolls, :rolls_by_term, :total]),
+      critical: critical(kept, crit_range(applied, crit_range))
+    })
+  end
+
+  defp mode(applied) do
+    case {any_kind?(applied, "advantage"), any_kind?(applied, "disadvantage")} do
+      {true, false} -> :advantage
+      {false, true} -> :disadvantage
+      _ -> :normal
+    end
+  end
+
+  defp any_kind?(applied, kind), do: Enum.any?(applied, &(&1.kind == kind))
+
+  defp pool_count(:normal), do: 1
+  defp pool_count(_mode), do: 2
+
+  defp values(applied, kind), do: for(%{kind: ^kind, value: v} <- applied, do: v)
+
+  defp highest(applied, kind), do: applied |> values(kind) |> Enum.max(fn -> nil end)
+
+  defp crit_range(_applied, nil), do: nil
+
+  defp crit_range(applied, base),
+    do: applied |> values("crit_range") |> Enum.min(fn -> base end) |> min(base)
+
+  defp roll_pool(%Dice{terms: terms, multiplier: multiplier, modifier: modifier}, settle) do
+    by_term =
+      Enum.map(terms, fn {count, sides} ->
+        {"#{count}d#{sides}", Enum.map(roll_term(count, sides), &settle.(&1, sides))}
+      end)
+
+    dice = Enum.flat_map(by_term, fn {_notation, dice} -> dice end)
+    rolls = Enum.map(dice, & &1.face)
+
+    %{
+      rolls: rolls,
+      rolls_by_term:
+        Enum.map(by_term, fn {notation, dice} ->
+          %{dice: notation, rolls: Enum.map(dice, & &1.face)}
+        end),
+      rerolls: for(%{rerolled: {from, to}} <- dice, do: %{from: from, to: to}),
+      naturals: Enum.map(dice, & &1.natural),
+      total: Enum.sum(rolls) * multiplier + modifier
+    }
+  end
+
+  defp roll_term(count, sides), do: Dice.roll(%Dice{terms: [{count, sides}]}).rolls
+
+  # One die: rerolled once if below `reroll_below` (the new face stands,
+  # however low), then raised to `minimum`.
+  defp settle(face, sides, reroll_below, minimum) do
+    {natural, rerolled} =
+      if reroll_below && face < reroll_below do
+        [new] = roll_term(1, sides)
+        {new, {face, new}}
+      else
+        {face, nil}
+      end
+
+    %{natural: natural, face: max(natural, minimum || natural), rerolled: rerolled}
+  end
+
+  # Ties keep the first roll.
+  defp keep([only], :normal), do: {only, nil}
+  defp keep([a, b], :advantage), do: if(b.total > a.total, do: {b, a}, else: {a, b})
+  defp keep([a, b], :disadvantage), do: if(b.total < a.total, do: {b, a}, else: {a, b})
+
+  # Validation guarantees a roll with a crit range rolls one die.
+  defp critical(_kept, nil), do: nil
+  defp critical(%{naturals: [natural]}, range), do: natural >= range
+end

@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.Characters.Rolls do
 
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
+  alias ExTTRPGDev.Characters.RollModifiers
   alias ExTTRPGDev.RuleSystem.Dice
   alias ExTTRPGDev.RuleSystem.RollRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
@@ -46,24 +47,24 @@ defmodule ExTTRPGDev.Characters.Rolls do
 
     dice = roll_dice!(roll_meta, roll_id, node)
     bonus = roll_bonus!(roll_meta, roll_id, node)
-    %{rolls: rolls, rolls_by_term: rolls_by_term, total: total} = Dice.roll(dice)
 
-    %{
+    {applied, situational} =
+      RollModifiers.in_effect(system, character, resolved, {roll_id, concept_id})
+
+    result = RollModifiers.roll(dice, applied, RollRules.crit_range(roll_meta))
+
+    Map.merge(result, %{
       roll_id: roll_id,
       type_id: type_id,
       concept_id: concept_id,
       dice: to_string(dice),
-      rolls: rolls,
-      rolls_by_term: rolls_by_term,
       bonus: bonus,
-      total: total + bonus,
-      critical: critical(rolls, RollRules.crit_range(roll_meta))
-    }
+      total: result.total + bonus,
+      dropped: result.dropped && %{result.dropped | total: result.dropped.total + bonus},
+      modifiers: Enum.map(applied, &Map.delete(&1, :situation)),
+      situational: situational
+    })
   end
-
-  # Validation guarantees a roll with a crit range rolls one die.
-  defp critical(_rolls, nil), do: nil
-  defp critical([natural], range), do: natural >= range
 
   # A roll definition takes its dice either from fixed `dice` notation or
   # from `dice_field`, a node on the target concept whose resolved value is

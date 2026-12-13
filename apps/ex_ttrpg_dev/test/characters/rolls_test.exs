@@ -261,4 +261,236 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
                Characters.roll!(system, character, "damage", "dagger")
     end
   end
+
+  describe "roll!/4 with roll modifiers" do
+    alias ExTTRPGDev.Characters.InventoryItem
+    alias ExTTRPGDev.RuleSystem.Effect
+    alias ExTTRPGDevTest.{ClassLevelsFixture, RollsFixture}
+
+    # The fixture with a "tester" background declaring `entries` (inline
+    # TOML tables), and the dagger declaring `dagger_entries`.
+    defp system_with(entries, dagger_entries \\ []) do
+      {:ok, data} =
+        RollsFixture.load_modified(fn dir ->
+          RollsFixture.append(dir, "concepts/core.toml", """
+          [background.tester]
+          name = "Tester"
+          roll_modifiers = [#{Enum.join(entries, ", ")}]
+
+          [background.bystander]
+          name = "Bystander"
+          roll_modifiers = [{roll = "*", kind = "advantage"}]
+          """)
+
+          unless dagger_entries == [] do
+            ClassLevelsFixture.replace_in(
+              dir,
+              "concepts/core.toml",
+              ~s|[weapon.dagger]\nname = "Dagger"\n|,
+              ~s|[weapon.dagger]\nname = "Dagger"\nroll_modifiers = [#{Enum.join(dagger_entries, ", ")}]\n|
+            )
+          end
+        end)
+
+      ClassLevelsFixture.build_system!(data)
+    end
+
+    defp tester(fields \\ []) do
+      RollsFixture.character(
+        [
+          decisions: [
+            %ExTTRPGDev.Characters.Decision{scope: nil, choice: "background", selection: "tester"}
+          ]
+        ] ++ fields
+      )
+    end
+
+    defp roll(system, character \\ tester(), roll_id \\ "check", concept_id \\ "stealth"),
+      do: Characters.roll!(system, character, roll_id, concept_id)
+
+    test "without modifiers, a roll is made once and reports none" do
+      result = roll(system_with([]))
+
+      assert %{mode: :normal, dropped: nil, rerolls: [], modifiers: [], situational: []} = result
+      assert result.total == Enum.sum(result.rolls) + result.bonus
+    end
+
+    test "advantage keeps the higher of two rolls, disadvantage the lower" do
+      for _ <- 1..20 do
+        adv = roll(system_with([~s|{roll = "check", kind = "advantage"}|]))
+        assert %{mode: :advantage, dropped: %{rolls: [_], total: dropped}} = adv
+        assert adv.total >= dropped
+
+        dis = roll(system_with([~s|{roll = "check", kind = "disadvantage"}|]))
+        assert %{mode: :disadvantage, dropped: %{total: dropped}} = dis
+        assert dis.total <= dropped
+      end
+    end
+
+    test "any advantage and any disadvantage cancel out to one roll" do
+      system =
+        system_with([
+          ~s|{roll = "check", kind = "advantage"}|,
+          ~s|{roll = "*", kind = "advantage"}|,
+          ~s|{roll = "check", kind = "disadvantage"}|
+        ])
+
+      assert %{mode: :normal, dropped: nil, modifiers: modifiers} = roll(system)
+      assert length(modifiers) == 3
+    end
+
+    test "reroll_below rerolls each low die once, and the new face stands" do
+      result = roll(system_with([~s|{roll = "check", kind = "reroll_below", value = 21}|]))
+
+      assert [%{from: from, to: to}] = result.rerolls
+      assert from in 1..20
+      assert result.rolls == [to]
+    end
+
+    test "the highest reroll_below and minimum_die values apply" do
+      system =
+        system_with([
+          ~s|{roll = "check", kind = "minimum_die", value = 5}|,
+          ~s|{roll = "check", kind = "minimum_die", value = 20}|,
+          ~s|{roll = "check", kind = "reroll_below", value = 1}|
+        ])
+
+      assert %{rolls: [20], rerolls: []} = roll(system)
+    end
+
+    test "minimum_die counts a low die as the value, keeping its natural face for criticals" do
+      system =
+        system_with([
+          ~s|{roll = "attack", kind = "minimum_die", value = 20}|,
+          ~s|{roll = "attack", kind = "crit_range", value = 20}|
+        ])
+
+      results = for _ <- 1..30, do: Characters.roll!(system, tester(), "attack", "dagger")
+
+      assert Enum.all?(results, &(&1.rolls == [20]))
+      # Every face counts as 20, but only a natural 20 is a critical.
+      assert Enum.any?(results, &(&1.critical == false))
+    end
+
+    test "the lowest crit_range applies, and only to rolls with one" do
+      system =
+        system_with([
+          ~s|{roll = "*", kind = "crit_range", value = 1}|,
+          ~s|{roll = "attack", kind = "crit_range", value = 19}|
+        ])
+
+      assert %{critical: true} = Characters.roll!(system, tester(), "attack", "dagger")
+
+      assert %{critical: nil, modifiers: []} =
+               Characters.roll!(system, tester(), "damage", "dagger")
+    end
+
+    test "a crit_range modifier never raises the roll's own" do
+      system = system_with([~s|{roll = "attack", kind = "crit_range", value = 20}|])
+      system = put_in(system.concept_metadata[{"roll", "attack"}]["crit_range"], 1)
+
+      assert %{critical: true} = Characters.roll!(system, tester(), "attack", "dagger")
+    end
+
+    test "a situational modifier is reported, not applied" do
+      system =
+        system_with([~s|{roll = "check", kind = "advantage", situation = "in the dark"}|])
+
+      assert %{mode: :normal, modifiers: [], situational: [situational]} = roll(system)
+
+      assert situational == %{
+               kind: "advantage",
+               value: nil,
+               source: {"background", "tester"},
+               situation: "in the dark"
+             }
+    end
+
+    test "applied modifiers are reported with their source" do
+      system = system_with([~s|{roll = "check", kind = "reroll_below", value = 2}|])
+
+      assert %{modifiers: [%{kind: "reroll_below", value: 2, source: {"background", "tester"}}]} =
+               roll(system)
+    end
+
+    test "only the rolls and targets a modifier names are affected" do
+      system =
+        system_with([
+          ~s|{roll = "check", kind = "advantage", target = "stealth"}|,
+          ~s|{roll = ["attack"], kind = "disadvantage"}|
+        ])
+
+      assert %{mode: :advantage} = roll(system, tester(), "check", "stealth")
+      assert %{mode: :normal} = roll(system, tester(), "check", "climbing")
+      assert %{mode: :disadvantage} = roll(system, tester(), "attack", "dagger")
+      assert %{mode: :normal} = roll(system, tester(), "damage", "dagger")
+    end
+
+    test "a concept the character doesn't have contributes nothing" do
+      system = system_with([])
+      character = RollsFixture.character()
+
+      assert %{mode: :normal, modifiers: []} = roll(system, character)
+    end
+
+    test "when gates a modifier on the character" do
+      system =
+        system_with([
+          ~s|{roll = "check", kind = "advantage", when = "ability('dexterity').score >= 15"}|
+        ])
+
+      assert %{mode: :normal} = roll(system)
+
+      dexterous = tester(generated_values: %{{"ability", "dexterity", "score"} => 16})
+      assert %{mode: :advantage} = roll(system, dexterous)
+    end
+
+    test "target_when gates a modifier on the concept rolled for" do
+      system =
+        system_with([
+          ~s|{roll = "check", kind = "minimum_die", value = 20, target_when = "skill(target).proficiency >= 1"}|
+        ])
+
+      proficient =
+        tester(effects: [%Effect{target: {"skill", "stealth", "proficiency"}, value: 1}])
+
+      assert %{rolls: [20]} = roll(system, proficient, "check", "stealth")
+      assert %{modifiers: []} = roll(system, proficient, "check", "climbing")
+    end
+
+    test "an inventory item's modifiers apply, gated on its fields" do
+      system =
+        system_with([], [
+          ~s|{roll = "check", kind = "disadvantage", target = "stealth", when = "item.equipped"}|
+        ])
+
+      carried = fn equipped ->
+        tester(
+          inventory: [
+            %InventoryItem{
+              concept_type: "weapon",
+              concept_id: "dagger",
+              fields: %{"equipped" => equipped}
+            }
+          ]
+        )
+      end
+
+      assert %{mode: :disadvantage, modifiers: [%{source: {"weapon", "dagger"}}]} =
+               roll(system, carried.(true))
+
+      assert %{mode: :normal} = roll(system, carried.(false))
+      assert %{mode: :normal} = roll(system, tester())
+    end
+
+    test "a gate that isn't a condition raises" do
+      system = system_with([~s|{roll = "check", kind = "advantage", when = "dice(1, 4)"}|])
+
+      assert_raise RuntimeError,
+                   ~r/"advantage" of background\('tester'\) couldn't be checked/,
+                   fn ->
+                     roll(system)
+                   end
+    end
+  end
 end

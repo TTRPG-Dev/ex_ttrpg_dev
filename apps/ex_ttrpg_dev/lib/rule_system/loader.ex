@@ -140,6 +140,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"situation"` *(text)* — not evaluated: a modifier with one only applies
     in a situation the caller has to judge ("against being frightened").
 
+  `ExTTRPGDev.Characters.roll!/4` applies the modifiers in effect without a
+  situation and reports the situational ones.
+
   Mistakes fail the load with `{:error, {:invalid_roll_modifier, message}}`:
   an unknown key, kind or roll, a missing or misplaced `"value"`, a target
   that isn't a concept of the roll's target type, or a gate that doesn't
