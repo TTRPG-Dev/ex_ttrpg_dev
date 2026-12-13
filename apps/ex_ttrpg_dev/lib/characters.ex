@@ -15,7 +15,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Progression` — pending-choice computation and slots
   - `ExTTRPGDev.Characters.Resolution` — random resolution of pending choices
   - `ExTTRPGDev.Characters.Preparation` — preparation-managed inventory
-  - `ExTTRPGDev.Characters.Rolls` — concept rolls
+  - `ExTTRPGDev.Characters.Rolls` — rolls
   - `ExTTRPGDev.Characters.Resources` — table-time resources, recovery events and resource actions
   - `ExTTRPGDev.Characters.Tables` — random tables and the choices answered from them
   """
@@ -535,24 +535,51 @@ defmodule ExTTRPGDev.Characters do
   defdelegate resolved_state(system, character), to: Effects
 
   @doc """
-  Rolls for a concept using the roll definition attached to its type in the system config.
+  Makes one of the system's rolls (a concept of the `roll` type, by ID) for a
+  concept of the roll's `target_type`.
 
-  Looks up a roll definition (from the system's `roll` concept type) whose `target_type`
-  matches `type_id`, then rolls its dice and adds the resolved value of `bonus_field`
-  (if declared) for the given concept. The dice are either the definition's fixed
-  `dice` notation or, with `dice_field`, the resolved dice value of that field on the
+  Rolls the roll's dice and adds the resolved value of its `bonus_field` (if
+  declared) on the concept. The dice are either the definition's fixed `dice`
+  notation or, with `dice_field`, the resolved dice value of that field on the
   concept (e.g. a `dice(...)` formula or a dice-valued mapping).
 
-  Returns a map with `:type_id`, `:concept_id`, `:dice` (notation of the dice rolled,
-  e.g. `"2d6+1d8+3"`), `:rolls` (list of individual die results), `:rolls_by_term` (the
-  same results grouped by die size, as `%{dice: "2d6", rolls: [...]}` maps), `:bonus`,
-  and `:total` (the dice total, including any modifier or multiplier they carry, plus
-  `:bonus`).
+  Rolls are named rather than found by the concept's type, because several
+  rolls can target one type (an attack and a damage roll on a weapon).
 
-  Raises if no roll is defined for the given concept type, if the concept is unknown,
-  or if the roll definition's dice or bonus field cannot be resolved for the concept.
+  Returns a map with `:roll_id`, `:type_id` (the roll's target type),
+  `:concept_id`, `:dice` (notation of the dice rolled, e.g. `"2d6+1d8+3"`),
+  `:rolls` (list of individual die results), `:rolls_by_term` (the same results
+  grouped by die size, as `%{dice: "2d6", rolls: [...]}` maps), `:bonus`, and
+  `:total` (the dice total, including any modifier or multiplier they carry,
+  plus `:bonus`), and `:critical`: whether the die's natural face is in the
+  roll's `crit_range`, or `nil` for a roll without one.
+
+  The roll modifiers in effect (see "Roll modifiers" in
+  `ExTTRPGDev.RuleSystem.Loader`) come from the character's active concepts
+  and inventory items, for this roll and concept, where `when` and
+  `target_when` hold. Those without a `situation` are applied: advantage
+  and disadvantage (any of each cancel out), rerolling dice below the
+  highest `reroll_below` once, raising dice below the highest
+  `minimum_die`, and lowering the crit range to the lowest `crit_range`.
+  The result adds:
+
+  - `:modifiers` — the applied ones, as `%{kind, value, source}`, `source`
+    being the declaring concept's `{type_id, concept_id}`.
+  - `:situational` — the others, with their `:situation` text, for the
+    caller to judge. They aren't applied.
+  - `:mode` — `:normal`, `:advantage` or `:disadvantage`.
+  - `:dropped` — with advantage or disadvantage, the roll not kept
+    (`:rolls`, `:rolls_by_term` and `:total`, bonus included); otherwise `nil`.
+  - `:rerolls` — the kept roll's rerolled dice, as `%{from: face, to: face}`.
+
+  `:rolls` are the kept dice as they count (after rerolls and minimums);
+  `:critical` reads the natural face, before a minimum.
+
+  Raises if the system has no such roll, if the concept isn't one of the roll's
+  target type, if the roll's dice or bonus field cannot be resolved for the
+  concept, or if a modifier's gate can't be evaluated.
   """
-  defdelegate concept_roll!(system, character, type_id, concept_id), to: Rolls
+  defdelegate roll!(system, character, roll_id, concept_id), to: Rolls
 
   @doc """
   Returns the character's current and max value of every resource the

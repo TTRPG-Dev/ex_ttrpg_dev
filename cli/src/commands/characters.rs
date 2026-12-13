@@ -37,10 +37,10 @@ pub(crate) fn handle_characters(
         ["build", system] => handle_characters_build(system, engine),
         ["show", rest @ ..] => handle_characters_show(rest, display_mode, engine),
         [verb @ ("link" | "unlink"), rest @ ..] => links::handle(verb, rest, engine),
-        ["roll", slug, type_id, concept_id] => handle_characters_roll(
+        ["roll", slug, roll_id, concept_id] => handle_characters_roll(
             slug,
             ConceptRollArgs {
-                concept_type: type_id,
+                roll_id,
                 concept_id,
             },
             engine,
@@ -426,7 +426,7 @@ fn handle_characters_show(
 fn handle_characters_roll(slug: &str, args: ConceptRollArgs<'_>, engine: &mut Engine) -> CmdResult {
     let req = Request::CharactersRoll {
         character: slug,
-        concept_type: args.concept_type,
+        roll: args.roll_id,
         concept: args.concept_id,
     };
     let result = call_or_report::<ConceptRollResult>(engine, &req)?;

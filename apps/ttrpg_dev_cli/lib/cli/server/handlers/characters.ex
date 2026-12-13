@@ -375,17 +375,17 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
         %{
           "command" => "characters.roll",
           "character" => slug,
-          "type" => type_id,
+          "roll" => roll_id,
           "concept" => concept_id
         },
         state
       ) do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)
-    result = Characters.concept_roll!(system, character, type_id, concept_id)
+    result = Characters.roll!(system, character, roll_id, concept_id)
 
     concept_name =
-      case Map.get(system.concept_metadata, {type_id, concept_id}) do
+      case Map.get(system.concept_metadata, {result.type_id, concept_id}) do
         nil -> concept_id
         meta -> meta["name"] || concept_id
       end

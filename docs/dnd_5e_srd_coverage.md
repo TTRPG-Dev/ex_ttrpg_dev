@@ -60,16 +60,16 @@ omitted from the encoding rather than filled in from another source.
 | Equipment: wealth, armor, weapons, gear, tools | 14237–17540 | Partial | All armor, weapons, tools encoded. The SRD 5.0 text has no starting-wealth-by-class table (it only mentions the optional rule to spend coin on gear). Weapon damage rolls are G10. Encumbrance is Encodable (weights exist; needs a carried-weight accumulator). |
 | Mounts, vehicles, trade goods | 17541–17965 | Partial | Trade goods encoded. Mounts / tack / vehicles are Encodable as equipment. Mount stat blocks are Encodable as creatures (riding horse encoded). |
 | Expenses, lifestyle, food, services | 17966–18440 | Encodable | Equipment-like price lists. |
-| Feats (Grappler only) | 18441–18492 | Encoded | Prerequisite (Str 13) encoded; the feat's benefits (advantage vs grappled, pin) are G5. |
-| Using Ability Scores | 18493–19682 | Encoded | Modifiers, proficiency bonus, checks, saves, passive checks, carrying capacity formula is Encodable. Advantage/disadvantage is G5. |
+| Feats (Grappler only) | 18441–18492 | Encoded | Prerequisite (Str 13) encoded. Its advantage against a creature you're grappling is Encodable as a situational roll modifier (#213), but a feat taken through a progression isn't an active concept, so its roll modifiers (like its `contributes`) wouldn't apply; the pin is procedure. |
+| Using Ability Scores | 18493–19682 | Encoded | Modifiers, proficiency bonus, checks, saves, passive checks, carrying capacity formula is Encodable. Advantage/disadvantage, rerolls, minimum die and crit range are roll modifiers (G5, #213). |
 | Adventuring: time, movement, environment | 19683–20210 | Partial / Reference | Units of time (second, round, minute, hour, day) encoded as `time_unit` concepts (#260). Travel pace, falling, suffocation, vision — procedure. Exhaustion-producing hazards are G7. |
 | Resting | 20211–20278 | Encodable | Resources, rest events and Hit Dice spending (G7, #215). Song of Rest's bonus die is still G7. |
 | Between adventures (downtime) | 20279–20470 | Reference | |
-| Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack/damage rolls G10; death saves G7 (#243); conditions Encodable (#216; durations in events #259 and time #260); cover and two-weapon fighting G5/G10. |
+| Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack/damage rolls G10; death saves G7 (#243); conditions Encodable (#216; durations in events #259 and time #260); a natural 20 is a critical hit on `weapon_attack` (`crit_range`, #213); cover and two-weapon fighting G10. |
 | Spellcasting rules | 21882–22487 | Encoded | Slots, known/prepared, save DC, attack bonus, multiclass slot table, per-class DC and attack bonus. Per-class spell lists and per-source ability for non-class sources G14. |
 | Spell lists | 22488–24131 | Encoded | `classes` on each spell. |
 | Spell descriptions (304) | 24132–35812 | Partial | All 304, and only these, are encoded. Name, level, school, casting time, range, components, duration, concentration, ritual, classes encoded. Description text, material component text, "at higher levels" scaling, damage/save info are Encodable as metadata. Cantrip damage scaling is Encodable as a mapping node. |
-| Appendix: Conditions (14 + exhaustion) | 35813–36062 | Encodable | Encodable as an appliable concept type (#226): applying and removing them, and exhaustion's levels, are fixed (G7, #216). Durations counted in events ("until the start of your next turn", "until a long rest") and exhaustion's long-rest reduction are fixed (#259), as are durations in time ("1 minute", #260); their advantage/disadvantage effects G5. |
+| Appendix: Conditions (14 + exhaustion) | 35813–36062 | Encodable | Encodable as an appliable concept type (#226): applying and removing them, and exhaustion's levels, are fixed (G7, #216). Durations counted in events ("until the start of your next turn", "until a long rest") and exhaustion's long-rest reduction are fixed (#259), as are durations in time ("1 minute", #260); their advantage/disadvantage effects are Encodable as roll modifiers on the condition (#213). |
 | Appendix: Pantheons | 36063–37114 | Reference | |
 | Appendix: Planes of existence | 37115–37399 | Reference | |
 | Traps | 37400–38021 | Reference | |
@@ -97,8 +97,9 @@ omitted from the encoding rather than filled in from another source.
 | Half-Orc: Relentless Endurance, Savage Attacks | G7, G10 |
 | Dragonborn: Draconic Ancestry (damage type, resistance, breath weapon DC and dice) | Encoded (`draconic_ancestry` concept type) |
 | Tiefling: Infernal Legacy (thaumaturgy; *hellish rebuke* at 3rd, *darkness* at 5th) | G1 (level-gated grants), G14 |
-| Fey Ancestry, Brave, Gnome Cunning, Dwarven Resilience (advantage) | G5 |
-| Lucky (reroll 1s), Stonecunning / Artificer's Lore (conditional double proficiency) | G5 |
+| Fey Ancestry, Brave, Gnome Cunning, Dwarven Resilience (advantage) | Encoded as situational roll modifiers (#213): reported with the roll, not applied |
+| Lucky (reroll 1s) | Encoded as a `reroll_below` roll modifier (#213) |
+| Stonecunning / Artificer's Lore (conditional double proficiency) | Situational double proficiency isn't a roll modifier kind; open |
 | Size | Encoded as `size` metadata (no mechanics; not yet shown on the sheet) |
 | Age, alignment tendencies | Encodable as metadata (no mechanics) |
 
@@ -113,15 +114,15 @@ bonus and XP stay on the total level.
 
 | Class | Encoded | Still open |
 | --- | --- | --- |
-| Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself is Encodable (a resource plus an applied concept, #216, lasting 1 minute with `lasts`, #260); Reckless Attack / Danger Sense (G5); Berserker features (G7) |
+| Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself is Encodable (a resource plus an applied concept, #216, lasting 1 minute with `lasts`, #260); Reckless Attack / Danger Sense encoded as situational roll modifiers (#213); Berserker features (G7) |
 | Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (G1) |
 | Cleric | Channel Divinity uses, Destroy Undead CR | Life Domain always-prepared spells exist already; Disciple of Life healing bonus is G10 |
 | Druid | Wild Shape max CR, swim/fly unlock | Wild Shape replaces stats with a beast's: the form can be held as a linked character (G11, fixed); switching to it while active is G12 |
-| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range | Remarkable Athlete (Encodable — see note); Fighting Style choice: Defense (+1 AC in armor) Encodable; Archery / Dueling / Great Weapon / Protection / Two-Weapon need G10 |
+| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range (a `crit_range` roll modifier, #213) | Remarkable Athlete (Encodable — see note); Fighting Style choice: Defense (+1 AC in armor) Encodable; Archery / Dueling / Great Weapon / Protection / Two-Weapon need G10 |
 | Monk | Martial Arts die, Ki points, Ki save DC, Unarmored Defense (Wis, no shield), Unarmored Movement | Martial Arts using Dex for monk weapons (G10); Ki spending (G7) |
 | Paladin | Lay on Hands pool, Divine Sense uses, Aura of Protection (+Cha to all saves), aura range | Divine Smite (G10); Channel Divinity Oaths (G7) |
 | Ranger | Favored Enemy / Natural Explorer counts | Favored enemy creature-type choice (Encodable as concept type), Hunter's choices at 3/7/11/15 (G1) |
-| Rogue | Sneak Attack dice | Expertise (G3), Reliable Talent (minimum roll — G5), Evasion / Uncanny Dodge (G5/G7) |
+| Rogue | Sneak Attack dice, Reliable Talent (a `minimum_die` roll modifier, #213) | Expertise (G3), Evasion / Uncanny Dodge (G7) |
 | Sorcerer | Sorcery points, Metamagic known count, Draconic Resilience (+1 HP/level, AC 13 + Dex unarmored) | Metamagic options as a progression (Encodable), Dragon Ancestor choice (Encodable, can reuse `draconic_ancestry`), Elemental Affinity (G10) |
 | Warlock | Invocations known count, Mystic Arcanum levels | Invocation prerequisites by pact / spell (G3), Pact Boon choice (Encodable) |
 | Wizard | Arcane Recovery slot levels | Spell Mastery / Signature Spells (G7) |
@@ -248,7 +249,7 @@ list. Tracked in #262 (a duplicated proficiency grants a replacement choice).
 
 Already tracked as **#92**.
 
-### G5. Roll modifiers: advantage, rerolls, minimums, crit range
+### G5. Roll modifiers: advantage, rerolls, minimums, crit range — fixed (#213)
 
 **Problem.** A `roll` concept is `dice + bonus_field`. A large share of the
 SRD's character mechanics are roll modifiers rather than bonuses: advantage /
@@ -257,9 +258,16 @@ stealth disadvantage), rerolling (Halfling Lucky, Great Weapon Fighting),
 minimum results (Reliable Talent), expanded crit range (Champion), and
 conditional bonuses (Stonecunning applies only to stonework).
 
-**Wanted.** Effects that target a *roll* rather than a node, carrying a
-modifier kind (advantage, disadvantage, reroll-below, minimum, crit-range)
-and an optional situational tag so callers can show them as "applies when…".
+**Now.** A concept declares `roll_modifiers` naming the roll(s) they affect
+and a kind (`advantage`, `disadvantage`, `reroll_below`, `minimum_die`,
+`crit_range`), narrowed by `target`, `when` and `target_when`. A roll has a
+`crit_range` for the modifiers to lower. `Characters.roll!/4` applies them,
+and reports those with a `situation` ("against being frightened") instead of
+applying them. Encoded: Lucky, Brave, Dwarven Resilience, Fey Ancestry, Gnome
+Cunning, Danger Sense, Reckless Attack, Reliable Talent, Champion's Improved
+and Superior Critical, and armor's Stealth disadvantage while worn. Great
+Weapon Fighting waits on weapon damage rolls (G10). Stonecunning's
+conditional double proficiency isn't a roll modifier kind.
 
 ### G6. Dice-valued nodes — fixed (#214)
 

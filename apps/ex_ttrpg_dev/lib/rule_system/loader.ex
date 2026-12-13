@@ -100,6 +100,55 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     dice-valued mapping) or dice notation. Exclusive with `"dice"`.
   - `"bonus_field"` *(string: node field name, optional)* — the field on the target
     concept that holds a numeric roll bonus. Without it the bonus is 0.
+  - `"crit_range"` *(integer, optional)* — the lowest natural face of the roll's
+    die that is a critical (`20` for a natural 20). Only a roll with fixed
+    `"dice"` of one die (`"1d20"`) may have one, from 1 to its sides; otherwise
+    the load fails with `{:error, {:invalid_roll, message}}`. A roll without
+    one reports no criticals.
+
+  ### Roll modifiers
+
+  `"roll_modifiers"` *(list of tables, optional, any concept type)* — changes
+  to how a roll is made, rather than additions to a node, so separate from
+  `contributes`. They apply to the character's rolls while the concept is
+  active, or while the character carries it, for an inventory item. Each
+  entry has:
+
+  - `"roll"` *(required)* — the roll ID it affects, a list of them, or `"*"`
+    for every roll the system defines.
+  - `"kind"` *(required)* — one of:
+    - `"advantage"` / `"disadvantage"` — no `"value"`.
+    - `"reroll_below"` — rerolls each die below `"value"` once.
+    - `"minimum_die"` — each die below `"value"` counts as `"value"`.
+    - `"crit_range"` — lowers the roll's `"crit_range"` to `"value"`. A roll
+      it names must have a `"crit_range"`; with `"*"` it affects only the
+      rolls that do.
+
+    `"value"` is a whole number of at least 1.
+
+  Four optional keys narrow it, each with one job:
+
+  - `"target"` *(concept ID or list)* — the concepts of the rolls' target
+    type it affects (`"stealth"`); without it, all of them. Each must be a
+    concept of every named roll's target type, so not with `"*"`.
+  - `"when"` *(formula)* — a gate over the character, as on an effect. On a
+    concept of an inventory type it may read `item.<field>` (`"item.equipped"`),
+    for a field of that type's schema; anywhere else `item.` fails the load.
+  - `"target_when"` *(formula)* — a gate evaluated for the concept being
+    rolled for, bound to `target` in reference position
+    (`"skill(target).proficiency >= 1"`). Checked at load for every concept
+    it can be evaluated for.
+  - `"situation"` *(text)* — not evaluated: a modifier with one only applies
+    in a situation the caller has to judge ("against being frightened").
+
+  `ExTTRPGDev.Characters.roll!/4` applies the modifiers in effect without a
+  situation and reports the situational ones.
+
+  Mistakes fail the load with `{:error, {:invalid_roll_modifier, message}}`:
+  an unknown key, kind or roll, a missing or misplaced `"value"`, a target
+  that isn't a concept of the roll's target type, or a gate that doesn't
+  parse, reads a node that doesn't exist, or reads an item field the
+  concept's items don't have.
 
   ### Keys on selectable concepts (any type eligible for selection)
 

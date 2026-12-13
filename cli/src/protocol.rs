@@ -581,8 +581,7 @@ pub(crate) enum Request<'a> {
     #[serde(rename = "characters.roll")]
     CharactersRoll {
         character: &'a str,
-        #[serde(rename = "type")]
-        concept_type: &'a str,
+        roll: &'a str,
         concept: &'a str,
     },
 
@@ -1042,13 +1041,13 @@ mod tests {
         assert_eq!(
             to_value(&Request::CharactersRoll {
                 character: "thorin-stoneback",
-                concept_type: "skill",
+                roll: "skill_check",
                 concept: "acrobatics"
             }),
             serde_json::json!({
                 "command": "characters.roll",
                 "character": "thorin-stoneback",
-                "type": "skill",
+                "roll": "skill_check",
                 "concept": "acrobatics"
             })
         );

@@ -10,9 +10,11 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.InstanceRules
+  alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
   alias ExTTRPGDev.RuleSystem.PcAvailability
   alias ExTTRPGDev.RuleSystem.ResourceRules
+  alias ExTTRPGDev.RuleSystem.RollRules
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.TimeRules
@@ -68,6 +70,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              AppliedRules.appliable_types(loader_data)
            ),
          :ok <- TableRules.validate(concept_metadata),
+         :ok <- RollRules.validate(concept_metadata, nodes, item_fields(loader_data)),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
          {:ok, graph} <- add_node_edges(graph, nodes),
@@ -461,6 +464,12 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
      {:invalid_option_available_when,
       "#{type_id}('#{concept_id}').choices.#{choice_id}.#{@option_gate_key} #{message}"}}
   end
+
+  # Each inventory type's item field names, for gates reading item.<field>.
+  defp item_fields(%{inventory_rules: %InventoryRules{types: types}}),
+    do: Map.new(types, fn {type, config} -> {type, Map.keys(config.schema)} end)
+
+  defp item_fields(_loader_data), do: %{}
 
   defp add_node_edges(graph, nodes) do
     Enum.reduce_while(nodes, {:ok, graph}, fn {node_key, node}, {:ok, g} ->

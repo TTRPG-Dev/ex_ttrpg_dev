@@ -19,5 +19,6 @@ Code.require_file("support/creatures_fixture.exs", __DIR__)
 Code.require_file("support/applied_fixture.exs", __DIR__)
 Code.require_file("support/pc_available_fixture.exs", __DIR__)
 Code.require_file("support/unknown_fields_fixture.exs", __DIR__)
+Code.require_file("support/rolls_fixture.exs", __DIR__)
 
 ExUnit.start()

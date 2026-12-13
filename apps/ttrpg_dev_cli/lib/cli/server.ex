@@ -47,7 +47,7 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.copy", "character": "thorin-stoneback"}
       {"command": "characters.copy", "character": "thorin-stoneback", "slug": "thorin-backup"}
       {"command": "characters.delete", "character": "thorin-stoneback"}
-      {"command": "characters.roll", "character": "thorin-stoneback", "type": "skill", "concept": "acrobatics"}
+      {"command": "characters.roll", "character": "thorin-stoneback", "roll": "skill_check", "concept": "acrobatics"}
       {"command": "characters.award", "character": "thorin-stoneback", "award": "experience_points", "value": 300}
       {"command": "characters.award", "character": "thorin-stoneback", "award": "level_up"}
       {"command": "characters.level_up", "character": "thorin-stoneback"}

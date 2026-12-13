@@ -118,8 +118,8 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
     },
     CommandSpec {
         path: "characters roll",
-        usage: "characters roll <slug> <type> <concept>",
-        summary: "Roll for a character concept",
+        usage: "characters roll <slug> <roll> <concept>",
+        summary: "Make one of the system's rolls (e.g. skill_check) for a character concept",
         completion: Completion::Slug,
     },
     CommandSpec {

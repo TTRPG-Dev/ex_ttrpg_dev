@@ -15,3 +15,4 @@ name = "Weapon Attack"
 dice = "1d20"
 target_type = "equipment"
 bonus_field = "attack_bonus"
+crit_range = 20

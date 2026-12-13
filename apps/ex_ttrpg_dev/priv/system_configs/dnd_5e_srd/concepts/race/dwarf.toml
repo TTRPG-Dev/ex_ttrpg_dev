@@ -38,3 +38,9 @@ value = 1
 [[race.hill_dwarf.contributes]]
 target = "character_trait('max_hit_points').points"
 value = "character_trait('character_level').level"
+
+# Dwarven Resilience (the poison resistance is `damage_resistances`).
+[[race.dwarf.roll_modifiers]]
+roll = "saving_throw"
+kind = "advantage"
+situation = "against poison"

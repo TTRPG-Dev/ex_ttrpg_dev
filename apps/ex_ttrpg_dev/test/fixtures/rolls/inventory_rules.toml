@@ -1,0 +1,8 @@
+[inventory_type.weapon]
+activate_command   = "equip"
+deactivate_command = "unequip"
+activation_field   = "equipped"
+
+[inventory_type.weapon.schema.equipped]
+type    = "boolean"
+default = false

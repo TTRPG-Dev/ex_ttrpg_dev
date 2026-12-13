@@ -27,3 +27,10 @@ tool_proficiencies = ["Tinkers' Tools"]
 [[race.rock_gnome.contributes]]
 target = "ability('constitution').total_score"
 value = 1
+
+# Gnome Cunning.
+[[race.gnome.roll_modifiers]]
+roll = "saving_throw"
+kind = "advantage"
+target = ["intelligence", "wisdom", "charisma"]
+situation = "against magic"

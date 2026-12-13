@@ -117,3 +117,18 @@ value = "class('barbarian').primal_champion"
 
 [class.berserker]
 name = "Berserker"
+
+# Danger Sense (2nd level).
+[[class.barbarian.roll_modifiers]]
+roll = "saving_throw"
+kind = "advantage"
+target = "dexterity"
+when = "class('barbarian').level >= 2"
+situation = "against effects you can see, such as traps and spells, while not blinded, deafened or incapacitated"
+
+# Reckless Attack (2nd level): chosen at the first attack of a turn.
+[[class.barbarian.roll_modifiers]]
+roll = "weapon_attack"
+kind = "advantage"
+when = "class('barbarian').level >= 2"
+situation = "melee weapon attacks using Strength, on a turn you attack recklessly"

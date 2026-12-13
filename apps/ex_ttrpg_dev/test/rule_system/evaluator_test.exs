@@ -2,6 +2,8 @@ defmodule ExTTRPGDev.RuleSystem.EvaluatorTest do
   use ExUnit.Case, async: true
   alias ExTTRPGDev.RuleSystem.{Dice, Effect, Evaluator, Graph, Loader, Node}
 
+  doctest Evaluator
+
   defp minimal_system do
     loader_data = %{
       nodes: %{

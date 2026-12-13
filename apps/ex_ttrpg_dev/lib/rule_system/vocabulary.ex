@@ -37,6 +37,10 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @reduced_on_key "reduced_on"
   @lasts_key "lasts"
   @pc_available_key "pc_available"
+  @crit_range_key "crit_range"
+  @roll_modifiers_key "roll_modifiers"
+  @all_rolls "*"
+  @target_variable "target"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -49,6 +53,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
+    crit_range roll_modifiers
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -59,6 +64,27 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
 
   @doc "Reserved type ID for die-roll definition concepts."
   def roll_type, do: @roll_type
+
+  @doc """
+  The metadata key on a roll giving the lowest natural face of its one die
+  that is a critical (`crit_range = 20`).
+  """
+  def crit_range_key, do: @crit_range_key
+
+  @doc """
+  The metadata key of the list of roll modifiers a concept declares
+  (advantage, rerolls, minimum die results, a lower crit range).
+  """
+  def roll_modifiers_key, do: @roll_modifiers_key
+
+  @doc "The `roll` value of a roll modifier that affects every roll the system defines."
+  def all_rolls, do: @all_rolls
+
+  @doc """
+  The name a roll modifier's `target_when` formula uses for the concept
+  being rolled for, in reference position: `skill(target).proficiency`.
+  """
+  def target_variable, do: @target_variable
 
   @doc "Reserved type ID for rolling-method concepts."
   def rolling_method_type, do: @rolling_method_type
@@ -188,6 +214,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
       @resource_type => ~w(max temporary recovers_on temporary_expires_on),
       @resource_action_type => ~w(during spends restores applies),
       @event_type => ~w(takes),
+      @roll_type => [@crit_range_key],
       @table_type => ~w(entries),
       @time_unit_type => ~w(equals)
     }
