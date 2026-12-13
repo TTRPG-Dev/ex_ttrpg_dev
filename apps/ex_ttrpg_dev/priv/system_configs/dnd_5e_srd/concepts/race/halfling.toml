@@ -22,3 +22,17 @@ name = "Lightfoot Halfling"
 [[race.lightfoot_halfling.contributes]]
 target = "ability('charisma').total_score"
 value = 1
+
+# Lucky: a 1 on the d20 of an attack roll, ability check or saving throw
+# is rerolled, and the new roll stands. Listed rather than "*", so a
+# later damage roll isn't caught by it.
+[[race.halfling.roll_modifiers]]
+roll = ["weapon_attack", "skill_check", "saving_throw"]
+kind = "reroll_below"
+value = 2
+
+# Brave.
+[[race.halfling.roll_modifiers]]
+roll = "saving_throw"
+kind = "advantage"
+situation = "against being frightened"

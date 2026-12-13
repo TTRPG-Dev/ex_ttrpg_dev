@@ -9,6 +9,9 @@ cost.currency = "gp"
 ac_base = 11
 ac_dex_bonus = true
 stealth_disadvantage = true
+roll_modifiers = [
+  {roll = "skill_check", kind = "disadvantage", target = "stealth", when = "item.equipped"},
+]
 weight = 8
 contributes = [
   {target = "character_trait('armor_class').base", value = 1, when = "item.equipped"},
@@ -91,6 +94,9 @@ ac_base = 14
 ac_dex_bonus = true
 ac_dex_max = 2
 stealth_disadvantage = true
+roll_modifiers = [
+  {roll = "skill_check", kind = "disadvantage", target = "stealth", when = "item.equipped"},
+]
 weight = 45
 contributes = [
   {target = "character_trait('armor_class').base", value = 4, when = "item.equipped"},
@@ -125,6 +131,9 @@ ac_base = 15
 ac_dex_bonus = true
 ac_dex_max = 2
 stealth_disadvantage = true
+roll_modifiers = [
+  {roll = "skill_check", kind = "disadvantage", target = "stealth", when = "item.equipped"},
+]
 weight = 40
 contributes = [
   {target = "character_trait('armor_class').base", value = 5, when = "item.equipped"},
@@ -143,6 +152,9 @@ cost.currency = "gp"
 ac_base = 14
 ac_dex_bonus = false
 stealth_disadvantage = true
+roll_modifiers = [
+  {roll = "skill_check", kind = "disadvantage", target = "stealth", when = "item.equipped"},
+]
 weight = 40
 contributes = [
   {target = "character_trait('armor_class').base", value = 4, when = "item.equipped"},
@@ -161,6 +173,9 @@ ac_base = 16
 ac_dex_bonus = false
 strength_requirement = 13
 stealth_disadvantage = true
+roll_modifiers = [
+  {roll = "skill_check", kind = "disadvantage", target = "stealth", when = "item.equipped"},
+]
 weight = 55
 contributes = [
   {target = "character_trait('armor_class').base", value = 6, when = "item.equipped"},
@@ -179,6 +194,9 @@ ac_base = 17
 ac_dex_bonus = false
 strength_requirement = 15
 stealth_disadvantage = true
+roll_modifiers = [
+  {roll = "skill_check", kind = "disadvantage", target = "stealth", when = "item.equipped"},
+]
 weight = 60
 contributes = [
   {target = "character_trait('armor_class').base", value = 7, when = "item.equipped"},
@@ -197,6 +215,9 @@ ac_base = 18
 ac_dex_bonus = false
 strength_requirement = 15
 stealth_disadvantage = true
+roll_modifiers = [
+  {roll = "skill_check", kind = "disadvantage", target = "stealth", when = "item.equipped"},
+]
 weight = 65
 contributes = [
   {target = "character_trait('armor_class').base", value = 8, when = "item.equipped"},

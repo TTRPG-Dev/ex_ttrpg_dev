@@ -54,3 +54,9 @@ options = [
 [[race.high_elf.contributes]]
 target = "ability('intelligence').total_score"
 value = 1
+
+# Fey Ancestry (magic can't put you to sleep: not a roll).
+[[race.elf.roll_modifiers]]
+roll = "saving_throw"
+kind = "advantage"
+situation = "against being charmed"

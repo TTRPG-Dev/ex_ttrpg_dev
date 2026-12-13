@@ -131,3 +131,12 @@ value = "class('rogue').asi_slots"
 
 [class.thief]
 name = "Thief"
+
+# Reliable Talent (11th level): a d20 of 9 or lower counts as 10 on an
+# ability check that adds the proficiency bonus.
+[[class.rogue.roll_modifiers]]
+roll = "skill_check"
+kind = "minimum_die"
+value = 10
+when = "class('rogue').level >= 11"
+target_when = "skill(target).proficiency >= 1"

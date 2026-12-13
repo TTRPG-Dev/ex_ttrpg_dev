@@ -122,3 +122,17 @@ name = "Champion"
 critical_range.type = "mapping"
 critical_range.input = "class('fighter').level"
 critical_range.steps = [[0, 0], [1, 20], [3, 19], [15, 18]]
+
+# Improved Critical (3rd level) and Superior Critical (15th): the lowest
+# applies, so 18-20 from 15th level.
+[[class.champion.roll_modifiers]]
+roll = "weapon_attack"
+kind = "crit_range"
+value = 19
+when = "class('fighter').level >= 3"
+
+[[class.champion.roll_modifiers]]
+roll = "weapon_attack"
+kind = "crit_range"
+value = 18
+when = "class('fighter').level >= 15"
