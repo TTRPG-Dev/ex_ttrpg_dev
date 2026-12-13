@@ -1,0 +1,55 @@
+defmodule ExTTRPGDev.CLI.RollResult do
+  @moduledoc """
+  The `characters.roll` response: a `ExTTRPGDev.Characters.roll!/4` result
+  in JSON-safe form, with display names.
+
+  - `concept_name`, `roll_name` — the rolled concept's and the roll's
+    names (their IDs when they have none).
+  - `dice`, `rolls`, `bonus`, `total` — as the library gives them: `rolls`
+    are the kept dice as they count, after rerolls and minimums.
+  - `mode` — `"normal"`, `"advantage"` or `"disadvantage"`.
+  - `dropped` — the roll advantage or disadvantage didn't keep, as
+    `%{rolls, total}`, or `nil`.
+  - `rerolls` — `[%{from, to}]` for each die rerolled.
+  - `critical` — `true`/`false`, or `nil` for a roll without criticals.
+  - `modifiers` — the applied modifiers, `situational` the ones left to the
+    caller: each `%{kind, value, source}` (situational ones add
+    `situation`), `source` being `%{type, id, name}` of the declaring
+    concept.
+  """
+
+  alias ExTTRPGDev.RuleSystem.Vocabulary
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @doc "Serializes `result` (from `Characters.roll!/4`) for the protocol."
+  @spec serialize(map(), map()) :: map()
+  def serialize(%LoadedSystem{} = system, result) do
+    %{
+      concept_name: name(system, {result.type_id, result.concept_id}),
+      roll_name: name(system, {Vocabulary.roll_type(), result.roll_id}),
+      dice: result.dice,
+      rolls: result.rolls,
+      bonus: result.bonus,
+      total: result.total,
+      mode: Atom.to_string(result.mode),
+      dropped: result.dropped && Map.take(result.dropped, [:rolls, :total]),
+      rerolls: result.rerolls,
+      critical: result.critical,
+      modifiers: Enum.map(result.modifiers, &modifier(system, &1)),
+      situational: Enum.map(result.situational, &modifier(system, &1))
+    }
+  end
+
+  defp modifier(system, %{source: {type, id} = source} = modifier) do
+    modifier
+    |> Map.take([:kind, :value, :situation])
+    |> Map.put(:source, %{type: type, id: id, name: name(system, source)})
+  end
+
+  defp name(system, {_type, id} = key) do
+    case system.concept_metadata[key] do
+      %{"name" => name} when is_binary(name) -> name
+      _ -> id
+    end
+  end
+end

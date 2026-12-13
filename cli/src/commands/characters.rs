@@ -430,20 +430,7 @@ fn handle_characters_roll(slug: &str, args: ConceptRollArgs<'_>, engine: &mut En
         concept: args.concept_id,
     };
     let result = call_or_report::<ConceptRollResult>(engine, &req)?;
-    let rolls_str: Vec<String> = result.rolls.iter().map(|n| n.to_string()).collect();
-    let bonus_str = if result.bonus >= 0 {
-        format!("+{}", result.bonus)
-    } else {
-        result.bonus.to_string()
-    };
-    println!(
-        "{} check: {} ({}: {}, bonus: {})",
-        result.concept_name,
-        result.total,
-        result.dice,
-        rolls_str.join(", "),
-        bonus_str,
-    );
+    print!("{}", display::format_roll(&result));
     Ok(())
 }
 
