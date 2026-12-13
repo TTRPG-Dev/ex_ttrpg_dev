@@ -1,0 +1,20 @@
+# Hit Dice: "the character's maximum number of Hit Dice ... is equal to the
+# character's level", each of its class's die. A multiclass character has
+# dice of several sizes and picks which to spend, so there's one pool per
+# die size, whose max is the levels of the classes with that die.
+
+[resource.hit_dice_d6]
+name = "Hit Dice (d6)"
+max = "class('sorcerer').level + class('wizard').level"
+
+[resource.hit_dice_d8]
+name = "Hit Dice (d8)"
+max = "class('bard').level + class('cleric').level + class('druid').level + class('monk').level + class('rogue').level + class('warlock').level"
+
+[resource.hit_dice_d10]
+name = "Hit Dice (d10)"
+max = "class('fighter').level + class('paladin').level + class('ranger').level"
+
+[resource.hit_dice_d12]
+name = "Hit Dice (d12)"
+max = "class('barbarian').level"

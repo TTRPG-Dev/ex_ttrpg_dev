@@ -91,6 +91,100 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
     end
   end
 
+  describe "Hit Dice" do
+    defp pools(system, character) do
+      resources = Characters.resources(system, character)
+      Map.new(~w(d6 d8 d10 d12), &{&1, resources["hit_dice_" <> &1].max})
+    end
+
+    test "a single-class character has one die per level of its class", %{system: system} do
+      fighter = character(system, "fighter", levels: ["fighter", "fighter"])
+      assert pools(system, fighter) == %{"d6" => 0, "d8" => 0, "d10" => 3, "d12" => 0}
+
+      barbarian = character(system, "barbarian")
+      assert pools(system, barbarian) == %{"d6" => 0, "d8" => 0, "d10" => 0, "d12" => 1}
+    end
+
+    test "a fighter 3 / wizard 2 has 3 d10 and 2 d6", %{system: system} do
+      multiclass =
+        character(system, "fighter", levels: ["fighter", "fighter", "wizard", "wizard"])
+
+      assert pools(system, multiclass) == %{"d6" => 2, "d8" => 0, "d10" => 3, "d12" => 0}
+    end
+
+    test "spending one during a short rest heals the roll plus the Constitution modifier", %{
+      system: system
+    } do
+      fighter = character(system, "fighter", levels: ["fighter", "fighter"])
+      # 16 hit points (no per-level rolls recorded): down to 1, so a die
+      # can't heal past the max
+      {:ok, fighter} = Characters.spend(system, fighter, "hit_points", 15)
+      before = current(system, fighter, "hit_points")
+
+      {:ok, rested, %{rolled: rolled, restored: restored}} =
+        Characters.perform(system, fighter, "spend_hit_die_d10", during: "short_rest")
+
+      assert rolled in 1..10
+      assert restored == rolled + 2
+      assert current(system, rested, "hit_points") == before + restored
+      assert current(system, rested, "hit_dice_d10") == 2
+    end
+
+    test "a multiclass character picks which die to spend", %{system: system} do
+      multiclass =
+        character(system, "fighter", levels: ["fighter", "fighter", "wizard", "wizard"])
+
+      {:ok, multiclass, %{rolled: rolled}} =
+        Characters.perform(system, multiclass, "spend_hit_die_d6", during: "short_rest")
+
+      assert rolled in 1..6
+      assert current(system, multiclass, "hit_dice_d6") == 1
+      assert current(system, multiclass, "hit_dice_d10") == 3
+    end
+
+    test "a Hit Die is spent only during a short rest", %{system: system} do
+      fighter = character(system, "fighter")
+
+      assert {:error, {:not_available_during, "spend_hit_die_d10", ["short_rest"], nil}} =
+               Characters.perform(system, fighter, "spend_hit_die_d10")
+
+      assert {:error, {:not_available_during, _, _, "long_rest"}} =
+               Characters.perform(system, fighter, "spend_hit_die_d10", during: "long_rest")
+    end
+
+    test "an empty pool can't be spent from", %{system: system} do
+      fighter = character(system, "fighter")
+
+      {:ok, fighter, _} =
+        Characters.perform(system, fighter, "spend_hit_die_d10", during: "short_rest")
+
+      assert {:error, {:insufficient_resource, "hit_dice_d10", 0}} =
+               Characters.perform(system, fighter, "spend_hit_die_d10", during: "short_rest")
+
+      assert {:error, {:insufficient_resource, "hit_dice_d6", 0}} =
+               Characters.perform(system, fighter, "spend_hit_die_d6", during: "short_rest")
+    end
+
+    test "a total below 0 after the modifier restores nothing", %{system: system} do
+      # Constitution 2 (1 + the human's 1) is a -4 modifier, and the
+      # wizard has 2 hit points: down to 1, so any heal fits.
+      frail = character(system, "wizard", score: 1)
+      {_effects, values} = Characters.resolved_state(system, frail)
+      assert values[{"ability", "constitution", "modifier"}] == -4
+
+      max = current(system, frail, "hit_points")
+      {:ok, frail} = Characters.spend(system, frail, "hit_points", max - 1)
+      before = current(system, frail, "hit_points")
+
+      for _ <- 1..20 do
+        {:ok, rested, %{rolled: rolled}} =
+          Characters.perform(system, frail, "spend_hit_die_d6", during: "short_rest")
+
+        assert current(system, rested, "hit_points") == min(max, before + max(0, rolled - 4))
+      end
+    end
+  end
+
   describe "exhaustion" do
     test "level 4 halves the hit point maximum, rounded down", %{system: system} do
       # Fighter 1 with Constitution 16: 10 + 3 = 13, an odd maximum

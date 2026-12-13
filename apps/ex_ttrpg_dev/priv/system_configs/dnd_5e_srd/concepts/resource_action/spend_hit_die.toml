@@ -1,0 +1,29 @@
+# "A character can spend one or more Hit Dice at the end of a short rest
+# ... For each Hit Die spent in this way, the player rolls the die and
+# adds the character's Constitution modifier to it. The character regains
+# hit points equal to the total." One die per perform/4; a total below 0
+# restores nothing.
+
+[resource_action.spend_hit_die_d6]
+name = "Spend a Hit Die (d6)"
+during = ["short_rest"]
+spends = {resource = "hit_dice_d6", amount = 1}
+restores = {resource = "hit_points", amount = "dice(1, 6) + ability('constitution').modifier"}
+
+[resource_action.spend_hit_die_d8]
+name = "Spend a Hit Die (d8)"
+during = ["short_rest"]
+spends = {resource = "hit_dice_d8", amount = 1}
+restores = {resource = "hit_points", amount = "dice(1, 8) + ability('constitution').modifier"}
+
+[resource_action.spend_hit_die_d10]
+name = "Spend a Hit Die (d10)"
+during = ["short_rest"]
+spends = {resource = "hit_dice_d10", amount = 1}
+restores = {resource = "hit_points", amount = "dice(1, 10) + ability('constitution').modifier"}
+
+[resource_action.spend_hit_die_d12]
+name = "Spend a Hit Die (d12)"
+during = ["short_rest"]
+spends = {resource = "hit_dice_d12", amount = 1}
+restores = {resource = "hit_points", amount = "dice(1, 12) + ability('constitution').modifier"}
