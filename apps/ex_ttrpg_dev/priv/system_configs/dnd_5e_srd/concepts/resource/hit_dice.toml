@@ -24,8 +24,14 @@ max = "class('barbarian').level"
 # The limit counts every pool together and the player picks which dice,
 # so a long rest regains none by itself. It refills this budget; each
 # regain_hit_die_dN action (during the long rest) spends 1 from it and
-# gives back one die of that size. Trigger long_rest first, then perform
-# the regains. Hidden: it's bookkeeping, not something the character has.
+# gives back one die of that size. Hidden: it's bookkeeping, not
+# something the character has.
+#
+# Order matters: trigger long_rest first, then perform the regains. The
+# budget starts full and keeps what a rest didn't use, because an event can
+# refill a resource but not empty it. Regains performed before the event
+# (or long after it) spend that leftover, and the refill then allows more,
+# so one rest can give back too many dice. #298 would let a rest empty it.
 [resource.hit_die_regains]
 name = "Hit Dice to Regain"
 hidden = true

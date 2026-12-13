@@ -249,6 +249,22 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
       assert current(system, fighter, "hit_dice_d10") == 2
     end
 
+    # The required order: trigger long_rest, then regain. The budget isn't
+    # emptied between rests (#298), so regaining before the event spends
+    # the leftover and the refill then allows more. This pins the current
+    # behaviour; #298 should turn it into an order-independence test.
+    test "regaining before the long rest spends leftover budget", %{system: system} do
+      fighter = character(system, "fighter", levels: ["fighter", "fighter"])
+      fighter = spend_dice(system, fighter, "d10", 3)
+
+      {:ok, early, _} = regain(system, fighter, "d10")
+      {:ok, early} = Characters.trigger_event(system, early, "long_rest")
+      {:ok, early, _} = regain(system, early, "d10")
+
+      # 2 dice back from one rest, where the SRD (and the right order) gives 1
+      assert current(system, early, "hit_dice_d10") == 2
+    end
+
     test "a pool with nothing spent can't be regained into", %{system: system} do
       fighter = character(system, "fighter")
       {:ok, fighter} = Characters.trigger_event(system, fighter, "long_rest")
