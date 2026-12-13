@@ -175,6 +175,17 @@ defmodule ExTTRPGDevTest.Characters.RolledActions do
       assert result.dropped.total >= result.total
     end
 
+    test "outcomes' total includes extra dice" do
+      # A natural 7 with 3 from bonus dice is a success at 10.
+      system = making("7d1")
+      {:ok, blessed} = Characters.apply_concept(system, dying(system), "condition", "blessed")
+
+      assert {:ok, _character, %{roll: 7, total: 10, outcome: 3, roll_result: result}} =
+               Characters.perform(system, blessed, "death_saving_throw")
+
+      assert [%{kind: "bonus_dice", total: 3}] = result.extra_dice
+    end
+
     test "is refused while available_when is false, before rolling" do
       system = making("1d20")
 

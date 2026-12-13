@@ -15,6 +15,10 @@ modifier.base = "0"
 name = "Exhausted"
 roll_modifiers = [{roll = "saving_throw", kind = "disadvantage"}]
 
+[condition.blessed]
+name = "Blessed"
+roll_modifiers = [{roll = "saving_throw", kind = "bonus_dice", value = "3d1"}]
+
 [resource_action.death_saving_throw]
 name = "Death Saving Throw"
 available_when = "resource('hit_points').current == 0"

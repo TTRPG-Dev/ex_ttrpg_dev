@@ -123,8 +123,15 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     - `"crit_range"` — lowers the roll's `"crit_range"` to `"value"`. A roll
       it names must have a `"crit_range"`; with `"*"` it affects only the
       rolls that do.
+    - `"bonus_dice"` / `"penalty_dice"` — rolls `"value"`, dice notation
+      (`"1d4"`), and adds it to the roll's total or takes it away (bless,
+      bane). The dice are rolled once, after advantage or disadvantage
+      keeps a roll; rerolls and minimums don't touch them, and they never
+      make a critical. Every one in effect applies: two sources add two
+      dice.
 
-    `"value"` is a whole number of at least 1.
+    `"value"` is a whole number of at least 1, or dice notation rolling at
+    least one die for the dice kinds.
 
   Four optional keys narrow it, each with one job:
 

@@ -408,6 +408,72 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
              }
     end
 
+    test "bonus_dice adds its dice to the total, penalty_dice takes them away" do
+      system =
+        system_with([
+          ~s|{roll = "check", kind = "bonus_dice", value = "1d4"}|,
+          ~s|{roll = "check", kind = "penalty_dice", value = "2d1"}|
+        ])
+
+      source = {"background", "tester"}
+
+      for _ <- 1..20 do
+        %{rolls: [d20], bonus: bonus} = result = roll(system)
+
+        assert %{
+                 total: total,
+                 extra_dice: [
+                   %{kind: "bonus_dice", dice: "1d4", rolls: [d4], total: d4, source: ^source},
+                   %{kind: "penalty_dice", dice: "2d1", rolls: [1, 1], total: -2, source: ^source}
+                 ]
+               } = result
+
+        assert {d4 in 1..4, total} == {true, d20 + bonus + d4 - 2}
+      end
+    end
+
+    test "extra dice are rolled once, added to the kept and the dropped roll alike" do
+      system =
+        system_with([
+          ~s|{roll = "check", kind = "advantage"}|,
+          ~s|{roll = "check", kind = "bonus_dice", value = "3d1"}|
+        ])
+
+      %{rolls: [kept], dropped: %{rolls: [other]}, bonus: bonus} = result = roll(system)
+
+      assert %{total: total, dropped: %{total: dropped}, extra_dice: [%{total: 3}]} = result
+      assert {total, dropped} == {kept + bonus + 3, other + bonus + 3}
+    end
+
+    test "rerolls and minimums don't touch extra dice, which never make a critical" do
+      system =
+        system_with([
+          ~s|{roll = "attack", kind = "minimum_die", value = 2}|,
+          ~s|{roll = "attack", kind = "reroll_below", value = 2}|,
+          ~s|{roll = "attack", kind = "bonus_dice", value = "1d1"}|
+        ])
+
+      for _ <- 1..30 do
+        result = Characters.roll!(system, tester(), "attack", "dagger")
+        assert [%{rolls: [1], total: 1}] = result.extra_dice
+        assert result.critical == (result.rolls == [20])
+      end
+    end
+
+    test "without dice modifiers there are no extra dice" do
+      assert %{extra_dice: []} = roll(system_with([]))
+    end
+
+    test "a situational dice modifier is reported, not rolled" do
+      system =
+        system_with([
+          ~s|{roll = "check", kind = "bonus_dice", value = "1d4", situation = "once"}|
+        ])
+
+      assert %{extra_dice: [], situational: [%{kind: "bonus_dice", value: "1d4"}]} =
+               roll(system)
+    end
+
     test "applied modifiers are reported with their source" do
       system = system_with([~s|{roll = "check", kind = "reroll_below", value = 2}|])
 

@@ -18,7 +18,7 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
   """
   @type reported :: %{
           kind: String.t(),
-          value: pos_integer() | nil,
+          value: pos_integer() | String.t() | nil,
           source: {String.t(), String.t()},
           situation: String.t() | nil
         }
@@ -101,12 +101,18 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
   - `crit_range` is the roll's own (`nil` for a roll without criticals),
     lowered by the lowest `crit_range` modifier. A critical reads the
     die's natural face: after a reroll, before a minimum.
+  - Each `bonus_dice` and `penalty_dice` modifier's dice are rolled once,
+    after advantage or disadvantage has kept a roll, and added to or taken
+    from the total, the dropped roll's too. Every one applies, whatever
+    its source. Rerolls and minimums don't touch them, and they don't
+    affect a critical.
 
   Returns the kept roll's `:rolls`, `:rolls_by_term`, `:rerolls` (as
-  `%{from: face, to: face}`) and `:total` (dice only), with `:mode`
-  (`:normal`, `:advantage` or `:disadvantage`), `:dropped` (the other
-  roll's `:rolls`, `:rolls_by_term` and `:total`, or `nil`) and
-  `:critical`.
+  `%{from: face, to: face}`) and `:total` (the dice and any extra dice),
+  with `:mode` (`:normal`, `:advantage` or `:disadvantage`), `:dropped`
+  (the other roll's `:rolls`, `:rolls_by_term` and `:total`, or `nil`),
+  `:critical` and `:extra_dice`: one `%{kind, dice, rolls, total, source}`
+  per dice modifier, `total` negative for a penalty.
   """
   @spec roll(Dice.t(), [reported()], pos_integer() | nil) :: map()
   def roll(%Dice{} = dice, applied, crit_range) do
@@ -119,13 +125,33 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
       |> then(&for(_ <- 1..&1, do: roll_pool(dice, settle)))
       |> keep(mode)
 
+    extra = extra_dice(applied)
+    extra_total = extra |> Enum.map(& &1.total) |> Enum.sum()
+
     kept
     |> Map.delete(:naturals)
     |> Map.merge(%{
+      total: kept.total + extra_total,
       mode: mode,
-      dropped: dropped && Map.take(dropped, [:rolls, :rolls_by_term, :total]),
-      critical: critical(kept, crit_range(applied, crit_range))
+      dropped:
+        dropped &&
+          dropped
+          |> Map.take([:rolls, :rolls_by_term, :total])
+          |> Map.update!(:total, &(&1 + extra_total)),
+      critical: critical(kept, crit_range(applied, crit_range)),
+      extra_dice: extra
     })
+  end
+
+  # Validation guarantees a dice modifier's value parses.
+  defp extra_dice(applied) do
+    for %{kind: kind, value: notation, source: source} <- applied,
+        kind in RollRules.dice_kinds() do
+      {:ok, dice} = Dice.parse(notation)
+      %{rolls: rolls, total: total} = Dice.roll(dice)
+      sign = if kind == "penalty_dice", do: -1, else: 1
+      %{kind: kind, dice: notation, rolls: rolls, total: sign * total, source: source}
+    end
   end
 
   defp mode(applied) do

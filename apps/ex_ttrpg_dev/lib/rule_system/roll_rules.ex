@@ -19,19 +19,21 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
 
   @unvalued_kinds ~w(advantage disadvantage)
   @valued_kinds ~w(reroll_below minimum_die crit_range)
+  @dice_kinds ~w(bonus_dice penalty_dice)
   @entry_keys ~w(roll kind value target when target_when situation)
   @item_ref ~r/item\.(\w+)/
 
   @typedoc """
   A roll modifier as declared, with the concept that declares it. `value`
-  is `nil` for `advantage` and `disadvantage`; `targets` is `nil` when the
-  modifier doesn't name its targets.
+  is `nil` for `advantage` and `disadvantage`, and dice notation for
+  `bonus_dice` and `penalty_dice`; `targets` is `nil` when the modifier
+  doesn't name its targets.
   """
   @type modifier :: %{
           source: {String.t(), String.t()},
           rolls: :all | [String.t()],
           kind: String.t(),
-          value: pos_integer() | nil,
+          value: pos_integer() | String.t() | nil,
           targets: [String.t()] | nil,
           when: String.t() | nil,
           target_when: String.t() | nil,
@@ -42,11 +44,18 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
   The kinds a roll modifier may have.
 
       iex> ExTTRPGDev.RuleSystem.RollRules.kinds()
-      ["advantage", "disadvantage", "reroll_below", "minimum_die", "crit_range"]
+      ["advantage", "disadvantage", "reroll_below", "minimum_die", "crit_range", "bonus_dice", "penalty_dice"]
 
   """
   @spec kinds() :: [String.t()]
-  def kinds, do: @unvalued_kinds ++ @valued_kinds
+  def kinds, do: @unvalued_kinds ++ @valued_kinds ++ @dice_kinds
+
+  @doc """
+  The kinds whose value is dice, rolled and added to (`bonus_dice`) or
+  taken from (`penalty_dice`) a roll's total.
+  """
+  @spec dice_kinds() :: [String.t()]
+  def dice_kinds, do: @dice_kinds
 
   @doc """
   Checks every roll's `crit_range`, then every concept's `roll_modifiers`
@@ -183,8 +192,28 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
           "got: #{inspect(value)}"
   end
 
+  # Fixed notation only: a formula's dice aren't known until it's
+  # evaluated, and none of the SRD's cases (bless, bane) needs one.
+  defp kind_problem(%{"kind" => kind} = entry, _rolls, _metadata) when kind in @dice_kinds do
+    value = entry["value"]
+
+    case is_binary(value) && Dice.parse(value) do
+      {:ok, %Dice{terms: [_ | _] = terms}} ->
+        unrolled_dice_problem(kind, value, terms)
+
+      _ ->
+        "of kind #{inspect(kind)} needs dice notation as its \"value\", such as \"1d4\", " <>
+          "got: #{inspect(value)}"
+    end
+  end
+
   defp kind_problem(entry, _rolls, _metadata),
     do: "\"kind\" must be one of #{inspect(kinds())}, got: #{inspect(entry["kind"])}"
+
+  defp unrolled_dice_problem(kind, value, terms) do
+    unless Enum.all?(terms, fn {count, _sides} -> count >= 1 end),
+      do: "of kind #{inspect(kind)} must roll at least one of each die, got: #{inspect(value)}"
+  end
 
   # A crit range modifier on every roll ("*") affects only the rolls that
   # have a crit range; one naming a roll without a crit range is a mistake.

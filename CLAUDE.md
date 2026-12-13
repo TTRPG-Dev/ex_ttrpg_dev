@@ -135,8 +135,8 @@ type's concepts, and only its schema's fields, or the load fails).
 ```toml
 [[race.halfling.roll_modifiers]]
 roll = ["weapon_attack", "skill_check", "saving_throw"]  # an ID, a list, or "*"
-kind = "reroll_below"                     # advantage | disadvantage | reroll_below | minimum_die | crit_range
-value = 2                                 # whole number; none for advantage/disadvantage
+kind = "reroll_below"                     # advantage | disadvantage | reroll_below | minimum_die | crit_range | bonus_dice | penalty_dice
+value = 2                                 # whole number; dice notation ("1d4") for the dice kinds; none for advantage/disadvantage
 
 [[class.rogue.roll_modifiers]]            # Reliable Talent
 roll = "skill_check"
@@ -153,9 +153,11 @@ situation = "against being frightened"    # text: reported in :situational, neve
 ```
 
 Any advantage and any disadvantage cancel; the highest `reroll_below` and
-`minimum_die` and the lowest `crit_range` apply. Results report `:modifiers`,
-`:situational`, `:mode`, `:dropped`, `:rerolls` and `:critical` (`nil`
-without a crit range). The load checks every gate's nodes exist
+`minimum_die` and the lowest `crit_range` apply. Every `bonus_dice` /
+`penalty_dice` applies: rolled once after the kept roll is chosen, added to
+(taken from) the total, untouched by rerolls and minimums, never a
+critical. Results report `:modifiers`, `:situational`, `:mode`, `:dropped`,
+`:rerolls`, `:extra_dice` and `:critical` (`nil` without a crit range). The load checks every gate's nodes exist
 (`target_when` once per possible target).
 
 ### Class Levels (multiclassing)
