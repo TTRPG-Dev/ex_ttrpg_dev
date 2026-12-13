@@ -43,6 +43,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @target_variable "target"
   @overflow_variable "overflow"
   @roll_variable "roll"
+  @total_variable "total"
   @on_depleted_key "on_depleted"
   @on_replenished_key "on_replenished"
 
@@ -98,9 +99,16 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
 
   @doc """
   The bare name a rolled outcome action's outcome `when` formulas read
-  the natural roll by: `roll >= 10`.
+  the natural roll by: `roll == 20`.
   """
   def roll_variable, do: @roll_variable
+
+  @doc """
+  The bare name a rolled outcome action's outcome `when` formulas read
+  the roll's total by, with its modifier and the made roll's bonus:
+  `total >= 10`.
+  """
+  def total_variable, do: @total_variable
 
   @doc """
   The resource hook keys, by the change that runs them: `:depleted` when

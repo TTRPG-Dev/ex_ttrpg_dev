@@ -1,0 +1,27 @@
+# A death saving throw made as one of the system's rolls, so its bonus
+# and roll modifiers apply (unlike death_save's bare 1d20).
+[roll.saving_throw]
+name = "Saving Throw"
+dice = "1d20"
+target_type = "saving_throw"
+bonus_field = "modifier"
+
+[saving_throw.death]
+name = "Death"
+modifier.type = "accumulator"
+modifier.base = "0"
+
+[condition.exhausted]
+name = "Exhausted"
+roll_modifiers = [{roll = "saving_throw", kind = "disadvantage"}]
+
+[resource_action.death_saving_throw]
+name = "Death Saving Throw"
+available_when = "resource('hit_points').current == 0"
+roll = {id = "saving_throw", target = "death"}
+outcomes = [
+  {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
+  {when = "roll == 1",  spend = {resource = "death_save_failures", amount = 2}},
+  {when = "total >= 10", spend = {resource = "death_save_successes", amount = 1}},
+  {when = "true",       spend = {resource = "death_save_failures", amount = 1}},
+]

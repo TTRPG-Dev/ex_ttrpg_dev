@@ -5,6 +5,7 @@ defmodule ExTTRPGDevTest.Characters.RolledActions do
   alias ExTTRPGDevTest.DeathSavesFixture, as: Fixture
 
   @resources "concepts/resources.toml"
+  @saving_throws "concepts/saving_throws.toml"
 
   setup_all do
     {:ok, system: Fixture.system!()}
@@ -76,10 +77,10 @@ defmodule ExTTRPGDevTest.Characters.RolledActions do
       assert applied(character) == ["stable", "unconscious"]
     end
 
-    test "when reads the natural roll, before the dice's modifier" do
+    test "when reads the natural roll, before the dice's modifier, and total after it" do
       system = rolling("dice(10, 1) - 5")
 
-      assert {:ok, _character, %{roll: 10, outcome: 3}} =
+      assert {:ok, _character, %{roll: 10, total: 5, outcome: 3, roll_result: nil}} =
                Characters.perform(system, dying(system), "death_save")
     end
 
@@ -126,6 +127,59 @@ defmodule ExTTRPGDevTest.Characters.RolledActions do
 
       assert {:error, {:invalid_outcome_condition, "death_save", 1, {:not_a_condition, _}}} =
                Characters.perform(system, dying(system), "death_save")
+    end
+  end
+
+  describe "perform/4 on an action that makes one of the system's rolls" do
+    # The saving throw's d20 replaced by `dice`, the death save's bonus by
+    # `bonus`.
+    defp making(dice, bonus \\ 0) do
+      Fixture.system_with(@saving_throws, [
+        {~s|dice = "1d20"|, ~s|dice = "#{dice}"|},
+        {~s|modifier.base = "0"|, ~s|modifier.base = "#{bonus}"|}
+      ])
+    end
+
+    defp exhausted(system, character) do
+      {:ok, character} = Characters.apply_concept(system, character, "condition", "exhausted")
+      character
+    end
+
+    test "outcomes read the natural roll and the total with the roll's bonus" do
+      # A natural 8 with a +2 bonus is a success at 10.
+      system = making("8d1", 2)
+
+      assert {:ok, character, %{roll: 8, total: 10, outcome: 3, roll_result: result}} =
+               Characters.perform(system, dying(system), "death_saving_throw")
+
+      assert character.resource_usage["death_save_successes"] == usage(1)
+      assert %{roll_id: "saving_throw", concept_id: "death", bonus: 2, mode: :normal} = result
+    end
+
+    test "a natural 20 or 1 is read before the bonus" do
+      system = making("1d1", 15)
+
+      assert {:ok, _character, %{roll: 1, total: 16, outcome: 2}} =
+               Characters.perform(system, dying(system), "death_saving_throw")
+    end
+
+    test "the character's roll modifiers apply" do
+      system = making("1d20")
+      character = exhausted(system, dying(system))
+
+      assert {:ok, _character, %{roll_result: result}} =
+               Characters.perform(system, character, "death_saving_throw")
+
+      assert result.mode == :disadvantage
+      assert [%{kind: "disadvantage", source: {"condition", "exhausted"}}] = result.modifiers
+      assert result.dropped.total >= result.total
+    end
+
+    test "is refused while available_when is false, before rolling" do
+      system = making("1d20")
+
+      assert Characters.perform(system, Fixture.character(), "death_saving_throw") ==
+               {:error, {:action_unavailable, "death_saving_throw"}}
     end
   end
 

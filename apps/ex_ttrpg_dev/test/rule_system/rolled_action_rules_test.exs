@@ -58,6 +58,30 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
     test "must parse" do
       assert action_error(@roll, ~s|roll = "1d20 +"|) =~ "death_save').roll"
     end
+
+    test "may make one of the system's rolls for a concept of its target type" do
+      assert {:ok, _} = build_with(@roll, ~s|roll = {id = "saving_throw", target = "death"}|)
+    end
+
+    test "a made roll must name a declared roll" do
+      assert action_error(@roll, ~s|roll = {id = "death_roll", target = "death"}|) =~
+               ~s|death_save').roll.id: no roll "death_roll" is defined|
+    end
+
+    test "a made roll's target must be one of its target type's concepts" do
+      assert action_error(@roll, ~s|roll = {id = "saving_throw", target = "constitution"}|) =~
+               "roll \"saving_throw\" targets saving_throw concepts, " <>
+                 "and saving_throw('constitution') is not one"
+    end
+
+    test "a made roll needs id and target, and nothing else" do
+      assert action_error(@roll, ~s|roll = {id = "saving_throw"}|) =~ "needs id and target"
+
+      assert action_error(
+               @roll,
+               ~s|roll = {id = "saving_throw", target = "death", dice = "1d20"}|
+             ) =~ "death_save').roll has unknown keys: dice"
+    end
   end
 
   describe "outcomes" do
@@ -77,13 +101,16 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
       assert outcome_error(~s|{when = "true", heal = 1}|) =~ "outcomes[4] has unknown keys: heal"
     end
 
-    test "when may read roll, which nothing else may" do
+    test "when may read roll and total, which nothing else may" do
       assert outcome_error(~s|{when = "roll >"}|) =~ "outcomes[4].when"
+      assert {:ok, _} = build_with(@fallback, ~s|{when = "total >= 10 and roll < 20"}|)
 
-      assert action_error(
-               ~s|available_when = "resource('hit_points').current == 0"|,
-               ~s|available_when = "roll == 0"|
-             ) =~ ~s|bare identifier "roll"|
+      for variable <- ["roll", "total"] do
+        assert action_error(
+                 ~s|available_when = "resource('hit_points').current == 0"|,
+                 ~s|available_when = "#{variable} == 0"|
+               ) =~ ~s|bare identifier "#{variable}"|
+      end
     end
 
     test "spend must name a declared resource and a positive amount" do

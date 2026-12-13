@@ -1,11 +1,12 @@
 defmodule ExTTRPGDev.Characters.RolledActions do
   @moduledoc false
   # Performs rolled outcome actions (a death saving throw): rolls the
-  # action's dice and applies the first outcome whose `when` holds for the
-  # natural roll. See ExTTRPGDev.Characters.perform/4 and "Rolled outcome
-  # actions" in ExTTRPGDev.RuleSystem.Loader.
+  # action's dice, or makes one of the system's rolls, and applies the
+  # first outcome whose `when` holds for the roll. See
+  # ExTTRPGDev.Characters.perform/4 and "Rolled outcome actions" in
+  # ExTTRPGDev.RuleSystem.Loader.
 
-  alias ExTTRPGDev.Characters.{ResourceHooks, ResourceUsage}
+  alias ExTTRPGDev.Characters.{ResourceHooks, ResourceUsage, Rolls}
   alias ExTTRPGDev.RuleSystem.{Dice, Expression, Vocabulary}
 
   @resource_type Vocabulary.resource_type()
@@ -14,14 +15,25 @@ defmodule ExTTRPGDev.Characters.RolledActions do
   # `resolved` is the character's state before the action: the roll,
   # every outcome's `when` and a restored amount are worked out from it.
   def perform(system, character, {action_id, action}, resolved) do
-    with {:ok, dice} <- dice(action_id, action.roll, resolved) do
-      %{rolls: rolls} = Dice.roll(dice)
-      natural = Enum.sum(rolls)
+    with {:ok, rolled} <- roll(system, character, {action_id, action.roll}, resolved),
+         {:ok, match} <- first_outcome(action_id, action.outcomes, resolved, rolled),
+         {:ok, character} <- apply_outcome(system, character, resolved, {action_id, match}) do
+      {:ok, character, Map.put(rolled, :outcome, match && elem(match, 1))}
+    end
+  end
 
-      with {:ok, match} <- first_outcome(action_id, action.outcomes, resolved, natural),
-           {:ok, character} <- apply_outcome(system, character, resolved, {action_id, match}) do
-        {:ok, character, %{roll: natural, outcome: match && elem(match, 1)}}
-      end
+  # `roll` is the natural roll (the dice summed, before any modifier) and
+  # `total` adds the modifiers. A made roll's natural roll is its kept
+  # dice, after rerolls and minimums, and its result is kept whole.
+  defp roll(system, character, {_action_id, {roll_id, concept_id}}, resolved) do
+    result = Rolls.make(system, character, resolved, {roll_id, concept_id})
+    {:ok, %{roll: Enum.sum(result.rolls), total: result.total, roll_result: result}}
+  end
+
+  defp roll(_system, _character, {action_id, roll}, resolved) do
+    with {:ok, dice} <- dice(action_id, roll, resolved) do
+      %{rolls: rolls, total: total} = Dice.roll(dice)
+      {:ok, %{roll: Enum.sum(rolls), total: total, roll_result: nil}}
     end
   end
 
@@ -35,8 +47,11 @@ defmodule ExTTRPGDev.Characters.RolledActions do
     end
   end
 
-  defp first_outcome(action_id, outcomes, resolved, natural) do
-    variables = %{Vocabulary.roll_variable() => natural}
+  defp first_outcome(action_id, outcomes, resolved, rolled) do
+    variables = %{
+      Vocabulary.roll_variable() => rolled.roll,
+      Vocabulary.total_variable() => rolled.total
+    }
 
     outcomes
     |> Enum.with_index(1)

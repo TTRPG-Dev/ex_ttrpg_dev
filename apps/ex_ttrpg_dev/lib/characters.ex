@@ -738,11 +738,15 @@ defmodule ExTTRPGDev.Characters do
 
   A rolled outcome action (one with `roll` and `outcomes`, e.g. a death
   saving throw; see "Rolled outcome actions" in
-  `ExTTRPGDev.RuleSystem.Loader`) instead rolls its dice and applies the
-  first outcome whose `when` holds for the natural roll, and returns
-  `{:ok, updated_character, %{roll: natural, outcome: n}}`, `n` being the
-  outcome's 1-based position, or `nil` (and nothing changed) when none
-  matched.
+  `ExTTRPGDev.RuleSystem.Loader`) instead rolls its dice, or makes one of
+  the system's rolls as `roll!/4` does, and applies the first outcome
+  whose `when` holds for the roll. It returns
+  `{:ok, updated_character, %{roll: natural, total: total, outcome: n, roll_result: result}}`:
+  `n` is the outcome's 1-based position, or `nil` (and nothing changed)
+  when none matched, and `result` is what `roll!/4` returns for a made
+  roll (its modifiers, situational modifiers and mode), `nil` for dice.
+  A made roll raises as `roll!/4` does when a field it reads doesn't
+  resolve to dice or a number.
 
   An action with `available_when` is performed only while it's truthy.
 
@@ -793,8 +797,8 @@ defmodule ExTTRPGDev.Characters do
     nothing is rolled
   - `{:invalid_action_condition, id, reason}` — `available_when` failed to
     evaluate, or gave neither a boolean nor a number
-  - `{:invalid_roll, id, reason}` — a rolled action's `roll` failed to
-    evaluate or didn't give dice (`{:not_dice, value}`)
+  - `{:invalid_roll, id, reason}` — a rolled action's `roll` formula failed
+    to evaluate or didn't give dice (`{:not_dice, value}`)
   - `{:invalid_outcome_condition, id, n, reason}` — outcome `n`'s `when`
     failed to evaluate
   - an `apply_concept/5` error, for an action whose `applies` the system no
@@ -809,7 +813,7 @@ defmodule ExTTRPGDev.Characters do
     Characters.perform(system, character, "rage")
 
   # A death save: a natural 7 matched the 4th outcome (one failure)
-  {:ok, character, %{roll: 7, outcome: 4}} =
+  {:ok, character, %{roll: 7, total: 7, outcome: 4}} =
     Characters.perform(system, character, "death_save")
   ```
   """

@@ -234,14 +234,16 @@ apply = {type = "condition", id = "dead"}         # also remove, reset, spend
 
 [resource_action.death_save]                      # rolled: roll + outcomes, no spends
 available_when = "resource('hit_points').current == 0"   # any action may gate
-roll = "1d20"
+roll = {id = "saving_throw", target = "death"}    # a system roll (bonus + roll modifiers), or "1d20"
 outcomes = [                                      # first match; bare `roll` = natural
   {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
+  {when = "total >= 10", spend = {resource = "death_save_successes", amount = 1}},
   {when = "true", spend = {resource = "death_save_failures", amount = 1}},  # clamps
 ]
 ```
 
-`perform/4` on a rolled action returns `%{roll: n, outcome: index | nil}`.
+`perform/4` on a rolled action returns
+`%{roll: n, total: t, outcome: index | nil, roll_result: roll!/4's map | nil}`.
 `Expression.evaluate/3` / `parse/2` take the bare variables a formula may read.
 
 ### Applied concepts (conditions, states)
