@@ -10,6 +10,11 @@
 #   maximum. Damage also ends stable (remove_concept/4).
 # - When to roll: "whenever you start your turn with 0 hit points".
 # - A stable character's 1 hit point after 1d4 hours.
+# - Stabilizing (a DC 10 Wisdom (Medicine) check, or knocking a creature
+#   out with a melee attack): spend the successes left with
+#   `overflow: :clamp` (spend 3 always does it). The third success's hook
+#   then applies stable and resets both tallies, as "become stable" does.
+#   Applying stable directly would leave the tallies as they were.
 
 [resource.death_save_successes]
 name = "Death Save Successes"

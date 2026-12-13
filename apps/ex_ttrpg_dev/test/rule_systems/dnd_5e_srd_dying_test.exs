@@ -134,6 +134,18 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
       assert tallies(system, stable) == {3, 3}
     end
 
+    test "stabilizing by spending the successes left resets the failures", %{system: system} do
+      # A Medicine check on a creature with one success and two failures.
+      {:ok, dying} = Characters.spend(system, dying(system), "death_save_failures", 2)
+      {:ok, dying} = Characters.spend(system, dying, "death_save_successes", 1)
+
+      {:ok, stable, %{overflow: 1}} =
+        Characters.spend(system, dying, "death_save_successes", 3, overflow: :clamp)
+
+      assert conditions(stable) == ["stable", "unconscious"]
+      assert tallies(system, stable) == {3, 3}
+    end
+
     test "three failures kill", %{system: system} do
       {:ok, dead} = Characters.spend(system, dying(system), "death_save_failures", 3)
       assert "dead" in conditions(dead)

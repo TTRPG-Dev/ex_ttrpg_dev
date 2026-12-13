@@ -9,9 +9,11 @@ Massive damage can kill you instantly. When damage reduces you to 0 hit points a
 On your third death saving throw failure, you die.
 If you take any damage while you have 0 hit points and the damage equals or exceeds your hit point maximum, you suffer instant death."""
 
-# Applied on a third death save success. Also for the caller to apply: a
-# successful DC 10 Wisdom (Medicine) check to stabilize, or knocking a
-# creature out with a melee attack ("falls unconscious and is stable").
+# Applied on a third death save success, which also resets both tallies.
+# A caller stabilizing a creature (a successful DC 10 Wisdom (Medicine)
+# check, or knocking it out with a melee attack: "falls unconscious and is
+# stable") spends its remaining death_save_successes rather than applying
+# this directly, so the tallies reset too (see death_saves.toml).
 [condition.stable]
 name = "Stable"
 description = """
