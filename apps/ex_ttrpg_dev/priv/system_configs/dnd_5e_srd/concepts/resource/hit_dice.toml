@@ -27,13 +27,15 @@ max = "class('barbarian').level"
 # gives back one die of that size. Hidden: it's bookkeeping, not
 # something the character has.
 #
-# Order matters: trigger long_rest first, then perform the regains. The
-# budget starts full and keeps what a rest didn't use, because an event can
-# refill a resource but not empty it. Regains performed before the event
-# (or long after it) spend that leftover, and the refill then allows more,
-# so one rest can give back too many dice. #298 would let a rest empty it.
+# Every rest empties the budget before a long rest refills it, so it holds
+# exactly one long rest's worth and none of it survives to the next rest:
+# a regain performed before the long rest (once any rest has emptied it)
+# or after a later short rest is refused. Like every resource it starts
+# full on a new character, so that character's first regains don't wait
+# for a rest.
 [resource.hit_die_regains]
 name = "Hit Dice to Regain"
 hidden = true
 max = "max(1, floor(character_trait('character_level').level / 2))"
+depletes_on = ["short_rest", "long_rest"]
 recovers_on = ["long_rest"]
