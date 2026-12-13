@@ -89,6 +89,26 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRulesTest do
       assert message =~ "{event, amount}"
     end
 
+    test "depletes_on must name declared events" do
+      assert {:error, {:invalid_resource, message}} =
+               build_with(
+                 "recovers_on = [\"short_rest\", \"long_rest\"]\n",
+                 "depletes_on = [\"nap\"]\nrecovers_on = [\"short_rest\", \"long_rest\"]\n"
+               )
+
+      assert message =~ ~s|resource('second_wind').depletes_on names "nap"|
+    end
+
+    test "depletes_on must be a list" do
+      assert {:error, {:invalid_resource, message}} =
+               build_with(
+                 "recovers_on = [\"short_rest\", \"long_rest\"]\n",
+                 "depletes_on = \"long_rest\"\nrecovers_on = [\"short_rest\", \"long_rest\"]\n"
+               )
+
+      assert message =~ "resource('second_wind').depletes_on must be a list"
+    end
+
     test "temporary_expires_on needs a temporary pool" do
       assert {:error, {:invalid_resource, message}} =
                build_with(

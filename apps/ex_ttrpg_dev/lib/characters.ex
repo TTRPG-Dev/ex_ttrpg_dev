@@ -681,20 +681,25 @@ defmodule ExTTRPGDev.Characters do
   Triggers an event (a short rest, a long rest, dawn, the end of the
   character's turn) and applies what follows from it automatically:
 
-  1. Every resource whose `recovers_on` names the event recovers fully, or
+  1. Every resource whose `depletes_on` names the event is emptied: its
+     usage is set to its max (its temporary pool is left alone). One that
+     drops to 0 runs its `on_depleted` hooks (see "Resource hooks" in
+     `ExTTRPGDev.RuleSystem.Loader`).
+  2. Every resource whose `recovers_on` names the event recovers fully, or
      by its `amount` (rolled if it's dice, and never below 0). One that
-     recovers from 0 runs its `on_replenished` hooks (see "Resource hooks"
-     in `ExTTRPGDev.RuleSystem.Loader`).
-  2. Resources whose `temporary_expires_on` names the event lose their
+     recovers from 0 runs its `on_replenished` hooks. Emptying comes
+     first, so a resource that does both on one event is left with exactly
+     that event's recovery, whatever was left before.
+  3. Resources whose `temporary_expires_on` names the event lose their
      temporary pool.
-  3. Applied concepts' durations that count the event down drop by one
+  4. Applied concepts' durations that count the event down drop by one
      (see `apply_concept/5`). A duration ends when any of its counts
      reaches 0, and a concept whose last duration ends is removed, as
      `remove_concept/4` removes it.
-  4. Applied concepts still applied lose the levels their `reduced_on`
+  5. Applied concepts still applied lose the levels their `reduced_on`
      gives for the event (exhaustion's one per long rest), and are removed
      at 0.
-  5. An event that `takes` time passes it, as `pass_time/4` does, so a
+  6. An event that `takes` time passes it, as `pass_time/4` does, so a
      long rest that takes 8 hours ends 8-hour effects without the caller
      passing the hours as well.
 
@@ -723,6 +728,8 @@ defmodule ExTTRPGDev.Characters do
     unrounded `/` in the amount formula, which gives a fraction at some
     levels; wrap it in `floor(...)` or `ceil(...)` (see "Whole-number
     amounts" in `ExTTRPGDev.RuleSystem.Loader`)
+  - `{:invalid_resource_max, resource_id, value}` — a resource the event
+    empties has a max that isn't a non-negative integer (see `spend/5`)
   - `{:invalid_hook_condition, hook, reason}` — see `spend/5`
 
   ```elixir

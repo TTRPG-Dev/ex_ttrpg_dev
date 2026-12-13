@@ -155,6 +155,37 @@ defmodule ExTTRPGDevTest.Characters.ResourceHooks do
     end
   end
 
+  describe "trigger_event/3" do
+    test "emptying a resource runs its on_depleted hooks" do
+      system =
+        Fixture.system_with(
+          "concepts/resources.toml",
+          "[[resource.death_save_failures.on_depleted]]",
+          "depletes_on = [\"long_rest\"]\n\n[[resource.death_save_failures.on_depleted]]"
+        )
+
+      {:ok, character} = Characters.trigger_event(system, Fixture.character(), "long_rest")
+
+      assert character.resource_usage["death_save_failures"] == usage(3)
+      assert applied(character) == ["dead"]
+    end
+
+    test "emptying then refilling on one event runs on_depleted, then on_replenished" do
+      system =
+        Fixture.system_with(
+          "concepts/resources.toml",
+          "recovers_on = [\"long_rest\"]",
+          "depletes_on = [\"long_rest\"]\nrecovers_on = [\"long_rest\"]"
+        )
+
+      {:ok, character} = Characters.trigger_event(system, wounded(), "long_rest")
+
+      # Emptied: unconscious was applied. Refilled: it was removed again.
+      assert applied(character) == []
+      assert Characters.resources(system, character)["hit_points"].current == 67
+    end
+  end
+
   describe "a hook that fails at the table" do
     test "returns an error, and the change isn't made", %{system: system} do
       system =

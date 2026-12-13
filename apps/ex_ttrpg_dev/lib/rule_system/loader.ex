@@ -281,6 +281,13 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"temporary"` *(boolean, optional)* — the resource also tracks a
     temporary pool (temporary hit points), spent before the resource itself.
     Setting it replaces the old value rather than stacking.
+  - `"depletes_on"` *(list of event IDs, optional)* — events that empty
+    the resource (its usage becomes its max; the temporary pool is left
+    alone). Emptying runs before `recovers_on`, so a resource that does both
+    on one event keeps only that event's recovery: e.g. a budget a long
+    rest grants, which mustn't carry over to be spent after a later rest
+    or before the next one. A new character starts with the resource full,
+    as with any resource.
   - `"recovers_on"` *(list, optional)* — what the resource recovers when an
     event is triggered. Each entry is an event ID (recover fully) or
     `{event = id, amount = formula}` (recover that much, e.g.
@@ -415,7 +422,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   value from above 0 to 0; its `on_replenished` entries when a change
   takes it from 0 to above 0. A change that doesn't cross 0 (a spend the
   temporary pool absorbs, a spend at 0) runs neither. The changes that
-  run hooks are `spend`, `restore`, an event's recoveries
+  run hooks are `spend`, `restore`, an event's depletions and recoveries
   (`trigger_event`), and a resource action's spend and restore
   (`perform`); a max that changes (a condition contributing to the node
   it reads) runs none. Each entry may:
@@ -493,7 +500,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   #### Other checks
 
-  The resource keys (`max`, `temporary`, `recovers_on`,
+  The resource keys (`max`, `temporary`, `depletes_on`, `recovers_on`,
   `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource
   action keys (`during`, `spends`, `restores`, `applies`, `outcomes`) mean
   nothing on other concept types; finding one there logs a warning, unless

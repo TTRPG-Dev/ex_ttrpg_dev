@@ -141,8 +141,8 @@ defmodule ExTTRPGDev.Characters.Resources do
   end
 
   @doc """
-  Applies an event's automatic recoveries, and counts it against applied
-  concepts' durations.
+  Applies an event's automatic depletions and recoveries, and counts it
+  against applied concepts' durations.
 
   See `ExTTRPGDev.Characters.trigger_event/3` for documentation.
   """
@@ -151,6 +151,7 @@ defmodule ExTTRPGDev.Characters.Resources do
       {_effects, resolved} = Effects.resolved_state(system, character)
 
       with :ok <- check_event_requirement(event_id, event_meta, resolved),
+           {:ok, character} <- apply_depletions(system, character, resolved, event_id),
            {:ok, character} <- apply_recoveries(system, character, resolved, event_id) do
         character = expire_temporary_pools(system, character, event_id)
         character = AppliedConcepts.count_event(system, character, event_id)
@@ -187,6 +188,23 @@ defmodule ExTTRPGDev.Characters.Resources do
       {:ok, true} -> :ok
       {:ok, false} -> {:error, {:event_requirement_failed, event_id}}
       {:error, reason} -> {:error, {:invalid_event_requirement, event_id, reason}}
+    end
+  end
+
+  # Emptying runs before recovering, so a resource that both depletes and
+  # recovers on one event ends with exactly that event's recovery: what
+  # was left from before doesn't carry over.
+  defp apply_depletions(system, character, resolved, event_id) do
+    for {{@resource_type, resource_id}, meta} <- Enum.sort(system.concept_metadata),
+        event_id in ResourceRules.depletes_on(meta),
+        reduce: {:ok, character} do
+      {:ok, character} ->
+        with {:ok, depleted} <- ResourceUsage.deplete(character, resolved, resource_id) do
+          ResourceHooks.after_change(system, character, depleted, {resource_id, resolved, 0})
+        end
+
+      error ->
+        error
     end
   end
 

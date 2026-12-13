@@ -208,6 +208,11 @@ temporary_expires_on = ["long_rest"]
 max = "character_trait('character_level').level"
 recovers_on = [{event = "long_rest", amount = "max(1, floor(resource('hit_dice').max / 2))"}]
 
+[resource.hit_die_regains]                    # a budget one long rest grants
+max = "max(1, floor(character_trait('character_level').level / 2))"
+depletes_on = ["short_rest", "long_rest"]     # emptied (used = max), before recovers_on
+recovers_on = ["long_rest"]
+
 [resource_action.spend_hit_die]
 during = ["short_rest"]
 spends = {resource = "hit_dice", amount = 1}
@@ -218,13 +223,18 @@ A resource's `max` and every amount formula must resolve to a whole number (or
 dice, for amounts). `/` is fractional division, so wrap it in `floor`/`ceil`;
 an unrounded one fails the event or action at the table, not the load.
 
+`trigger_event/3` empties `depletes_on` resources first, then applies
+`recovers_on`, so leftovers don't carry over. New characters start every
+resource full, `depletes_on` ones included.
+
 `Characters.resources/2`, `spend/5`, `restore/4`, `set_temporary/4`,
 `trigger_event/3`, `perform/4` (one exchange per call; rolled amounts below 0
 restore nothing). `spend(..., overflow: :clamp)` stops at 0 and returns
 `{:ok, character, %{overflow: n}}` instead of `:insufficient_resource`.
 
 Resource hooks run when a usage change (spend, restore, recoveries, perform)
-takes `current` to 0 or up from it; a max that moves doesn't run them. Every
+takes `current` to 0 or up from it, emptying (`depletes_on`) included; a
+max that moves doesn't run them. Every
 entry's `when` is evaluated before any entry runs; a hook's `spend` clamps.
 Hooks that could trigger each other in a cycle fail the load (vertices are
 `{resource, :depleted | :replenished}`), so there's no runtime cycle error.

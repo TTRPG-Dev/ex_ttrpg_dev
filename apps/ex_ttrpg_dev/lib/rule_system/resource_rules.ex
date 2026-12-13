@@ -50,7 +50,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
             }
 
   @doc """
-  Checks every resource's `recovers_on` and `temporary_expires_on`, every
+  Checks every resource's `depletes_on`, `recovers_on` and
+  `temporary_expires_on`, every
   event's `requires`, and every resource action, against the system's
   nodes and concepts. `appliable_types` are the system's
   `appliable_concept_types`, which an action's `applies` must name.
@@ -208,6 +209,10 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     {{type_id, id, fields.max}, {type_id, id, fields.used}}
   end
 
+  @doc "The events that empty a resource (set its usage to its max)."
+  @spec depletes_on(map()) :: [String.t()]
+  def depletes_on(meta), do: Map.get(meta, "depletes_on", [])
+
   @doc "The events that clear a resource's temporary pool."
   @spec temporary_expires_on(map()) :: [String.t()]
   def temporary_expires_on(meta), do: Map.get(meta, "temporary_expires_on", [])
@@ -295,9 +300,21 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     path = "#{@resource_type}('#{id}')"
 
     check_no_contributes(path, meta, :invalid_resource) ||
+      check_depletes_on(path, Map.get(meta, "depletes_on"), known) ||
       check_recovers_on(path, Map.get(meta, "recovers_on"), known) ||
       check_temporary_expires_on(path, meta, known) ||
       ResourceHookRules.check_hooks(path, meta, known)
+  end
+
+  defp check_depletes_on(_path, nil, _known), do: nil
+
+  defp check_depletes_on(path, events, known) when is_list(events) do
+    path = path <> ".depletes_on"
+    Enum.find_value(events, &check_event_ref(path, &1, known, :invalid_resource))
+  end
+
+  defp check_depletes_on(path, other, _known) do
+    resource_error("#{path}.depletes_on must be a list of event IDs, got: #{inspect(other)}")
   end
 
   defp check_recovers_on(_path, nil, _known), do: nil
