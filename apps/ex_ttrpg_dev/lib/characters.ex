@@ -521,13 +521,20 @@ defmodule ExTTRPGDev.Characters do
   Filters system-defined effects to only those whose source concept is active
   (per the character's decisions), then appends the effects of the character's
   decisions, inventory and class levels, and the character's own effects.
+
+  Resource usage is included as stored. A resource with `keeps = "current"`
+  whose max has moved since its usage was recorded needs that usage
+  counted against the new max, which takes an evaluation, so evaluating
+  these effects directly reads such a resource wrong. Use
+  `resolved_state/2` for resource values.
   """
   defdelegate active_effects(system, character), to: Effects
 
   @doc """
   Computes the character's active effects and evaluates the full system DAG against them.
 
-  Returns `{effects, resolved}` where `effects` is the output of `active_effects/2` and
+  Returns `{effects, resolved}` where `effects` is the output of `active_effects/2`
+  (with kept resources' usage counted against a moved max; see `active_effects/2`) and
   `resolved` is the node-value map from `Evaluator.evaluate!/3`. This is the canonical
   way to obtain a character's resolved state; callers that need only one element can
   discard the other.
