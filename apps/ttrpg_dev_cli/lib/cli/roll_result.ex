@@ -15,7 +15,11 @@ defmodule ExTTRPGDev.CLI.RollResult do
   - `modifiers` — the applied modifiers, `situational` the ones left to the
     caller: each `%{kind, value, source}` (situational ones add
     `situation`), `source` being `%{type, id, name}` of the declaring
-    concept.
+    concept. `value` is a number, dice notation (`"1d4"`, for
+    `bonus_dice` / `penalty_dice`) or `nil`.
+  - `extra_dice` — what each dice modifier rolled, as
+    `%{kind, dice, rolls, total, source}`, `total` negative for a penalty.
+    `total` above includes them; `rolls` doesn't.
   """
 
   alias ExTTRPGDev.RuleSystem.Vocabulary
@@ -36,13 +40,17 @@ defmodule ExTTRPGDev.CLI.RollResult do
       rerolls: result.rerolls,
       critical: result.critical,
       modifiers: Enum.map(result.modifiers, &modifier(system, &1)),
-      situational: Enum.map(result.situational, &modifier(system, &1))
+      situational: Enum.map(result.situational, &modifier(system, &1)),
+      extra_dice:
+        Enum.map(result.extra_dice, &with_source(system, &1, [:kind, :dice, :rolls, :total]))
     }
   end
 
-  defp modifier(system, %{source: {type, id} = source} = modifier) do
-    modifier
-    |> Map.take([:kind, :value, :situation])
+  defp modifier(system, modifier), do: with_source(system, modifier, [:kind, :value, :situation])
+
+  defp with_source(system, %{source: {type, id} = source} = map, keys) do
+    map
+    |> Map.take(keys)
     |> Map.put(:source, %{type: type, id: id, name: name(system, source)})
   end
 

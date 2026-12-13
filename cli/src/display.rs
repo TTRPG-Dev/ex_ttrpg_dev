@@ -4,8 +4,8 @@
 
 use crate::protocol::{
     CharacterData, CharacterListCategory, CharacterSummary, ChoiceEntry, ClassLevelEntry,
-    ConceptDetail, ConceptFields, ConceptRollResult, ConceptsList, ContributeEntry,
-    InstanceSection, InventoryItemData, LinkedCharacterEntry, PendingChoice,
+    ConceptDetail, ConceptFields, ConceptRollResult, ConceptsList, ContributeEntry, ExtraDice,
+    InstanceSection, InventoryItemData, LinkedCharacterEntry, ModifierValue, PendingChoice,
     PreparationStateResponse, RequiredChoice, RollMode, RollModifier, SelectedConcept, SystemInfo,
 };
 
@@ -169,17 +169,27 @@ fn join_numbers(numbers: &[i64]) -> String {
 
 /// What a roll modifier does, in words: "reroll dice below 2".
 fn describe_modifier(m: &RollModifier) -> String {
-    let text = match (m.kind.as_str(), m.value) {
-        ("reroll_below", Some(v)) => format!("reroll dice below {v}"),
-        ("minimum_die", Some(v)) => format!("dice count at least {v}"),
-        ("crit_range", Some(v)) => format!("critical on {v}+"),
-        (kind, Some(v)) => format!("{kind} {v}"),
+    use ModifierValue::{Dice, Number};
+    let text = match (m.kind.as_str(), &m.value) {
+        ("reroll_below", Some(Number(v))) => format!("reroll dice below {v}"),
+        ("minimum_die", Some(Number(v))) => format!("dice count at least {v}"),
+        ("crit_range", Some(Number(v))) => format!("critical on {v}+"),
+        ("bonus_dice", Some(Dice(d))) => format!("add {d}"),
+        ("penalty_dice", Some(Dice(d))) => format!("subtract {d}"),
+        (kind, Some(Number(v))) => format!("{kind} {v}"),
+        (kind, Some(Dice(d))) => format!("{kind} {d}"),
         (kind, None) => kind.to_string(),
     };
     match &m.situation {
         Some(situation) => format!("{text} {situation} ({})", m.source.name),
         None => format!("{text} ({})", m.source.name),
     }
+}
+
+/// A dice modifier's roll, for the header: ", +1d4: 3".
+fn describe_extra_dice(e: &ExtraDice) -> String {
+    let sign = if e.kind == "penalty_dice" { "-" } else { "+" };
+    format!(", {sign}{}: {}", e.dice, join_numbers(&e.rolls))
 }
 
 fn signed(n: i64) -> String {
@@ -244,8 +254,9 @@ fn modifier_lines(r: &ConceptRollResult) -> Vec<String> {
 /// it (advantage's dropped roll, rerolls, a critical, the modifiers
 /// applied) and the situational ones left to the player.
 pub(crate) fn format_roll(r: &ConceptRollResult) -> String {
+    let extra: String = r.extra_dice.iter().map(describe_extra_dice).collect();
     let header = format!(
-        "{} ({}): {} ({}: {}, bonus: {})",
+        "{} ({}): {} ({}: {}, bonus: {}{extra})",
         r.concept_name,
         r.roll_name,
         r.total,
@@ -785,6 +796,7 @@ mod tests {
             critical: None,
             modifiers: vec![],
             situational: vec![],
+            extra_dice: vec![],
         }
     }
 
@@ -796,7 +808,7 @@ mod tests {
     ) -> RollModifier {
         RollModifier {
             kind: kind.to_string(),
-            value,
+            value: value.map(ModifierValue::Number),
             situation: situation.map(str::to_string),
             source: ModifierSource {
                 name: source.to_string(),
@@ -856,6 +868,28 @@ mod tests {
         assert!(format_roll(&r).contains(
             "Applied: dice count at least 10 (Rogue); critical on 19+ (Champion); advantage (Bless)"
         ));
+    }
+
+    #[test]
+    fn format_roll_adds_extra_dice_to_the_header_and_describes_dice_kinds() {
+        let mut r = roll_result();
+        r.total = 15;
+        let extra = |kind: &str, rolls: Vec<i64>| ExtraDice {
+            kind: kind.to_string(),
+            dice: "1d4".to_string(),
+            rolls,
+        };
+        r.extra_dice = vec![extra("bonus_dice", vec![3]), extra("penalty_dice", vec![4])];
+        let dice = |kind: &str, source: &str| RollModifier {
+            value: Some(ModifierValue::Dice("1d4".to_string())),
+            ..modifier(kind, None, None, source)
+        };
+        r.modifiers = vec![dice("bonus_dice", "Blessed"), dice("penalty_dice", "Bane")];
+        let out = format_roll(&r);
+        assert!(
+            out.starts_with("Wisdom (Saving Throw): 15 (1d20: 14, bonus: +2, +1d4: 3, -1d4: 4)\n")
+        );
+        assert!(out.contains("  Applied: add 1d4 (Blessed); subtract 1d4 (Bane)\n"));
     }
 
     #[test]

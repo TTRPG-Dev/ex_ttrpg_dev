@@ -26,7 +26,8 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
         rerolls: [],
         critical: nil,
         modifiers: [],
-        situational: []
+        situational: [],
+        extra_dice: []
       },
       overrides
     )
@@ -48,8 +49,39 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
                rerolls: [],
                critical: nil,
                modifiers: [],
-               situational: []
+               situational: [],
+               extra_dice: []
              }
+    end
+
+    test "gives what each dice modifier rolled, with its source", %{system: system} do
+      data =
+        RollResult.serialize(
+          system,
+          result(%{
+            total: 19,
+            modifiers: [%{kind: "bonus_dice", value: "1d4", source: {"race", "halfling"}}],
+            extra_dice: [
+              %{
+                kind: "bonus_dice",
+                dice: "1d4",
+                rolls: [3],
+                total: 3,
+                source: {"race", "halfling"}
+              }
+            ]
+          })
+        )
+
+      source = %{type: "race", id: "halfling", name: "Halfling"}
+
+      assert %{
+               total: 19,
+               modifiers: [%{kind: "bonus_dice", value: "1d4", source: ^source}],
+               extra_dice: [
+                 %{kind: "bonus_dice", dice: "1d4", rolls: [3], total: 3, source: ^source}
+               ]
+             } = data
     end
 
     test "gives the mode as text and the dropped roll's rolls and total", %{system: system} do
