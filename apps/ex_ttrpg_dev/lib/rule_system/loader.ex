@@ -14,6 +14,12 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   }
   ```
 
+  Every node formula (a `formula`, an accumulator's `base`, a mapping's
+  `input`, a resource's `max`) and every contribution's `value` and `when`
+  must parse, or building the graph fails with `{:invalid_formula,
+  message}` naming the node or contributing concept (see
+  `ExTTRPGDev.RuleSystem.FormulaRules`).
+
   ## Structural Vocabulary
 
   The library reads the following keys from `concept_metadata` values. These are
