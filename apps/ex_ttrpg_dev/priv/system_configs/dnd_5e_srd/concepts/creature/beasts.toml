@@ -42,7 +42,7 @@ target = "character_trait('max_hit_points').points"
 value = 5
 
 [[creature.mastiff.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 40
 
 [[creature.mastiff.contributes]]
@@ -73,7 +73,7 @@ target = "character_trait('max_hit_points').points"
 value = 13
 
 [[creature.riding_horse.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 60
 
 [creature.wolf]
@@ -105,7 +105,7 @@ target = "character_trait('max_hit_points').points"
 value = 11
 
 [[creature.wolf.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 40
 
 # Natural armor: AC 13 against 10 + Dex 12.
@@ -152,7 +152,7 @@ target = "character_trait('max_hit_points').points"
 value = 34
 
 [[creature.brown_bear.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 40
 
 # Natural armor: AC 11 against 10 + Dex 10.
@@ -194,7 +194,7 @@ target = "character_trait('max_hit_points').points"
 value = 126
 
 [[creature.mammoth.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 40
 
 # Natural armor: AC 13 against 10 + Dex 9.

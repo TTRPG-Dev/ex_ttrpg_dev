@@ -25,7 +25,7 @@ options = [
 ]
 
 [[race.human.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 30
 
 [[race.human.contributes]]

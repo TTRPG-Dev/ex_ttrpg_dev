@@ -4,7 +4,7 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.Serializer
-  alias ExTTRPGDev.CLI.Test.TablesSystem
+  alias ExTTRPGDev.CLI.Test.{AppliedSystem, TablesSystem}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @system %LoadedSystem{
@@ -60,6 +60,31 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
 
       assert %{character_lists: [%{label: "Feats", items: ["Lucky"]}]} =
                Serializer.serialize_character(system, character, nil, :default)
+    end
+  end
+
+  describe "serialize_character/4 with appliable concepts" do
+    setup do
+      {:ok, system: AppliedSystem.system!()}
+    end
+
+    defp condition_ids(sheet) do
+      case Enum.find(sheet.concept_types, &(&1.id == "condition")) do
+        nil -> []
+        type -> Enum.map(type.concepts, & &1.id)
+      end
+    end
+
+    test "lists only the conditions applied to the character", %{system: system} do
+      character = AppliedSystem.soldier()
+
+      assert condition_ids(Serializer.serialize_character(system, character, nil, :default)) ==
+               []
+
+      {:ok, poisoned} = Characters.apply_concept(system, character, "condition", "poisoned")
+
+      assert condition_ids(Serializer.serialize_character(system, poisoned, nil, :default)) ==
+               ["poisoned"]
     end
   end
 

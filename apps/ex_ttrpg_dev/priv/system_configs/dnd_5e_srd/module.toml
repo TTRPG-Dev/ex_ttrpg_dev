@@ -1,13 +1,14 @@
 [module]
 name = "Dungeons and Dragons 5th Edition SRD"
 slug = "dnd_5e_srd"
-version = "2.8.0"
+version = "2.9.0"
 library_requirement = "~> 0.16.0"
 family = "dungeons_and_dragons"
 series = "dungeons_and_dragons_5e"
 publisher = "Wizards of the Coast, Inc."
 level_node = "character_trait('character_level').level"
 class_concept_type = "class"
+appliable_concept_types = ["condition"]
 custom_metadata_keys = [
   # ability / skill display
   "abbreviation", "description",
@@ -132,6 +133,10 @@ name = "Challenge Rating"
 [[concept_type]]
 id = "time_unit"
 name = "Time Unit"
+
+[[concept_type]]
+id = "condition"
+name = "Condition"
 
 [[character_list]]
 label = "Skill Proficiencies"

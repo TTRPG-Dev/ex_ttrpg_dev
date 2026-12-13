@@ -9,7 +9,7 @@ type = "race"
 options = ["lightfoot_halfling"]
 
 [[race.halfling.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 25
 
 [[race.halfling.contributes]]

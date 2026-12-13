@@ -15,3 +15,4 @@ ExUnit.after_suite(fn _ -> File.rm_rf(Path.dirname(test_systems_root)) end)
 ExUnit.start()
 
 Code.require_file("support/tables_system.exs", __DIR__)
+Code.require_file("support/applied_system.exs", __DIR__)
