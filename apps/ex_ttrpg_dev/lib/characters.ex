@@ -560,8 +560,9 @@ defmodule ExTTRPGDev.Characters do
   `target_when` hold. Those without a `situation` are applied: advantage
   and disadvantage (any of each cancel out), rerolling dice below the
   highest `reroll_below` once, raising dice below the highest
-  `minimum_die`, and lowering the crit range to the lowest `crit_range`.
-  The result adds:
+  `minimum_die`, lowering the crit range to the lowest `crit_range`, and
+  rolling each `bonus_dice` / `penalty_dice` modifier's dice into the
+  total. The result adds:
 
   - `:modifiers` — the applied ones, as `%{kind, value, source}`, `source`
     being the declaring concept's `{type_id, concept_id}`.
@@ -571,8 +572,12 @@ defmodule ExTTRPGDev.Characters do
   - `:dropped` — with advantage or disadvantage, the roll not kept
     (`:rolls`, `:rolls_by_term` and `:total`, bonus included); otherwise `nil`.
   - `:rerolls` — the kept roll's rerolled dice, as `%{from: face, to: face}`.
+  - `:extra_dice` — one `%{kind, dice, rolls, total, source}` per dice
+    modifier applied, `total` negative for `penalty_dice`. `:total` and
+    the dropped roll's total include them.
 
-  `:rolls` are the kept dice as they count (after rerolls and minimums);
+  `:rolls` are the kept dice as they count (after rerolls and minimums,
+  without extra dice);
   `:critical` reads the natural face, before a minimum.
 
   Raises if the system has no such roll, if the concept isn't one of the roll's

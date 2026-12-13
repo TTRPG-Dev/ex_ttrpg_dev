@@ -72,7 +72,9 @@ defmodule ExTTRPGDev.RuleSystem.RollRulesTest do
         ~s|{roll = ["check", "attack"], kind = "reroll_below", value = 2}|,
         ~s|{roll = "*", kind = "crit_range", value = 19, when = "ability('dexterity').score >= 10"}|,
         ~s|{roll = "check", kind = "minimum_die", value = 10, target_when = "skill(target).proficiency >= 1"}|,
-        ~s|{roll = "*", kind = "disadvantage", situation = "in the dark"}|
+        ~s|{roll = "*", kind = "disadvantage", situation = "in the dark"}|,
+        ~s|{roll = "check", kind = "bonus_dice", value = "1d4"}|,
+        ~s|{roll = "check", kind = "penalty_dice", value = "1d4+1d6"}|
       ]
 
       {:ok, data} = RollsFixture.load_modified(with_modifier(Enum.join(entries, ", ")))
@@ -85,9 +87,11 @@ defmodule ExTTRPGDev.RuleSystem.RollRulesTest do
       end
 
       assert kinds.("check", "stealth") ==
-               ~w(advantage reroll_below minimum_die disadvantage)
+               ~w(advantage reroll_below minimum_die disadvantage bonus_dice penalty_dice)
 
-      assert kinds.("check", "climbing") == ~w(reroll_below minimum_die disadvantage)
+      assert kinds.("check", "climbing") ==
+               ~w(reroll_below minimum_die disadvantage bonus_dice penalty_dice)
+
       assert kinds.("attack", "dagger") == ~w(reroll_below crit_range disadvantage)
       # "*" lowers the crit range only of rolls that have one.
       assert kinds.("damage", "dagger") == ~w(disadvantage)
@@ -116,6 +120,13 @@ defmodule ExTTRPGDev.RuleSystem.RollRulesTest do
             {~s|{roll = "check", kind = "reroll_below"}|, "needs a whole number"},
             {~s|{roll = "check", kind = "minimum_die", value = 0}|, "of at least 1, got: 0"},
             {~s|{roll = "check", kind = "minimum_die", value = 1.5}|, "got: 1.5"},
+            {~s|{roll = "check", kind = "minimum_die", value = "1d4"}|, "needs a whole number"},
+            {~s|{roll = "check", kind = "bonus_dice"}|, ~s|needs dice notation as its "value"|},
+            {~s|{roll = "check", kind = "bonus_dice", value = 4}|, "got: 4"},
+            {~s|{roll = "check", kind = "penalty_dice", value = "-1d4"}|, ~s|got: "-1d4"|},
+            {~s|{roll = "check", kind = "bonus_dice", value = "2"}|, ~s|got: "2"|},
+            {~s|{roll = "check", kind = "bonus_dice", value = "0d4"}|,
+             "must roll at least one of each die"},
             {~s|{roll = "damage", kind = "crit_range", value = 19}|,
              ~s|crit range of roll "damage", which has no crit_range|},
             {~s|{roll = "check", kind = "advantage", target = "dagger"}|,
