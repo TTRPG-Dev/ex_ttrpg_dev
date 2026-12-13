@@ -5,10 +5,13 @@
 
 [resource.hit_points]
 name = "Hit Points"
-# Exhaustion 4 should halve this max (it's counted in condition_limits).
-# It doesn't yet: a resource keeps what's used, so halving the max would
-# take a hurt character's current hit points down by as much (#297).
-max = "character_trait('max_hit_points').points"
+# Exhaustion 4: "Hit point maximum halved" (rounded down).
+max = "floor(character_trait('max_hit_points').points / (1 + min(1, character_trait('condition_limits').max_hit_points_halved)))"
+# Only healing restores hit points: a higher maximum (exhaustion removed,
+# a level gained, Constitution raised) leaves current hit points where
+# they were, and a lower one only cuts what's above it. A character at 3
+# of 12 who reaches exhaustion 4 is at 3 of 6, not 0.
+keeps = "current"
 temporary = true
 # "At the end of a long rest, a character regains all lost hit points."
 recovers_on = ["long_rest"]

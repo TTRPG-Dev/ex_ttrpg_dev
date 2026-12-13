@@ -298,18 +298,46 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
   end
 
   describe "exhaustion" do
-    # Not applied until a resource can keep its current value when its
-    # max moves (#297): halving would take a hurt character's hit points
-    # down by as much, possibly to 0, where no long rest is allowed.
-    test "level 4 is counted but leaves the hit point maximum alone", %{system: system} do
-      {:ok, exhausted} =
-        Characters.apply_concept(system, character(system, "fighter"), "condition", "exhaustion",
-          level: 4
-        )
+    defp exhaust(system, character, level) do
+      {:ok, character} =
+        Characters.apply_concept(system, character, "condition", "exhaustion", level: level)
 
-      {_effects, values} = Characters.resolved_state(system, exhausted)
-      assert values[{"character_trait", "condition_limits", "max_hit_points_halved"}] == 1
-      assert resource(system, exhausted, "hit_points").max == 12
+      character
+    end
+
+    defp hurt(system, damage) do
+      {:ok, fighter} =
+        Characters.spend(system, character(system, "fighter"), "hit_points", damage)
+
+      fighter
+    end
+
+    test "level 4 halves the hit point maximum", %{system: system} do
+      exhausted = exhaust(system, character(system, "fighter"), 4)
+
+      assert resource(system, exhausted, "hit_points") == %{current: 6, max: 6, temporary: 0}
+      assert resource(system, exhaust(system, exhausted, 3), "hit_points").max == 12
+    end
+
+    test "a damaged character keeps the hit points under the halved maximum", %{
+      system: system
+    } do
+      # 3 of 12, then halved to 6: still 3, so the long rest is allowed.
+      exhausted = exhaust(system, hurt(system, 9), 4)
+      assert resource(system, exhausted, "hit_points") == %{current: 3, max: 6, temporary: 0}
+
+      {:ok, rested} = Characters.trigger_event(system, exhausted, "long_rest")
+      assert [%{id: "exhaustion", level: 3}] = rested.applied_concepts
+      assert resource(system, rested, "hit_points") == %{current: 12, max: 12, temporary: 0}
+    end
+
+    test "removing the exhaustion raises the maximum, not the hit points", %{system: system} do
+      # 10 of 12, cut to 6 by the halving; greater restoration ends it.
+      exhausted = exhaust(system, hurt(system, 2), 4)
+      assert resource(system, exhausted, "hit_points").current == 6
+
+      {:ok, restored} = Characters.remove_concept(system, exhausted, "condition", "exhaustion")
+      assert resource(system, restored, "hit_points") == %{current: 6, max: 12, temporary: 0}
     end
 
     test "a long rest reduces exhaustion by one level", %{system: system} do
