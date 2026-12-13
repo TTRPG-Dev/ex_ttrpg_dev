@@ -72,7 +72,7 @@ defmodule ExTTRPGDev.RuleSystem.RollRulesTest do
         ~s|{roll = ["check", "attack"], kind = "reroll_below", value = 2}|,
         ~s|{roll = "*", kind = "crit_range", value = 19, when = "ability('dexterity').score >= 10"}|,
         ~s|{roll = "check", kind = "minimum_die", value = 10, target_when = "skill(target).proficiency >= 1"}|,
-        ~s|{roll = "*", kind = "disadvantage", situation = "in the dark", when = "item.equipped"}|
+        ~s|{roll = "*", kind = "disadvantage", situation = "in the dark"}|
       ]
 
       {:ok, data} = RollsFixture.load_modified(with_modifier(Enum.join(entries, ", ")))
@@ -134,6 +134,10 @@ defmodule ExTTRPGDev.RuleSystem.RollRulesTest do
             {~s|{roll = "*", kind = "advantage", target_when = "skill(target).proficiency >= 1"}|,
              ~s|reads skill('dagger').proficiency, which isn't a node for target "dagger"|},
             {~s|{roll = "check", kind = "advantage", if = "1"}|, ~s|unknown keys ["if"]|},
+            {~s|{roll = "check", kind = "advantage", when = "item.equipped"}|,
+             "reads item.equipped, but background isn't an inventory type"},
+            {~s|{roll = "check", kind = "advantage", target_when = "item.equipped"}|,
+             "isn't an inventory type"},
             {~s|"advantage"|, "must be a table"}
           ] do
         assert {:error, {:invalid_roll_modifier, message}} = build(with_modifier(entry))
@@ -152,6 +156,38 @@ defmodule ExTTRPGDev.RuleSystem.RollRulesTest do
 
       assert {:error, {:invalid_roll_modifier, message}} = build(modify)
       assert message =~ "background('acrobat').roll_modifiers must be a list of tables"
+    end
+  end
+
+  describe "roll_modifiers on inventory items" do
+    defp with_dagger_modifier(entry) do
+      &ExTTRPGDevTest.ClassLevelsFixture.replace_in(
+        &1,
+        "concepts/core.toml",
+        ~s|[weapon.dagger]\nname = "Dagger"\n|,
+        ~s|[weapon.dagger]\nname = "Dagger"\nroll_modifiers = [#{entry}]\n|
+      )
+    end
+
+    test "may read a field of the item type's schema" do
+      assert {:ok, _} =
+               build(
+                 with_dagger_modifier(
+                   ~s|{roll = "attack", kind = "advantage", when = "item.equipped"}|
+                 )
+               )
+    end
+
+    test "may not read a field the schema doesn't have" do
+      assert {:error, {:invalid_roll_modifier, message}} =
+               build(
+                 with_dagger_modifier(
+                   ~s|{roll = "attack", kind = "advantage", when = "item.attuned"}|
+                 )
+               )
+
+      assert message =~ "weapon('dagger').roll_modifiers entry 1"
+      assert message =~ "reads item.attuned, which isn't a field of weapon items"
     end
   end
 end

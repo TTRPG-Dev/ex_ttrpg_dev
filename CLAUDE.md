@@ -129,7 +129,8 @@ declare `crit_range` (lowest natural face that's a critical; one fixed die only)
 
 A concept's `roll_modifiers` change how a roll is made, separately from
 `contributes`. They apply while the concept is active, or carried for an
-inventory item (whose gates may read `item.<field>`).
+inventory item (whose gates may read `item.<field>`: only on an inventory
+type's concepts, and only its schema's fields, or the load fails).
 
 ```toml
 [[race.halfling.roll_modifiers]]

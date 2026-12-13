@@ -98,7 +98,8 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
           nodes: nodes,
           effects: base.effects,
           rolling_methods: base.rolling_methods,
-          concept_metadata: concept_metadata
+          concept_metadata: concept_metadata,
+          inventory_rules: base.inventory_rules
         })
 
       system = %{base | graph: built.graph, nodes: nodes, concept_metadata: concept_metadata}

@@ -20,6 +20,7 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
   @unvalued_kinds ~w(advantage disadvantage)
   @valued_kinds ~w(reroll_below minimum_die crit_range)
   @entry_keys ~w(roll kind value target when target_when situation)
+  @item_ref ~r/item\.(\w+)/
 
   @typedoc """
   A roll modifier as declared, with the concept that declares it. `value`
@@ -51,16 +52,20 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
   Checks every roll's `crit_range`, then every concept's `roll_modifiers`
   against the system's rolls, concepts and nodes.
 
+  `item_fields` maps each inventory type to its schema's field names: a gate
+  may read `item.<field>` only on a concept of an inventory type, for a field
+  of that type's schema, as that's the only place a roll has item fields.
+
   Returns `:ok`, `{:error, {:invalid_roll, message}}` or
   `{:error, {:invalid_roll_modifier, message}}` for the first problem found.
   """
-  @spec validate(map(), map()) ::
+  @spec validate(map(), map(), %{optional(String.t()) => [String.t()]}) ::
           :ok | {:error, {:invalid_roll | :invalid_roll_modifier, String.t()}}
-  def validate(concept_metadata, nodes) do
+  def validate(concept_metadata, nodes, item_fields \\ %{}) do
     sorted = Enum.sort(concept_metadata)
 
     with :ok <- Enum.find_value(sorted, :ok, &check_roll/1) do
-      Enum.find_value(sorted, :ok, &check_modifiers(&1, concept_metadata, nodes))
+      Enum.find_value(sorted, :ok, &check_modifiers(&1, concept_metadata, {nodes, item_fields}))
     end
   end
 
@@ -93,42 +98,45 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
 
   # -- modifiers --------------------------------------------------------------
 
-  defp check_modifiers({{type, id}, %{@modifiers_key => entries}}, metadata, nodes) do
+  # Gates are checked with `ctx`: the nodes, the concept's type and, for an
+  # inventory type, its item fields (`nil` otherwise).
+  defp check_modifiers({{type, id}, %{@modifiers_key => entries}}, metadata, {nodes, item_fields}) do
     path = "#{type}('#{id}').#{@modifiers_key}"
+    ctx = %{nodes: nodes, type: type, item_fields: Map.get(item_fields, type)}
 
     if is_list(entries) do
       entries
       |> Enum.with_index(1)
-      |> Enum.find_value(&check_numbered(&1, path, metadata, nodes))
+      |> Enum.find_value(&check_numbered(&1, path, metadata, ctx))
     else
       {:error, {:invalid_roll_modifier, "#{path} must be a list of tables"}}
     end
   end
 
-  defp check_modifiers(_entry, _metadata, _nodes), do: nil
+  defp check_modifiers(_entry, _metadata, _ctx), do: nil
 
-  defp check_numbered({entry, n}, path, metadata, nodes) do
-    case check_modifier(entry, metadata, nodes) do
+  defp check_numbered({entry, n}, path, metadata, ctx) do
+    case check_modifier(entry, metadata, ctx) do
       nil -> nil
       message -> {:error, {:invalid_roll_modifier, "#{path} entry #{n} #{message}"}}
     end
   end
 
-  defp check_modifier(entry, metadata, nodes) when is_map(entry) do
+  defp check_modifier(entry, metadata, ctx) when is_map(entry) do
     with nil <- unknown_keys(entry),
          {:ok, rolls} <- entry_rolls(entry, metadata),
          nil <- kind_problem(entry, rolls, metadata),
          {:ok, targets} <- entry_targets(entry, rolls, metadata),
          nil <- situation_problem(entry),
-         nil <- when_problem(entry, nodes) do
-      target_when_problem(entry, targets, nodes)
+         nil <- when_problem(entry, ctx) do
+      target_when_problem(entry, targets, ctx)
     else
       {:error, message} -> message
       message -> message
     end
   end
 
-  defp check_modifier(entry, _metadata, _nodes), do: "must be a table, got: #{inspect(entry)}"
+  defp check_modifier(entry, _metadata, _ctx), do: "must be a table, got: #{inspect(entry)}"
 
   defp unknown_keys(entry) do
     case Map.keys(entry) -- @entry_keys do
@@ -233,12 +241,12 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
 
   defp situation_problem(_entry), do: nil
 
-  defp when_problem(%{"when" => formula}, nodes), do: formula_problem("when", formula, nodes)
-  defp when_problem(_entry, _nodes), do: nil
+  defp when_problem(%{"when" => formula}, ctx), do: formula_problem("when", formula, ctx)
+  defp when_problem(_entry, _ctx), do: nil
 
   # Checked once per concept it will be evaluated for, bound as it will be
   # then: a reference that exists for one target may not for another.
-  defp target_when_problem(%{"target_when" => formula}, targets, nodes)
+  defp target_when_problem(%{"target_when" => formula}, targets, ctx)
        when is_binary(formula) do
     targets
     |> Enum.map(fn {_type, id} -> id end)
@@ -247,39 +255,63 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
     |> Enum.find_value(fn target ->
       bound = Expression.bind_concept(formula, Vocabulary.target_variable(), target)
 
-      case formula_problem("target_when", bound, nodes) do
+      case formula_problem("target_when", bound, ctx) do
         nil -> nil
         message -> "#{message} for target #{inspect(target)}"
       end
     end)
   end
 
-  defp target_when_problem(%{"target_when" => formula}, _targets, nodes),
-    do: formula_problem("target_when", formula, nodes)
+  defp target_when_problem(%{"target_when" => formula}, _targets, ctx),
+    do: formula_problem("target_when", formula, ctx)
 
-  defp target_when_problem(_entry, _targets, _nodes), do: nil
+  defp target_when_problem(_entry, _targets, _ctx), do: nil
 
   # `item.<field>` isn't a node reference: it's substituted at the roll
   # from the inventory item declaring the modifier, so here it stands in
   # as a number for parsing.
-  defp formula_problem(key, formula, nodes) when is_binary(formula) do
-    case Expression.parse(Regex.replace(~r/item\.\w+/, formula, "1")) do
+  defp formula_problem(key, formula, ctx) when is_binary(formula) do
+    case Expression.parse(Regex.replace(@item_ref, formula, "1")) do
       {:ok, _ast} ->
-        case Enum.find(Expression.extract_refs(formula), &(not Map.has_key?(nodes, &1))) do
-          nil ->
-            nil
-
-          {type_id, concept_id, field} ->
-            "#{inspect(key)} reads #{type_id}('#{concept_id}').#{field}, which isn't a node"
-        end
+        item_ref_problem(key, formula, ctx) || node_ref_problem(key, formula, ctx)
 
       {:error, {:parse_error, message}} ->
         "#{inspect(key)} #{inspect(formula)} doesn't parse: #{message}"
     end
   end
 
-  defp formula_problem(key, formula, _nodes),
+  defp formula_problem(key, formula, _ctx),
     do: "#{inspect(key)} must be a formula string, got: #{inspect(formula)}"
+
+  defp node_ref_problem(key, formula, %{nodes: nodes}) do
+    case Enum.find(Expression.extract_refs(formula), &(not Map.has_key?(nodes, &1))) do
+      nil ->
+        nil
+
+      {type_id, concept_id, field} ->
+        "#{inspect(key)} reads #{type_id}('#{concept_id}').#{field}, which isn't a node"
+    end
+  end
+
+  # Only an inventory item's modifier is evaluated with item fields, and
+  # only those of its type's schema are sure to be there.
+  defp item_ref_problem(key, formula, %{type: type, item_fields: item_fields}) do
+    @item_ref
+    |> Regex.scan(formula, capture: :all_but_first)
+    |> Enum.find_value(fn [field] ->
+      cond do
+        item_fields == nil ->
+          "#{inspect(key)} reads item.#{field}, but #{type} isn't an inventory type, " <>
+            "so its concepts are never items"
+
+        field not in item_fields ->
+          "#{inspect(key)} reads item.#{field}, which isn't a field of #{type} items"
+
+        true ->
+          nil
+      end
+    end)
+  end
 
   # -- readers ----------------------------------------------------------------
 

@@ -131,8 +131,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"target"` *(concept ID or list)* — the concepts of the rolls' target
     type it affects (`"stealth"`); without it, all of them. Each must be a
     concept of every named roll's target type, so not with `"*"`.
-  - `"when"` *(formula)* — a gate over the character, as on an effect. On an
-    inventory item's modifier it may read `item.<field>` (`"item.equipped"`).
+  - `"when"` *(formula)* — a gate over the character, as on an effect. On a
+    concept of an inventory type it may read `item.<field>` (`"item.equipped"`),
+    for a field of that type's schema; anywhere else `item.` fails the load.
   - `"target_when"` *(formula)* — a gate evaluated for the concept being
     rolled for, bound to `target` in reference position
     (`"skill(target).proficiency >= 1"`). Checked at load for every concept
@@ -146,7 +147,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   Mistakes fail the load with `{:error, {:invalid_roll_modifier, message}}`:
   an unknown key, kind or roll, a missing or misplaced `"value"`, a target
   that isn't a concept of the roll's target type, or a gate that doesn't
-  parse or reads a node that doesn't exist.
+  parse, reads a node that doesn't exist, or reads an item field the
+  concept's items don't have.
 
   ### Keys on selectable concepts (any type eligible for selection)
 
