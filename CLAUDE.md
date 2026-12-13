@@ -216,9 +216,33 @@ A resource's `max` and every amount formula must resolve to a whole number (or
 dice, for amounts). `/` is fractional division, so wrap it in `floor`/`ceil`;
 an unrounded one fails the event or action at the table, not the load.
 
-`Characters.resources/2`, `spend/4`, `restore/4`, `set_temporary/4`,
+`Characters.resources/2`, `spend/5`, `restore/4`, `set_temporary/4`,
 `trigger_event/3`, `perform/4` (one exchange per call; rolled amounts below 0
-restore nothing).
+restore nothing). `spend(..., overflow: :clamp)` stops at 0 and returns
+`{:ok, character, %{overflow: n}}` instead of `:insufficient_resource`.
+
+Resource hooks run when a usage change (spend, restore, recoveries, perform)
+takes `current` to 0 or up from it; a max that moves doesn't run them. Every
+entry's `when` is evaluated before any entry runs; a hook's `spend` clamps.
+Hooks that could trigger each other in a cycle fail the load (vertices are
+`{resource, :depleted | :replenished}`), so there's no runtime cycle error.
+
+```toml
+[[resource.hit_points.on_depleted]]
+when = "overflow >= resource('hit_points').max"   # bare `overflow`: only here
+apply = {type = "condition", id = "dead"}         # also remove, reset, spend
+
+[resource_action.death_save]                      # rolled: roll + outcomes, no spends
+available_when = "resource('hit_points').current == 0"   # any action may gate
+roll = "1d20"
+outcomes = [                                      # first match; bare `roll` = natural
+  {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
+  {when = "true", spend = {resource = "death_save_failures", amount = 1}},  # clamps
+]
+```
+
+`perform/4` on a rolled action returns `%{roll: n, outcome: index | nil}`.
+`Expression.evaluate/3` / `parse/2` take the bare variables a formula may read.
 
 ### Applied concepts (conditions, states)
 
