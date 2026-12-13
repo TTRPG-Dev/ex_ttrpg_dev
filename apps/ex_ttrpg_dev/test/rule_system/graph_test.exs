@@ -386,7 +386,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + hit_points resource (max, used, current, temporary) = 348
     # + 4 Hit Dice pools * 3 (max, used, current) = 360
     # + hit_die_regains budget (max, used, current) = 363
-    assert map_size(system.nodes) == 363
+    # + the dead condition (level, applied) = 365
+    assert map_size(system.nodes) == 365
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end

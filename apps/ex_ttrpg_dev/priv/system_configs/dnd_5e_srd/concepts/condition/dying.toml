@@ -1,0 +1,10 @@
+# States from the SRD's hit point rules (SRD 5.0, Combat, "Dropping to 0
+# Hit Points"), not Appendix A conditions, kept as conditions so hooks can
+# apply and remove them.
+
+[condition.dead]
+name = "Dead"
+description = """
+Massive damage can kill you instantly. When damage reduces you to 0 hit points and there is damage remaining, you die if the remaining damage equals or exceeds your hit point maximum.
+On your third death saving throw failure, you die.
+If you take any damage while you have 0 hit points and the damage equals or exceeds your hit point maximum, you suffer instant death."""

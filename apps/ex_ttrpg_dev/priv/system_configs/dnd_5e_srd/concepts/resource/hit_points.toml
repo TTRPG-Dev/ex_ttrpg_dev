@@ -16,3 +16,24 @@ recovers_on = ["long_rest"]
 # they last until they're depleted or you finish a long rest." A shorter
 # duration is the caller's to end (set_temporary/4 with 0).
 temporary_expires_on = ["long_rest"]
+
+# Dropping to 0 Hit Points (SRD 5.0, Combat, "Dropping to 0 Hit Points").
+# These run when hit points go from above 0 to 0; the damage that does it
+# is spent with overflow: :clamp so what's left over is reported.
+
+# "If damage reduces you to 0 hit points and fails to kill you, you fall
+# unconscious." A character killed outright is marked unconscious too:
+# both hooks run, and dead is what matters.
+[[resource.hit_points.on_depleted]]
+apply = {type = "condition", id = "unconscious"}
+
+# Instant death: "when damage reduces you to 0 hit points and there is
+# damage remaining, you die if the remaining damage equals or exceeds your
+# hit point maximum."
+[[resource.hit_points.on_depleted]]
+when = "overflow >= resource('hit_points').max"
+apply = {type = "condition", id = "dead"}
+
+# "This unconsciousness ends if you regain any hit points."
+[[resource.hit_points.on_replenished]]
+remove = [{type = "condition", id = "unconscious"}]
