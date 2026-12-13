@@ -604,22 +604,38 @@ defmodule ExTTRPGDev.Characters do
 
   A resource with a temporary pool (temporary hit points) spends that pool
   first and the resource after. Spending more than the character has
-  (current plus temporary) changes nothing and returns an error; a caller
-  that wants damage to stop at 0 spends `min(amount, available)`.
+  (current plus temporary) changes nothing and returns an error, unless
+  the spend is clamped.
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`:
+  Options:
+
+  - `overflow: :clamp` — spending more than the character has stops the
+    resource at 0 (temporary pool first) and reports what was left over,
+    e.g. damage past 0 hit points. The call then returns
+    `{:ok, updated_character, %{overflow: n}}`, `n` being 0 when the
+    spend was affordable.
+
+  Returns `{:ok, updated_character}` (without `:clamp`) or
+  `{:error, reason}`:
 
   - `{:unknown_resource, id}`
   - `{:invalid_amount, amount}` — not a non-negative integer
-  - `{:insufficient_resource, id, available}`
+  - `{:insufficient_resource, id, available}` — without `:clamp`
   - `{:invalid_resource_max, id, value}` — the resource's max didn't
     resolve to a non-negative integer
+  - `{:invalid_option, :overflow, value}` — an `:overflow` other than
+    `:clamp`
 
   ```elixir
   {:ok, character} = Characters.spend(system, character, "hit_points", 12)
+
+  # 31 hit points left: 44 damage stops at 0 with 13 left over
+  {:ok, character, %{overflow: 13}} =
+    Characters.spend(system, character, "hit_points", 44, overflow: :clamp)
   ```
   """
-  defdelegate spend(system, character, resource_id, amount), to: Resources
+  def spend(system, character, resource_id, amount, opts \\ []),
+    do: Resources.spend(system, character, {resource_id, amount}, opts)
 
   @doc """
   Restores `amount` (a non-negative integer) of a resource, never past its

@@ -76,11 +76,25 @@ defmodule ExTTRPGDev.Characters.Resources do
 
   See `ExTTRPGDev.Characters.spend/4` for documentation.
   """
-  def spend(%LoadedSystem{} = system, %Character{} = character, resource_id, amount) do
-    with :ok <- check_amount(amount),
+  def spend(%LoadedSystem{} = system, %Character{} = character, {resource_id, amount}, opts) do
+    with {:ok, mode} <- overflow_mode(opts),
+         :ok <- check_amount(amount),
          {:ok, meta} <- fetch_resource(system, resource_id) do
       {_effects, resolved} = Effects.resolved_state(system, character)
-      spend_resolved(character, resolved, {resource_id, meta}, amount)
+
+      case {mode, spend_resolved(character, resolved, {resource_id, meta}, {amount, mode})} do
+        {:clamp, {:ok, character, overflow}} -> {:ok, character, %{overflow: overflow}}
+        {:strict, {:ok, character, 0}} -> {:ok, character}
+        {_mode, {:error, _} = error} -> error
+      end
+    end
+  end
+
+  defp overflow_mode(opts) do
+    case Keyword.fetch(opts, :overflow) do
+      :error -> {:ok, :strict}
+      {:ok, :clamp} -> {:ok, :clamp}
+      {:ok, other} -> {:error, {:invalid_option, :overflow, other}}
     end
   end
 
@@ -228,8 +242,8 @@ defmodule ExTTRPGDev.Characters.Resources do
       # amount is computed from the state before the spend. The concept is
       # applied last, once nothing else can fail, so the action spends and
       # applies together or not at all.
-      with {:ok, character} <-
-             spend_resolved(character, resolved, {spend_id, spend_meta}, spend_amount),
+      with {:ok, character, 0} <-
+             spend_resolved(character, resolved, {spend_id, spend_meta}, {spend_amount, :strict}),
            {:ok, character, result} <-
              restore_action(character, resolved, action_id, action.restores) do
         {:ok, apply_application(system, character, applied), result}
@@ -306,25 +320,28 @@ defmodule ExTTRPGDev.Characters.Resources do
 
   # Spending takes from the temporary pool first and the resource after.
   # Stored usage above the max (the max dropped since) counts as the max,
-  # so the character can't spend into a debt.
-  defp spend_resolved(character, resolved, {id, meta}, amount) do
+  # so the character can't spend into a debt. Spending more than is
+  # available is an error, or with `:clamp` spends all of it and returns
+  # what was left over; the overflow is 0 whenever it was affordable.
+  defp spend_resolved(character, resolved, {id, meta}, {amount, mode}) do
     with {:ok, max} <- resolved_max(resolved, id) do
       %{used: used} = usage = usage_of(character, id)
       temporary = if ResourceRules.temporary?(meta), do: usage.temporary, else: 0
       used = min(used, max)
       available = max - used + temporary
 
-      if amount > available do
+      if amount > available and mode != :clamp do
         {:error, {:insufficient_resource, id, available}}
       else
-        absorbed = min(temporary, amount)
+        spent = min(amount, available)
+        absorbed = min(temporary, spent)
 
         {:ok,
          put_usage(character, id, %{
            usage
-           | used: used + amount - absorbed,
+           | used: used + spent - absorbed,
              temporary: temporary - absorbed
-         })}
+         }), amount - spent}
       end
     end
   end
