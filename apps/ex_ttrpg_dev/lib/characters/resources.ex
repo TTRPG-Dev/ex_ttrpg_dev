@@ -18,6 +18,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.ResourceHooks
+  alias ExTTRPGDev.Characters.RolledActions
   alias ExTTRPGDev.Characters.ResourceUsage
   alias ExTTRPGDev.RuleSystem.{Effect, ResourceRules, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -241,29 +242,51 @@ defmodule ExTTRPGDev.Characters.Resources do
   """
   def perform(%LoadedSystem{} = system, %Character{} = character, action_id, opts \\ []) do
     with {:ok, action} <- fetch_action(system, action_id),
-         :ok <- check_during(action_id, action.during, opts[:during]),
-         {:ok, applied} <- applied_entry(system, action.applies) do
+         :ok <- check_during(action_id, action.during, opts[:during]) do
       {_effects, resolved} = Effects.resolved_state(system, character)
-      {spend_id, spend_amount} = action.spends
-      spend_meta = system.concept_metadata[{@resource_type, spend_id}]
 
-      # The spend is checked before anything is rolled, and the restored
-      # amount is computed from the state before the spend. The concept is
-      # applied last, once nothing else can fail, so the action spends and
-      # applies together or not at all. Each change runs its hooks.
-      with {:ok, spent, 0} <-
-             ResourceUsage.spend(
-               character,
-               resolved,
-               {spend_id, spend_meta},
-               {spend_amount, :strict}
-             ),
-           {:ok, spent} <-
-             ResourceHooks.after_change(system, character, spent, {spend_id, resolved, 0}),
-           {:ok, character, result} <-
-             restore_action(system, spent, resolved, {action_id, action.restores}) do
-        {:ok, apply_application(system, character, applied), result}
-      end
+      with :ok <- check_available(action_id, action.available_when, resolved),
+           do: perform_kind(system, character, {action_id, action}, resolved)
+    end
+  end
+
+  defp perform_kind(system, character, {_id, %{kind: :exchange}} = action, resolved),
+    do: exchange(system, character, action, resolved)
+
+  defp perform_kind(system, character, {_id, %{kind: :rolled}} = action, resolved),
+    do: RolledActions.perform(system, character, action, resolved)
+
+  defp check_available(_action_id, nil, _resolved), do: :ok
+
+  defp check_available(action_id, available_when, resolved) do
+    case ResourceUsage.condition(available_when, resolved) do
+      {:ok, true} -> :ok
+      {:ok, false} -> {:error, {:action_unavailable, action_id}}
+      {:error, reason} -> {:error, {:invalid_action_condition, action_id, reason}}
+    end
+  end
+
+  # The spend is checked before anything is rolled, and the restored
+  # amount is computed from the state before the spend. The concept is
+  # applied last, once nothing else can fail, so the action spends and
+  # applies together or not at all. Each change runs its hooks.
+  defp exchange(system, character, {action_id, action}, resolved) do
+    {spend_id, spend_amount} = action.spends
+    spend_meta = system.concept_metadata[{@resource_type, spend_id}]
+
+    with {:ok, applied} <- applied_entry(system, action.applies),
+         {:ok, spent, 0} <-
+           ResourceUsage.spend(
+             character,
+             resolved,
+             {spend_id, spend_meta},
+             {spend_amount, :strict}
+           ),
+         {:ok, spent} <-
+           ResourceHooks.after_change(system, character, spent, {spend_id, resolved, 0}),
+         {:ok, character, result} <-
+           restore_action(system, spent, resolved, {action_id, action.restores}) do
+      {:ok, apply_application(system, character, applied), result}
     end
   end
 

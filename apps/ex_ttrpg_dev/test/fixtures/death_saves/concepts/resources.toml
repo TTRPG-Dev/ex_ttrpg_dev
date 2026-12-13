@@ -29,3 +29,14 @@ max = 3
 
 [[resource.death_save_failures.on_depleted]]
 apply = {type = "condition", id = "dead"}
+
+[resource_action.death_save]
+name = "Death Saving Throw"
+available_when = "resource('hit_points').current == 0"
+roll = "1d20"
+outcomes = [                                  # first match wins
+  {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
+  {when = "roll == 1",  spend = {resource = "death_save_failures", amount = 2}},
+  {when = "roll >= 10", spend = {resource = "death_save_successes", amount = 1}},
+  {when = "true",       spend = {resource = "death_save_failures", amount = 1}},
+]

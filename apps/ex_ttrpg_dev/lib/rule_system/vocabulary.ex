@@ -42,6 +42,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @all_rolls "*"
   @target_variable "target"
   @overflow_variable "overflow"
+  @roll_variable "roll"
   @on_depleted_key "on_depleted"
   @on_replenished_key "on_replenished"
 
@@ -56,7 +57,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
-    crit_range roll_modifiers on_depleted on_replenished
+    crit_range roll_modifiers on_depleted on_replenished outcomes
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -94,6 +95,12 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   amount of the spend that triggered it by: `overflow >= 10`.
   """
   def overflow_variable, do: @overflow_variable
+
+  @doc """
+  The bare name a rolled outcome action's outcome `when` formulas read
+  the natural roll by: `roll >= 10`.
+  """
+  def roll_variable, do: @roll_variable
 
   @doc """
   The resource hook keys, by the change that runs them: `:depleted` when
@@ -229,7 +236,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     %{
       @resource_type =>
         ~w(max temporary recovers_on temporary_expires_on on_depleted on_replenished),
-      @resource_action_type => ~w(during spends restores applies),
+      @resource_action_type => ~w(during spends restores applies outcomes),
       @event_type => ~w(takes),
       @roll_type => [@crit_range_key],
       @table_type => ~w(entries),

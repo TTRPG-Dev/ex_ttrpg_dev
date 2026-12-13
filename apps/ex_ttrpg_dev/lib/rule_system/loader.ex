@@ -350,6 +350,48 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   An action needs `restores`, `applies`, or both.
   - `"during"` *(list of event IDs, optional)* — the events the action may be
     performed in. Without it the action may be performed any time.
+  - `"available_when"` *(formula string, optional)* — the action may be
+    performed only while this is truthy (e.g.
+    `"resource('hit_points').current == 0"`); otherwise `perform/4`
+    returns `{:action_unavailable, id}` and changes nothing.
+
+  #### Rolled outcome actions
+
+  Instead of `spends` (and `restores` / `applies`), an action may roll
+  dice and apply the first of its outcomes that matches: a "roll, then
+  tally" mechanic such as a death saving throw. Declaring both shapes, or
+  neither, fails the load.
+
+  - `"roll"` *(string, required)* — dice notation (`"1d20"`) or a formula
+    producing dice (`"dice(1, 20) + 2"`).
+  - `"outcomes"` *(non-empty list of tables, required)* — checked in
+    order. Each has:
+    - `"when"` *(formula string, required)* — the outcome applies when
+      it's truthy (`"true"` for a fallback). It may read `roll`, a bare
+      variable holding the natural roll: the sum of the dice before any
+      modifier. `roll` anywhere else is a parse error.
+    - `"spend"` *(`{resource = id, amount = n}`, optional)* — a positive
+      integer to spend. It stops at 0 rather than failing, so a natural 1
+      counts two failures even with one left.
+    - `"restore"` *(`{resource = id, amount = formula}`, optional)* — as
+      an exchange's `restores`.
+
+  `during` and `available_when` work as on an exchange. The outcome's
+  spend, then its restore, run the hooks they trigger. If no outcome
+  matches, nothing changes. Roll modifiers (`roll_modifiers`) don't apply:
+  they belong to `roll` concepts, which a resource action isn't.
+
+  ```toml
+  [resource_action.death_save]
+  available_when = "resource('hit_points').current == 0"
+  roll = "1d20"
+  outcomes = [                                  # first match wins
+    {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
+    {when = "roll == 1",  spend = {resource = "death_save_failures", amount = 2}},
+    {when = "roll >= 10", spend = {resource = "death_save_successes", amount = 1}},
+    {when = "true",       spend = {resource = "death_save_failures", amount = 1}},
+  ]
+  ```
 
   #### Resource hooks
 
@@ -414,8 +456,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   #### Whole-number amounts
 
   Usage is counted in whole units, so a resource's `max` and every amount
-  formula (`recovers_on` and `restores` amounts) must resolve to a whole
-  number (or, for amounts, dice). In formulas `/` is always fractional
+  formula (`recovers_on`, `restores` and outcome `restore` amounts) must
+  resolve to a whole number (or, for amounts, dice). In formulas `/` is always fractional
   division, even between whole numbers: `3 / 2` is `1.5`. Wrap any
   division in `floor(...)` or `ceil(...)`, whichever the rules call for:
 
@@ -436,9 +478,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   #### Other checks
 
   The resource keys (`max`, `temporary`, `recovers_on`,
-  `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource action keys (`during`, `spends`,
-  `restores`, `applies`) mean nothing on other concept types; finding one there logs
-  a warning, unless the system lists it in `custom_metadata_keys`.
+  `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource
+  action keys (`during`, `spends`, `restores`, `applies`, `outcomes`) mean
+  nothing on other concept types; finding one there logs a warning, unless
+  the system lists it in `custom_metadata_keys`.
 
   None of these concepts is ever active (they aren't chosen), so they may
   not declare `contributes`. Mistakes in these keys fail the load with

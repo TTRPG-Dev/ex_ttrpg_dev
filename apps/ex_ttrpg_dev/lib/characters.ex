@@ -736,6 +736,16 @@ defmodule ExTTRPGDev.Characters do
   Each call is one exchange, so a caller can let the player decide after
   each roll whether to go on.
 
+  A rolled outcome action (one with `roll` and `outcomes`, e.g. a death
+  saving throw; see "Rolled outcome actions" in
+  `ExTTRPGDev.RuleSystem.Loader`) instead rolls its dice and applies the
+  first outcome whose `when` holds for the natural roll, and returns
+  `{:ok, updated_character, %{roll: natural, outcome: n}}`, `n` being the
+  outcome's 1-based position, or `nil` (and nothing changed) when none
+  matched.
+
+  An action with `available_when` is performed only while it's truthy.
+
   Options:
 
   - `:during` — the event the character is in the middle of (e.g.
@@ -779,6 +789,14 @@ defmodule ExTTRPGDev.Characters do
   - `{:invalid_resource_max, resource_id, value}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `spend/5`; the spend
     and the restore each run the hooks they trigger
+  - `{:action_unavailable, id}` — the action's `available_when` is false;
+    nothing is rolled
+  - `{:invalid_action_condition, id, reason}` — `available_when` failed to
+    evaluate, or gave neither a boolean nor a number
+  - `{:invalid_roll, id, reason}` — a rolled action's `roll` failed to
+    evaluate or didn't give dice (`{:not_dice, value}`)
+  - `{:invalid_outcome_condition, id, n, reason}` — outcome `n`'s `when`
+    failed to evaluate
   - an `apply_concept/5` error, for an action whose `applies` the system no
     longer allows (the load checks it, so only a system changed under the
     caller gets here)
@@ -789,6 +807,10 @@ defmodule ExTTRPGDev.Characters do
 
   {:ok, character, %{rolled: nil, restored: nil}} =
     Characters.perform(system, character, "rage")
+
+  # A death save: a natural 7 matched the 4th outcome (one failure)
+  {:ok, character, %{roll: 7, outcome: 4}} =
+    Characters.perform(system, character, "death_save")
   ```
   """
   def perform(system, character, action_id, opts \\ []),
