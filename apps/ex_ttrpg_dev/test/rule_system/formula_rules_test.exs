@@ -110,6 +110,15 @@ defmodule ExTTRPGDev.RuleSystem.FormulaRulesTest do
       assert message =~ "value must be a number or a formula string, got: true"
     end
 
+    test "a when that isn't a string fails the load, false included" do
+      for condition <- [false, true, 1] do
+        effects = [contribution(when: condition)]
+
+        assert {:error, {:invalid_formula, message}} = Graph.build(data(%{}, effects))
+        assert message =~ "when must be a formula string, got: #{inspect(condition)}"
+      end
+    end
+
     test "item.<field> is read from the item, so it parses as a number" do
       effects = [contribution(value: "item.bonus + 1", when: "item.equipped")]
 

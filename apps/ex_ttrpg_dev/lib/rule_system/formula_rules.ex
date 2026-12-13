@@ -63,11 +63,15 @@ defmodule ExTTRPGDev.RuleSystem.FormulaRules do
        when is_tuple(target) do
     path = "#{source_ref(source)} contributing to #{ref(target)}"
 
-    value_problem("#{path}: value", value) ||
-      (condition && formula_problem("#{path}: when", condition))
+    value_problem("#{path}: value", value) || when_problem("#{path}: when", condition)
   end
 
   defp effect_problem(%Effect{}), do: nil
+
+  # Only an absent `when` is skipped: `when = false` is a TOML boolean, not
+  # a formula, and would crash evaluation like any other non-string.
+  defp when_problem(_path, nil), do: nil
+  defp when_problem(path, condition), do: formula_problem(path, condition)
 
   defp choices_problem({{type_id, concept_id}, meta}) do
     case Map.get(meta, "choices") do
