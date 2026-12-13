@@ -11,7 +11,15 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   require Logger
 
-  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Expression, TimeRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{
+    AppliedRules,
+    Effect,
+    Expression,
+    ResourceHookRules,
+    RolledActionRules,
+    TimeRules,
+    Vocabulary
+  }
 
   @resource_type Vocabulary.resource_type()
   @event_type Vocabulary.event_type()
@@ -20,13 +28,26 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   @typedoc "How much of a resource an event recovers: all of it, or an amount formula."
   @type recovery_amount :: :full | String.t() | non_neg_integer()
 
-  @typedoc "A parsed resource action."
-  @type action :: %{
-          spends: {resource_id :: String.t(), pos_integer()},
-          restores: {resource_id :: String.t(), String.t() | non_neg_integer()} | nil,
-          applies: {{type_id :: String.t(), concept_id :: String.t()}, keyword()} | nil,
-          during: [String.t()] | nil
-        }
+  @typedoc """
+  A parsed resource action: an exchange (`spends`, with `restores` and/or
+  `applies`) or a rolled outcome action (`roll` and `outcomes`).
+  """
+  @type action ::
+          %{
+            kind: :exchange,
+            spends: {resource_id :: String.t(), pos_integer()},
+            restores: {resource_id :: String.t(), String.t() | non_neg_integer()} | nil,
+            applies: {{type_id :: String.t(), concept_id :: String.t()}, keyword()} | nil,
+            during: [String.t()] | nil,
+            available_when: String.t() | nil
+          }
+          | %{
+              kind: :rolled,
+              roll: String.t(),
+              outcomes: [RolledActionRules.outcome()],
+              during: [String.t()] | nil,
+              available_when: String.t() | nil
+            }
 
   @doc """
   Checks every resource's `recovers_on` and `temporary_expires_on`, every
@@ -54,15 +75,20 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
       units: TimeRules.units(concept_metadata)
     }
 
-    concept_metadata
-    |> Enum.sort()
-    |> Enum.find_value(:ok, fn
-      {{@resource_type, id}, meta} -> check_resource(id, meta, known)
-      {{@event_type, id}, meta} -> check_event(id, meta, known)
-      {{@action_type, id}, meta} -> check_action(id, meta, known)
-      _ -> nil
-    end)
-    |> tap(fn result -> if result == :ok, do: warn_unrounded_division(concept_metadata) end)
+    concept_error =
+      concept_metadata
+      |> Enum.sort()
+      |> Enum.find_value(fn
+        {{@resource_type, id}, meta} -> check_resource(id, meta, known)
+        {{@event_type, id}, meta} -> check_event(id, meta, known)
+        {{@action_type, id}, meta} -> check_action(id, meta, known)
+        _ -> nil
+      end)
+
+    case concept_error || ResourceHookRules.check_cycles(concept_metadata) do
+      nil -> warn_unrounded_division(concept_metadata)
+      error -> error
+    end
   end
 
   # Maxes and amounts must resolve to whole numbers, and `/` is fractional
@@ -95,6 +121,10 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
       {{@action_type, id}, %{"restores" => %{"amount" => amount}}} ->
         [{"#{@action_type}('#{id}').restores.amount", amount}]
+
+      {{@action_type, id}, %{"outcomes" => outcomes}} when is_list(outcomes) ->
+        for {%{"restore" => %{"amount" => amount}}, n} <- Enum.with_index(outcomes, 1),
+            do: {"#{@action_type}('#{id}').outcomes[#{n}].restore.amount", amount}
 
       _ ->
         []
@@ -204,27 +234,45 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   def event_requirement(meta), do: Map.get(meta, "requires")
 
   @doc """
-  Parses a resource action's metadata. `restores` and `applies` are `nil`
-  when the action doesn't declare them. `applies` is the concept's key and
-  the options `ExTTRPGDev.Characters.apply_concept/5` takes (`:level` or
+  Parses a resource action's metadata. For an exchange, `restores` and
+  `applies` are `nil` when the action doesn't declare them. `applies` is
+  the concept's key and the options
+  `ExTTRPGDev.Characters.apply_concept/5` takes (`:level` or
   `:add_levels`, and `:ends_on` / `:lasts`).
   """
   @spec action(map()) :: action()
-  def action(meta) do
+  def action(%{"roll" => roll, "outcomes" => outcomes} = meta) do
     %{
-      spends: {meta["spends"]["resource"], meta["spends"]["amount"]},
-      restores: parse_restores(meta["restores"]),
-      applies: parse_applies(meta["applies"]),
-      during: meta["during"]
+      kind: :rolled,
+      roll: roll,
+      outcomes: RolledActionRules.outcomes(outcomes),
+      during: meta["during"],
+      available_when: meta["available_when"]
     }
   end
 
-  defp parse_restores(nil), do: nil
-  defp parse_restores(%{"resource" => resource, "amount" => amount}), do: {resource, amount}
+  def action(meta) do
+    %{
+      kind: :exchange,
+      spends: {meta["spends"]["resource"], meta["spends"]["amount"]},
+      restores: parse_restores(meta["restores"]),
+      applies: parse_applies(meta["applies"]),
+      during: meta["during"],
+      available_when: meta["available_when"]
+    }
+  end
 
-  defp parse_applies(nil), do: nil
+  @doc false
+  # A `{resource, amount}` table (an action's `restores`, an outcome's
+  # `restore`) as a tuple.
+  def parse_restores(nil), do: nil
+  def parse_restores(%{"resource" => resource, "amount" => amount}), do: {resource, amount}
 
-  defp parse_applies(%{"type" => type, "id" => id} = applies) do
+  @doc false
+  # An `applies` table as the concept's key and apply_concept/5's options.
+  def parse_applies(nil), do: nil
+
+  def parse_applies(%{"type" => type, "id" => id} = applies) do
     opts =
       for {key, opt} <- [
             {"level", :level},
@@ -248,7 +296,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
     check_no_contributes(path, meta, :invalid_resource) ||
       check_recovers_on(path, Map.get(meta, "recovers_on"), known) ||
-      check_temporary_expires_on(path, meta, known)
+      check_temporary_expires_on(path, meta, known) ||
+      ResourceHookRules.check_hooks(path, meta, known)
   end
 
   defp check_recovers_on(_path, nil, _known), do: nil
@@ -331,16 +380,54 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   # --- Resource actions ---
 
+  @exchange_keys ~w(spends restores applies)
+  @rolled_keys ~w(roll outcomes)
+
   defp check_action(id, meta, known) do
     path = "#{@action_type}('#{id}')"
 
     check_no_contributes(path, meta, :invalid_resource_action) ||
-      check_spends(path <> ".spends", Map.get(meta, "spends"), known) ||
-      check_outcome(path, meta) ||
-      check_restores(path <> ".restores", Map.get(meta, "restores"), known) ||
-      check_applies(path <> ".applies", Map.get(meta, "applies"), known) ||
+      check_shape(path, meta, known) ||
+      check_available_when(path <> ".available_when", Map.get(meta, "available_when"), known) ||
       check_during(path <> ".during", Map.get(meta, "during"), known)
   end
+
+  # An action either exchanges (spends, then restores and/or applies) or
+  # rolls and applies the first matching outcome; never both.
+  defp check_shape(path, meta, known) do
+    case {Enum.any?(@exchange_keys, &Map.has_key?(meta, &1)),
+          Enum.any?(@rolled_keys, &Map.has_key?(meta, &1))} do
+      {true, true} ->
+        action_error(
+          "#{path} declares both an exchange (spends, restores, applies) and a roll " <>
+            "(roll, outcomes); give one"
+        )
+
+      {false, false} ->
+        action_error("#{path} needs spends (an exchange) or roll and outcomes (a rolled action)")
+
+      {true, false} ->
+        check_exchange(path, meta, known)
+
+      {false, true} ->
+        RolledActionRules.check(path, meta, known)
+    end
+  end
+
+  defp check_exchange(path, meta, known) do
+    check_spends(path <> ".spends", Map.get(meta, "spends"), known) ||
+      check_outcome(path, meta) ||
+      check_restores(path <> ".restores", Map.get(meta, "restores"), known) ||
+      check_applies(path <> ".applies", Map.get(meta, "applies"), known)
+  end
+
+  defp check_available_when(_path, nil, _known), do: nil
+
+  defp check_available_when(path, formula, known) when is_binary(formula),
+    do: check_formula(path, formula, known, :invalid_resource_action)
+
+  defp check_available_when(path, other, _known),
+    do: action_error("#{path} must be a formula string, got: #{inspect(other)}")
 
   # An action that only spends would be a plain spend/4 under a name.
   defp check_outcome(path, meta) do
@@ -349,33 +436,43 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     end
   end
 
-  defp check_spends(path, %{"resource" => resource, "amount" => amount} = spends, known)
-       when map_size(spends) == 2 do
+  @doc false
+  # Checks a `{resource, amount}` spend (an action's `spends`, an
+  # outcome's `spend`): a declared resource and a positive integer.
+  def check_spends(path, %{"resource" => resource, "amount" => amount} = spends, known)
+      when map_size(spends) == 2 do
     if is_integer(amount) and amount >= 1,
       do: check_resource_ref(path, resource, known),
       else: action_error("#{path}.amount must be a positive integer, got: #{inspect(amount)}")
   end
 
-  defp check_spends(path, other, _known) do
+  def check_spends(path, other, _known) do
     action_error("#{path} must be a table of resource and amount, got: #{inspect(other)}")
   end
 
-  defp check_restores(_path, nil, _known), do: nil
+  @doc false
+  # Checks a `{resource, amount}` restore (an action's `restores`, an
+  # outcome's `restore`): a declared resource and an amount formula.
+  def check_restores(_path, nil, _known), do: nil
 
-  defp check_restores(path, %{"resource" => resource, "amount" => amount} = restores, known)
-       when map_size(restores) == 2 do
+  def check_restores(path, %{"resource" => resource, "amount" => amount} = restores, known)
+      when map_size(restores) == 2 do
     check_resource_ref(path, resource, known) ||
       check_amount(path <> ".amount", amount, known, :invalid_resource_action)
   end
 
-  defp check_restores(path, other, _known) do
+  def check_restores(path, other, _known) do
     action_error("#{path} must be a table of resource and amount, got: #{inspect(other)}")
   end
 
-  defp check_applies(_path, nil, _known), do: nil
+  @doc false
+  # Checks an `applies` table (a resource action's, or a resource hook's
+  # `apply`) against the system. Returns nil or an
+  # {:invalid_resource_action, message} error.
+  def check_applies(_path, nil, _known), do: nil
 
-  defp check_applies(path, %{"type" => type, "id" => id} = applies, known)
-       when is_binary(type) and is_binary(id) do
+  def check_applies(path, %{"type" => type, "id" => id} = applies, known)
+      when is_binary(type) and is_binary(id) do
     extra =
       applies |> Map.keys() |> Enum.reject(&(&1 in ~w(type id level add_levels ends_on lasts)))
 
@@ -402,7 +499,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     end
   end
 
-  defp check_applies(path, other, _known) do
+  def check_applies(path, other, _known) do
     action_error("#{path} must be a table of type and id, got: #{inspect(other)}")
   end
 
@@ -509,10 +606,14 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
      {error, "#{path} must be a formula string or a non-negative integer, got: #{inspect(other)}"}}
   end
 
-  defp check_formula(path, formula, known, error) do
+  @doc false
+  # Checks that a formula parses and reads only nodes that exist. It may
+  # read the bare variables `known` lists under `:variables`, if any.
+  # Returns nil or an {error, message} / {:undefined_ref, message} error.
+  def check_formula(path, formula, known, error) do
     missing = Enum.find(Expression.extract_refs(formula), &(not Map.has_key?(known.nodes, &1)))
 
-    case {Expression.parse(formula), missing} do
+    case {Expression.parse(formula, Map.get(known, :variables, [])), missing} do
       {{:error, {:parse_error, message}}, _} ->
         {:error, {error, "#{path}: #{message}"}}
 

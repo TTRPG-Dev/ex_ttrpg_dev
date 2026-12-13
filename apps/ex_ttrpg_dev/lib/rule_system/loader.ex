@@ -282,6 +282,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     amounts" below).
   - `"temporary_expires_on"` *(list of event IDs, optional)* — events that
     clear the temporary pool. Only on resources with `temporary = true`.
+  - `"on_depleted"`, `"on_replenished"` *(lists of tables, optional)* —
+    hooks run when the resource's current value drops to 0 or rises from
+    it; see "Resource hooks" below.
 
   The loader adds these nodes to each resource, so formulas can read them
   (e.g. `resource('hit_points').current`):
@@ -347,12 +350,114 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   An action needs `restores`, `applies`, or both.
   - `"during"` *(list of event IDs, optional)* — the events the action may be
     performed in. Without it the action may be performed any time.
+  - `"available_when"` *(formula string, optional)* — the action may be
+    performed only while this is truthy (e.g.
+    `"resource('hit_points').current == 0"`); otherwise `perform/4`
+    returns `{:action_unavailable, id}` and changes nothing.
+
+  #### Rolled outcome actions
+
+  Instead of `spends` (and `restores` / `applies`), an action may roll
+  dice and apply the first of its outcomes that matches: a "roll, then
+  tally" mechanic such as a death saving throw. Declaring both shapes, or
+  neither, fails the load.
+
+  - `"roll"` *(string, required)* — dice notation (`"1d20"`) or a formula
+    producing dice (`"dice(1, 20) + 2"`).
+  - `"outcomes"` *(non-empty list of tables, required)* — checked in
+    order. Each has:
+    - `"when"` *(formula string, required)* — the outcome applies when
+      it's truthy (`"true"` for a fallback). It may read `roll`, a bare
+      variable holding the natural roll: the sum of the dice before any
+      modifier. `roll` anywhere else is a parse error.
+    - `"spend"` *(`{resource = id, amount = n}`, optional)* — a positive
+      integer to spend. It stops at 0 rather than failing, so a natural 1
+      counts two failures even with one left.
+    - `"restore"` *(`{resource = id, amount = formula}`, optional)* — as
+      an exchange's `restores`.
+
+  `during` and `available_when` work as on an exchange. The outcome's
+  spend, then its restore, run the hooks they trigger. If no outcome
+  matches, nothing changes. Roll modifiers (`roll_modifiers`) don't apply:
+  they belong to `roll` concepts, which a resource action isn't.
+
+  ```toml
+  [resource_action.death_save]
+  available_when = "resource('hit_points').current == 0"
+  roll = "1d20"
+  outcomes = [                                  # first match wins
+    {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
+    {when = "roll == 1",  spend = {resource = "death_save_failures", amount = 2}},
+    {when = "roll >= 10", spend = {resource = "death_save_successes", amount = 1}},
+    {when = "true",       spend = {resource = "death_save_failures", amount = 1}},
+  ]
+  ```
+
+  #### Resource hooks
+
+  A resource's `on_depleted` entries run when a change takes its current
+  value from above 0 to 0; its `on_replenished` entries when a change
+  takes it from 0 to above 0. A change that doesn't cross 0 (a spend the
+  temporary pool absorbs, a spend at 0) runs neither. The changes that
+  run hooks are `spend`, `restore`, an event's recoveries
+  (`trigger_event`), and a resource action's spend and restore
+  (`perform`); a max that changes (a condition contributing to the node
+  it reads) runs none. Each entry may:
+
+  - `"when"` *(formula string, optional)* — the entry runs only when it's
+    truthy. It may read `overflow`, a bare variable holding what the spend
+    that triggered the hook left over (see `ExTTRPGDev.Characters.spend/5`
+    with `overflow: :clamp`; 0 for any other change). `overflow` anywhere
+    else is a parse error.
+  - `"apply"` *(`{type = type_id, id = concept_id}`, optional)* — a
+    concept to apply, as a resource action's `applies` (levels, `ends_on`
+    and `lasts` included).
+  - `"remove"` *(list of `{type, id}`, optional)* — applied concepts to
+    remove; one not applied is skipped.
+  - `"reset"` *(list of resource IDs, optional)* — resources to recover
+    fully.
+  - `"spend"` *(`{resource = id, amount = n}`, optional)* — a positive
+    integer to spend from a resource. It stops at 0 rather than failing.
+
+  An entry needs at least one of `apply`, `remove`, `reset` or `spend`.
+  Every entry's `when` is evaluated against the character just after the
+  change, before any entry runs; then the matching entries run in order,
+  each applying, removing, resetting and spending, in that order. A
+  `reset` or `spend` runs the hooks it triggers in turn. Hooks that could
+  trigger each other in a cycle fail the load (a `spend` can only deplete
+  and a `reset` only replenish, so every cycle is known at load; `when`
+  isn't taken into account). A hook that fails at the table (a `when`
+  that isn't a boolean or number) returns
+  `{:invalid_hook_condition, {resource_id, :depleted | :replenished, n}, reason}`
+  (`n` counting entries from 1), and the change that triggered it isn't
+  made.
+
+  Dropping to 0 hit points, massive damage and death saves, wired up in
+  content:
+
+  ```toml
+  [[resource.hit_points.on_depleted]]          # any drop to 0
+  apply = {type = "condition", id = "unconscious"}
+
+  [[resource.hit_points.on_depleted]]          # massive damage
+  when = "overflow >= resource('hit_points').max"
+  apply = {type = "condition", id = "dead"}
+
+  [[resource.hit_points.on_replenished]]       # healed from 0
+  remove = [{type = "condition", id = "unconscious"}, {type = "condition", id = "stable"}]
+  reset = ["death_save_successes", "death_save_failures"]
+
+  [resource.death_save_failures]               # counts down: 3 left until dead
+  max = 3
+  [[resource.death_save_failures.on_depleted]]
+  apply = {type = "condition", id = "dead"}
+  ```
 
   #### Whole-number amounts
 
   Usage is counted in whole units, so a resource's `max` and every amount
-  formula (`recovers_on` and `restores` amounts) must resolve to a whole
-  number (or, for amounts, dice). In formulas `/` is always fractional
+  formula (`recovers_on`, `restores` and outcome `restore` amounts) must
+  resolve to a whole number (or, for amounts, dice). In formulas `/` is always fractional
   division, even between whole numbers: `3 / 2` is `1.5`. Wrap any
   division in `floor(...)` or `ceil(...)`, whichever the rules call for:
 
@@ -373,9 +478,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   #### Other checks
 
   The resource keys (`max`, `temporary`, `recovers_on`,
-  `temporary_expires_on`) and resource action keys (`during`, `spends`,
-  `restores`, `applies`) mean nothing on other concept types; finding one there logs
-  a warning, unless the system lists it in `custom_metadata_keys`.
+  `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource
+  action keys (`during`, `spends`, `restores`, `applies`, `outcomes`) mean
+  nothing on other concept types; finding one there logs a warning, unless
+  the system lists it in `custom_metadata_keys`.
 
   None of these concepts is ever active (they aren't chosen), so they may
   not declare `contributes`. Mistakes in these keys fail the load with

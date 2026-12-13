@@ -160,7 +160,25 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
       {:ok, 14}
 
   """
-  def evaluate(formula, bindings) do
+  def evaluate(formula, bindings), do: evaluate(formula, bindings, %{})
+
+  @doc """
+  Evaluates a formula that may also read the bare `variables` given, by
+  name (e.g. `overflow` in a resource hook's `when`, holding a number the
+  caller supplies). Any other bare identifier is still a parse error, so a
+  formula reading a variable only parses where that variable is supplied.
+
+  ## Examples
+
+      iex> ExTTRPGDev.RuleSystem.Expression.evaluate("roll >= 10", %{}, %{"roll" => 12})
+      {:ok, true}
+
+      iex> ExTTRPGDev.RuleSystem.Expression.evaluate("roll >= 10", %{}, %{})
+      {:error, {:parse_error, "bare identifier \\"roll\\" is not allowed", "roll >= 10"}}
+
+  """
+  @spec evaluate(String.t(), map(), %{String.t() => number()}) :: {:ok, term()} | {:error, term()}
+  def evaluate(formula, bindings, variables) do
     refs = extract_refs(formula)
 
     missing = Enum.find(refs, fn ref -> not Map.has_key?(bindings, ref) end)
@@ -169,7 +187,9 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
       {type_id, concept_id, field_name} = missing
       {:error, {:missing_binding, "#{type_id}('#{concept_id}').#{field_name}"}}
     else
-      with {:ok, ast} <- parse(formula),
+      bindings = Enum.into(variables, bindings, fn {name, value} -> {{:var, name}, value} end)
+
+      with {:ok, ast} <- parse(formula, Map.keys(variables)),
            {:ok, value} <- eval_ast(ast, bindings) do
         {:ok, value}
       else
@@ -211,12 +231,13 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
   @doc """
   Parses a formula string into an AST, without evaluating it.
 
-  Useful for validating formulas at load time. Returns `{:ok, ast}` or
-  `{:error, {:parse_error, message}}`.
+  Useful for validating formulas at load time. `variables` are the names
+  that may stand bare in the formula (see `evaluate/3`). Returns
+  `{:ok, ast}` or `{:error, {:parse_error, message}}`.
   """
-  def parse(formula) do
+  def parse(formula, variables \\ []) do
     with {:ok, tokens} <- tokenize(formula),
-         {:ok, ast, []} <- parse_expr(tokens) do
+         {:ok, ast, []} <- parse_expr(mark_variables(tokens, variables)) do
       {:ok, ast}
     else
       {:ok, _ast, [token | _]} ->
@@ -274,6 +295,20 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
   defp ident_token("false"), do: {:bool, false}
   defp ident_token(keyword) when keyword in ~w[and or not], do: {:op, keyword}
   defp ident_token(name), do: {:ident, name}
+
+  # A variable is a bare name, so a name followed by "(" is still a call.
+  defp mark_variables([], _variables), do: []
+
+  defp mark_variables([{:ident, name} | rest], variables) do
+    token =
+      if name in variables and not match?([{:op, "("} | _], rest),
+        do: {:var, name},
+        else: {:ident, name}
+
+    [token | mark_variables(rest, variables)]
+  end
+
+  defp mark_variables([token | rest], variables), do: [token | mark_variables(rest, variables)]
 
   # --- Parser (recursive descent, lowest precedence first) ---
 
@@ -348,6 +383,7 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
   defp parse_primary([{:number, n} | rest]), do: {:ok, {:number, n}, rest}
   defp parse_primary([{:bool, b} | rest]), do: {:ok, {:bool, b}, rest}
   defp parse_primary([{:ref, key} | rest]), do: {:ok, {:ref, key}, rest}
+  defp parse_primary([{:var, name} | rest]), do: {:ok, {:var, name}, rest}
 
   defp parse_primary([{:ident, name}, {:op, "("} | rest]) do
     with {:ok, args, rest} <- parse_args(rest) do
@@ -398,6 +434,7 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
 
   defp describe_token({:op, op}), do: "operator #{inspect(op)}"
   defp describe_token({:ident, name}), do: "identifier #{inspect(name)}"
+  defp describe_token({:var, name}), do: "variable #{inspect(name)}"
   defp describe_token({:number, n}), do: "number #{n}"
   defp describe_token({:bool, b}), do: "boolean #{b}"
   defp describe_token({:ref, {t, c, f}}), do: "reference #{t}('#{c}').#{f}"
@@ -414,6 +451,13 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
 
       :error ->
         {:error, {:eval_error, "unbound reference #{type_id}('#{concept_id}').#{field_name}"}}
+    end
+  end
+
+  defp eval_ast({:var, name}, bindings) do
+    case Map.fetch(bindings, {:var, name}) do
+      {:ok, value} -> {:ok, value}
+      :error -> {:error, {:eval_error, "unbound variable #{inspect(name)}"}}
     end
   end
 

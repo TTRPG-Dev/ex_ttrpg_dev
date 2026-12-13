@@ -141,6 +141,37 @@ defmodule ExTTRPGDevTest.Characters.Resources do
     end
   end
 
+  describe "spend/5 with overflow: :clamp" do
+    test "stops at 0, temporary pool first, and reports what's left over", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(15, 2)})
+
+      assert {:ok, character, %{overflow: 3}} =
+               Characters.spend(system, character, "hit_points", 10, overflow: :clamp)
+
+      assert character.resource_usage["hit_points"] == usage(20, 0)
+      assert Characters.resources(system, character)["hit_points"].current == 0
+    end
+
+    test "an affordable spend overflows by 0", %{system: system} do
+      assert {:ok, character, %{overflow: 0}} =
+               Characters.spend(system, Fixture.character(), "hit_points", 20, overflow: :clamp)
+
+      assert character.resource_usage["hit_points"] == usage(20)
+    end
+
+    test "spending at 0 overflows by the whole amount", %{system: system} do
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(20)})
+
+      assert {:ok, ^character, %{overflow: 5}} =
+               Characters.spend(system, character, "hit_points", 5, overflow: :clamp)
+    end
+
+    test "rejects any other overflow option", %{system: system} do
+      assert Characters.spend(system, Fixture.character(), "hit_points", 1, overflow: :wrap) ==
+               {:error, {:invalid_option, :overflow, :wrap}}
+    end
+  end
+
   describe "restore/4" do
     test "restores used amounts", %{system: system} do
       character = Fixture.character(resource_usage: %{"hit_points" => usage(10)})

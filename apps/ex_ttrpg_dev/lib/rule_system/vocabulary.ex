@@ -41,6 +41,10 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @roll_modifiers_key "roll_modifiers"
   @all_rolls "*"
   @target_variable "target"
+  @overflow_variable "overflow"
+  @roll_variable "roll"
+  @on_depleted_key "on_depleted"
+  @on_replenished_key "on_replenished"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -53,7 +57,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     contributes hidden value_type multiclass
     max temporary recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
-    crit_range roll_modifiers
+    crit_range roll_modifiers on_depleted on_replenished outcomes
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -85,6 +89,25 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   being rolled for, in reference position: `skill(target).proficiency`.
   """
   def target_variable, do: @target_variable
+
+  @doc """
+  The bare name a resource hook's `when` formula reads the left-over
+  amount of the spend that triggered it by: `overflow >= 10`.
+  """
+  def overflow_variable, do: @overflow_variable
+
+  @doc """
+  The bare name a rolled outcome action's outcome `when` formulas read
+  the natural roll by: `roll >= 10`.
+  """
+  def roll_variable, do: @roll_variable
+
+  @doc """
+  The resource hook keys, by the change that runs them: `:depleted` when
+  a resource's current value drops to 0, `:replenished` when it rises
+  from 0.
+  """
+  def hook_keys, do: %{depleted: @on_depleted_key, replenished: @on_replenished_key}
 
   @doc "Reserved type ID for rolling-method concepts."
   def rolling_method_type, do: @rolling_method_type
@@ -211,8 +234,9 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   """
   def type_scoped_metadata_keys do
     %{
-      @resource_type => ~w(max temporary recovers_on temporary_expires_on),
-      @resource_action_type => ~w(during spends restores applies),
+      @resource_type =>
+        ~w(max temporary recovers_on temporary_expires_on on_depleted on_replenished),
+      @resource_action_type => ~w(during spends restores applies outcomes),
       @event_type => ~w(takes),
       @roll_type => [@crit_range_key],
       @table_type => ~w(entries),

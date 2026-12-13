@@ -17,7 +17,10 @@ defmodule ExTTRPGDev.Characters.Resources do
   alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
-  alias ExTTRPGDev.RuleSystem.{Dice, Effect, Expression, ResourceRules, TimeRules, Vocabulary}
+  alias ExTTRPGDev.Characters.ResourceHooks
+  alias ExTTRPGDev.Characters.RolledActions
+  alias ExTTRPGDev.Characters.ResourceUsage
+  alias ExTTRPGDev.RuleSystem.{Effect, ResourceRules, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @resource_type Vocabulary.resource_type()
@@ -74,13 +77,36 @@ defmodule ExTTRPGDev.Characters.Resources do
   @doc """
   Spends `amount` of a resource, temporary pool first.
 
-  See `ExTTRPGDev.Characters.spend/4` for documentation.
+  See `ExTTRPGDev.Characters.spend/5` for documentation.
   """
-  def spend(%LoadedSystem{} = system, %Character{} = character, resource_id, amount) do
-    with :ok <- check_amount(amount),
+  def spend(%LoadedSystem{} = system, %Character{} = character, {resource_id, amount}, opts) do
+    with {:ok, mode} <- overflow_mode(opts),
+         :ok <- check_amount(amount),
          {:ok, meta} <- fetch_resource(system, resource_id) do
       {_effects, resolved} = Effects.resolved_state(system, character)
-      spend_resolved(character, resolved, {resource_id, meta}, amount)
+
+      with {:ok, spent, overflow} <-
+             ResourceUsage.spend(character, resolved, {resource_id, meta}, {amount, mode}),
+           {:ok, spent} <-
+             ResourceHooks.after_change(
+               system,
+               character,
+               spent,
+               {resource_id, resolved, overflow}
+             ) do
+        spend_result(mode, spent, overflow)
+      end
+    end
+  end
+
+  defp spend_result(:clamp, character, overflow), do: {:ok, character, %{overflow: overflow}}
+  defp spend_result(:strict, character, _overflow), do: {:ok, character}
+
+  defp overflow_mode(opts) do
+    case Keyword.fetch(opts, :overflow) do
+      :error -> {:ok, :strict}
+      {:ok, :clamp} -> {:ok, :clamp}
+      {:ok, other} -> {:error, {:invalid_option, :overflow, other}}
     end
   end
 
@@ -93,7 +119,10 @@ defmodule ExTTRPGDev.Characters.Resources do
     with :ok <- check_amount(amount),
          {:ok, _meta} <- fetch_resource(system, resource_id) do
       {_effects, resolved} = Effects.resolved_state(system, character)
-      restore_resolved(character, resolved, resource_id, amount)
+
+      with {:ok, restored} <- ResourceUsage.restore(character, resolved, resource_id, amount) do
+        ResourceHooks.after_change(system, character, restored, {resource_id, resolved, 0})
+      end
     end
   end
 
@@ -106,8 +135,8 @@ defmodule ExTTRPGDev.Characters.Resources do
     with :ok <- check_amount(amount),
          {:ok, meta} <- fetch_resource(system, resource_id),
          :ok <- check_temporary_pool(resource_id, meta) do
-      usage = usage_of(character, resource_id)
-      {:ok, put_usage(character, resource_id, %{usage | temporary: amount})}
+      usage = ResourceUsage.usage_of(character, resource_id)
+      {:ok, ResourceUsage.put_usage(character, resource_id, %{usage | temporary: amount})}
     end
   end
 
@@ -154,18 +183,12 @@ defmodule ExTTRPGDev.Characters.Resources do
   end
 
   defp evaluate_event_requirement(event_id, requires, resolved) do
-    with {:ok, value} <- Expression.evaluate(requires, resolved),
-         {:ok, met?} <- condition_met(value) do
-      if met?, do: :ok, else: {:error, {:event_requirement_failed, event_id}}
-    else
+    case ResourceUsage.condition(requires, resolved) do
+      {:ok, true} -> :ok
+      {:ok, false} -> {:error, {:event_requirement_failed, event_id}}
       {:error, reason} -> {:error, {:invalid_event_requirement, event_id, reason}}
     end
   end
-
-  # As with effect `when` conditions, a number is met when it isn't zero.
-  defp condition_met(value) when is_boolean(value), do: {:ok, value}
-  defp condition_met(value) when is_number(value), do: {:ok, value != 0}
-  defp condition_met(value), do: {:error, {:not_a_condition, value}}
 
   # Every amount is computed from the character as it was before the
   # event, so the order resources recover in can't change the result.
@@ -173,12 +196,12 @@ defmodule ExTTRPGDev.Characters.Resources do
     system
     |> recoveries_on(event_id)
     |> Enum.reduce_while({:ok, character}, fn {resource_id, amount}, {:ok, character} ->
-      case recover(character, resolved, resource_id, amount) do
-        {:ok, character} ->
-          {:cont, {:ok, character}}
-
-        {:error, reason} ->
-          {:halt, {:error, {:invalid_recovery_amount, resource_id, event_id, reason}}}
+      with {:ok, recovered} <- recover(character, resolved, {resource_id, amount}, event_id),
+           {:ok, recovered} <-
+             ResourceHooks.after_change(system, character, recovered, {resource_id, resolved, 0}) do
+        {:cont, {:ok, recovered}}
+      else
+        error -> {:halt, error}
       end
     end)
   end
@@ -189,14 +212,15 @@ defmodule ExTTRPGDev.Characters.Resources do
         do: {resource_id, amount}
   end
 
-  defp recover(character, _resolved, resource_id, :full) do
-    usage = usage_of(character, resource_id)
-    {:ok, put_usage(character, resource_id, %{usage | used: 0})}
-  end
+  defp recover(character, _resolved, {resource_id, :full}, _event_id),
+    do: {:ok, ResourceUsage.reset(character, resource_id)}
 
-  defp recover(character, resolved, resource_id, amount) do
-    with {:ok, %{amount: n}} <- roll_amount(amount, resolved) do
-      restore_resolved(character, resolved, resource_id, n)
+  defp recover(character, resolved, {resource_id, amount}, event_id) do
+    with {:ok, %{amount: n}} <- ResourceUsage.roll_amount(amount, resolved),
+         {:ok, _} = ok <- ResourceUsage.restore(character, resolved, resource_id, n) do
+      ok
+    else
+      {:error, reason} -> {:error, {:invalid_recovery_amount, resource_id, event_id, reason}}
     end
   end
 
@@ -205,8 +229,8 @@ defmodule ExTTRPGDev.Characters.Resources do
         event_id in ResourceRules.temporary_expires_on(meta),
         reduce: character do
       character ->
-        usage = usage_of(character, resource_id)
-        put_usage(character, resource_id, %{usage | temporary: 0})
+        usage = ResourceUsage.usage_of(character, resource_id)
+        ResourceUsage.put_usage(character, resource_id, %{usage | temporary: 0})
     end
   end
 
@@ -218,33 +242,64 @@ defmodule ExTTRPGDev.Characters.Resources do
   """
   def perform(%LoadedSystem{} = system, %Character{} = character, action_id, opts \\ []) do
     with {:ok, action} <- fetch_action(system, action_id),
-         :ok <- check_during(action_id, action.during, opts[:during]),
-         {:ok, applied} <- applied_entry(system, action.applies) do
+         :ok <- check_during(action_id, action.during, opts[:during]) do
       {_effects, resolved} = Effects.resolved_state(system, character)
-      {spend_id, spend_amount} = action.spends
-      spend_meta = system.concept_metadata[{@resource_type, spend_id}]
 
-      # The spend is checked before anything is rolled, and the restored
-      # amount is computed from the state before the spend. The concept is
-      # applied last, once nothing else can fail, so the action spends and
-      # applies together or not at all.
-      with {:ok, character} <-
-             spend_resolved(character, resolved, {spend_id, spend_meta}, spend_amount),
-           {:ok, character, result} <-
-             restore_action(character, resolved, action_id, action.restores) do
-        {:ok, apply_application(system, character, applied), result}
-      end
+      with :ok <- check_available(action_id, action.available_when, resolved),
+           do: perform_kind(system, character, {action_id, action}, resolved)
     end
   end
 
-  defp restore_action(character, _resolved, _action_id, nil),
+  defp perform_kind(system, character, {_id, %{kind: :exchange}} = action, resolved),
+    do: exchange(system, character, action, resolved)
+
+  defp perform_kind(system, character, {_id, %{kind: :rolled}} = action, resolved),
+    do: RolledActions.perform(system, character, action, resolved)
+
+  defp check_available(_action_id, nil, _resolved), do: :ok
+
+  defp check_available(action_id, available_when, resolved) do
+    case ResourceUsage.condition(available_when, resolved) do
+      {:ok, true} -> :ok
+      {:ok, false} -> {:error, {:action_unavailable, action_id}}
+      {:error, reason} -> {:error, {:invalid_action_condition, action_id, reason}}
+    end
+  end
+
+  # The spend is checked before anything is rolled, and the restored
+  # amount is computed from the state before the spend. The concept is
+  # applied last, once nothing else can fail, so the action spends and
+  # applies together or not at all. Each change runs its hooks.
+  defp exchange(system, character, {action_id, action}, resolved) do
+    {spend_id, spend_amount} = action.spends
+    spend_meta = system.concept_metadata[{@resource_type, spend_id}]
+
+    with {:ok, applied} <- applied_entry(system, action.applies),
+         {:ok, spent, 0} <-
+           ResourceUsage.spend(
+             character,
+             resolved,
+             {spend_id, spend_meta},
+             {spend_amount, :strict}
+           ),
+         {:ok, spent} <-
+           ResourceHooks.after_change(system, character, spent, {spend_id, resolved, 0}),
+         {:ok, character, result} <-
+           restore_action(system, spent, resolved, {action_id, action.restores}) do
+      {:ok, apply_application(system, character, applied), result}
+    end
+  end
+
+  defp restore_action(_system, character, _resolved, {_action_id, nil}),
     do: {:ok, character, %{rolled: nil, restored: nil}}
 
-  defp restore_action(character, resolved, action_id, {restore_id, restore_amount}) do
+  defp restore_action(system, character, resolved, {action_id, {restore_id, restore_amount}}) do
     with {:ok, %{rolled: rolled, amount: restored}} <-
            roll_action_amount(action_id, restore_amount, resolved),
-         {:ok, character} <- restore_resolved(character, resolved, restore_id, restored) do
-      {:ok, character, %{rolled: rolled, restored: restored}}
+         {:ok, changed} <- ResourceUsage.restore(character, resolved, restore_id, restored),
+         {:ok, changed} <-
+           ResourceHooks.after_change(system, character, changed, {restore_id, resolved, 0}) do
+      {:ok, changed, %{rolled: rolled, restored: restored}}
     end
   end
 
@@ -275,64 +330,9 @@ defmodule ExTTRPGDev.Characters.Resources do
   end
 
   defp roll_action_amount(action_id, amount, resolved) do
-    case roll_amount(amount, resolved) do
+    case ResourceUsage.roll_amount(amount, resolved) do
       {:ok, _} = ok -> ok
       {:error, reason} -> {:error, {:invalid_restore_amount, action_id, reason}}
-    end
-  end
-
-  # An amount is an integer, or a formula resolving to an integer or to
-  # dice, which are rolled. `rolled` is the dice's sum before any modifier,
-  # or nil when nothing was rolled. A result below zero (a low roll with a
-  # negative modifier) is clamped to 0, so a recovery never costs anything.
-  defp roll_amount(n, _resolved) when is_integer(n), do: {:ok, %{rolled: nil, amount: max(n, 0)}}
-
-  defp roll_amount(formula, resolved) when is_binary(formula) do
-    case Expression.evaluate(formula, resolved) do
-      {:ok, n} when is_integer(n) ->
-        {:ok, %{rolled: nil, amount: max(n, 0)}}
-
-      {:ok, %Dice{} = dice} ->
-        %{rolls: rolls, total: total} = Dice.roll(dice)
-        {:ok, %{rolled: Enum.sum(rolls), amount: max(total, 0)}}
-
-      {:ok, other} ->
-        {:error, {:not_an_amount, other}}
-
-      {:error, _} = error ->
-        error
-    end
-  end
-
-  # Spending takes from the temporary pool first and the resource after.
-  # Stored usage above the max (the max dropped since) counts as the max,
-  # so the character can't spend into a debt.
-  defp spend_resolved(character, resolved, {id, meta}, amount) do
-    with {:ok, max} <- resolved_max(resolved, id) do
-      %{used: used} = usage = usage_of(character, id)
-      temporary = if ResourceRules.temporary?(meta), do: usage.temporary, else: 0
-      used = min(used, max)
-      available = max - used + temporary
-
-      if amount > available do
-        {:error, {:insufficient_resource, id, available}}
-      else
-        absorbed = min(temporary, amount)
-
-        {:ok,
-         put_usage(character, id, %{
-           usage
-           | used: used + amount - absorbed,
-             temporary: temporary - absorbed
-         })}
-      end
-    end
-  end
-
-  defp restore_resolved(character, resolved, id, amount) do
-    with {:ok, max} <- resolved_max(resolved, id) do
-      usage = usage_of(character, id)
-      {:ok, put_usage(character, id, %{usage | used: max(0, min(usage.used, max) - amount)})}
     end
   end
 
@@ -351,31 +351,4 @@ defmodule ExTTRPGDev.Characters.Resources do
       do: :ok,
       else: {:error, {:no_temporary_pool, resource_id}}
   end
-
-  # Usage is counted in whole units, so a max a formula resolves to a
-  # fraction (an unfloored `/`) or dice can't be spent against.
-  defp resolved_max(resolved, id) do
-    case resolved[{@resource_type, id, Vocabulary.resource_fields().max}] do
-      max when is_integer(max) and max >= 0 -> {:ok, max}
-      other -> {:error, {:invalid_resource_max, id, other}}
-    end
-  end
-
-  defp usage_of(%Character{resource_usage: usage}, id),
-    do: Map.get(usage, id, %{used: 0, temporary: 0})
-
-  # An unused resource has no entry, so a fully recovered character
-  # serializes the same as one that never spent anything. An entry loaded
-  # with keys this version doesn't know is kept for them (see
-  # ExTTRPGDev.Characters.UnknownFields).
-  defp put_usage(
-         %Character{resource_usage: usage} = character,
-         id,
-         %{used: 0, temporary: 0} = entry
-       )
-       when not is_map_key(entry, :unknown_fields),
-       do: %{character | resource_usage: Map.delete(usage, id)}
-
-  defp put_usage(%Character{resource_usage: usage} = character, id, entry),
-    do: %{character | resource_usage: Map.put(usage, id, entry)}
 end

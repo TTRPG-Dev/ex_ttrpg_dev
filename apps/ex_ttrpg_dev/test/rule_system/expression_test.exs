@@ -249,6 +249,35 @@ defmodule ExTTRPGDev.RuleSystem.ExpressionTest do
     test "returns a parse error for invalid syntax" do
       assert {:error, {:parse_error, _}} = Expression.parse("1 +")
     end
+
+    test "allows the variables given to stand bare, and only those" do
+      assert {:ok, _ast} = Expression.parse("overflow >= 10", ["overflow"])
+      assert {:error, {:parse_error, _}} = Expression.parse("overflow >= 10")
+      assert {:error, {:parse_error, _}} = Expression.parse("roll >= 10", ["overflow"])
+    end
+  end
+
+  describe "evaluate/3" do
+    test "reads variables alongside node references" do
+      bindings = %{{"resource", "hit_points", "max"} => 67}
+
+      assert Expression.evaluate(
+               "overflow >= resource('hit_points').max",
+               bindings,
+               %{"overflow" => 73}
+             ) == {:ok, true}
+    end
+
+    test "a variable's name is still a function name before a parenthesis" do
+      assert Expression.evaluate("max(max, 3)", %{}, %{"max" => 5}) == {:ok, 5}
+    end
+
+    test "a name inside a reference isn't a variable" do
+      bindings = %{{"roll", "roll", "roll"} => 4}
+
+      assert Expression.evaluate("roll('roll').roll + roll", bindings, %{"roll" => 1}) ==
+               {:ok, 5}
+    end
   end
 
   describe "bind_concept/3" do
