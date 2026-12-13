@@ -40,9 +40,9 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
   # what was left over; the overflow is 0 whenever it was affordable.
   def spend(character, resolved, {id, meta}, {amount, mode}) do
     with {:ok, max} <- resolved_max(resolved, id) do
-      %{used: used} = usage = usage_of(character, id)
+      usage = usage_of(character, id)
       temporary = if ResourceRules.temporary?(meta), do: usage.temporary, else: 0
-      used = min(used, max)
+      used = used_against(usage, max)
       available = max - used + temporary
 
       if amount > available and mode != :clamp do
@@ -51,21 +51,55 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
         spent = min(amount, available)
         absorbed = min(temporary, spent)
 
-        {:ok,
-         put_usage(character, id, %{
-           usage
-           | used: used + spent - absorbed,
-             temporary: temporary - absorbed
-         }), amount - spent}
+        usage = %{usage | used: used + spent - absorbed, temporary: temporary - absorbed}
+        {:ok, put_usage(character, id, counted(usage, meta, max)), amount - spent}
       end
     end
   end
 
-  def restore(character, resolved, id, amount) do
+  def restore(character, resolved, {id, meta}, amount) do
     with {:ok, max} <- resolved_max(resolved, id) do
       usage = usage_of(character, id)
-      {:ok, put_usage(character, id, %{usage | used: max(0, min(usage.used, max) - amount)})}
+      usage = %{usage | used: max(0, used_against(usage, max) - amount)}
+      {:ok, put_usage(character, id, counted(usage, meta, max))}
     end
+  end
+
+  # Empties a resource: its usage becomes its max. The temporary pool is
+  # left alone (temporary_expires_on clears that).
+  def deplete(character, resolved, {id, meta}) do
+    with {:ok, max} <- resolved_max(resolved, id) do
+      usage = usage_of(character, id)
+      {:ok, put_usage(character, id, counted(%{usage | used: max}, meta, max))}
+    end
+  end
+
+  # Recovers a resource fully. A max that isn't a whole number can't be
+  # recorded, so the usage is cleared as it is for any other resource.
+  def reset(character, resolved, {id, meta}) do
+    usage = %{usage_of(character, id) | used: 0}
+
+    case resolved_max(resolved, id) do
+      {:ok, max} -> put_usage(character, id, counted(usage, meta, max))
+      {:error, _} -> put_usage(character, id, Map.delete(usage, :counted_max))
+    end
+  end
+
+  # How much of a resource is used, counted against `max`. Usage stored
+  # with the max it was counted against (`counted_max`, recorded by a
+  # resource with `keeps = "current"`) keeps what was left then, up to
+  # `max`; other usage is `used`, so what's left moves with the max.
+  def used_against(%{counted_max: counted, used: used}, max) when is_integer(counted),
+    do: max - min(max(counted - used, 0), max)
+
+  def used_against(%{used: used}, max), do: min(used, max)
+
+  # A resource that keeps its current value records the max its usage was
+  # counted against; any other drops it (a system that stopped keeping).
+  def counted(usage, meta, max) do
+    if ResourceRules.keeps_current?(meta),
+      do: Map.put(usage, :counted_max, max),
+      else: Map.delete(usage, :counted_max)
   end
 
   # Usage is counted in whole units, so a max a formula resolves to a
@@ -81,7 +115,9 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
     do: Map.get(usage, id, %{used: 0, temporary: 0})
 
   # An unused resource has no entry, so a fully recovered character
-  # serializes the same as one that never spent anything. An entry loaded
+  # serializes the same as one that never spent anything. A resource that
+  # keeps its current value keeps its entry at full too: the max it was
+  # counted against is what stops a higher max from refilling it. An entry loaded
   # with keys this version doesn't know is kept for them (see
   # ExTTRPGDev.Characters.UnknownFields).
   def put_usage(
@@ -89,7 +125,7 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
         id,
         %{used: 0, temporary: 0} = entry
       )
-      when not is_map_key(entry, :unknown_fields),
+      when not is_map_key(entry, :unknown_fields) and not is_map_key(entry, :counted_max),
       do: %{character | resource_usage: Map.delete(usage, id)}
 
   def put_usage(%Character{resource_usage: usage} = character, id, entry),
@@ -111,24 +147,7 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
   defp direction(0, now) when now > 0, do: :replenished
   defp direction(_was, _now), do: nil
 
-  defp current(character, id, max), do: max - min(usage_of(character, id).used, max)
-
-  @doc false
-  # Empties a resource: its usage becomes its max. The temporary pool is
-  # left alone (temporary_expires_on clears that).
-  def deplete(character, resolved, id) do
-    with {:ok, max} <- resolved_max(resolved, id) do
-      usage = usage_of(character, id)
-      {:ok, put_usage(character, id, %{usage | used: max})}
-    end
-  end
-
-  @doc false
-  # Recovers a resource fully.
-  def reset(character, id) do
-    usage = usage_of(character, id)
-    put_usage(character, id, %{usage | used: 0})
-  end
+  defp current(character, id, max), do: max - used_against(usage_of(character, id), max)
 
   @doc false
   # Evaluates a gating formula (an event's `requires`) against a resolved

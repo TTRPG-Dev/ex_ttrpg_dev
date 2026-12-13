@@ -521,13 +521,20 @@ defmodule ExTTRPGDev.Characters do
   Filters system-defined effects to only those whose source concept is active
   (per the character's decisions), then appends the effects of the character's
   decisions, inventory and class levels, and the character's own effects.
+
+  Resource usage is included as stored. A resource with `keeps = "current"`
+  whose max has moved since its usage was recorded needs that usage
+  counted against the new max, which takes an evaluation, so evaluating
+  these effects directly reads such a resource wrong. Use
+  `resolved_state/2` for resource values.
   """
   defdelegate active_effects(system, character), to: Effects
 
   @doc """
   Computes the character's active effects and evaluates the full system DAG against them.
 
-  Returns `{effects, resolved}` where `effects` is the output of `active_effects/2` and
+  Returns `{effects, resolved}` where `effects` is the output of `active_effects/2`
+  (with kept resources' usage counted against a moved max; see `active_effects/2`) and
   `resolved` is the node-value map from `Evaluator.evaluate!/3`. This is the canonical
   way to obtain a character's resolved state; callers that need only one element can
   discard the other.
@@ -704,6 +711,11 @@ defmodule ExTTRPGDev.Characters do
   7. An event that `takes` time passes it, as `pass_time/4` does, so a
      long rest that takes 8 hours ends 8-hour effects without the caller
      passing the hours as well.
+  8. Concepts that steps 5–7 ended or changed record what they did to
+     resources with `keeps = "current"`, as `remove_concept/4` does. A
+     resource the event recovers fully is left full at its new max: a
+     long rest that restores hit points and ends exhaustion leaves the
+     whole raised maximum.
 
   The event's `requires` must hold first; if it doesn't, nothing changes.
   Every amount, and every max a resource is emptied or capped to, is
@@ -888,11 +900,19 @@ defmodule ExTTRPGDev.Characters do
   Losing levels (a negative `:add_levels`) isn't an application and adds
   no duration; gaining or setting them is, and does.
 
+  A concept that moves the max of a resource with `keeps = "current"` (see
+  "Resources, events and resource actions" in
+  `ExTTRPGDev.RuleSystem.Loader`) records what's left against the new max,
+  so a clamp to a lower max stays when the max comes back up, and a
+  resource it takes to 0 runs its `on_depleted` hooks.
+
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
   - `{:not_appliable, type_id}` — the type isn't one of the system's
     `appliable_concept_types`
   - `{:unknown_concept, {type_id, concept_id}}`
+  - `{:invalid_hook_condition, hook, reason}` — a hook that change ran
+    (see `spend/5`)
   - `{:level_required, {type_id, concept_id}}` — the concept has `levels`
     and neither option was given
   - `{:conflicting_level_options, {type_id, concept_id}}` — both were given
@@ -943,11 +963,13 @@ defmodule ExTTRPGDev.Characters do
   over time.
 
   To find which concepts ended, compare the character's
-  `applied_concepts` before and after.
+  `applied_concepts` before and after. A concept ending changes kept
+  resources as `remove_concept/4` does.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
   - `:no_time_units` — the system declares none
+  - `{:invalid_hook_condition, hook, reason}` — see `apply_concept/5`
   - `{:unknown_time_unit, unit}`
   - `{:invalid_amount, amount}` — not a non-negative integer
 
@@ -971,12 +993,19 @@ defmodule ExTTRPGDev.Characters do
   applied: a resource spent by the `resource_action` that applied it (see
   `perform/4`) stays spent.
 
+  A concept that moves the max of a resource with `keeps = "current"` (see
+  "Resources, events and resource actions" in
+  `ExTTRPGDev.RuleSystem.Loader`) records what's left against the new max,
+  so a clamp to a lower max stays when the max comes back up, and a
+  resource it takes to 0 runs its `on_depleted` hooks.
+
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
   - `{:not_appliable, type_id}` — the type isn't one of the system's
     `appliable_concept_types`, and the concept isn't applied
   - `{:unknown_concept, {type_id, concept_id}}` — the system has no such
     concept and it isn't applied
+  - `{:invalid_hook_condition, hook, reason}` — see `apply_concept/5`
 
   Both are about concepts that aren't applied: an applied entry can always
   be removed, even one for a concept the system no longer declares.

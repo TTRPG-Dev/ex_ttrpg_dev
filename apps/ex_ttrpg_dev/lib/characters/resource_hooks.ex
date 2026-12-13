@@ -6,7 +6,10 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
   #
   # A hook's own spends and resets run the hooks they trigger in turn. The
   # load refuses hooks that trigger each other in a cycle
-  # (ResourceHookRules.check_cycles/1), so a chain always ends. Characters
+  # (ResourceHookRules.check_cycles/1), so a chain always ends. A hook's
+  # apply and remove record what they do to kept resources but run no
+  # hooks for it (KeptResources.after_change/4), since the check can't
+  # see that route. Characters
   # are values: a hook that fails returns an error, and the caller keeps
   # the character it had before the change.
 
@@ -43,8 +46,14 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
         kind -> [{id, kind, 0}]
       end
     end)
-    |> reduce_ok(changed, &run(system, &2, &1))
+    |> then(&run_all(system, changed, &1))
   end
+
+  @doc false
+  # Runs the hooks for `crossings` (`{id, kind, overflow}`), in order,
+  # each against the character as the earlier ones left it.
+  def run_all(system, character, crossings),
+    do: reduce_ok(crossings, character, &run(system, &2, &1))
 
   # Every entry's `when` is evaluated against the character just after the
   # change, before any entry runs, so one entry's effects can't decide
@@ -98,13 +107,16 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
   defp apply_concept(_system, character, nil), do: {:ok, character}
 
   defp apply_concept(system, character, {key, opts}),
-    do: AppliedConcepts.apply_concept(system, character, key, opts)
+    do: AppliedConcepts.apply_with(system, character, {key, opts}, run_hooks: false)
 
-  defp remove(system, character, key), do: AppliedConcepts.remove_concept(system, character, key)
+  defp remove(system, character, key),
+    do: AppliedConcepts.remove_concept(system, character, key, run_hooks: false)
 
   defp reset(system, character, id) do
     {_effects, resolved} = Effects.resolved_state(system, character)
-    after_change(system, character, ResourceUsage.reset(character, id), {id, resolved, 0})
+    meta = system.concept_metadata[{@resource_type, id}]
+    reset = ResourceUsage.reset(character, resolved, {id, meta})
+    after_change(system, character, reset, {id, resolved, 0})
   end
 
   defp spend(_system, character, nil), do: {:ok, character}

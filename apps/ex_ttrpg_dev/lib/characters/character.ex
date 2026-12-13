@@ -41,7 +41,9 @@ defmodule ExTTRPGDev.Characters.Character do
     `%{resource_id => %{used: n, temporary: n}}`: how much of each resource is spent, and
     its temporary pool (e.g. temporary hit points). Only usage is stored; the current value
     is derived from the resource's max (see `ExTTRPGDev.Characters.resources/2`). A
-    resource without an entry is unused. An entry loaded with JSON keys this version
+    resource with `keeps = "current"` also records `counted_max`, the max its usage was
+    counted against, so what was left survives a change to the max. A resource without
+    an entry is unused. An entry loaded with JSON keys this version
     doesn't know also has `unknown_fields` (defaults to %{})
   - `applied_concepts` — the concepts applied to the character (conditions, states such as
     raging), as `%AppliedConcept{}` entries in the order they were first applied, at most one
@@ -68,6 +70,7 @@ defmodule ExTTRPGDev.Characters.Character do
 
   @type resource_usage :: %{
           optional(:unknown_fields) => UnknownFields.t(),
+          optional(:counted_max) => non_neg_integer(),
           required(:used) => non_neg_integer(),
           required(:temporary) => non_neg_integer()
         }
@@ -115,7 +118,7 @@ defmodule ExTTRPGDev.Characters.Character do
   @effect_json_keys ~w(target value)
   @inventory_item_json_keys ~w(concept_type concept_id fields)
   @pending_choice_slot_json_keys ~w(progression_id earned_at_level max_level_cap)
-  @resource_usage_json_keys ~w(used temporary)
+  @resource_usage_json_keys ~w(used temporary counted_max)
 
   @doc """
   Generates a character for the given loaded rule system.
@@ -209,6 +212,7 @@ defmodule ExTTRPGDev.Characters.Character do
         Map.new(char.resource_usage, fn {id, %{used: used, temporary: temporary} = entry} ->
           {id,
            %{"used" => used, "temporary" => temporary}
+           |> put_counted_max(entry)
            |> UnknownFields.put(Map.get(entry, :unknown_fields, %{}), @resource_usage_json_keys)}
         end),
       "applied_concepts" => Enum.map(char.applied_concepts, &AppliedConcept.to_json_map/1),
@@ -434,10 +438,12 @@ defmodule ExTTRPGDev.Characters.Character do
 
   defp parse_resource_usage(usage) do
     Map.new(usage, fn {id, entry} ->
-      parsed = %{
-        used: usage_count!(id, entry, "used"),
-        temporary: usage_count!(id, entry, "temporary")
-      }
+      parsed =
+        %{
+          used: usage_count!(id, entry, "used"),
+          temporary: usage_count!(id, entry, "temporary")
+        }
+        |> parse_counted_max(id, entry)
 
       # Only an entry with unknown keys has them, as with pending-choice slots.
       case UnknownFields.take(entry, @resource_usage_json_keys) do
@@ -446,6 +452,17 @@ defmodule ExTTRPGDev.Characters.Character do
       end
     end)
   end
+
+  # Saved before resources kept their current value (#297), or by a
+  # resource that doesn't: no counted max, and the usage counts as stored.
+  defp parse_counted_max(parsed, id, entry) do
+    if Map.has_key?(entry, "counted_max"),
+      do: Map.put(parsed, :counted_max, usage_count!(id, entry, "counted_max")),
+      else: parsed
+  end
+
+  defp put_counted_max(json, %{counted_max: counted}), do: Map.put(json, "counted_max", counted)
+  defp put_counted_max(json, _entry), do: json
 
   # Usage counts whole units spent, so a negative or fractional count
   # (a hand-edited file) is malformed data, not something to clamp: a

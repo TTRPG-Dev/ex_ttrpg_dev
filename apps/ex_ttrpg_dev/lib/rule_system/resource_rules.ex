@@ -50,7 +50,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
             }
 
   @doc """
-  Checks every resource's `depletes_on`, `recovers_on` and
+  Checks every resource's `keeps`, `depletes_on`, `recovers_on` and
   `temporary_expires_on`, every
   event's `requires`, and every resource action, against the system's
   nodes and concepts. `appliable_types` are the system's
@@ -209,6 +209,13 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     {{type_id, id, fields.max}, {type_id, id, fields.used}}
   end
 
+  @doc """
+  Whether a resource keeps its current value when its max changes
+  (`keeps = "current"`), rather than its usage (`"used"`, the default).
+  """
+  @spec keeps_current?(map() | nil) :: boolean()
+  def keeps_current?(meta), do: is_map(meta) and Map.get(meta, "keeps") == "current"
+
   @doc "The events that empty a resource (set its usage to its max)."
   @spec depletes_on(map()) :: [String.t()]
   def depletes_on(meta), do: Map.get(meta, "depletes_on", [])
@@ -300,10 +307,17 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     path = "#{@resource_type}('#{id}')"
 
     check_no_contributes(path, meta, :invalid_resource) ||
+      check_keeps(path, Map.get(meta, "keeps")) ||
       check_depletes_on(path, Map.get(meta, "depletes_on"), known) ||
       check_recovers_on(path, Map.get(meta, "recovers_on"), known) ||
       check_temporary_expires_on(path, meta, known) ||
       ResourceHookRules.check_hooks(path, meta, known)
+  end
+
+  defp check_keeps(_path, keeps) when keeps in [nil, "current", "used"], do: nil
+
+  defp check_keeps(path, other) do
+    resource_error(~s|#{path}.keeps must be "current" or "used", got: #{inspect(other)}|)
   end
 
   defp check_depletes_on(_path, nil, _known), do: nil

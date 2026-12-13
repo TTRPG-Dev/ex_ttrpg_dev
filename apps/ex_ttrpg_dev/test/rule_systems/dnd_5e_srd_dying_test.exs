@@ -58,6 +58,27 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
   end
 
   describe "dropping to 0 hit points" do
+    # Instant death needs damage left over; a maximum cut to 0 deals none.
+    test "a maximum halved to 0 knocks out but doesn't kill", %{system: system} do
+      frail = fighter(system)
+
+      frail = %{
+        frail
+        | effects: [
+            %Effect{target: {"character_trait", "max_hit_points", "points"}, value: -11}
+            | frail.effects
+          ]
+      }
+
+      assert current(system, frail, "hit_points") == 1
+
+      {:ok, exhausted} =
+        Characters.apply_concept(system, frail, "condition", "exhaustion", level: 4)
+
+      assert current(system, exhausted, "hit_points") == 0
+      assert conditions(exhausted) == ["exhaustion", "unconscious"]
+    end
+
     test "damage that leaves the character at 0 knocks them unconscious", %{system: system} do
       {:ok, down, %{overflow: 3}} = damage(system, fighter(system), 15)
 

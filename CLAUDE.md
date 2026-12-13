@@ -200,6 +200,7 @@ requires = "resource('hit_points').current >= 1"
 
 [resource.hit_points]
 max = "character_trait('max_hit_points').points"
+keeps = "current"                             # max moves: current stays (clamped); default "used"
 temporary = true                              # temp HP pool, spent first
 recovers_on = ["long_rest"]                   # bare event = full recovery
 temporary_expires_on = ["long_rest"]
@@ -222,6 +223,16 @@ restores = {resource = "hit_points", amount = "dice(1, 10) + ability('constituti
 A resource's `max` and every amount formula must resolve to a whole number (or
 dice, for amounts). `/` is fractional division, so wrap it in `floor`/`ceil`;
 an unrounded one fails the event or action at the table, not the load.
+
+`keeps = "current"` usage records `counted_max` (the max it was counted
+against); `Effects.resolved_state/2` evaluates a second time, counting it
+against the max, only when that max differs. Usage without it (older
+saves, untouched resources) moves with the max until its next change.
+Applying, removing or ending a concept records the clamp
+(`KeptResources.after_change/4`) and runs `on_depleted` for a kept
+resource it takes to 0 (not for a hook's own apply/remove: the cycle check
+can't see that route); a full `recovers_on` refills to the event's
+final max.
 
 `trigger_event/3` empties `depletes_on` resources first, then applies
 `recovers_on`, so leftovers don't carry over. New characters start every

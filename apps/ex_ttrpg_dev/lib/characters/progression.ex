@@ -129,7 +129,9 @@ defmodule ExTTRPGDev.Characters.Progression do
     level_resolved =
       Map.new(1..current_level, fn level ->
         # A class taken later isn't held yet at this level, so its effects
-        # mustn't count towards slots earned here.
+        # mustn't count towards slots earned here. Only slots are read here,
+        # so kept resources' usage needn't be recounted (see
+        # Effects.resolved_state/2).
         at_level = ClassLevels.as_of_level(character, level)
 
         {level,

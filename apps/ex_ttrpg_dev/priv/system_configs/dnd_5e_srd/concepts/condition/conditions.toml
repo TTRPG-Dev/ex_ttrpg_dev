@@ -32,7 +32,7 @@ description = """
 A deafened creature can't hear and automatically fails any ability check that requires hearing."""
 
 # Each level adds its effect to the lower levels'. Exhaustion 4's halved
-# hit point maximum is counted but not applied yet (#297). A long rest reduces
+# hit point maximum is applied by resource.hit_points' max. A long rest reduces
 # the level by 1 only "provided that the creature has also ingested some
 # food and drink"; the library can't tell, so every long rest reduces it,
 # and a caller whose character went without adds the level back
