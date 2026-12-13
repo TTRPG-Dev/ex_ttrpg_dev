@@ -625,6 +625,13 @@ defmodule ExTTRPGDev.Characters do
     resolve to a non-negative integer
   - `{:invalid_option, :overflow, value}` — an `:overflow` other than
     `:clamp`
+  - `{:invalid_hook_condition, hook, reason}` — a resource hook's `when`
+    failed to evaluate (see "Resource hooks" in
+    `ExTTRPGDev.RuleSystem.Loader`); nothing changes
+
+  A spend that takes the resource's current value to 0 runs its
+  `on_depleted` hooks, which may apply or remove concepts and change
+  other resources; their `when` reads the overflow.
 
   ```elixir
   {:ok, character} = Characters.spend(system, character, "hit_points", 12)
@@ -642,8 +649,13 @@ defmodule ExTTRPGDev.Characters do
   max: a potion of healing, *cure wounds*. Restoring never touches the
   temporary pool.
 
+  A restore that takes the resource's current value up from 0 runs its
+  `on_replenished` hooks (see "Resource hooks" in
+  `ExTTRPGDev.RuleSystem.Loader`).
+
   Returns `{:ok, updated_character}` or `{:error, reason}`, with the same
-  reasons as `spend/4` except `:insufficient_resource`.
+  reasons as `spend/5` except `:insufficient_resource` and
+  `:invalid_option`.
   """
   defdelegate restore(system, character, resource_id, amount), to: Resources
 
@@ -665,7 +677,9 @@ defmodule ExTTRPGDev.Characters do
   character's turn) and applies what follows from it automatically:
 
   1. Every resource whose `recovers_on` names the event recovers fully, or
-     by its `amount` (rolled if it's dice, and never below 0).
+     by its `amount` (rolled if it's dice, and never below 0). One that
+     recovers from 0 runs its `on_replenished` hooks (see "Resource hooks"
+     in `ExTTRPGDev.RuleSystem.Loader`).
   2. Resources whose `temporary_expires_on` names the event lose their
      temporary pool.
   3. Applied concepts' durations that count the event down drop by one
@@ -699,11 +713,12 @@ defmodule ExTTRPGDev.Characters do
     evaluate, or evaluated to neither a boolean nor a number
   - `{:invalid_recovery_amount, resource_id, event_id, reason}` — a
     recovery amount failed to evaluate or didn't resolve to an integer or
-    dice, or the resource's max is invalid (see `spend/4`). Nothing
+    dice, or the resource's max is invalid (see `spend/5`). Nothing
     recovers, not even the event's other resources. The usual cause is an
     unrounded `/` in the amount formula, which gives a fraction at some
     levels; wrap it in `floor(...)` or `ceil(...)` (see "Whole-number
     amounts" in `ExTTRPGDev.RuleSystem.Loader`)
+  - `{:invalid_hook_condition, hook, reason}` — see `spend/5`
 
   ```elixir
   {:ok, character} = Characters.trigger_event(system, character, "long_rest")
@@ -728,7 +743,7 @@ defmodule ExTTRPGDev.Characters do
     in one of those events. The library keeps no clock and can't know
     whether a rest is under way; the caller says so.
 
-  The spend must be affordable (see `spend/4`) before anything is rolled.
+  The spend must be affordable (see `spend/5`) before anything is rolled.
   The restored amount is computed from the character as it was before the
   spend, then rolled if it's dice. A result below 0 (a low roll with a
   negative modifier) restores nothing rather than dealing damage. The
@@ -761,7 +776,9 @@ defmodule ExTTRPGDev.Characters do
   - `{:invalid_restore_amount, id, reason}` — the restored amount failed to
     evaluate, or didn't resolve to an integer or dice (usually an unrounded
     `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.Loader`)
-  - `{:invalid_resource_max, resource_id, value}` — see `spend/4`
+  - `{:invalid_resource_max, resource_id, value}` — see `spend/5`
+  - `{:invalid_hook_condition, hook, reason}` — see `spend/5`; the spend
+    and the restore each run the hooks they trigger
   - an `apply_concept/5` error, for an action whose `applies` the system no
     longer allows (the load checks it, so only a system changed under the
     caller gets here)

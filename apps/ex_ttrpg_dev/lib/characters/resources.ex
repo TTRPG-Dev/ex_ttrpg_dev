@@ -17,6 +17,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
+  alias ExTTRPGDev.Characters.ResourceHooks
   alias ExTTRPGDev.Characters.ResourceUsage
   alias ExTTRPGDev.RuleSystem.{Effect, ResourceRules, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -75,7 +76,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   @doc """
   Spends `amount` of a resource, temporary pool first.
 
-  See `ExTTRPGDev.Characters.spend/4` for documentation.
+  See `ExTTRPGDev.Characters.spend/5` for documentation.
   """
   def spend(%LoadedSystem{} = system, %Character{} = character, {resource_id, amount}, opts) do
     with {:ok, mode} <- overflow_mode(opts),
@@ -83,13 +84,22 @@ defmodule ExTTRPGDev.Characters.Resources do
          {:ok, meta} <- fetch_resource(system, resource_id) do
       {_effects, resolved} = Effects.resolved_state(system, character)
 
-      case {mode, ResourceUsage.spend(character, resolved, {resource_id, meta}, {amount, mode})} do
-        {:clamp, {:ok, character, overflow}} -> {:ok, character, %{overflow: overflow}}
-        {:strict, {:ok, character, 0}} -> {:ok, character}
-        {_mode, {:error, _} = error} -> error
+      with {:ok, spent, overflow} <-
+             ResourceUsage.spend(character, resolved, {resource_id, meta}, {amount, mode}),
+           {:ok, spent} <-
+             ResourceHooks.after_change(
+               system,
+               character,
+               spent,
+               {resource_id, resolved, overflow}
+             ) do
+        spend_result(mode, spent, overflow)
       end
     end
   end
+
+  defp spend_result(:clamp, character, overflow), do: {:ok, character, %{overflow: overflow}}
+  defp spend_result(:strict, character, _overflow), do: {:ok, character}
 
   defp overflow_mode(opts) do
     case Keyword.fetch(opts, :overflow) do
@@ -108,7 +118,10 @@ defmodule ExTTRPGDev.Characters.Resources do
     with :ok <- check_amount(amount),
          {:ok, _meta} <- fetch_resource(system, resource_id) do
       {_effects, resolved} = Effects.resolved_state(system, character)
-      ResourceUsage.restore(character, resolved, resource_id, amount)
+
+      with {:ok, restored} <- ResourceUsage.restore(character, resolved, resource_id, amount) do
+        ResourceHooks.after_change(system, character, restored, {resource_id, resolved, 0})
+      end
     end
   end
 
@@ -182,12 +195,12 @@ defmodule ExTTRPGDev.Characters.Resources do
     system
     |> recoveries_on(event_id)
     |> Enum.reduce_while({:ok, character}, fn {resource_id, amount}, {:ok, character} ->
-      case recover(character, resolved, resource_id, amount) do
-        {:ok, character} ->
-          {:cont, {:ok, character}}
-
-        {:error, reason} ->
-          {:halt, {:error, {:invalid_recovery_amount, resource_id, event_id, reason}}}
+      with {:ok, recovered} <- recover(character, resolved, {resource_id, amount}, event_id),
+           {:ok, recovered} <-
+             ResourceHooks.after_change(system, character, recovered, {resource_id, resolved, 0}) do
+        {:cont, {:ok, recovered}}
+      else
+        error -> {:halt, error}
       end
     end)
   end
@@ -198,12 +211,15 @@ defmodule ExTTRPGDev.Characters.Resources do
         do: {resource_id, amount}
   end
 
-  defp recover(character, _resolved, resource_id, :full),
+  defp recover(character, _resolved, {resource_id, :full}, _event_id),
     do: {:ok, ResourceUsage.reset(character, resource_id)}
 
-  defp recover(character, resolved, resource_id, amount) do
-    with {:ok, %{amount: n}} <- ResourceUsage.roll_amount(amount, resolved) do
-      ResourceUsage.restore(character, resolved, resource_id, n)
+  defp recover(character, resolved, {resource_id, amount}, event_id) do
+    with {:ok, %{amount: n}} <- ResourceUsage.roll_amount(amount, resolved),
+         {:ok, _} = ok <- ResourceUsage.restore(character, resolved, resource_id, n) do
+      ok
+    else
+      {:error, reason} -> {:error, {:invalid_recovery_amount, resource_id, event_id, reason}}
     end
   end
 
@@ -234,29 +250,33 @@ defmodule ExTTRPGDev.Characters.Resources do
       # The spend is checked before anything is rolled, and the restored
       # amount is computed from the state before the spend. The concept is
       # applied last, once nothing else can fail, so the action spends and
-      # applies together or not at all.
-      with {:ok, character, 0} <-
+      # applies together or not at all. Each change runs its hooks.
+      with {:ok, spent, 0} <-
              ResourceUsage.spend(
                character,
                resolved,
                {spend_id, spend_meta},
                {spend_amount, :strict}
              ),
+           {:ok, spent} <-
+             ResourceHooks.after_change(system, character, spent, {spend_id, resolved, 0}),
            {:ok, character, result} <-
-             restore_action(character, resolved, action_id, action.restores) do
+             restore_action(system, spent, resolved, {action_id, action.restores}) do
         {:ok, apply_application(system, character, applied), result}
       end
     end
   end
 
-  defp restore_action(character, _resolved, _action_id, nil),
+  defp restore_action(_system, character, _resolved, {_action_id, nil}),
     do: {:ok, character, %{rolled: nil, restored: nil}}
 
-  defp restore_action(character, resolved, action_id, {restore_id, restore_amount}) do
+  defp restore_action(system, character, resolved, {action_id, {restore_id, restore_amount}}) do
     with {:ok, %{rolled: rolled, amount: restored}} <-
            roll_action_amount(action_id, restore_amount, resolved),
-         {:ok, character} <- ResourceUsage.restore(character, resolved, restore_id, restored) do
-      {:ok, character, %{rolled: rolled, restored: restored}}
+         {:ok, changed} <- ResourceUsage.restore(character, resolved, restore_id, restored),
+         {:ok, changed} <-
+           ResourceHooks.after_change(system, character, changed, {restore_id, resolved, 0}) do
+      {:ok, changed, %{rolled: rolled, restored: restored}}
     end
   end
 

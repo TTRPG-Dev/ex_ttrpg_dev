@@ -96,6 +96,24 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
     do: %{character | resource_usage: Map.put(usage, id, entry)}
 
   @doc false
+  # Whether a change from `before` to `changed` took the resource's
+  # current value to 0 (`:depleted`) or up from it (`:replenished`),
+  # against the max in `resolved`; nil when it crossed neither way, or the
+  # max isn't a whole number (it reads current 0 before and after).
+  def crossing(before, changed, resolved, id) do
+    case resolved_max(resolved, id) do
+      {:ok, max} -> direction(current(before, id, max), current(changed, id, max))
+      {:error, _} -> nil
+    end
+  end
+
+  defp direction(was, 0) when was > 0, do: :depleted
+  defp direction(0, now) when now > 0, do: :replenished
+  defp direction(_was, _now), do: nil
+
+  defp current(character, id, max), do: max - min(usage_of(character, id).used, max)
+
+  @doc false
   # Recovers a resource fully.
   def reset(character, id) do
     usage = usage_of(character, id)

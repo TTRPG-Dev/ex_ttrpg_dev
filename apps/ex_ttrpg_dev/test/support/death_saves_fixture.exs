@@ -1,0 +1,47 @@
+defmodule ExTTRPGDevTest.DeathSavesFixture do
+  @moduledoc false
+  # Loads test/fixtures/death_saves, a minimal system that wires dropping
+  # to 0 hit points, death saves and massive damage through resource
+  # hooks, and builds characters for it.
+
+  alias ExTTRPGDev.Characters.{Character, Metadata}
+  alias ExTTRPGDev.RuleSystem.Loader
+  alias ExTTRPGDevTest.ClassLevelsFixture
+
+  def path, do: Path.expand("../fixtures/death_saves", __DIR__)
+
+  def system!, do: ClassLevelsFixture.build_system!(Loader.load!(path()))
+
+  # Loads a copy of the fixture with `from` replaced by `to` in
+  # `relative_path`. Returns what Loader.load/1 does.
+  def load_with(relative_path, from, to) do
+    dir =
+      Path.join(System.tmp_dir!(), "ex_ttrpg_death_saves_#{System.unique_integer([:positive])}")
+
+    File.cp_r!(path(), dir)
+
+    try do
+      ClassLevelsFixture.replace_in(dir, relative_path, from, to)
+      Loader.load(dir)
+    after
+      File.rm_rf!(dir)
+    end
+  end
+
+  def system_with(relative_path, from, to) do
+    {:ok, data} = load_with(relative_path, from, to)
+    ClassLevelsFixture.build_system!(data)
+  end
+
+  # A character with 67 max hit points and the given fields set.
+  def character(fields \\ []) do
+    struct!(
+      %Character{
+        name: "Test",
+        generated_values: %{{"ability", "constitution", "score"} => 10},
+        metadata: %Metadata{slug: "test", rule_system: "death_saves_test"}
+      },
+      fields
+    )
+  end
+end

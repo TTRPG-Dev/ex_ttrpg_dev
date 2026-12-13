@@ -11,7 +11,14 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   require Logger
 
-  alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, Expression, TimeRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{
+    AppliedRules,
+    Effect,
+    Expression,
+    ResourceHookRules,
+    TimeRules,
+    Vocabulary
+  }
 
   @resource_type Vocabulary.resource_type()
   @event_type Vocabulary.event_type()
@@ -54,15 +61,20 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
       units: TimeRules.units(concept_metadata)
     }
 
-    concept_metadata
-    |> Enum.sort()
-    |> Enum.find_value(:ok, fn
-      {{@resource_type, id}, meta} -> check_resource(id, meta, known)
-      {{@event_type, id}, meta} -> check_event(id, meta, known)
-      {{@action_type, id}, meta} -> check_action(id, meta, known)
-      _ -> nil
-    end)
-    |> tap(fn result -> if result == :ok, do: warn_unrounded_division(concept_metadata) end)
+    concept_error =
+      concept_metadata
+      |> Enum.sort()
+      |> Enum.find_value(fn
+        {{@resource_type, id}, meta} -> check_resource(id, meta, known)
+        {{@event_type, id}, meta} -> check_event(id, meta, known)
+        {{@action_type, id}, meta} -> check_action(id, meta, known)
+        _ -> nil
+      end)
+
+    case concept_error || ResourceHookRules.check_cycles(concept_metadata) do
+      nil -> warn_unrounded_division(concept_metadata)
+      error -> error
+    end
   end
 
   # Maxes and amounts must resolve to whole numbers, and `/` is fractional
@@ -222,9 +234,11 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   defp parse_restores(nil), do: nil
   defp parse_restores(%{"resource" => resource, "amount" => amount}), do: {resource, amount}
 
-  defp parse_applies(nil), do: nil
+  @doc false
+  # An `applies` table as the concept's key and apply_concept/5's options.
+  def parse_applies(nil), do: nil
 
-  defp parse_applies(%{"type" => type, "id" => id} = applies) do
+  def parse_applies(%{"type" => type, "id" => id} = applies) do
     opts =
       for {key, opt} <- [
             {"level", :level},
@@ -248,7 +262,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
     check_no_contributes(path, meta, :invalid_resource) ||
       check_recovers_on(path, Map.get(meta, "recovers_on"), known) ||
-      check_temporary_expires_on(path, meta, known)
+      check_temporary_expires_on(path, meta, known) ||
+      ResourceHookRules.check_hooks(path, meta, known)
   end
 
   defp check_recovers_on(_path, nil, _known), do: nil
@@ -372,10 +387,14 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     action_error("#{path} must be a table of resource and amount, got: #{inspect(other)}")
   end
 
-  defp check_applies(_path, nil, _known), do: nil
+  @doc false
+  # Checks an `applies` table (a resource action's, or a resource hook's
+  # `apply`) against the system. Returns nil or an
+  # {:invalid_resource_action, message} error.
+  def check_applies(_path, nil, _known), do: nil
 
-  defp check_applies(path, %{"type" => type, "id" => id} = applies, known)
-       when is_binary(type) and is_binary(id) do
+  def check_applies(path, %{"type" => type, "id" => id} = applies, known)
+      when is_binary(type) and is_binary(id) do
     extra =
       applies |> Map.keys() |> Enum.reject(&(&1 in ~w(type id level add_levels ends_on lasts)))
 
@@ -402,7 +421,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     end
   end
 
-  defp check_applies(path, other, _known) do
+  def check_applies(path, other, _known) do
     action_error("#{path} must be a table of type and id, got: #{inspect(other)}")
   end
 
@@ -509,10 +528,14 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
      {error, "#{path} must be a formula string or a non-negative integer, got: #{inspect(other)}"}}
   end
 
-  defp check_formula(path, formula, known, error) do
+  @doc false
+  # Checks that a formula parses and reads only nodes that exist. It may
+  # read the bare variables `known` lists under `:variables`, if any.
+  # Returns nil or an {error, message} / {:undefined_ref, message} error.
+  def check_formula(path, formula, known, error) do
     missing = Enum.find(Expression.extract_refs(formula), &(not Map.has_key?(known.nodes, &1)))
 
-    case {Expression.parse(formula), missing} do
+    case {Expression.parse(formula, Map.get(known, :variables, [])), missing} do
       {{:error, {:parse_error, message}}, _} ->
         {:error, {error, "#{path}: #{message}"}}
 

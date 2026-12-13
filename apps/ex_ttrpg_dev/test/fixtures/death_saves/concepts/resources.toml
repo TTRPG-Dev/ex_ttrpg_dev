@@ -1,0 +1,31 @@
+[resource.hit_points]
+name = "Hit Points"
+max = "character_trait('max_hit_points').points"
+temporary = true
+recovers_on = ["long_rest"]
+
+[[resource.hit_points.on_depleted]]          # any drop to 0
+apply = {type = "condition", id = "unconscious"}
+
+[[resource.hit_points.on_depleted]]          # massive damage
+when = "overflow >= resource('hit_points').max"
+apply = {type = "condition", id = "dead"}
+
+[[resource.hit_points.on_replenished]]       # healed from 0
+remove = [{type = "condition", id = "unconscious"}, {type = "condition", id = "stable"}]
+reset = ["death_save_successes", "death_save_failures"]
+
+# Death saves count down: 3 left until stable / dead
+[resource.death_save_successes]
+name = "Death Save Successes"
+max = 3
+
+[[resource.death_save_successes.on_depleted]]
+apply = {type = "condition", id = "stable"}
+
+[resource.death_save_failures]
+name = "Death Save Failures"
+max = 3
+
+[[resource.death_save_failures.on_depleted]]
+apply = {type = "condition", id = "dead"}

@@ -282,6 +282,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     amounts" below).
   - `"temporary_expires_on"` *(list of event IDs, optional)* — events that
     clear the temporary pool. Only on resources with `temporary = true`.
+  - `"on_depleted"`, `"on_replenished"` *(lists of tables, optional)* —
+    hooks run when the resource's current value drops to 0 or rises from
+    it; see "Resource hooks" below.
 
   The loader adds these nodes to each resource, so formulas can read them
   (e.g. `resource('hit_points').current`):
@@ -348,6 +351,66 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"during"` *(list of event IDs, optional)* — the events the action may be
     performed in. Without it the action may be performed any time.
 
+  #### Resource hooks
+
+  A resource's `on_depleted` entries run when a change takes its current
+  value from above 0 to 0; its `on_replenished` entries when a change
+  takes it from 0 to above 0. A change that doesn't cross 0 (a spend the
+  temporary pool absorbs, a spend at 0) runs neither. The changes that
+  run hooks are `spend`, `restore`, an event's recoveries
+  (`trigger_event`), and a resource action's spend and restore
+  (`perform`); a max that changes (a condition contributing to the node
+  it reads) runs none. Each entry may:
+
+  - `"when"` *(formula string, optional)* — the entry runs only when it's
+    truthy. It may read `overflow`, a bare variable holding what the spend
+    that triggered the hook left over (see `ExTTRPGDev.Characters.spend/5`
+    with `overflow: :clamp`; 0 for any other change). `overflow` anywhere
+    else is a parse error.
+  - `"apply"` *(`{type = type_id, id = concept_id}`, optional)* — a
+    concept to apply, as a resource action's `applies` (levels, `ends_on`
+    and `lasts` included).
+  - `"remove"` *(list of `{type, id}`, optional)* — applied concepts to
+    remove; one not applied is skipped.
+  - `"reset"` *(list of resource IDs, optional)* — resources to recover
+    fully.
+  - `"spend"` *(`{resource = id, amount = n}`, optional)* — a positive
+    integer to spend from a resource. It stops at 0 rather than failing.
+
+  An entry needs at least one of `apply`, `remove`, `reset` or `spend`.
+  Every entry's `when` is evaluated against the character just after the
+  change, before any entry runs; then the matching entries run in order,
+  each applying, removing, resetting and spending, in that order. A
+  `reset` or `spend` runs the hooks it triggers in turn. Hooks that could
+  trigger each other in a cycle fail the load (a `spend` can only deplete
+  and a `reset` only replenish, so every cycle is known at load; `when`
+  isn't taken into account). A hook that fails at the table (a `when`
+  that isn't a boolean or number) returns
+  `{:invalid_hook_condition, {resource_id, :depleted | :replenished, n}, reason}`
+  (`n` counting entries from 1), and the change that triggered it isn't
+  made.
+
+  Dropping to 0 hit points, massive damage and death saves, wired up in
+  content:
+
+  ```toml
+  [[resource.hit_points.on_depleted]]          # any drop to 0
+  apply = {type = "condition", id = "unconscious"}
+
+  [[resource.hit_points.on_depleted]]          # massive damage
+  when = "overflow >= resource('hit_points').max"
+  apply = {type = "condition", id = "dead"}
+
+  [[resource.hit_points.on_replenished]]       # healed from 0
+  remove = [{type = "condition", id = "unconscious"}, {type = "condition", id = "stable"}]
+  reset = ["death_save_successes", "death_save_failures"]
+
+  [resource.death_save_failures]               # counts down: 3 left until dead
+  max = 3
+  [[resource.death_save_failures.on_depleted]]
+  apply = {type = "condition", id = "dead"}
+  ```
+
   #### Whole-number amounts
 
   Usage is counted in whole units, so a resource's `max` and every amount
@@ -373,7 +436,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   #### Other checks
 
   The resource keys (`max`, `temporary`, `recovers_on`,
-  `temporary_expires_on`) and resource action keys (`during`, `spends`,
+  `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource action keys (`during`, `spends`,
   `restores`, `applies`) mean nothing on other concept types; finding one there logs
   a warning, unless the system lists it in `custom_metadata_keys`.
 
