@@ -1,0 +1,18 @@
+# Hit points as table-time state: the character's maximum is
+# character_trait('max_hit_points').points; damage is a spend, healing a
+# restore. Temporary hit points are a separate pool, lost first
+# (Characters.set_temporary/4). Dropping to 0 and death saves are #243.
+
+[resource.hit_points]
+name = "Hit Points"
+# Exhaustion 4 should halve this max (it's counted in condition_limits).
+# It doesn't yet: a resource keeps what's used, so halving the max would
+# take a hurt character's current hit points down by as much (#297).
+max = "character_trait('max_hit_points').points"
+temporary = true
+# "At the end of a long rest, a character regains all lost hit points."
+recovers_on = ["long_rest"]
+# "Unless a feature that grants you temporary hit points has a duration,
+# they last until they're depleted or you finish a long rest." A shorter
+# duration is the caller's to end (set_temporary/4 with 0).
+temporary_expires_on = ["long_rest"]

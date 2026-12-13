@@ -1,7 +1,7 @@
 [module]
 name = "Dungeons and Dragons 5th Edition SRD"
 slug = "dnd_5e_srd"
-version = "2.9.0"
+version = "2.10.0"
 library_requirement = "~> 0.16.0"
 family = "dungeons_and_dragons"
 series = "dungeons_and_dragons_5e"
@@ -137,6 +137,18 @@ name = "Time Unit"
 [[concept_type]]
 id = "condition"
 name = "Condition"
+
+[[concept_type]]
+id = "event"
+name = "Event"
+
+[[concept_type]]
+id = "resource"
+name = "Resource"
+
+[[concept_type]]
+id = "resource_action"
+name = "Resource Action"
 
 [[character_list]]
 label = "Skill Proficiencies"

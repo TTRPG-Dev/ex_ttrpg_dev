@@ -1,0 +1,27 @@
+# Events the caller triggers with Characters.trigger_event/3 (the library
+# has no clock). Resting: SRD 5.0 lines 20211-20278.
+
+# "A period of downtime, at least 1 hour long." `takes` is fixed, so it's
+# the minimum; a caller whose rest ran longer passes the rest with
+# Characters.pass_time/4. Hit Dice are spent during it
+# (resource_action.spend_hit_die_*).
+[event.short_rest]
+name = "Short Rest"
+takes = {amount = 1, unit = "hour"}
+
+# "At least 8 hours long"; "a character must have at least 1 hit point at
+# the start of the rest to gain its benefits." The library can't tell an
+# interrupted rest or a second long rest within 24 hours: the caller
+# doesn't trigger those.
+[event.long_rest]
+name = "Long Rest"
+takes = {amount = 8, unit = "hour"}
+requires = "resource('hit_points').current >= 1"
+
+# Turn boundaries, for durations such as "until the start of your next
+# turn" (a condition application's ends_on). Turn order is the caller's.
+[event.turn_start]
+name = "Start of Turn"
+
+[event.turn_end]
+name = "End of Turn"

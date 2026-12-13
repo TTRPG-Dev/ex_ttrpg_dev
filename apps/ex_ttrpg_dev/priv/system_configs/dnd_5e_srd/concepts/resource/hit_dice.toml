@@ -1,0 +1,39 @@
+# Hit Dice: "the character's maximum number of Hit Dice ... is equal to the
+# character's level", each of its class's die. A multiclass character has
+# dice of several sizes and picks which to spend, so there's one pool per
+# die size, whose max is the levels of the classes with that die.
+
+[resource.hit_dice_d6]
+name = "Hit Dice (d6)"
+max = "class('sorcerer').level + class('wizard').level"
+
+[resource.hit_dice_d8]
+name = "Hit Dice (d8)"
+max = "class('bard').level + class('cleric').level + class('druid').level + class('monk').level + class('rogue').level + class('warlock').level"
+
+[resource.hit_dice_d10]
+name = "Hit Dice (d10)"
+max = "class('fighter').level + class('paladin').level + class('ranger').level"
+
+[resource.hit_dice_d12]
+name = "Hit Dice (d12)"
+max = "class('barbarian').level"
+
+# "The character also regains spent Hit Dice, up to a number of dice equal
+# to half of the character's total number of them (minimum of one die)."
+# The limit counts every pool together and the player picks which dice,
+# so a long rest regains none by itself. It refills this budget; each
+# regain_hit_die_dN action (during the long rest) spends 1 from it and
+# gives back one die of that size. Hidden: it's bookkeeping, not
+# something the character has.
+#
+# Order matters: trigger long_rest first, then perform the regains. The
+# budget starts full and keeps what a rest didn't use, because an event can
+# refill a resource but not empty it. Regains performed before the event
+# (or long after it) spend that leftover, and the refill then allows more,
+# so one rest can give back too many dice. #298 would let a rest empty it.
+[resource.hit_die_regains]
+name = "Hit Dice to Regain"
+hidden = true
+max = "max(1, floor(character_trait('character_level').level / 2))"
+recovers_on = ["long_rest"]
