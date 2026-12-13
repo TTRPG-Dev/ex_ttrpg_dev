@@ -8,6 +8,6 @@ defmodule ExTTRPGDevTest.Characters do
     except: [
       # Rolls dice and requires a loaded rule system with a domain-specific
       # roll definition configured — not reproducible deterministically here.
-      concept_roll!: 4
+      roll!: 4
     ]
 end

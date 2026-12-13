@@ -88,7 +88,7 @@ impl DisplayMode {
 }
 
 pub(crate) struct ConceptRollArgs<'a> {
-    pub(crate) concept_type: &'a str,
+    pub(crate) roll_id: &'a str,
     pub(crate) concept_id: &'a str,
 }
 

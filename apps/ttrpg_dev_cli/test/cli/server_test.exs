@@ -1026,7 +1026,7 @@ defmodule ExTTRPGDev.CLI.ServerTest do
         run(%{
           "command" => "characters.roll",
           "character" => slug,
-          "type" => "skill",
+          "roll" => "skill_check",
           "concept" => "acrobatics"
         }).data
 

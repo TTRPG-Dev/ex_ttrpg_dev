@@ -1,10 +1,10 @@
 defmodule ExTTRPGDev.Characters.Rolls do
   @moduledoc """
-  Concept rolls: rolling the dice a system's roll definitions attach to a
-  concept type, with the bonus resolved from the character's state.
+  Rolls: making one of a system's roll definitions for a concept of its
+  target type, with the dice and bonus resolved from the character's state.
 
   Callers should use the delegating functions on `ExTTRPGDev.Characters`
-  (e.g. `ExTTRPGDev.Characters.concept_roll!/4`); this module hosts the
+  (e.g. `ExTTRPGDev.Characters.roll!/4`); this module hosts the
   implementation.
   """
 
@@ -19,25 +19,25 @@ defmodule ExTTRPGDev.Characters.Rolls do
   @roll_type Vocabulary.roll_type()
 
   @doc """
-  Rolls for a concept using the roll definition attached to its type in the system config.
+  Makes one of the system's rolls for a concept of the roll's target type.
 
-  See `ExTTRPGDev.Characters.concept_roll!/4` for documentation.
+  See `ExTTRPGDev.Characters.roll!/4` for documentation.
   """
-  def concept_roll!(%LoadedSystem{} = system, %Character{} = character, type_id, concept_id) do
-    roll_def =
-      system.concept_metadata
-      |> Enum.find(fn {{type, _id}, meta} ->
-        type == @roll_type and meta["target_type"] == type_id
-      end)
+  def roll!(%LoadedSystem{} = system, %Character{} = character, roll_id, concept_id) do
+    roll_meta =
+      case Map.fetch(system.concept_metadata, {@roll_type, roll_id}) do
+        {:ok, meta} ->
+          meta
 
-    unless roll_def do
-      raise "No roll defined for concept type \"#{type_id}\" in system \"#{system.module.slug}\""
-    end
+        :error ->
+          raise "No roll #{inspect(roll_id)} defined in system \"#{system.module.slug}\""
+      end
 
-    {{_roll_type, roll_id}, roll_meta} = roll_def
+    type_id = roll_meta["target_type"]
 
     unless Map.has_key?(system.concept_metadata, {type_id, concept_id}) do
-      raise "Concept \"#{type_id}('#{concept_id}')\" not found in system \"#{system.module.slug}\""
+      raise "Roll #{inspect(roll_id)} targets #{type_id} concepts, and " <>
+              "\"#{type_id}('#{concept_id}')\" is not one in system \"#{system.module.slug}\""
     end
 
     {_effects, resolved} = Effects.resolved_state(system, character)
@@ -48,6 +48,7 @@ defmodule ExTTRPGDev.Characters.Rolls do
     %{rolls: rolls, rolls_by_term: rolls_by_term, total: total} = Dice.roll(dice)
 
     %{
+      roll_id: roll_id,
       type_id: type_id,
       concept_id: concept_id,
       dice: to_string(dice),

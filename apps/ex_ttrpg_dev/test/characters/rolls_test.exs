@@ -5,7 +5,7 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
   alias ExTTRPGDev.RuleSystem.{Dice, Graph, Node}
   alias ExTTRPGDev.RuleSystems
 
-  describe "concept_roll!/4" do
+  describe "roll!/4" do
     setup do
       system = RuleSystems.load_system!("dnd_5e_srd")
       attrs = ~w[strength dexterity constitution wisdom intelligence charisma]
@@ -26,33 +26,40 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
     end
 
     test "returns a valid result for a known concept", %{system: system, character: character} do
-      result = Characters.concept_roll!(system, character, "skill", "acrobatics")
+      result = Characters.roll!(system, character, "skill_check", "acrobatics")
 
       assert Enum.sum(result.rolls) in 1..20
       assert result.bonus == 0
       assert result.total == Enum.sum(result.rolls) + result.bonus
+      assert result.roll_id == "skill_check"
       assert result.type_id == "skill"
       assert result.concept_id == "acrobatics"
       assert result.dice == "1d20"
     end
 
-    test "raises when no roll is defined for the concept type", %{
-      system: system,
-      character: character
-    } do
-      assert_raise RuntimeError, ~r/No roll defined/, fn ->
-        Characters.concept_roll!(system, character, "ability", "strength")
+    test "raises for an unknown roll", %{system: system, character: character} do
+      assert_raise RuntimeError, ~r/No roll "skill" defined/, fn ->
+        Characters.roll!(system, character, "skill", "acrobatics")
       end
     end
 
     test "raises for an unknown concept", %{system: system, character: character} do
-      assert_raise RuntimeError, ~r/not found/, fn ->
-        Characters.concept_roll!(system, character, "skill", "not_a_real_skill")
+      assert_raise RuntimeError, ~r/is not one/, fn ->
+        Characters.roll!(system, character, "skill_check", "not_a_real_skill")
+      end
+    end
+
+    test "raises for a concept of another type than the roll targets", %{
+      system: system,
+      character: character
+    } do
+      assert_raise RuntimeError, ~r/targets skill concepts/, fn ->
+        Characters.roll!(system, character, "skill_check", "strength")
       end
     end
   end
 
-  describe "concept_roll!/4 with dice-valued nodes" do
+  describe "roll!/4 with dice-valued nodes" do
     # The SRD system plus a "feature" type whose damage nodes are dice: one
     # computed with dice() from the character's level, one from a mapping,
     # rolled by a roll definition that takes its dice from `dice_field`.
@@ -119,7 +126,7 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
     end
 
     test "rolls a dice() formula node", %{system: system, character: character} do
-      result = Characters.concept_roll!(system, character, "feature", "sneak_attack")
+      result = Characters.roll!(system, character, "feature_damage", "sneak_attack")
 
       assert result.dice == "1d6"
       assert [die] = result.rolls
@@ -139,7 +146,7 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
           "bonus_field" => "bonus"
         })
 
-      result = Characters.concept_roll!(system, character, "feature", "martial_arts")
+      result = Characters.roll!(system, character, "feature_damage", "martial_arts")
 
       assert result.dice == "1d4"
       assert result.bonus == 2
@@ -161,7 +168,7 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
           "bonus_field" => "bonus"
         })
 
-      result = Characters.concept_roll!(system, character, "feature", "martial_arts")
+      result = Characters.roll!(system, character, "feature_damage", "martial_arts")
 
       assert result.bonus == 2.5
       assert result.total == 3.5
@@ -173,7 +180,7 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
     } do
       system = put_roll(system, %{"target_type" => "feature", "dice" => "2d1+1d4+3"})
 
-      result = Characters.concept_roll!(system, character, "feature", "sneak_attack")
+      result = Characters.roll!(system, character, "feature_damage", "sneak_attack")
 
       assert result.dice == "2d1+1d4+3"
       assert [%{dice: "2d1", rolls: [1, 1]}, %{dice: "1d4", rolls: [d4]}] = result.rolls_by_term
@@ -184,7 +191,7 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
     test "static dice accept full notation", %{system: system, character: character} do
       system = put_roll(system, %{"target_type" => "feature", "dice" => "2d1+3"})
 
-      result = Characters.concept_roll!(system, character, "feature", "sneak_attack")
+      result = Characters.roll!(system, character, "feature_damage", "sneak_attack")
 
       assert result.dice == "2d1+3"
       assert result.rolls == [1, 1]
@@ -204,10 +211,10 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
 
       for {roll_meta, message} <- cases do
         assert_raise RuntimeError, message, fn ->
-          Characters.concept_roll!(
+          Characters.roll!(
             put_roll(system, roll_meta),
             character,
-            "feature",
+            "feature_damage",
             "martial_arts"
           )
         end
@@ -219,7 +226,7 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
         put_roll(system, %{"target_type" => "feature", "dice_field" => "bonus"})
 
       assert_raise RuntimeError, ~r/resolved to 2 rather than dice/, fn ->
-        Characters.concept_roll!(system, character, "feature", "martial_arts")
+        Characters.roll!(system, character, "feature_damage", "martial_arts")
       end
     end
   end
