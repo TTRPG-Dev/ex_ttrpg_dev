@@ -1,9 +1,9 @@
 defmodule ExTTRPGDev.Characters.ResourceUsage do
   @moduledoc false
   # Changes to a character's stored resource usage, worked out against a
-  # resolved state (for each resource's max): the steps
-  # ExTTRPGDev.Characters.Resources builds spending, restoring, recovering
-  # and performing from.
+  # resolved state (for each resource's max), and the formulas that gate
+  # them: the steps ExTTRPGDev.Characters.Resources builds spending,
+  # restoring, recovering and performing from.
 
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.RuleSystem.{Dice, Expression, ResourceRules, Vocabulary}
@@ -101,4 +101,19 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
     usage = usage_of(character, id)
     put_usage(character, id, %{usage | used: 0})
   end
+
+  @doc false
+  # Evaluates a gating formula (an event's `requires`) against a resolved
+  # state. As with effect `when` conditions, a number is met when it isn't
+  # zero. `variables` are bare values the formula may read (see
+  # Expression.evaluate/3).
+  def condition(formula, resolved, variables \\ %{}) do
+    with {:ok, value} <- Expression.evaluate(formula, resolved, variables) do
+      condition_met(value)
+    end
+  end
+
+  defp condition_met(value) when is_boolean(value), do: {:ok, value}
+  defp condition_met(value) when is_number(value), do: {:ok, value != 0}
+  defp condition_met(value), do: {:error, {:not_a_condition, value}}
 end

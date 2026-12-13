@@ -18,7 +18,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.ResourceUsage
-  alias ExTTRPGDev.RuleSystem.{Effect, Expression, ResourceRules, TimeRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Effect, ResourceRules, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @resource_type Vocabulary.resource_type()
@@ -169,18 +169,12 @@ defmodule ExTTRPGDev.Characters.Resources do
   end
 
   defp evaluate_event_requirement(event_id, requires, resolved) do
-    with {:ok, value} <- Expression.evaluate(requires, resolved),
-         {:ok, met?} <- condition_met(value) do
-      if met?, do: :ok, else: {:error, {:event_requirement_failed, event_id}}
-    else
+    case ResourceUsage.condition(requires, resolved) do
+      {:ok, true} -> :ok
+      {:ok, false} -> {:error, {:event_requirement_failed, event_id}}
       {:error, reason} -> {:error, {:invalid_event_requirement, event_id, reason}}
     end
   end
-
-  # As with effect `when` conditions, a number is met when it isn't zero.
-  defp condition_met(value) when is_boolean(value), do: {:ok, value}
-  defp condition_met(value) when is_number(value), do: {:ok, value != 0}
-  defp condition_met(value), do: {:error, {:not_a_condition, value}}
 
   # Every amount is computed from the character as it was before the
   # event, so the order resources recover in can't change the result.
