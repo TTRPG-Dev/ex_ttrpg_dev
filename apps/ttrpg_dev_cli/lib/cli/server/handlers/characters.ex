@@ -11,6 +11,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.RequiredChoices
+  alias ExTTRPGDev.CLI.RollResult
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Common
   alias ExTTRPGDev.CLI.Server.Errors
@@ -383,21 +384,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)
     result = Characters.roll!(system, character, roll_id, concept_id)
-
-    concept_name =
-      case Map.get(system.concept_metadata, {result.type_id, concept_id}) do
-        nil -> concept_id
-        meta -> meta["name"] || concept_id
-      end
-
-    {:ok,
-     %{
-       concept_name: concept_name,
-       dice: result.dice,
-       rolls: result.rolls,
-       bonus: result.bonus,
-       total: result.total
-     }, state}
+    {:ok, RollResult.serialize(system, result), state}
   end
 
   def handle(%{"command" => cmd}, _state),
