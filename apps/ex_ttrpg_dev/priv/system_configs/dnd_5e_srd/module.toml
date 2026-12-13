@@ -138,6 +138,18 @@ name = "Time Unit"
 id = "condition"
 name = "Condition"
 
+[[concept_type]]
+id = "event"
+name = "Event"
+
+[[concept_type]]
+id = "resource"
+name = "Resource"
+
+[[concept_type]]
+id = "resource_action"
+name = "Resource Action"
+
 [[character_list]]
 label = "Skill Proficiencies"
 metadata_key = "skill_proficiencies"

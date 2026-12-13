@@ -383,7 +383,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + base_speed and 3 condition_limits counters, which conditions halve
     #   or zero speed and hit points through = 314
     # + 15 conditions * 2 synthesized nodes (level, applied) = 344
-    assert map_size(system.nodes) == 344
+    # + hit_points resource (max, used, current, temporary) = 348
+    assert map_size(system.nodes) == 348
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end
