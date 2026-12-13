@@ -30,6 +30,15 @@ defmodule ExTTRPGDevTest.Characters.KeptResourcesApplied do
           [[resource.hit_points.on_depleted]]
           apply = {type = "condition", id = "poisoned"}
 
+          # Emptied while poisoned, which hit points' on_depleted applies.
+          [resource.focus]
+          name = "Focus"
+          max = "4 - 4 * condition('poisoned').level"
+          keeps = "current"
+
+          [[resource.focus.on_depleted]]
+          apply = {type = "condition", id = "dodging"}
+
           [resource.hit_points_extra]
           name = "Unkept"
           max = "#{@max}"
@@ -99,6 +108,16 @@ defmodule ExTTRPGDevTest.Characters.KeptResourcesApplied do
 
     assert hit_points(system, character) == %{current: 0, max: 0}
     assert applied(character) == ["exhaustion", "poisoned"]
+  end
+
+  # The load's cycle check can't see hooks reached through a hook's apply
+  # or remove, so those record the clamp without running any.
+  test "a concept a hook applies records the clamp but runs no hooks", %{system: system} do
+    {:ok, character} = Characters.spend(system, Fixture.character(), "hit_points", 13)
+
+    assert applied(character) == ["poisoned"]
+    assert Characters.resources(system, character)["focus"] == %{current: 0, max: 0}
+    assert character.resource_usage["focus"] == %{used: 0, temporary: 0, counted_max: 0}
   end
 
   test "a resource already at 0 runs nothing", %{system: system} do

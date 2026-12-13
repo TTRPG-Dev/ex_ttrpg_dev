@@ -297,7 +297,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     clamp stays when the max comes back up (10 of 13, max to 6, then back
     to 13 is 6 of 13); other changes (a level up, an ability score) are
     counted when the max is next read. A concept that takes the resource
-    to 0 runs its `on_depleted` hooks.
+    to 0 runs its `on_depleted` hooks, unless a hook applied or removed
+    it: the load's cycle check doesn't follow that route, so it records
+    the clamp and runs nothing.
   - `"depletes_on"` *(list of event IDs, optional)* — events that empty
     the resource (its usage becomes its max; the temporary pool is left
     alone). Emptying runs before `recovers_on`, so a resource that does both
@@ -445,7 +447,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   empties and then refills runs neither), and a resource action's spend and restore
   (`perform`). A max that changes runs none, except for a resource with
   `keeps = "current"` that applying, removing or ending a concept takes
-  to 0, which runs `on_depleted`. Each entry may:
+  to 0, which runs `on_depleted` (not when a hook's `apply` or `remove`
+  made the change). Each entry may:
 
   - `"when"` *(formula string, optional)* — the entry runs only when it's
     truthy. It may read `overflow`, a bare variable holding what the spend

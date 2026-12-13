@@ -190,7 +190,9 @@ defmodule ExTTRPGDev.Characters.Resources do
           |> AppliedConcepts.count_event(character, event_id)
           |> then(&pass_event_time(system, &1, event_meta))
 
-        KeptResources.after_change(system, character, changed, full_recoveries(system, event_id))
+        KeptResources.after_change(system, character, changed,
+          full: full_recoveries(system, event_id)
+        )
       end
     end
   end

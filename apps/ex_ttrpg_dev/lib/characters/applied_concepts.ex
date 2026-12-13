@@ -20,11 +20,19 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   See `ExTTRPGDev.Characters.apply_concept/5` for documentation.
   """
   def apply_concept(%LoadedSystem{} = system, %Character{} = character, {type_id, id}, opts) do
-    with {:ok, application} <- application(system, {type_id, id}, opts) do
+    apply_with(system, character, {{type_id, id}, opts}, run_hooks: true)
+  end
+
+  @doc false
+  # As apply_concept/4; `kept_opts` go to KeptResources.after_change/4
+  # (a hook applying a concept passes `run_hooks: false`).
+  def apply_with(system, character, {key, opts}, kept_opts) do
+    with {:ok, application} <- application(system, key, opts) do
       KeptResources.after_change(
         system,
         character,
-        put_application(system, character, application)
+        put_application(system, character, application),
+        kept_opts
       )
     end
   end
@@ -34,14 +42,24 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   See `ExTTRPGDev.Characters.remove_concept/4` for documentation.
   """
-  def remove_concept(%LoadedSystem{} = system, %Character{} = character, {type_id, _id} = key) do
+  def remove_concept(%LoadedSystem{} = system, %Character{} = character, key),
+    do: remove_concept(system, character, key, run_hooks: true)
+
+  @doc false
+  # As remove_concept/3; `kept_opts` as for apply_with/4.
+  def remove_concept(system, character, {type_id, _id} = key, kept_opts) do
     applied? = Enum.any?(character.applied_concepts, &(AppliedConcept.key(&1) == key))
 
     # An applied entry can always be removed, even one the system no
     # longer declares or can no longer apply.
     cond do
       applied? ->
-        KeptResources.after_change(system, character, delete_entry(system, character, key))
+        KeptResources.after_change(
+          system,
+          character,
+          delete_entry(system, character, key),
+          kept_opts
+        )
 
       not AppliedRules.appliable?(system, type_id) ->
         {:error, {:not_appliable, type_id}}

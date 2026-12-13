@@ -22,9 +22,16 @@ defmodule ExTTRPGDev.Characters.KeptResources do
   # Every kept resource whose max the change moved is counted against the
   # new max and records it. `full` names resources the change leaves full
   # whatever their max (an event's full recoveries), which are refilled
-  # against the new max instead. Returns `{:ok, character}` or a hook's
+  # against the new max instead. With `run_hooks: false` (a change a hook
+  # made) the clamp is recorded but runs no hooks: the load's cycle check
+  # (ResourceHookRules.check_cycles/1) only knows a hook's spend and
+  # reset, so hooks reached through a hook's apply or remove could call
+  # each other forever. Returns `{:ok, character}` or a hook's
   # `{:error, reason}`.
-  def after_change(system, before, changed, full \\ []) do
+  def after_change(system, before, changed, opts \\ []) do
+    full = Keyword.get(opts, :full, [])
+    run_hooks? = Keyword.get(opts, :run_hooks, true)
+
     case kept(system) do
       [] ->
         {:ok, changed}
@@ -39,7 +46,9 @@ defmodule ExTTRPGDev.Characters.KeptResources do
             record(acc, {id, meta}, old_max.(id), max_of(resolved_after, id))
           end)
 
-        ResourceHooks.run_all(system, character, Enum.reverse(crossings))
+        if run_hooks?,
+          do: ResourceHooks.run_all(system, character, Enum.reverse(crossings)),
+          else: {:ok, character}
     end
   end
 
