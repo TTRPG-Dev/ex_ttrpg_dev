@@ -100,6 +100,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     dice-valued mapping) or dice notation. Exclusive with `"dice"`.
   - `"bonus_field"` *(string: node field name, optional)* — the field on the target
     concept that holds a numeric roll bonus. Without it the bonus is 0.
+  - `"crit_range"` *(integer, optional)* — the lowest natural face of the roll's
+    die that is a critical (`20` for a natural 20). Only a roll with fixed
+    `"dice"` of one die (`"1d20"`) may have one, from 1 to its sides; otherwise
+    the load fails with `{:error, {:invalid_roll, message}}`. A roll without
+    one reports no criticals.
 
   ### Keys on selectable concepts (any type eligible for selection)
 

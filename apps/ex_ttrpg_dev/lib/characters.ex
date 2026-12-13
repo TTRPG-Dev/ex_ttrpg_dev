@@ -551,7 +551,8 @@ defmodule ExTTRPGDev.Characters do
   `:rolls` (list of individual die results), `:rolls_by_term` (the same results
   grouped by die size, as `%{dice: "2d6", rolls: [...]}` maps), `:bonus`, and
   `:total` (the dice total, including any modifier or multiplier they carry,
-  plus `:bonus`).
+  plus `:bonus`), and `:critical`: whether the die's natural face is in the
+  roll's `crit_range`, or `nil` for a roll without one.
 
   Raises if the system has no such roll, if the concept isn't one of the roll's
   target type, or if the roll's dice or bonus field cannot be resolved for the

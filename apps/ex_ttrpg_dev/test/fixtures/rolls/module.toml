@@ -1,0 +1,30 @@
+# A minimal system with rolls, for tests of making them and of the roll
+# modifiers concepts declare.
+[module]
+name = "Rolls Test System"
+slug = "rolls_test"
+version = "0.0.1"
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "skill"
+name = "Skill"
+
+[[concept_type]]
+id = "weapon"
+name = "Weapon"
+
+[[concept_type]]
+id = "background"
+name = "Background"
+
+[[concept_type]]
+id = "roll"
+name = "Roll"

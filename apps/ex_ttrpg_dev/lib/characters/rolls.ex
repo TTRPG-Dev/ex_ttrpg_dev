@@ -11,6 +11,7 @@ defmodule ExTTRPGDev.Characters.Rolls do
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.RuleSystem.Dice
+  alias ExTTRPGDev.RuleSystem.RollRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -55,9 +56,14 @@ defmodule ExTTRPGDev.Characters.Rolls do
       rolls: rolls,
       rolls_by_term: rolls_by_term,
       bonus: bonus,
-      total: total + bonus
+      total: total + bonus,
+      critical: critical(rolls, RollRules.crit_range(roll_meta))
     }
   end
+
+  # Validation guarantees a roll with a crit range rolls one die.
+  defp critical(_rolls, nil), do: nil
+  defp critical([natural], range), do: natural >= range
 
   # A roll definition takes its dice either from fixed `dice` notation or
   # from `dice_field`, a node on the target concept whose resolved value is

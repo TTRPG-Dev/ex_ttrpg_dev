@@ -1,0 +1,27 @@
+[rolling_method.flat]
+dice = "3d6"
+default = true
+
+[ability.dexterity]
+name = "Dexterity"
+score.type = "generated"
+modifier.formula = "floor((ability('dexterity').score - 10) / 2)"
+
+[skill.stealth]
+name = "Stealth"
+proficiency.type = "accumulator"
+proficiency.base = "0"
+modifier.formula = "ability('dexterity').modifier + 2 * skill('stealth').proficiency"
+
+[skill.climbing]
+name = "Climbing"
+proficiency.type = "accumulator"
+proficiency.base = "0"
+modifier.formula = "2 * skill('climbing').proficiency"
+
+[weapon.dagger]
+name = "Dagger"
+attack_bonus.formula = "ability('dexterity').modifier"
+
+[background.urchin]
+name = "Urchin"

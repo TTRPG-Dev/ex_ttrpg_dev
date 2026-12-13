@@ -230,4 +230,35 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
       end
     end
   end
+
+  describe "roll!/4 criticals" do
+    alias ExTTRPGDevTest.RollsFixture
+
+    setup do
+      {:ok, system: RollsFixture.system!(), character: RollsFixture.character()}
+    end
+
+    test "a roll with a crit range reports whether its natural face is in it", %{
+      system: system,
+      character: character
+    } do
+      for _ <- 1..50 do
+        %{rolls: [natural], critical: critical, bonus: 2} =
+          Characters.roll!(system, character, "attack", "dagger")
+
+        assert critical == natural >= 20
+      end
+    end
+
+    test "the whole range counts", %{system: system, character: character} do
+      system = put_in(system.concept_metadata[{"roll", "attack"}]["crit_range"], 1)
+
+      assert %{critical: true} = Characters.roll!(system, character, "attack", "dagger")
+    end
+
+    test "a roll without one reports none", %{system: system, character: character} do
+      assert %{critical: nil, rolls: [_, _]} =
+               Characters.roll!(system, character, "damage", "dagger")
+    end
+  end
 end

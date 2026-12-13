@@ -13,6 +13,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.Node
   alias ExTTRPGDev.RuleSystem.PcAvailability
   alias ExTTRPGDev.RuleSystem.ResourceRules
+  alias ExTTRPGDev.RuleSystem.RollRules
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.TimeRules
@@ -68,6 +69,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              AppliedRules.appliable_types(loader_data)
            ),
          :ok <- TableRules.validate(concept_metadata),
+         :ok <- RollRules.validate(concept_metadata),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
          {:ok, graph} <- add_node_edges(graph, nodes),

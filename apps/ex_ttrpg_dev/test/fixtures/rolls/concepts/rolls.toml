@@ -1,0 +1,17 @@
+[roll.check]
+name = "Check"
+dice = "1d20"
+target_type = "skill"
+bonus_field = "modifier"
+
+[roll.attack]
+name = "Attack"
+dice = "1d20"
+target_type = "weapon"
+bonus_field = "attack_bonus"
+crit_range = 20
+
+[roll.damage]
+name = "Damage"
+dice = "2d6"
+target_type = "weapon"
