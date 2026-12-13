@@ -15,7 +15,7 @@ type = "draconic_ancestry"
 options = ["black", "blue", "brass", "bronze", "copper", "gold", "green", "red", "silver", "white"]
 
 [[race.dragonborn.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 30
 
 [[race.dragonborn.contributes]]

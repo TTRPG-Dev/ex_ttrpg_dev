@@ -40,11 +40,36 @@ name = "Proficiency Bonus"
 bonus.type = "accumulator"
 bonus.base = "floor((character_trait('character_level').level - 1) / 4) + 2"
 
+# Speed contributions (race, class features, creatures) go to base_speed.
+# Speed is that, halved while a condition halves it and 0 while one zeroes
+# it (grappled, which also denies "any bonus to its speed").
 [character_trait.speed]
 name = "Speed"
 unit = "feet"
+amount.formula = "floor(character_trait('base_speed').amount / (1 + min(1, character_trait('condition_limits').speed_halved))) * (1 - min(1, character_trait('condition_limits').speed_zeroed))"
+
+[character_trait.base_speed]
+name = "Base Speed"
+hidden = true
+unit = "feet"
 amount.type = "accumulator"
 amount.base = "0"
+
+# How many applied conditions halve or zero a value. A halving or zeroing
+# can't be a contribution to the value itself, which it would have to read.
+# Each count is read with min(1, ...): two sources don't halve twice.
+# max_hit_points.points stays the accumulator, since saved characters hold
+# their rolled hit points as effects on it; the hit point maximum is
+# halved where it's used, not on that node.
+[character_trait.condition_limits]
+name = "Condition Limits"
+hidden = true
+speed_halved.type = "accumulator"
+speed_halved.base = "0"
+speed_zeroed.type = "accumulator"
+speed_zeroed.base = "0"
+max_hit_points_halved.type = "accumulator"
+max_hit_points_halved.base = "0"
 
 [character_trait.darkvision]
 name = "Darkvision"

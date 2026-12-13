@@ -48,7 +48,7 @@ target = "character_trait('max_hit_points').points"
 value = 13
 
 [[creature.drow.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 30
 
 [[creature.drow.contributes]]
@@ -101,7 +101,7 @@ target = "character_trait('max_hit_points').points"
 value = 5
 
 [[creature.kobold.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = 30
 
 [[creature.kobold.contributes]]

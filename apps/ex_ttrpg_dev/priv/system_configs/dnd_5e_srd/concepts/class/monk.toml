@@ -120,7 +120,7 @@ when = "class('barbarian').level == 0"
 
 # Unarmored Movement: applies only without armor or a shield.
 [[class.monk.contributes]]
-target = "character_trait('speed').amount"
+target = "character_trait('base_speed').amount"
 value = "class('monk').unarmored_movement * (1 - min(1, character_trait('armor_worn').body + character_trait('armor_worn').shield))"
 
 [class.way_of_the_open_hand]
