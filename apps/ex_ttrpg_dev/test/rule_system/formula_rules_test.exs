@@ -1,7 +1,7 @@
 defmodule ExTTRPGDev.RuleSystem.FormulaRulesTest do
   use ExUnit.Case, async: true
 
-  alias ExTTRPGDev.RuleSystem.{Effect, FormulaRules, Graph, Loader, Node}
+  alias ExTTRPGDev.RuleSystem.{Effect, FormulaRules, Graph, InventoryRules, Loader, Node}
   alias ExTTRPGDevTest.ResourcesFixture
 
   doctest FormulaRules
@@ -119,10 +119,21 @@ defmodule ExTTRPGDev.RuleSystem.FormulaRulesTest do
       end
     end
 
-    test "item.<field> is read from the item, so it parses as a number" do
+    test "item.<field> parses in a contribution from an inventory type's concept" do
       effects = [contribution(value: "item.bonus + 1", when: "item.equipped")]
+      inventory = %InventoryRules{types: %{"feat" => %{schema: %{}}}}
 
-      assert {:ok, _} = Graph.build(data(%{}, effects))
+      assert {:ok, _} = Graph.build(Map.put(data(%{}, effects), :inventory_rules, inventory))
+    end
+
+    test "item.<field> fails anywhere it's never substituted" do
+      node = %{@bonus => %Node{type: :accumulator, base: "item.bonus"}}
+      effect = [contribution(value: "item.bonus")]
+
+      for loaded <- [data(node), data(%{}, effect)] do
+        assert {:error, {:invalid_formula, message}} = Graph.build(loaded)
+        assert message =~ "\"item.bonus\" doesn't parse"
+      end
     end
 
     test "a choice's contributes_value must parse" do
@@ -149,7 +160,7 @@ defmodule ExTTRPGDev.RuleSystem.FormulaRulesTest do
 
     for system <- File.ls!(path) do
       {:ok, loaded} = Loader.load(Path.join(path, system))
-      assert :ok = FormulaRules.validate(loaded.nodes, loaded.effects, loaded.concept_metadata)
+      assert {:ok, _} = Graph.build(loaded)
     end
   end
 end

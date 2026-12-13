@@ -1,6 +1,6 @@
 defmodule ExTTRPGDev.RuleSystem.GraphTest do
   use ExUnit.Case, async: true
-  alias ExTTRPGDev.RuleSystem.{Effect, Graph, Loader, Node}
+  alias ExTTRPGDev.RuleSystem.{Effect, Graph, InventoryRules, Loader, Node}
 
   defp graph_data(nodes, effects \\ []) do
     %{nodes: nodes, rolling_methods: %{}, concept_metadata: %{}, effects: effects}
@@ -19,6 +19,10 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
       }
     })
   end
+
+  # item.<field> is given only to an inventory type's contributions.
+  defp with_inventory_type(data, type),
+    do: Map.put(data, :inventory_rules, %InventoryRules{types: %{type => %{schema: %{}}}})
 
   defp with_choices(concept_metadata) do
     %{nodes: %{}, rolling_methods: %{}, effects: [], concept_metadata: concept_metadata}
@@ -290,13 +294,13 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
 
   test "build/1 adds no edges for item placeholders in an effect's `when` condition" do
     effect = %Effect{
-      source: {"item", "ring", nil},
+      source: {"item", "ring"},
       target: {"attr", "strength", "total_score"},
       value: 2,
       when: "item.equipped"
     }
 
-    data = Map.put(minimal_loader_data(), :effects, [effect])
+    data = with_inventory_type(%{minimal_loader_data() | effects: [effect]}, "item")
 
     assert {:ok, system} = Graph.build(data)
 
