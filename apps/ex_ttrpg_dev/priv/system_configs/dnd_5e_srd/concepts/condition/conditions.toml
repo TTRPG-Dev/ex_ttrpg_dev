@@ -31,11 +31,16 @@ name = "Deafened"
 description = """
 A deafened creature can't hear and automatically fails any ability check that requires hearing."""
 
-# Each level adds its effect to the lower levels'. Long rest reduction
-# (with food and drink) waits on the long_rest event (#278).
+# Each level adds its effect to the lower levels'. Exhaustion 4 halves the
+# hit point maximum through resource.hit_points' max. A long rest reduces
+# the level by 1 only "provided that the creature has also ingested some
+# food and drink"; the library can't tell, so every long rest reduces it,
+# and a caller whose character went without adds the level back
+# (apply_concept/5 with add_levels: 1).
 [condition.exhaustion]
 name = "Exhaustion"
 levels = 6
+reduced_on = [{event = "long_rest", amount = 1}]
 description = """
 Some special abilities and environmental hazards, such as starvation and the long-term effects of freezing or scorching temperatures, can lead to a special condition called exhaustion. Exhaustion is measured in six levels. An effect can give a creature one or more levels of exhaustion, as specified in the effect's description.
 Level 1: Disadvantage on ability checks. Level 2: Speed halved. Level 3: Disadvantage on attack rolls and saving throws. Level 4: Hit point maximum halved. Level 5: Speed reduced to 0. Level 6: Death.

@@ -91,6 +91,37 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
     end
   end
 
+  describe "exhaustion" do
+    test "level 4 halves the hit point maximum, rounded down", %{system: system} do
+      # Fighter 1 with Constitution 16: 10 + 3 = 13, an odd maximum
+      fighter = character(system, "fighter", score: 16)
+      max = resource(system, fighter, "hit_points").max
+      assert max == 13
+
+      {:ok, level3} =
+        Characters.apply_concept(system, fighter, "condition", "exhaustion", level: 3)
+
+      {:ok, level4} =
+        Characters.apply_concept(system, fighter, "condition", "exhaustion", level: 4)
+
+      assert resource(system, level3, "hit_points").max == 13
+      assert resource(system, level4, "hit_points").max == 6
+    end
+
+    test "a long rest reduces exhaustion by one level", %{system: system} do
+      {:ok, fighter} =
+        Characters.apply_concept(system, character(system, "fighter"), "condition", "exhaustion",
+          level: 2
+        )
+
+      {:ok, rested} = Characters.trigger_event(system, fighter, "long_rest")
+      assert [%{id: "exhaustion", level: 1}] = rested.applied_concepts
+
+      {:ok, rested} = Characters.trigger_event(system, rested, "long_rest")
+      assert rested.applied_concepts == []
+    end
+  end
+
   describe "events" do
     test "short and long rests pass 1 and 8 hours", %{system: system} do
       fighter = character(system, "fighter")

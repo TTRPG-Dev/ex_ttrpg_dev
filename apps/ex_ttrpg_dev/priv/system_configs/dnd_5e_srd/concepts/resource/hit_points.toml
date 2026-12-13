@@ -5,7 +5,10 @@
 
 [resource.hit_points]
 name = "Hit Points"
-max = "character_trait('max_hit_points').points"
+# Halved (rounded down) while exhaustion is at level 4 or more. The
+# halving is here, not on max_hit_points: that node is an accumulator
+# saved characters hold their rolled hit points on (#226).
+max = "floor(character_trait('max_hit_points').points / (1 + min(1, character_trait('condition_limits').max_hit_points_halved)))"
 temporary = true
 # "At the end of a long rest, a character regains all lost hit points."
 recovers_on = ["long_rest"]
