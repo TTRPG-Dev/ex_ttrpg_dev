@@ -249,8 +249,9 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
       assert current(system, fighter, "hit_dice_d10") == 2
     end
 
-    # Spending Hit Dice is a short rest's, and the short rest empties the
-    # budget, so regaining before the long rest finds nothing to spend.
+    # With each rest triggered before its actions, as the content requires,
+    # the short rest empties the budget, so regaining before the long rest
+    # finds nothing to spend.
     test "regaining before the long rest is refused, so the order can't add dice", %{
       system: system
     } do

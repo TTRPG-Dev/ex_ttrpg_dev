@@ -28,11 +28,15 @@ max = "class('barbarian').level"
 # something the character has.
 #
 # Every rest empties the budget before a long rest refills it, so it holds
-# exactly one long rest's worth and none of it survives to the next rest:
-# a regain performed before the long rest (once any rest has emptied it)
-# or after a later short rest is refused. Like every resource it starts
-# full on a new character, so that character's first regains don't wait
-# for a rest.
+# exactly one long rest's worth and none of it survives a later rest.
+#
+# The caller must trigger each rest before performing its actions:
+# short_rest before spending Hit Dice, long_rest before regaining them.
+# The library can't tell whether a rest is under way (`during` is the
+# caller's word), so budget is only emptied when a rest is triggered.
+# Dice spent and then regained before any rest was triggered (including a
+# new character's, whose budget starts full like every resource) spend
+# budget the long rest then grants again.
 [resource.hit_die_regains]
 name = "Hit Dice to Regain"
 hidden = true

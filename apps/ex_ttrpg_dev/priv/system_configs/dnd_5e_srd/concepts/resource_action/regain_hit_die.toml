@@ -1,7 +1,8 @@
 # Regaining spent Hit Dice at the end of a long rest, up to the
 # hit_die_regains budget (see resource/hit_dice.toml). Refused for a pool
 # with nothing spent, so the budget isn't used up on a full pool. Perform
-# these after triggering long_rest (see the budget's comment).
+# these after triggering long_rest, and spend Hit Dice only after
+# triggering short_rest (see the budget's comment).
 
 [resource_action.regain_hit_die_d6]
 name = "Regain a Hit Die (d6)"
