@@ -8,6 +8,7 @@ series = "dungeons_and_dragons_5e"
 publisher = "Wizards of the Coast, Inc."
 level_node = "character_trait('character_level').level"
 class_concept_type = "class"
+appliable_concept_types = ["condition"]
 custom_metadata_keys = [
   # ability / skill display
   "abbreviation", "description",
@@ -132,6 +133,10 @@ name = "Challenge Rating"
 [[concept_type]]
 id = "time_unit"
 name = "Time Unit"
+
+[[concept_type]]
+id = "condition"
+name = "Condition"
 
 [[character_list]]
 label = "Skill Proficiencies"
