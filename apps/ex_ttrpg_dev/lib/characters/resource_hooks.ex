@@ -43,8 +43,14 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
         kind -> [{id, kind, 0}]
       end
     end)
-    |> reduce_ok(changed, &run(system, &2, &1))
+    |> then(&run_all(system, changed, &1))
   end
+
+  @doc false
+  # Runs the hooks for `crossings` (`{id, kind, overflow}`), in order,
+  # each against the character as the earlier ones left it.
+  def run_all(system, character, crossings),
+    do: reduce_ok(crossings, character, &run(system, &2, &1))
 
   # Every entry's `when` is evaluated against the character just after the
   # change, before any entry runs, so one entry's effects can't decide

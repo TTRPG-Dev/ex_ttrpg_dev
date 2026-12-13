@@ -17,6 +17,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
+  alias ExTTRPGDev.Characters.KeptResources
   alias ExTTRPGDev.Characters.ResourceHooks
   alias ExTTRPGDev.Characters.RolledActions
   alias ExTTRPGDev.Characters.ResourceUsage
@@ -183,8 +184,13 @@ defmodule ExTTRPGDev.Characters.Resources do
       with :ok <- check_event_requirement(event_id, event_meta, resolved),
            {:ok, character} <- apply_usage_changes(system, character, resolved, event_id) do
         character = expire_temporary_pools(system, character, event_id)
-        character = AppliedConcepts.count_event(system, character, event_id)
-        {:ok, pass_event_time(system, character, event_meta)}
+
+        changed =
+          system
+          |> AppliedConcepts.count_event(character, event_id)
+          |> then(&pass_event_time(system, &1, event_meta))
+
+        KeptResources.after_change(system, character, changed, full_recoveries(system, event_id))
       end
     end
   end
@@ -263,6 +269,12 @@ defmodule ExTTRPGDev.Characters.Resources do
         event_id in ResourceRules.depletes_on(meta),
         do: resource_id
   end
+
+  # A full recovery leaves the resource full at the end of the event, so a
+  # kept resource whose max the event also moves (a long rest ending
+  # exhaustion) is refilled to its new max.
+  defp full_recoveries(system, event_id),
+    do: for({id, :full} <- recoveries_on(system, event_id), do: id)
 
   defp recoveries_on(system, event_id) do
     for {{@resource_type, resource_id}, meta} <- Enum.sort(system.concept_metadata),
@@ -344,7 +356,14 @@ defmodule ExTTRPGDev.Characters.Resources do
            ResourceHooks.after_change(system, character, spent, {spend_id, resolved, 0}),
          {:ok, character, result} <-
            restore_action(system, spent, resolved, {action_id, action.restores}) do
-      {:ok, apply_application(system, character, applied), result}
+      with {:ok, character} <-
+             KeptResources.after_change(
+               system,
+               character,
+               apply_application(system, character, applied)
+             ) do
+        {:ok, character, result}
+      end
     end
   end
 

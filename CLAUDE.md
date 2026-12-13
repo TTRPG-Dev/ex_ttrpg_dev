@@ -228,6 +228,10 @@ an unrounded one fails the event or action at the table, not the load.
 against); `Effects.resolved_state/2` evaluates a second time, counting it
 against the max, only when that max differs. Usage without it (older
 saves, untouched resources) moves with the max until its next change.
+Applying, removing or ending a concept records the clamp
+(`KeptResources.after_change/4`) and runs `on_depleted` for a kept
+resource it takes to 0; a full `recovers_on` refills to the event's
+final max.
 
 `trigger_event/3` empties `depletes_on` resources first, then applies
 `recovers_on`, so leftovers don't carry over. New characters start every

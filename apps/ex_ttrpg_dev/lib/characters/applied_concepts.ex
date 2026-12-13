@@ -10,7 +10,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   implementation.
   """
 
-  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration, Effects}
+  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration, Effects, KeptResources}
   alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -21,7 +21,11 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   """
   def apply_concept(%LoadedSystem{} = system, %Character{} = character, {type_id, id}, opts) do
     with {:ok, application} <- application(system, {type_id, id}, opts) do
-      {:ok, put_application(system, character, application)}
+      KeptResources.after_change(
+        system,
+        character,
+        put_application(system, character, application)
+      )
     end
   end
 
@@ -36,10 +40,17 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     # An applied entry can always be removed, even one the system no
     # longer declares or can no longer apply.
     cond do
-      applied? -> {:ok, delete_entry(system, character, key)}
-      not AppliedRules.appliable?(system, type_id) -> {:error, {:not_appliable, type_id}}
-      Map.has_key?(system.concept_metadata, key) -> {:ok, character}
-      true -> {:error, {:unknown_concept, key}}
+      applied? ->
+        KeptResources.after_change(system, character, delete_entry(system, character, key))
+
+      not AppliedRules.appliable?(system, type_id) ->
+        {:error, {:not_appliable, type_id}}
+
+      Map.has_key?(system.concept_metadata, key) ->
+        {:ok, character}
+
+      true ->
+        {:error, {:unknown_concept, key}}
     end
   end
 
@@ -231,7 +242,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     with :ok <- check_time_units(units),
          :ok <- check_time_amount(amount),
          {:ok, base} <- TimeRules.to_base(units, amount, unit) do
-      {:ok, pass_base_time(system, character, base)}
+      KeptResources.after_change(system, character, pass_base_time(system, character, base))
     end
   end
 

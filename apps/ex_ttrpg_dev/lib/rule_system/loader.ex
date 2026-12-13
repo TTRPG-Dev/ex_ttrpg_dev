@@ -291,7 +291,13 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     `ExTTRPGDev.Characters.Character`), and is counted again against the
     max whenever it differs. Usage saved without one counts as `"used"`
     until its next change. A resource with no usage at all is full, and
-    stays full as its max moves until it first changes.
+    stays full as its max moves until it first changes. Applying,
+    removing or ending a concept (see
+    `ExTTRPGDev.Characters.apply_concept/5`) records what it did, so a
+    clamp stays when the max comes back up (10 of 13, max to 6, then back
+    to 13 is 6 of 13); other changes (a level up, an ability score) are
+    counted when the max is next read. A concept that takes the resource
+    to 0 runs its `on_depleted` hooks.
   - `"depletes_on"` *(list of event IDs, optional)* — events that empty
     the resource (its usage becomes its max; the temporary pool is left
     alone). Emptying runs before `recovers_on`, so a resource that does both
@@ -437,8 +443,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   run hooks are `spend`, `restore`, an event's depletions and recoveries
   (`trigger_event`, for the net change across them: a resource the event
   empties and then refills runs neither), and a resource action's spend and restore
-  (`perform`); a max that changes (a condition contributing to the node
-  it reads) runs none. Each entry may:
+  (`perform`). A max that changes runs none, except for a resource with
+  `keeps = "current"` that applying, removing or ending a concept takes
+  to 0, which runs `on_depleted`. Each entry may:
 
   - `"when"` *(formula string, optional)* — the entry runs only when it's
     truthy. It may read `overflow`, a bare variable holding what the spend
