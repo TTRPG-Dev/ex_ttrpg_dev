@@ -122,9 +122,24 @@ defmodule ExTTRPGDev.RuleSystem.Evaluator do
     end
   end
 
-  defp evaluate_condition(nil, _resolved, _item_fields), do: {:ok, true}
+  @doc """
+  Evaluates a condition formula, such as an effect's `when`, against
+  resolved node values: `{:ok, true}` when it holds or there is none
+  (`nil`). `item.<field>` is first replaced from `item_fields`. A boolean
+  is taken as is and a number holds unless 0; anything else, such as
+  dice, is an error rather than false.
 
-  defp evaluate_condition(formula, resolved, item_fields) when is_binary(formula) do
+      iex> ExTTRPGDev.RuleSystem.Evaluator.evaluate_condition("item.equipped", %{}, %{"equipped" => false})
+      {:ok, false}
+
+      iex> ExTTRPGDev.RuleSystem.Evaluator.evaluate_condition(nil, %{}, %{})
+      {:ok, true}
+
+  """
+  @spec evaluate_condition(String.t() | nil, map(), map()) :: {:ok, boolean()} | {:error, term()}
+  def evaluate_condition(nil, _resolved, _item_fields), do: {:ok, true}
+
+  def evaluate_condition(formula, resolved, item_fields) when is_binary(formula) do
     case formula |> substitute_item_fields(item_fields) |> Expression.evaluate(resolved) do
       {:ok, result} -> truthy(result, formula)
       error -> error
