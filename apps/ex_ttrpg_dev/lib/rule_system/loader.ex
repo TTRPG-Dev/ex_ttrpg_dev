@@ -281,6 +281,17 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"temporary"` *(boolean, optional)* — the resource also tracks a
     temporary pool (temporary hit points), spent before the resource itself.
     Setting it replaces the old value rather than stacking.
+  - `"keeps"` *(`"used"` or `"current"`, optional, default `"used"`)* —
+    what stays put when the max changes. With `"used"` the usage does, so
+    the current value moves with the max (a level's worth of Hit Dice
+    gained is a Hit Die to spend). With `"current"` what's left does,
+    clamped to the new max: hit points don't rise with a higher maximum,
+    and a lower one only cuts what's above it. The character's usage
+    records the max it was counted against (`counted_max`; see
+    `ExTTRPGDev.Characters.Character`), and is counted again against the
+    max whenever it differs. Usage saved without one counts as `"used"`
+    until its next change. A resource with no usage at all is full, and
+    stays full as its max moves until it first changes.
   - `"depletes_on"` *(list of event IDs, optional)* — events that empty
     the resource (its usage becomes its max; the temporary pool is left
     alone). Emptying runs before `recovers_on`, so a resource that does both
@@ -308,7 +319,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     contributes to.
   - `current` — `max - used`, never below `0`. A character stores only
     usage, so when the max drops (e.g. on level loss) the current value
-    drops with it. A max that doesn't resolve to a non-negative integer
+    drops with it, unless the resource keeps its current value (`keeps`),
+    whose `used` is counted against the max it has now. A max that doesn't resolve to a non-negative integer
     (dice, a fraction) gives a current value of `0`, and spending or
     restoring the resource returns `{:invalid_resource_max, id, value}`;
     it doesn't fail the rest of the character's evaluation.
@@ -501,7 +513,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   #### Other checks
 
-  The resource keys (`max`, `temporary`, `depletes_on`, `recovers_on`,
+  The resource keys (`max`, `temporary`, `keeps`, `depletes_on`, `recovers_on`,
   `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource
   action keys (`during`, `spends`, `restores`, `applies`, `outcomes`) mean
   nothing on other concept types; finding one there logs a warning, unless
@@ -840,7 +852,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   # Characters.Resources), a `current` formula clamping max - used at 0, and,
   # for a resource with `temporary = true`, a `temporary` accumulator fed
   # the same way. The character stores only usage, so a max that drops
-  # (e.g. on level loss) lowers the current value with it.
+  # (e.g. on level loss) lowers the current value with it, unless the
+  # resource keeps its current value (`keeps`; see Characters.Resources).
   defp add_resource_nodes(data) do
     data.concept_metadata
     |> Enum.filter(fn {{type_id, _id}, _meta} -> type_id == @resource_type end)

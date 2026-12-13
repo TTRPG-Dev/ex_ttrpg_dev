@@ -148,9 +148,27 @@ defmodule ExTTRPGDev.Characters.Effects do
 
   See `ExTTRPGDev.Characters.resolved_state/2` for documentation.
   """
+  # Usage a resource keeps against a moved max (see
+  # Resources.usage_effects/3) needs the max, which the evaluation
+  # resolves, so the character is evaluated a second time with that usage
+  # counted against it. Only a character whose kept usage was recorded
+  # against a different max pays for it. A max that reads a kept
+  # resource's current value is resolved from the first evaluation.
   def resolved_state(%LoadedSystem{} = system, %Character{} = character) do
     effects = active_effects(system, character)
-    {effects, Evaluator.evaluate!(system, character.generated_values, effects)}
+    resolved = Evaluator.evaluate!(system, character.generated_values, effects)
+
+    case Resources.moved_maxes(character, resolved) do
+      moved when moved == %{} ->
+        {effects, resolved}
+
+      moved ->
+        effects =
+          (effects -- Resources.usage_effects(system, character)) ++
+            Resources.usage_effects(system, character, moved)
+
+        {effects, Evaluator.evaluate!(system, character.generated_values, effects)}
+    end
   end
 
   # An answer to a concept's choice counts while the character has the

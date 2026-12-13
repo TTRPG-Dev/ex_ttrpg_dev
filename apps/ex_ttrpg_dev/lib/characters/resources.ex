@@ -31,16 +31,28 @@ defmodule ExTTRPGDev.Characters.Resources do
   The effects through which a character's stored usage reaches its
   resources' `used` and `temporary` nodes.
 
+  `maxes` holds resources' current maxes, by ID. Usage recorded with the
+  max it was counted against (a resource with `keeps = "current"`) is
+  counted again against the resource's max here when it differs, so what
+  was left stays put; without a max here it's taken as stored. See
+  `ExTTRPGDev.Characters.Effects.resolved_state/2`.
+
   Usage of a resource the system doesn't declare (e.g. one removed from
   the system since) is left out.
   """
-  @spec usage_effects(map(), Character.t()) :: [Effect.t()]
-  def usage_effects(system, %Character{resource_usage: usage}) do
+  @spec usage_effects(map(), Character.t(), %{String.t() => non_neg_integer()}) :: [Effect.t()]
+  def usage_effects(system, %Character{resource_usage: usage}, maxes \\ %{}) do
     fields = Vocabulary.resource_fields()
 
     usage
     |> Enum.sort()
-    |> Enum.flat_map(fn {id, %{used: used, temporary: temporary}} ->
+    |> Enum.flat_map(fn {id, %{temporary: temporary} = entry} ->
+      used =
+        case Map.fetch(maxes, id) do
+          {:ok, max} -> ResourceUsage.used_against(entry, max)
+          :error -> entry.used
+        end
+
       [{fields.used, used}, {fields.temporary, temporary}]
       |> Enum.filter(fn {field, value} ->
         value != 0 and Map.has_key?(system.nodes, {@resource_type, id, field})
@@ -49,6 +61,23 @@ defmodule ExTTRPGDev.Characters.Resources do
         %Effect{source: nil, target: {@resource_type, id, field}, value: value}
       end)
     end)
+  end
+
+  @doc """
+  The maxes, by resource ID, that a character's usage has to be counted
+  against again: those of resources whose usage was recorded against a
+  different max (see `usage_effects/3`). Empty when none moved, which is
+  the usual case. A max that isn't a whole number is left out.
+  """
+  @spec moved_maxes(Character.t(), map()) :: %{String.t() => non_neg_integer()}
+  def moved_maxes(%Character{resource_usage: usage}, resolved) do
+    max_field = Vocabulary.resource_fields().max
+
+    for {id, %{counted_max: counted}} <- usage,
+        max = resolved[{@resource_type, id, max_field}],
+        is_integer(max) and max >= 0 and max != counted,
+        into: %{},
+        do: {id, max}
   end
 
   @doc """
@@ -117,10 +146,11 @@ defmodule ExTTRPGDev.Characters.Resources do
   """
   def restore(%LoadedSystem{} = system, %Character{} = character, resource_id, amount) do
     with :ok <- check_amount(amount),
-         {:ok, _meta} <- fetch_resource(system, resource_id) do
+         {:ok, meta} <- fetch_resource(system, resource_id) do
       {_effects, resolved} = Effects.resolved_state(system, character)
 
-      with {:ok, restored} <- ResourceUsage.restore(character, resolved, resource_id, amount) do
+      with {:ok, restored} <-
+             ResourceUsage.restore(character, resolved, {resource_id, meta}, amount) do
         ResourceHooks.after_change(system, character, restored, {resource_id, resolved, 0})
       end
     end
@@ -201,26 +231,29 @@ defmodule ExTTRPGDev.Characters.Resources do
       Enum.map(depletions_on(system, event_id), &{:deplete, &1}) ++
         Enum.map(recoveries_on(system, event_id), &{:recover, &1})
 
-    with {:ok, changed} <- reduce_changes(changes, character, resolved, event_id) do
+    with {:ok, changed} <- reduce_changes(system, changes, character, {resolved, event_id}) do
       ids = changes |> Enum.map(fn {_kind, change} -> resource_id(change) end) |> Enum.uniq()
       ResourceHooks.after_changes(system, character, changed, {ids, resolved})
     end
   end
 
-  defp reduce_changes(changes, character, resolved, event_id) do
+  defp reduce_changes(system, changes, character, {resolved, event_id}) do
     Enum.reduce_while(changes, {:ok, character}, fn change, {:ok, character} ->
-      case change_usage(change, character, resolved, event_id) do
+      case change_usage(system, change, character, {resolved, event_id}) do
         {:ok, character} -> {:cont, {:ok, character}}
         error -> {:halt, error}
       end
     end)
   end
 
-  defp change_usage({:deplete, resource_id}, character, resolved, _event_id),
-    do: ResourceUsage.deplete(character, resolved, resource_id)
+  defp change_usage(system, {:deplete, resource_id}, character, {resolved, _event_id}),
+    do: ResourceUsage.deplete(character, resolved, resource_with_meta(system, resource_id))
 
-  defp change_usage({:recover, recovery}, character, resolved, event_id),
-    do: recover(character, resolved, recovery, event_id)
+  defp change_usage(system, {:recover, {resource_id, amount}}, character, {resolved, event_id}),
+    do: recover(character, resolved, {resource_with_meta(system, resource_id), amount}, event_id)
+
+  defp resource_with_meta(system, resource_id),
+    do: {resource_id, system.concept_metadata[{@resource_type, resource_id}]}
 
   defp resource_id({resource_id, _amount}), do: resource_id
   defp resource_id(resource_id), do: resource_id
@@ -237,12 +270,12 @@ defmodule ExTTRPGDev.Characters.Resources do
         do: {resource_id, amount}
   end
 
-  defp recover(character, _resolved, {resource_id, :full}, _event_id),
-    do: {:ok, ResourceUsage.reset(character, resource_id)}
+  defp recover(character, resolved, {resource, :full}, _event_id),
+    do: {:ok, ResourceUsage.reset(character, resolved, resource)}
 
-  defp recover(character, resolved, {resource_id, amount}, event_id) do
+  defp recover(character, resolved, {{resource_id, _meta} = resource, amount}, event_id) do
     with {:ok, %{amount: n}} <- ResourceUsage.roll_amount(amount, resolved),
-         {:ok, _} = ok <- ResourceUsage.restore(character, resolved, resource_id, n) do
+         {:ok, _} = ok <- ResourceUsage.restore(character, resolved, resource, n) do
       ok
     else
       {:error, reason} -> {:error, {:invalid_recovery_amount, resource_id, event_id, reason}}
@@ -321,7 +354,13 @@ defmodule ExTTRPGDev.Characters.Resources do
   defp restore_action(system, character, resolved, {action_id, {restore_id, restore_amount}}) do
     with {:ok, %{rolled: rolled, amount: restored}} <-
            roll_action_amount(action_id, restore_amount, resolved),
-         {:ok, changed} <- ResourceUsage.restore(character, resolved, restore_id, restored),
+         {:ok, changed} <-
+           ResourceUsage.restore(
+             character,
+             resolved,
+             resource_with_meta(system, restore_id),
+             restored
+           ),
          {:ok, changed} <-
            ResourceHooks.after_change(system, character, changed, {restore_id, resolved, 0}) do
       {:ok, changed, %{rolled: rolled, restored: restored}}

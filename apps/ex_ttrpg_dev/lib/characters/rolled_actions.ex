@@ -91,7 +91,13 @@ defmodule ExTTRPGDev.Characters.RolledActions do
 
   defp restore(system, character, resolved, {action_id, {id, amount}}) do
     with {:ok, %{amount: n}} <- restore_amount(action_id, amount, resolved),
-         {:ok, restored} <- ResourceUsage.restore(character, resolved, id, n) do
+         {:ok, restored} <-
+           ResourceUsage.restore(
+             character,
+             resolved,
+             {id, system.concept_metadata[{@resource_type, id}]},
+             n
+           ) do
       ResourceHooks.after_change(system, character, restored, {id, resolved, 0})
     end
   end

@@ -104,7 +104,9 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
 
   defp reset(system, character, id) do
     {_effects, resolved} = Effects.resolved_state(system, character)
-    after_change(system, character, ResourceUsage.reset(character, id), {id, resolved, 0})
+    meta = system.concept_metadata[{@resource_type, id}]
+    reset = ResourceUsage.reset(character, resolved, {id, meta})
+    after_change(system, character, reset, {id, resolved, 0})
   end
 
   defp spend(_system, character, nil), do: {:ok, character}
