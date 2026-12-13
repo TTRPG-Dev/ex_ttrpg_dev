@@ -120,6 +120,43 @@ later (a background granting a skill already picked) isn't caught, and two
 fixed grants have no choice to gate. SRD duplicate-proficiency replacement
 is #262.
 
+### Rolls and roll modifiers
+
+`Characters.roll!(system, character, roll_id, concept_id)` makes one of the
+system's `roll` concepts for a concept of its `target_type` (rolls are named,
+not found by type: an attack and a damage roll can share one). A roll may
+declare `crit_range` (lowest natural face that's a critical; one fixed die only).
+
+A concept's `roll_modifiers` change how a roll is made, separately from
+`contributes`. They apply while the concept is active, or carried for an
+inventory item (whose gates may read `item.<field>`).
+
+```toml
+[[race.halfling.roll_modifiers]]
+roll = ["weapon_attack", "skill_check", "saving_throw"]  # an ID, a list, or "*"
+kind = "reroll_below"                     # advantage | disadvantage | reroll_below | minimum_die | crit_range
+value = 2                                 # whole number; none for advantage/disadvantage
+
+[[class.rogue.roll_modifiers]]            # Reliable Talent
+roll = "skill_check"
+kind = "minimum_die"
+value = 10
+target = ["stealth"]                      # optional: which target concepts
+when = "class('rogue').level >= 11"       # optional: gate over the character
+target_when = "skill(target).proficiency >= 1"   # optional: per target, bound to `target`
+
+[[race.halfling.roll_modifiers]]
+roll = "saving_throw"
+kind = "advantage"
+situation = "against being frightened"    # text: reported in :situational, never applied
+```
+
+Any advantage and any disadvantage cancel; the highest `reroll_below` and
+`minimum_die` and the lowest `crit_range` apply. Results report `:modifiers`,
+`:situational`, `:mode`, `:dropped`, `:rerolls` and `:critical` (`nil`
+without a crit range). The load checks every gate's nodes exist
+(`target_when` once per possible target).
+
 ### Class Levels (multiclassing)
 
 `class_concept_type = "class"` in `[module]` (requires `level_node`) enables class
