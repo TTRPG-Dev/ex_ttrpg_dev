@@ -75,7 +75,7 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
         action_error("#{path} needs id and target, each a concept ID, got: #{inspect(roll)}")
 
       true ->
-        check_made_roll(path, {roll["id"], roll["target"]}, known.concepts)
+        check_made_roll(path, {roll["id"], roll["target"]}, known)
     end
   end
 
@@ -88,13 +88,17 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
     )
   end
 
-  # One of the system's rolls, for a concept of its target type.
-  defp check_made_roll(path, {roll_id, concept_id}, concepts) do
-    case Map.fetch(concepts, {@roll_type, roll_id}) do
+  # One of the system's rolls, for a concept of its target type that has
+  # the fields the roll reads. Whether a dice_field resolves to dice is
+  # only known at the table, where Rolls.make/4 raises as roll!/4 does.
+  defp check_made_roll(path, {roll_id, concept_id}, known) do
+    case Map.fetch(known.concepts, {@roll_type, roll_id}) do
       {:ok, meta} ->
         type_id = meta["target_type"]
 
-        unless Map.has_key?(concepts, {type_id, concept_id}) do
+        if Map.has_key?(known.concepts, {type_id, concept_id}) do
+          check_roll_fields(path, {roll_id, meta}, {type_id, concept_id}, known.nodes)
+        else
           action_error(
             "#{path}.target: roll #{inspect(roll_id)} targets #{type_id} concepts, " <>
               "and #{type_id}('#{concept_id}') is not one"
@@ -103,6 +107,22 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
 
       :error ->
         action_error("#{path}.id: no #{@roll_type} #{inspect(roll_id)} is defined")
+    end
+  end
+
+  defp check_roll_fields(path, {roll_id, meta}, {type_id, concept_id}, nodes) do
+    ~w(dice_field bonus_field)
+    |> Enum.map(&meta[&1])
+    |> Enum.reject(&(is_nil(&1) or Map.has_key?(nodes, {type_id, concept_id, &1})))
+    |> case do
+      [] ->
+        nil
+
+      [field | _] ->
+        action_error(
+          "#{path}.target: roll #{inspect(roll_id)} reads #{type_id}('#{concept_id}').#{field}, " <>
+            "which isn't defined"
+        )
     end
   end
 

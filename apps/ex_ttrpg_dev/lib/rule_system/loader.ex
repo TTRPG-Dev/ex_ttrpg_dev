@@ -368,8 +368,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     its `target_type` as `ExTTRPGDev.Characters.roll!/4` makes it, with
     its bonus and the character's roll modifiers. A death saving throw
     made as the system's saving throw gets what helps every saving throw.
-    The load fails on an unknown roll, or a target that isn't one of its
-    target type's concepts.
+    The load fails on an unknown roll, a target that isn't one of its
+    target type's concepts, or a target without the `dice_field` or
+    `bonus_field` the roll reads.
   - `"outcomes"` *(non-empty list of tables, required)* — checked in
     order. Each has:
     - `"when"` *(formula string, required)* — the outcome applies when

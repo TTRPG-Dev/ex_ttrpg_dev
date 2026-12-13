@@ -74,6 +74,22 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
                  "and saving_throw('constitution') is not one"
     end
 
+    # The fixture's death_saving_throw makes the saving throw roll, which
+    # reads `modifier`.
+    test "a made roll's target must have the fields the roll reads" do
+      {:ok, data} =
+        DeathSavesFixture.load_with(
+          "concepts/saving_throws.toml",
+          ~s|modifier.type = "accumulator"\nmodifier.base = "0"|,
+          ~s|bonus.type = "accumulator"\nbonus.base = "0"|
+        )
+
+      assert {:error, {:invalid_resource_action, message}} = Graph.build(data)
+
+      assert message =~
+               ~s|roll "saving_throw" reads saving_throw('death').modifier, which isn't defined|
+    end
+
     test "a made roll needs id and target, and nothing else" do
       assert action_error(@roll, ~s|roll = {id = "saving_throw"}|) =~ "needs id and target"
 
