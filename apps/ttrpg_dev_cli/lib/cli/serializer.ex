@@ -506,9 +506,12 @@ defmodule ExTTRPGDev.CLI.Serializer do
          inventory_ids,
          active
        ) do
+    # Building choices and appliable types (conditions) list only what the
+    # character has: every unapplied condition would otherwise be a row.
     choice_types =
       system.module.character_building_choices
       |> Enum.map(& &1.concept_type)
+      |> Enum.concat(system.module.appliable_concept_types)
       |> MapSet.new()
 
     ctx = %{
