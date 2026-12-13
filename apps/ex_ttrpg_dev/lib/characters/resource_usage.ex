@@ -114,6 +114,16 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
   defp current(character, id, max), do: max - min(usage_of(character, id).used, max)
 
   @doc false
+  # Empties a resource: its usage becomes its max. The temporary pool is
+  # left alone (temporary_expires_on clears that).
+  def deplete(character, resolved, id) do
+    with {:ok, max} <- resolved_max(resolved, id) do
+      usage = usage_of(character, id)
+      {:ok, put_usage(character, id, %{usage | used: max})}
+    end
+  end
+
+  @doc false
   # Recovers a resource fully.
   def reset(character, id) do
     usage = usage_of(character, id)

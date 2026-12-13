@@ -141,8 +141,8 @@ defmodule ExTTRPGDev.Characters.Resources do
   end
 
   @doc """
-  Applies an event's automatic recoveries, and counts it against applied
-  concepts' durations.
+  Applies an event's automatic depletions and recoveries, and counts it
+  against applied concepts' durations.
 
   See `ExTTRPGDev.Characters.trigger_event/3` for documentation.
   """
@@ -151,7 +151,7 @@ defmodule ExTTRPGDev.Characters.Resources do
       {_effects, resolved} = Effects.resolved_state(system, character)
 
       with :ok <- check_event_requirement(event_id, event_meta, resolved),
-           {:ok, character} <- apply_recoveries(system, character, resolved, event_id) do
+           {:ok, character} <- apply_usage_changes(system, character, resolved, event_id) do
         character = expire_temporary_pools(system, character, event_id)
         character = AppliedConcepts.count_event(system, character, event_id)
         {:ok, pass_event_time(system, character, event_meta)}
@@ -190,20 +190,45 @@ defmodule ExTTRPGDev.Characters.Resources do
     end
   end
 
-  # Every amount is computed from the character as it was before the
-  # event, so the order resources recover in can't change the result.
-  defp apply_recoveries(system, character, resolved, event_id) do
-    system
-    |> recoveries_on(event_id)
-    |> Enum.reduce_while({:ok, character}, fn {resource_id, amount}, {:ok, character} ->
-      with {:ok, recovered} <- recover(character, resolved, {resource_id, amount}, event_id),
-           {:ok, recovered} <-
-             ResourceHooks.after_change(system, character, recovered, {resource_id, resolved, 0}) do
-        {:cont, {:ok, recovered}}
-      else
+  # Emptying runs before recovering, so a resource that both depletes and
+  # recovers on one event ends with exactly that event's recovery: what
+  # was left from before doesn't carry over. Every max and amount is read
+  # from the character as it was before the event, so neither the order
+  # resources change in nor a hook can change the result. Hooks run after
+  # every change, for the net change across the event.
+  defp apply_usage_changes(system, character, resolved, event_id) do
+    changes =
+      Enum.map(depletions_on(system, event_id), &{:deplete, &1}) ++
+        Enum.map(recoveries_on(system, event_id), &{:recover, &1})
+
+    with {:ok, changed} <- reduce_changes(changes, character, resolved, event_id) do
+      ids = changes |> Enum.map(fn {_kind, change} -> resource_id(change) end) |> Enum.uniq()
+      ResourceHooks.after_changes(system, character, changed, {ids, resolved})
+    end
+  end
+
+  defp reduce_changes(changes, character, resolved, event_id) do
+    Enum.reduce_while(changes, {:ok, character}, fn change, {:ok, character} ->
+      case change_usage(change, character, resolved, event_id) do
+        {:ok, character} -> {:cont, {:ok, character}}
         error -> {:halt, error}
       end
     end)
+  end
+
+  defp change_usage({:deplete, resource_id}, character, resolved, _event_id),
+    do: ResourceUsage.deplete(character, resolved, resource_id)
+
+  defp change_usage({:recover, recovery}, character, resolved, event_id),
+    do: recover(character, resolved, recovery, event_id)
+
+  defp resource_id({resource_id, _amount}), do: resource_id
+  defp resource_id(resource_id), do: resource_id
+
+  defp depletions_on(system, event_id) do
+    for {{@resource_type, resource_id}, meta} <- Enum.sort(system.concept_metadata),
+        event_id in ResourceRules.depletes_on(meta),
+        do: resource_id
   end
 
   defp recoveries_on(system, event_id) do

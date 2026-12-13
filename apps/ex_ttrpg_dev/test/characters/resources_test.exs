@@ -314,6 +314,60 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       assert rested.resource_usage == %{}
     end
 
+    test "empties resources that deplete on the event" do
+      system =
+        modified_system(
+          "recovers_on = [\"short_rest\", \"long_rest\"]\n",
+          "depletes_on = [\"short_rest\"]\n"
+        )
+
+      {:ok, rested} = Characters.trigger_event(system, Fixture.character(), "short_rest")
+      assert Characters.resources(system, rested)["second_wind"] == %{current: 0, max: 1}
+
+      {:ok, rested} = Characters.trigger_event(system, Fixture.character(), "long_rest")
+      assert rested.resource_usage == %{}
+    end
+
+    test "emptying leaves the temporary pool alone" do
+      system =
+        modified_system(
+          "temporary = true\n",
+          "temporary = true\ndepletes_on = [\"short_rest\"]\n"
+        )
+
+      character = Fixture.character(resource_usage: %{"hit_points" => usage(3, 5)})
+
+      {:ok, rested} = Characters.trigger_event(system, character, "short_rest")
+      assert rested.resource_usage["hit_points"] == usage(20, 5)
+    end
+
+    # A budget one event grants: what was left from before is gone, and
+    # the event's own recovery is all there is.
+    test "emptying runs before recovering, so one event can do both" do
+      system =
+        modified_system(
+          "recovers_on = [{event = \"long_rest\", amount",
+          "depletes_on = [\"long_rest\"]\nrecovers_on = [{event = \"long_rest\", amount"
+        )
+
+      # 1 of 5 Hit Dice used; half the max, rounded down, is 2.
+      character = Fixture.character(level: 5, resource_usage: %{"hit_dice" => usage(1)})
+
+      {:ok, rested} = Characters.trigger_event(system, character, "long_rest")
+      assert Characters.resources(system, rested)["hit_dice"] == %{current: 2, max: 5}
+    end
+
+    test "a max that isn't a non-negative integer fails the event and changes nothing" do
+      system =
+        modified_system(
+          "max = 1\nrecovers_on = [\"short_rest\", \"long_rest\"]\n",
+          "max = \"1 > 0\"\ndepletes_on = [\"short_rest\"]\n"
+        )
+
+      assert Characters.trigger_event(system, Fixture.character(), "short_rest") ==
+               {:error, {:invalid_resource_max, "second_wind", true}}
+    end
+
     test "a failed requirement is an error and changes nothing", %{system: system} do
       character =
         Fixture.character(resource_usage: %{"hit_points" => usage(20), "second_wind" => usage(1)})

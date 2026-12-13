@@ -249,20 +249,36 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
       assert current(system, fighter, "hit_dice_d10") == 2
     end
 
-    # The required order: trigger long_rest, then regain. The budget isn't
-    # emptied between rests (#298), so regaining before the event spends
-    # the leftover and the refill then allows more. This pins the current
-    # behaviour; #298 should turn it into an order-independence test.
-    test "regaining before the long rest spends leftover budget", %{system: system} do
+    # With each rest triggered before its actions, as the content requires,
+    # the short rest empties the budget, so regaining before the long rest
+    # finds nothing to spend.
+    test "regaining before the long rest is refused, so the order can't add dice", %{
+      system: system
+    } do
       fighter = character(system, "fighter", levels: ["fighter", "fighter"])
+      {:ok, fighter} = Characters.trigger_event(system, fighter, "short_rest")
       fighter = spend_dice(system, fighter, "d10", 3)
 
-      {:ok, early, _} = regain(system, fighter, "d10")
-      {:ok, early} = Characters.trigger_event(system, early, "long_rest")
-      {:ok, early, _} = regain(system, early, "d10")
+      assert {:error, {:insufficient_resource, "hit_die_regains", 0}} =
+               regain(system, fighter, "d10")
 
-      # 2 dice back from one rest, where the SRD (and the right order) gives 1
-      assert current(system, early, "hit_dice_d10") == 2
+      {:ok, fighter} = Characters.trigger_event(system, fighter, "long_rest")
+      {:ok, fighter, _} = regain(system, fighter, "d10")
+      assert {:error, _} = regain(system, fighter, "d10")
+
+      assert current(system, fighter, "hit_dice_d10") == 1
+    end
+
+    test "budget a long rest left unused is gone after the next short rest", %{
+      system: system
+    } do
+      fighter = character(system, "fighter", levels: ["fighter", "fighter"])
+      fighter = spend_dice(system, fighter, "d10", 3)
+      {:ok, fighter} = Characters.trigger_event(system, fighter, "long_rest")
+      {:ok, fighter} = Characters.trigger_event(system, fighter, "short_rest")
+
+      assert {:error, {:insufficient_resource, "hit_die_regains", 0}} =
+               regain(system, fighter, "d10")
     end
 
     test "a pool with nothing spent can't be regained into", %{system: system} do

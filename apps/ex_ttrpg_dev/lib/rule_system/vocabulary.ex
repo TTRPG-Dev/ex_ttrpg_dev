@@ -56,7 +56,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     name type required_count available_when effect_target roll_reference roll
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
-    max temporary recovers_on temporary_expires_on during spends restores applies
+    max temporary depletes_on recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
     crit_range roll_modifiers on_depleted on_replenished outcomes
   )
@@ -242,8 +242,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   """
   def type_scoped_metadata_keys do
     %{
-      @resource_type =>
-        ~w(max temporary recovers_on temporary_expires_on on_depleted on_replenished),
+      @resource_type => ~w(max temporary depletes_on recovers_on temporary_expires_on on_depleted
+           on_replenished),
       @resource_action_type => ~w(during spends restores applies outcomes),
       @event_type => ~w(takes),
       @roll_type => [@crit_range_key],

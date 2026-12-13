@@ -155,6 +155,66 @@ defmodule ExTTRPGDevTest.Characters.ResourceHooks do
     end
   end
 
+  describe "trigger_event/3" do
+    test "emptying a resource runs its on_depleted hooks" do
+      system =
+        Fixture.system_with(
+          "concepts/resources.toml",
+          "[[resource.death_save_failures.on_depleted]]",
+          "depletes_on = [\"long_rest\"]\n\n[[resource.death_save_failures.on_depleted]]"
+        )
+
+      {:ok, character} = Characters.trigger_event(system, Fixture.character(), "long_rest")
+
+      assert character.resource_usage["death_save_failures"] == usage(3)
+      assert applied(character) == ["dead"]
+    end
+
+    test "emptying then refilling on one event runs neither hook" do
+      system =
+        Fixture.system_with(
+          "concepts/resources.toml",
+          "[[resource.death_save_failures.on_depleted]]",
+          "depletes_on = [\"long_rest\"]\nrecovers_on = [\"long_rest\"]\n\n" <>
+            "[[resource.death_save_failures.on_depleted]]"
+        )
+
+      {:ok, character} = Characters.trigger_event(system, Fixture.character(), "long_rest")
+
+      # Full before and after: on_depleted would have applied dead.
+      assert character.resource_usage == %{}
+      assert applied(character) == []
+    end
+
+    test "hooks run for the net change: refilled from 0 runs on_replenished", %{
+      system: system
+    } do
+      {:ok, character} =
+        Characters.trigger_event(system, unconscious_at_zero(system), "long_rest")
+
+      assert applied(character) == []
+    end
+
+    test "every max is read before any hook runs" do
+      # Depleting death_save_failures applies dead, which raises
+      # death_save_successes' max to 4; successes is still emptied to the
+      # max of 3 it had before the event.
+      system =
+        Fixture.system_with("concepts/resources.toml", [
+          {"[[resource.death_save_failures.on_depleted]]",
+           "depletes_on = [\"long_rest\"]\n\n[[resource.death_save_failures.on_depleted]]"},
+          {"name = \"Death Save Successes\"\nmax = 3\n",
+           "name = \"Death Save Successes\"\nmax = \"3 + condition('dead').level\"\n" <>
+             "depletes_on = [\"long_rest\"]\n"}
+        ])
+
+      {:ok, character} = Characters.trigger_event(system, Fixture.character(), "long_rest")
+
+      assert character.resource_usage["death_save_successes"] == usage(3)
+      assert applied(character) == ["dead", "stable"]
+    end
+  end
+
   describe "a hook that fails at the table" do
     test "returns an error, and the change isn't made", %{system: system} do
       system =
