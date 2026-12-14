@@ -2,6 +2,8 @@ defmodule ExTTRPGDev.RuleSystem.ExpressionTest do
   use ExUnit.Case, async: true
   alias ExTTRPGDev.RuleSystem.{Dice, Expression}
 
+  doctest Expression
+
   describe "extract_refs/1" do
     test "extracts a single ref from a modifier formula" do
       refs = Expression.extract_refs("floor((attr('dexterity').total_score - 10) / 2)")
