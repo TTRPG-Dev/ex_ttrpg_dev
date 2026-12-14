@@ -295,19 +295,35 @@ defmodule ExTTRPGDev.Characters.Effects do
   # against a different max pays for it. A max that reads a kept
   # resource's current value is resolved from the first evaluation.
   def resolved_state(%LoadedSystem{} = system, %Character{} = character) do
-    effects = active_effects(system, character)
-    resolved = Evaluator.evaluate!(system, character.generated_values, effects)
+    case resolve(system, character) do
+      {:ok, state} -> state
+      {:error, reason} -> raise "Evaluation failed: #{inspect(reason)}"
+    end
+  end
 
+  @doc false
+  # resolved_state/2 without raising: `{:ok, {effects, resolved}}`, or
+  # the evaluator's `{:error, reason}`.
+  def resolve(%LoadedSystem{} = system, %Character{} = character) do
+    effects = active_effects(system, character)
+
+    with {:ok, resolved} <- Evaluator.evaluate(system, character.generated_values, effects) do
+      recount_kept_usage(system, character, {effects, resolved})
+    end
+  end
+
+  defp recount_kept_usage(system, character, {effects, resolved}) do
     case Resources.moved_maxes(character, resolved) do
       moved when moved == %{} ->
-        {effects, resolved}
+        {:ok, {effects, resolved}}
 
       moved ->
         effects =
           (effects -- Resources.usage_effects(system, character)) ++
             Resources.usage_effects(system, character, moved)
 
-        {effects, Evaluator.evaluate!(system, character.generated_values, effects)}
+        with {:ok, resolved} <- Evaluator.evaluate(system, character.generated_values, effects),
+             do: {:ok, {effects, resolved}}
     end
   end
 
