@@ -120,9 +120,19 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
   `nil`),
   `:critical` and `:extra_dice`: one `%{kind, dice, rolls, total, source}`
   per dice modifier, `total` negative for a penalty.
+
+  `critical: true` makes the roll for a critical hit, decided by another
+  roll (the attack): every part's dice and every dice modifier's dice are
+  rolled twice over (`1d8` as `2d8`), and `:critical` reports it. Only for
+  a roll without a crit range (`crit_range` `nil`), which would decide its
+  own.
   """
-  @spec roll([%{dice: Dice.t(), type: term()}], [reported()], pos_integer() | nil) :: map()
-  def roll(parts, applied, crit_range) when is_list(parts) do
+  @spec roll([%{dice: Dice.t(), type: term()}], [reported()], pos_integer() | nil, keyword()) ::
+          map()
+  def roll(parts, applied, crit_range, opts \\ []) when is_list(parts) do
+    given = Keyword.fetch(opts, :critical)
+    double? = given == {:ok, true}
+    parts = if double?, do: Enum.map(parts, &%{&1 | dice: double(&1.dice)}), else: parts
     mode = mode(applied)
     settle = &settle(&1, &2, highest(applied, "reroll_below"), highest(applied, "minimum_die"))
 
@@ -132,7 +142,7 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
       |> then(&for(_ <- 1..&1, do: roll_parts(parts, settle)))
       |> keep(mode)
 
-    extra = extra_dice(applied)
+    extra = extra_dice(applied, double?)
     extra_total = extra |> Enum.map(& &1.total) |> Enum.sum()
 
     kept
@@ -145,21 +155,31 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
           dropped
           |> Map.take([:rolls, :rolls_by_term, :parts, :total])
           |> Map.update!(:total, &(&1 + extra_total)),
-      critical: critical(kept, crit_range(applied, crit_range)),
+      critical:
+        case given do
+          {:ok, critical} -> critical
+          :error -> critical(kept, crit_range(applied, crit_range))
+        end,
       extra_dice: extra
     })
   end
 
   # Validation guarantees a dice modifier's value parses.
-  defp extra_dice(applied) do
+  defp extra_dice(applied, double?) do
     for %{kind: kind, value: notation, source: source} <- applied,
         kind in RollRules.dice_kinds() do
       {:ok, dice} = Dice.parse(notation)
+      dice = if double?, do: double(dice), else: dice
       %{rolls: rolls, total: total} = Dice.roll(dice)
       sign = if kind == "penalty_dice", do: -1, else: 1
-      %{kind: kind, dice: notation, rolls: rolls, total: sign * total, source: source}
+      %{kind: kind, dice: to_string(dice), rolls: rolls, total: sign * total, source: source}
     end
   end
+
+  # A critical hit rolls the dice twice over; a modifier the dice carry
+  # (`1d4+1`) is added once, as the SRD adds modifiers "as normal".
+  defp double(%Dice{terms: terms} = dice),
+    do: %{dice | terms: Enum.map(terms, fn {count, sides} -> {count * 2, sides} end)}
 
   defp mode(applied) do
     case {any_kind?(applied, "advantage"), any_kind?(applied, "disadvantage")} do

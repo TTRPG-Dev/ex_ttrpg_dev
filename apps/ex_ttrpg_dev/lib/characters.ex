@@ -592,11 +592,23 @@ defmodule ExTTRPGDev.Characters do
   without extra dice);
   `:critical` reads the natural face, before a minimum.
 
+  Options:
+
+  - `critical: true` — make the roll for a critical hit another roll
+    scored (a damage roll after a critical attack): its dice and every
+    `bonus_dice` / `penalty_dice` modifier's dice are rolled twice over
+    (`1d8` as `2d8`, Sneak Attack's dice too), and the bonus is added once.
+    `:critical` reports the option given (`true` or `false`). Only for a
+    roll without a `crit_range`, which decides its own.
+
   Raises if the system has no such roll, if the concept isn't one of the roll's
   target type, if the roll's dice or bonus field cannot be resolved for the
-  concept, or if a modifier's gate can't be evaluated.
+  concept, or if a modifier's gate can't be evaluated. Raises
+  `ArgumentError` on a `critical:` that isn't a boolean, or one given for a
+  roll with a crit range.
   """
-  defdelegate roll!(system, character, roll_id, concept_id), to: Rolls
+  def roll!(system, character, roll_id, concept_id, opts \\ []),
+    do: Rolls.roll!(system, character, {roll_id, concept_id}, opts)
 
   @doc """
   Returns the character's current and max value of every resource the

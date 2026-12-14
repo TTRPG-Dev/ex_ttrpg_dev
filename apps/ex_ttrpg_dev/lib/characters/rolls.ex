@@ -23,9 +23,9 @@ defmodule ExTTRPGDev.Characters.Rolls do
   @doc """
   Makes one of the system's rolls for a concept of the roll's target type.
 
-  See `ExTTRPGDev.Characters.roll!/4` for documentation.
+  See `ExTTRPGDev.Characters.roll!/5` for documentation.
   """
-  def roll!(%LoadedSystem{} = system, %Character{} = character, roll_id, concept_id) do
+  def roll!(%LoadedSystem{} = system, %Character{} = character, {roll_id, concept_id}, opts) do
     roll_meta =
       case Map.fetch(system.concept_metadata, {@roll_type, roll_id}) do
         {:ok, meta} ->
@@ -42,15 +42,35 @@ defmodule ExTTRPGDev.Characters.Rolls do
               "\"#{type_id}('#{concept_id}')\" is not one in system \"#{system.module.slug}\""
     end
 
+    check_critical_option!(roll_meta, roll_id, opts)
+
     {_effects, resolved} = Effects.resolved_state(system, character)
-    make(system, character, resolved, {roll_id, concept_id})
+    make(system, {character, resolved}, {roll_id, concept_id}, opts)
+  end
+
+  defp check_critical_option!(roll_meta, roll_id, opts) do
+    case {Keyword.fetch(opts, :critical), RollRules.crit_range(roll_meta)} do
+      {:error, _range} ->
+        :ok
+
+      {{:ok, critical}, _range} when not is_boolean(critical) ->
+        raise ArgumentError, "critical: must be true or false, got: #{inspect(critical)}"
+
+      {{:ok, _critical}, nil} ->
+        :ok
+
+      {{:ok, _critical}, _range} ->
+        raise ArgumentError,
+              "Roll #{inspect(roll_id)} has a crit range, so it decides its own critical; " <>
+                "critical: is for a roll made for one, such as damage"
+    end
   end
 
   @doc false
   # Makes roll `roll_id` for `concept_id` from the character's resolved
-  # nodes, for roll!/4 and for a resource action that makes a roll. The
-  # roll and the concept must exist.
-  def make(system, character, resolved, {roll_id, concept_id}) do
+  # nodes, for roll!/5 and for a resource action that makes a roll. The
+  # roll and the concept must exist, and `opts` checked.
+  def make(system, {character, resolved}, {roll_id, concept_id}, opts \\ []) do
     roll_meta = Map.fetch!(system.concept_metadata, {@roll_type, roll_id})
     type_id = roll_meta["target_type"]
     node = &fetch_node!(resolved, {type_id, concept_id, &1}, roll_id)
@@ -62,13 +82,19 @@ defmodule ExTTRPGDev.Characters.Rolls do
     {applied, situational} =
       RollModifiers.in_effect(system, character, resolved, {roll_id, concept_id})
 
-    result = RollModifiers.roll(parts, applied, RollRules.crit_range(roll_meta))
+    result =
+      RollModifiers.roll(
+        parts,
+        applied,
+        RollRules.crit_range(roll_meta),
+        Keyword.take(opts, [:critical])
+      )
 
     Map.merge(result, %{
       roll_id: roll_id,
       type_id: type_id,
       concept_id: concept_id,
-      dice: Enum.map_join(parts, "+", &to_string(&1.dice)),
+      dice: Enum.map_join(result.parts, "+", & &1.dice),
       bonus: bonus,
       total: result.total + bonus,
       dropped: result.dropped && %{result.dropped | total: result.dropped.total + bonus},
