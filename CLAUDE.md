@@ -78,6 +78,11 @@ values may decrease (e.g. warlock pact slot count drops at level 11).
 Step values may also be dice notation (`[[1, "1d4"], [5, "1d6"]]`), resolving to a
 dice value like `dice(count, sides)` does in a formula.
 
+A contribution target may be a wildcard, `type(*).field`: the loader expands it
+(`WildcardContributions`) to every concept of the type with that field as a node,
+narrowed by `filter = {key = value}` (equal, or one of a list's values). Concepts
+without the field are skipped; a wildcard matching nothing fails the load.
+
 `hidden = true` is useful for intermediate DAG nodes that exist only to support other
 calculations (e.g. `full_caster_slots`, `half_caster_slots`) and should not appear on
 the character sheet.

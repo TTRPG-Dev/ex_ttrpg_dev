@@ -46,6 +46,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @total_variable "total"
   @on_depleted_key "on_depleted"
   @on_replenished_key "on_replenished"
+  @contribution_filter_key "filter"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -69,6 +70,13 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
 
   @doc "Reserved type ID for die-roll definition concepts."
   def roll_type, do: @roll_type
+
+  @doc """
+  The key on a `contributes` entry whose target is a wildcard
+  (`type(*).field`) narrowing which concepts it reaches by their metadata
+  (`filter = {weapon_type = "ranged"}`).
+  """
+  def contribution_filter_key, do: @contribution_filter_key
 
   @doc """
   The metadata key on a roll giving the lowest natural face of its one die
