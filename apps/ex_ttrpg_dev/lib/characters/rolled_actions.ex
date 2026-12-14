@@ -26,7 +26,7 @@ defmodule ExTTRPGDev.Characters.RolledActions do
   # `total` adds the modifiers. A made roll's natural roll is its kept
   # dice, after rerolls and minimums, and its result is kept whole.
   defp roll(system, character, {_action_id, {roll_id, concept_id}}, resolved) do
-    result = Rolls.make(system, character, resolved, {roll_id, concept_id})
+    result = Rolls.make(system, {character, resolved}, {roll_id, concept_id})
     {:ok, %{roll: Enum.sum(result.rolls), total: result.total, roll_result: result}}
   end
 

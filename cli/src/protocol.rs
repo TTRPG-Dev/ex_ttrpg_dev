@@ -332,6 +332,10 @@ pub(crate) struct ConceptRollResult {
     pub(crate) dice: String,
     /// The kept dice as they count, after rerolls and minimums.
     pub(crate) rolls: Vec<i64>,
+    /// The dice by part: a damage roll's typed entries, or one untyped
+    /// part. Absent from an engine older than #219.
+    #[serde(default)]
+    pub(crate) parts: Vec<RollPart>,
     pub(crate) bonus: i64,
     pub(crate) total: i64,
     pub(crate) mode: RollMode,
@@ -348,6 +352,17 @@ pub(crate) struct ConceptRollResult {
     /// them, `rolls` doesn't. Absent from an engine older than #300.
     #[serde(default)]
     pub(crate) extra_dice: Vec<ExtraDice>,
+}
+
+/// One part of a roll's dice, such as a weapon's 1d8 slashing.
+#[derive(Deserialize)]
+pub(crate) struct RollPart {
+    pub(crate) dice: String,
+    /// The damage type, for a typed entry.
+    #[serde(rename = "type")]
+    pub(crate) part_type: Option<String>,
+    pub(crate) rolls: Vec<i64>,
+    pub(crate) total: i64,
 }
 
 /// The dice a `bonus_dice` or `penalty_dice` modifier rolled. The engine
@@ -654,6 +669,8 @@ pub(crate) enum Request<'a> {
         character: &'a str,
         roll: &'a str,
         concept: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        critical: Option<bool>,
     },
 
     #[serde(rename = "characters.award")]
@@ -1113,7 +1130,8 @@ mod tests {
             to_value(&Request::CharactersRoll {
                 character: "thorin-stoneback",
                 roll: "skill_check",
-                concept: "acrobatics"
+                concept: "acrobatics",
+                critical: None
             }),
             serde_json::json!({
                 "command": "characters.roll",
@@ -1167,6 +1185,53 @@ mod tests {
                 Some("against poison"),
                 0
             )
+        );
+    }
+
+    #[test]
+    fn serializes_a_critical_roll_request() {
+        assert_eq!(
+            to_value(&Request::CharactersRoll {
+                character: "aria",
+                roll: "weapon_damage",
+                concept: "longsword",
+                critical: Some(true)
+            }),
+            serde_json::json!({
+                "command": "characters.roll",
+                "character": "aria",
+                "roll": "weapon_damage",
+                "concept": "longsword",
+                "critical": true
+            })
+        );
+    }
+
+    #[test]
+    fn deserializes_a_roll_result_with_typed_parts() {
+        let r: ConceptRollResult = serde_json::from_value(serde_json::json!({
+            "concept_name": "Longsword",
+            "roll_name": "Weapon Damage",
+            "dice": "2d8",
+            "rolls": [3, 6],
+            "parts": [{"dice": "2d8", "type": "slashing", "rolls": [3, 6], "total": 9}],
+            "bonus": 2,
+            "total": 11,
+            "mode": "normal",
+            "dropped": null,
+            "rerolls": [],
+            "critical": true,
+            "modifiers": [],
+            "situational": []
+        }))
+        .unwrap();
+        assert_eq!(
+            (
+                r.parts[0].part_type.as_deref(),
+                r.parts[0].total,
+                r.critical
+            ),
+            (Some("slashing"), 9, Some(true))
         );
     }
 

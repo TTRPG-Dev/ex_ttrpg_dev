@@ -90,6 +90,9 @@ impl DisplayMode {
 pub(crate) struct ConceptRollArgs<'a> {
     pub(crate) roll_id: &'a str,
     pub(crate) concept_id: &'a str,
+    /// Made for a critical hit (damage after a critical attack): the
+    /// engine rolls the dice twice over.
+    pub(crate) critical: bool,
 }
 
 pub(crate) struct CharacterAwardArgs<'a> {

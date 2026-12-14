@@ -63,6 +63,29 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   - `"name"` *(string, optional)* — display name; falls back to the concept ID.
 
+  ### Wildcard contribution targets
+
+  A `contributes` entry's `"target"` may name every concept of a type,
+  `"type(*).field"`, instead of one. It contributes to that field on every
+  concept of the type that has it as a node (concepts without it are
+  skipped, so `equipment(*).attack_bonus` reaches weapons and not armor),
+  narrowed by an optional `"filter"`: a table of plain values, each of
+  which must equal the concept's metadata value under its key, or be one
+  of its values when that is a list.
+
+  ```toml
+  [[fighting_style.archery.contributes]]
+  target = "equipment(*).attack_bonus"
+  filter = {weapon_type = "ranged"}
+  value = 2
+  ```
+
+  The loader expands it into one effect per matching concept, with the
+  entry's `"value"`, `"when"` and `"first_class_only"`. The load fails with
+  `{:error, {:invalid_contribution, message}}` when a wildcard matches no
+  concept, when a `"filter"` isn't a table of plain values, and on a
+  `"filter"` with a target that isn't a wildcard.
+
   ### Keys on `"character_progression"` concepts
 
   - `"type"` *(string: concept type ID, optional)* — the concept type from which
@@ -101,9 +124,16 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     definition targets.
   - `"dice"` *(string)* — fixed dice notation (e.g. `"d8"`, `"2d6+1"`); see
     `ExTTRPGDev.RuleSystem.Dice`. Exclusive with `"dice_field"`.
-  - `"dice_field"` *(string: node field name)* — the field on the target concept
-    whose resolved value is the dice to roll: a dice value (from `dice(...)` or a
-    dice-valued mapping) or dice notation. Exclusive with `"dice"`.
+  - `"dice_field"` *(string: field name)* — the field on the target concept
+    holding the dice to roll. A node's resolved value is a dice value (from
+    `dice(...)` or a dice-valued mapping) or dice notation. Without a node,
+    the concept's metadata under that key is read: dice notation, or a list
+    of typed entries `{dice = notation, type = label}` (a weapon's
+    `damages = [{dice = "1d8", type = "slashing"}]`), each rolled as its
+    own part. The library passes `type` through without reading it. A
+    whole number in metadata (`dice = "1"`, the blowgun's "1 piercing") is
+    flat damage: a part with no dice, never rerolled or doubled.
+    Exclusive with `"dice"`.
   - `"bonus_field"` *(string: node field name, optional)* — the field on the target
     concept that holds a numeric roll bonus. Without it the bonus is 0.
   - `"crit_range"` *(integer, optional)* — the lowest natural face of the roll's
@@ -747,7 +777,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     Node,
     RuleModule,
     Source,
-    Vocabulary
+    Vocabulary,
+    WildcardContributions
   }
 
   # Bound to attributes at compile time; the names are owned by
@@ -788,6 +819,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
          {:ok, data} <- add_class_level_nodes(data, rule_module),
          {:ok, data} <- add_resource_nodes(data),
          {:ok, data} <- add_applied_nodes(data, rule_module),
+         {:ok, data} <- WildcardContributions.expand(data),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
@@ -1517,8 +1549,13 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   end
 
   defp parse_effect(source, %{"target" => target, "value" => value} = entry) do
-    case Expression.parse_ref(target) do
-      {:ok, ref} ->
+    case {Expression.parse_ref(target), WildcardContributions.parse_target(target)} do
+      # Expanded once every concept and node is known (see
+      # WildcardContributions.expand/1).
+      {:error, {:ok, _type_and_field}} ->
+        nil
+
+      {{:ok, ref}, _not_wildcard} ->
         %Effect{
           source: source,
           target: ref,
@@ -1527,12 +1564,12 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
           class_role: if(Map.get(entry, "first_class_only") == true, do: :first)
         }
 
-      :error ->
+      {:error, :error} ->
         {source_type, source_id} = source
 
         Logger.warning(
           "Contribution on #{inspect(source_type)} concept #{inspect(source_id)} has " <>
-            "unparseable target #{inspect(target)}; expected \"type('id').field\". " <>
+            "unparseable target #{inspect(target)}; expected \"type('id').field\" or \"type(*).field\". " <>
             "Effect skipped."
         )
 

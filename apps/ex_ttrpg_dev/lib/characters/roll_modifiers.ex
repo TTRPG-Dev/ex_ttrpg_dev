@@ -107,25 +107,49 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
     its source. Rerolls and minimums don't touch them, and they don't
     affect a critical.
 
+  `parts` are the roll's dice, each `%{dice: %Dice{}, type: label | nil}`
+  (a roll's typed damage, such as `1d8` slashing and `2d6` fire), or
+  `%{flat: n, type: label | nil}` for a fixed amount with no dice. A pool
+  is every part, rolled once each: advantage keeps the higher pool,
+  rerolls and minimums apply to every part's dice. A flat part is never
+  rolled or doubled, and reports its amount as its `dice`.
+
   Returns the kept roll's `:rolls`, `:rolls_by_term`, `:rerolls` (as
-  `%{from: face, to: face}`) and `:total` (the dice and any extra dice),
+  `%{from: face, to: face}`), `:parts` (`%{dice, type, rolls, total}` per
+  part, `dice` in notation) and `:total` (the dice and any extra dice),
   with `:mode` (`:normal`, `:advantage` or `:disadvantage`), `:dropped`
-  (the other roll's `:rolls`, `:rolls_by_term` and `:total`, or `nil`),
+  (the other roll's `:rolls`, `:rolls_by_term`, `:parts` and `:total`, or
+  `nil`),
   `:critical` and `:extra_dice`: one `%{kind, dice, rolls, total, source}`
   per dice modifier, `total` negative for a penalty.
+
+  `critical: true` makes the roll for a critical hit, decided by another
+  roll (the attack): every part's dice and every dice modifier's dice are
+  rolled twice over (`1d8` as `2d8`), and `:critical` reports it. Only for
+  a roll without a crit range (`crit_range` `nil`), which would decide its
+  own.
   """
-  @spec roll(Dice.t(), [reported()], pos_integer() | nil) :: map()
-  def roll(%Dice{} = dice, applied, crit_range) do
+  @spec roll(
+          [%{dice: Dice.t(), type: term()} | %{flat: non_neg_integer(), type: term()}],
+          [reported()],
+          pos_integer() | nil,
+          keyword()
+        ) ::
+          map()
+  def roll(parts, applied, crit_range, opts \\ []) when is_list(parts) do
+    given = Keyword.fetch(opts, :critical)
+    double? = given == {:ok, true}
+    parts = if double?, do: Enum.map(parts, &double_part/1), else: parts
     mode = mode(applied)
     settle = &settle(&1, &2, highest(applied, "reroll_below"), highest(applied, "minimum_die"))
 
     {kept, dropped} =
       mode
       |> pool_count()
-      |> then(&for(_ <- 1..&1, do: roll_pool(dice, settle)))
+      |> then(&for(_ <- 1..&1, do: roll_parts(parts, settle)))
       |> keep(mode)
 
-    extra = extra_dice(applied)
+    extra = extra_dice(applied, double?)
     extra_total = extra |> Enum.map(& &1.total) |> Enum.sum()
 
     kept
@@ -136,23 +160,36 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
       dropped:
         dropped &&
           dropped
-          |> Map.take([:rolls, :rolls_by_term, :total])
+          |> Map.take([:rolls, :rolls_by_term, :parts, :total])
           |> Map.update!(:total, &(&1 + extra_total)),
-      critical: critical(kept, crit_range(applied, crit_range)),
+      critical:
+        case given do
+          {:ok, critical} -> critical
+          :error -> critical(kept, crit_range(applied, crit_range))
+        end,
       extra_dice: extra
     })
   end
 
   # Validation guarantees a dice modifier's value parses.
-  defp extra_dice(applied) do
+  defp extra_dice(applied, double?) do
     for %{kind: kind, value: notation, source: source} <- applied,
         kind in RollRules.dice_kinds() do
       {:ok, dice} = Dice.parse(notation)
+      dice = if double?, do: double(dice), else: dice
       %{rolls: rolls, total: total} = Dice.roll(dice)
       sign = if kind == "penalty_dice", do: -1, else: 1
-      %{kind: kind, dice: notation, rolls: rolls, total: sign * total, source: source}
+      %{kind: kind, dice: to_string(dice), rolls: rolls, total: sign * total, source: source}
     end
   end
+
+  defp double_part(%{flat: _} = part), do: part
+  defp double_part(part), do: %{part | dice: double(part.dice)}
+
+  # A critical hit rolls the dice twice over; a modifier the dice carry
+  # (`1d4+1`) is added once, as the SRD adds modifiers "as normal".
+  defp double(%Dice{terms: terms} = dice),
+    do: %{dice | terms: Enum.map(terms, fn {count, sides} -> {count * 2, sides} end)}
 
   defp mode(applied) do
     case {any_kind?(applied, "advantage"), any_kind?(applied, "disadvantage")} do
@@ -175,6 +212,27 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
 
   defp crit_range(applied, base),
     do: applied |> values("crit_range") |> Enum.min(fn -> base end) |> min(base)
+
+  defp roll_parts(parts, settle) do
+    rolled =
+      Enum.map(parts, fn
+        %{flat: amount, type: type} ->
+          %{rolls: [], rolls_by_term: [], rerolls: [], naturals: [], total: amount}
+          |> Map.merge(%{dice: Integer.to_string(amount), type: type})
+
+        %{dice: dice, type: type} ->
+          dice |> roll_pool(settle) |> Map.merge(%{dice: to_string(dice), type: type})
+      end)
+
+    %{
+      rolls: Enum.flat_map(rolled, & &1.rolls),
+      rolls_by_term: Enum.flat_map(rolled, & &1.rolls_by_term),
+      rerolls: Enum.flat_map(rolled, & &1.rerolls),
+      naturals: Enum.flat_map(rolled, & &1.naturals),
+      total: rolled |> Enum.map(& &1.total) |> Enum.sum(),
+      parts: Enum.map(rolled, &Map.take(&1, [:dice, :type, :rolls, :total]))
+    }
+  end
 
   defp roll_pool(%Dice{terms: terms, multiplier: multiplier, modifier: modifier}, settle) do
     by_term =

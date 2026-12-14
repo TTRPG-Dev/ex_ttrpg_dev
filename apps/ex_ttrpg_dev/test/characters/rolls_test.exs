@@ -264,6 +264,124 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
     end
   end
 
+  describe "roll!/4 with dice from metadata" do
+    alias ExTTRPGDevTest.RollsFixture
+
+    setup do
+      {:ok, system: RollsFixture.system!(), character: RollsFixture.character()}
+    end
+
+    test "typed entries are rolled as parts, which add up to the dice total", %{
+      system: system,
+      character: character
+    } do
+      result = Characters.roll!(system, character, "typed_damage", "dagger")
+
+      assert result.dice == "1d4+1d6"
+      assert result.bonus == 2
+
+      assert [
+               %{dice: "1d4", type: "piercing", rolls: [d4], total: d4},
+               %{dice: "1d6", type: "fire", rolls: [d6], total: d6}
+             ] = result.parts
+
+      assert d4 in 1..4 and d6 in 1..6
+      assert result.rolls == [d4, d6]
+      assert [%{dice: "1d4"}, %{dice: "1d6"}] = result.rolls_by_term
+      assert result.total == d4 + d6 + 2
+    end
+
+    test "dice notation is one untyped part", %{system: system, character: character} do
+      assert %{dice: "1d8", parts: [%{dice: "1d8", type: nil, rolls: [_]}], bonus: 0} =
+               Characters.roll!(system, character, "versatile", "dagger")
+    end
+
+    test "fixed dice are one untyped part too", %{system: system, character: character} do
+      assert %{parts: [%{dice: "2d6", type: nil, rolls: [_, _]}]} =
+               Characters.roll!(system, character, "damage", "dagger")
+    end
+
+    test "critical: true rolls every part's dice twice over, the bonus once", %{
+      system: system,
+      character: character
+    } do
+      result = Characters.roll!(system, character, "typed_damage", "dagger", critical: true)
+
+      assert result.critical == true
+      assert result.dice == "2d4+2d6"
+
+      assert [
+               %{dice: "2d4", type: "piercing", rolls: [_, _]},
+               %{dice: "2d6", type: "fire", rolls: [_, _]}
+             ] = result.parts
+
+      assert result.total == Enum.sum(result.rolls) + 2
+    end
+
+    test "a whole number is a flat part, with no dice to roll", %{
+      system: system,
+      character: character
+    } do
+      result = Characters.roll!(system, character, "flat_damage", "dagger")
+
+      assert result.dice == "1+1d6"
+
+      assert [
+               %{dice: "1", type: "piercing", rolls: [], total: 1},
+               %{dice: "1d6", type: "fire", rolls: [d6], total: d6}
+             ] = result.parts
+
+      assert result.rolls == [d6]
+      assert result.total == 1 + d6 + 2
+    end
+
+    test "critical: true leaves a flat part as it is", %{system: system, character: character} do
+      result = Characters.roll!(system, character, "flat_damage", "dagger", critical: true)
+
+      assert result.dice == "1+2d6"
+      assert [%{dice: "1", total: 1, rolls: []}, %{dice: "2d6", rolls: [_, _]}] = result.parts
+      assert result.total == 1 + Enum.sum(result.rolls) + 2
+    end
+
+    test "critical: false rolls as usual and reports it", %{
+      system: system,
+      character: character
+    } do
+      assert %{critical: false, dice: "1d4+1d6"} =
+               Characters.roll!(system, character, "typed_damage", "dagger", critical: false)
+
+      assert %{critical: nil} = Characters.roll!(system, character, "typed_damage", "dagger")
+    end
+
+    test "critical: is refused for a roll with a crit range, or a non-boolean", %{
+      system: system,
+      character: character
+    } do
+      assert_raise ArgumentError, ~r/decides its own critical/, fn ->
+        Characters.roll!(system, character, "attack", "dagger", critical: true)
+      end
+
+      assert_raise ArgumentError, ~r/must be true or false/, fn ->
+        Characters.roll!(system, character, "typed_damage", "dagger", critical: "yes")
+      end
+    end
+
+    test "raises on metadata that isn't dice", %{system: system, character: character} do
+      for {damages, message} <- [
+            {[%{"type" => "fire"}], ~r/whose entry .* has no "dice"/},
+            {[%{"dice" => "lots", "type" => "fire"}], ~r/resolved to "lots" rather than dice/},
+            {-1, ~r/resolved to -1 rather than dice/},
+            {[%{"dice" => "-1", "type" => "fire"}], ~r/resolved to "-1" rather than dice/}
+          ] do
+        system = put_in(system.concept_metadata[{"weapon", "dagger"}]["damages"], damages)
+
+        assert_raise RuntimeError, message, fn ->
+          Characters.roll!(system, character, "typed_damage", "dagger")
+        end
+      end
+    end
+  end
+
   describe "roll!/4 with roll modifiers" do
     alias ExTTRPGDev.Characters.InventoryItem
     alias ExTTRPGDev.RuleSystem.Effect
@@ -392,6 +510,30 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
       system = put_in(system.concept_metadata[{"roll", "attack"}]["crit_range"], 1)
 
       assert %{critical: true} = Characters.roll!(system, tester(), "attack", "dagger")
+    end
+
+    test "modifiers apply to every part's dice, and the dropped roll has its parts" do
+      system =
+        system_with([
+          ~s|{roll = "typed_damage", kind = "minimum_die", value = 4}|,
+          ~s|{roll = "typed_damage", kind = "advantage"}|
+        ])
+
+      result = roll(system, tester(), "typed_damage", "dagger")
+
+      assert [%{type: "piercing", rolls: [4]}, %{type: "fire", rolls: [d6]}] = result.parts
+      assert d6 >= 4
+      assert [%{type: "piercing", rolls: [4]}, %{type: "fire"}] = result.dropped.parts
+    end
+
+    test "a critical rolls dice modifiers' dice twice over too" do
+      system = system_with([~s|{roll = "typed_damage", kind = "bonus_dice", value = "1d1"}|])
+
+      result =
+        Characters.roll!(system, tester(), "typed_damage", "dagger", critical: true)
+
+      assert [%{dice: "2d1", rolls: [1, 1], total: 2}] = result.extra_dice
+      assert result.total == Enum.sum(result.rolls) + result.bonus + 2
     end
 
     test "a situational modifier is reported, not applied" do

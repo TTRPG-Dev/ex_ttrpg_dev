@@ -90,6 +90,26 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
                ~s|roll "saving_throw" reads saving_throw('death').modifier, which isn't defined|
     end
 
+    # A dice_field may name the target's metadata (typed entries such as a
+    # weapon's damages) instead of a node.
+    test "a made roll's dice_field may be the target's metadata" do
+      dice_from = fn death_fields ->
+        DeathSavesFixture.load_with("concepts/saving_throws.toml", [
+          {~s|dice = "1d20"\ntarget_type|, ~s|dice_field = "save_dice"\ntarget_type|},
+          {~s|name = "Death"\n|, ~s|name = "Death"\n#{death_fields}|}
+        ])
+      end
+
+      {:ok, data} = dice_from.(~s|save_dice = [{dice = "1d20", type = "luck"}]\n|)
+      assert {:ok, _} = Graph.build(data)
+
+      {:ok, data} = dice_from.("")
+      assert {:error, {:invalid_resource_action, message}} = Graph.build(data)
+
+      assert message =~
+               ~s|roll "saving_throw" reads saving_throw('death').save_dice, which isn't defined|
+    end
+
     test "a made roll needs id and target, and nothing else" do
       assert action_error(@roll, ~s|roll = {id = "saving_throw"}|) =~ "needs id and target"
 

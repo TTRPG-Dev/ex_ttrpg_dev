@@ -378,17 +378,35 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
           "character" => slug,
           "roll" => roll_id,
           "concept" => concept_id
-        },
+        } = msg,
         state
       ) do
-    character = Characters.load_character!(slug)
-    system = RuleSystems.load_system_for!(character)
-    result = Characters.roll!(system, character, roll_id, concept_id)
-    {:ok, RollResult.serialize(system, result), state}
+    case roll_options(msg) do
+      {:ok, opts} ->
+        character = Characters.load_character!(slug)
+        system = RuleSystems.load_system_for!(character)
+        result = Characters.roll!(system, character, roll_id, concept_id, opts)
+        {:ok, RollResult.serialize(system, result), state}
+
+      {:error, _message} = error ->
+        error
+    end
   end
 
   def handle(%{"command" => cmd}, _state),
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
+
+  # `"critical"`, optional: a roll made for a critical hit (damage after a
+  # critical attack), whose dice the library rolls twice over.
+  defp roll_options(%{"critical" => critical}) when is_boolean(critical),
+    do: {:ok, critical: critical}
+
+  defp roll_options(%{"critical" => nil}), do: {:ok, []}
+
+  defp roll_options(%{"critical" => other}),
+    do: {:error, "\"critical\" must be true or false, got: #{inspect(other)}"}
+
+  defp roll_options(_msg), do: {:ok, []}
 
   # The copy is the source as saved, renamed and re-keyed: everything else
   # (rolls, decisions, effects, inventory, pending slots) carries over, so

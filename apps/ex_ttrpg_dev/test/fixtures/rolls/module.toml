@@ -4,6 +4,7 @@
 name = "Rolls Test System"
 slug = "rolls_test"
 version = "0.0.1"
+custom_metadata_keys = ["damages", "versatile_damage", "flat_damages"]
 
 [[concept_type]]
 id = "rolling_method"

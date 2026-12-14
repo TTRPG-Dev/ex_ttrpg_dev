@@ -548,7 +548,11 @@ defmodule ExTTRPGDev.Characters do
   Rolls the roll's dice and adds the resolved value of its `bonus_field` (if
   declared) on the concept. The dice are either the definition's fixed `dice`
   notation or, with `dice_field`, the resolved dice value of that field on the
-  concept (e.g. a `dice(...)` formula or a dice-valued mapping).
+  concept (e.g. a `dice(...)` formula or a dice-valued mapping), or else the
+  concept's metadata under that key: dice notation, or typed entries
+  (`[%{"dice" => "1d8", "type" => "slashing"}]`), rolled as one part each.
+  A whole number there (`"1"`) is a flat part with no dice, which a
+  critical doesn't double.
 
   Rolls are named rather than found by the concept's type, because several
   rolls can target one type (an attack and a damage roll on a weapon).
@@ -558,8 +562,10 @@ defmodule ExTTRPGDev.Characters do
   `:rolls` (list of individual die results), `:rolls_by_term` (the same results
   grouped by die size, as `%{dice: "2d6", rolls: [...]}` maps), `:bonus`, and
   `:total` (the dice total, including any modifier or multiplier they carry,
-  plus `:bonus`), and `:critical`: whether the die's natural face is in the
-  roll's `crit_range`, or `nil` for a roll without one.
+  plus `:bonus`), `:parts` (one `%{dice, type, rolls, total}` per part of
+  the dice, `type` `nil` unless a typed entry gave one; their totals add up
+  to the dice total), and `:critical`: whether the die's natural face is in
+  the roll's `crit_range`, or `nil` for a roll without one.
 
   The roll modifiers in effect (see "Roll modifiers" in
   `ExTTRPGDev.RuleSystem.Loader`) come from the character's active concepts
@@ -577,7 +583,8 @@ defmodule ExTTRPGDev.Characters do
     caller to judge. They aren't applied.
   - `:mode` — `:normal`, `:advantage` or `:disadvantage`.
   - `:dropped` — with advantage or disadvantage, the roll not kept
-    (`:rolls`, `:rolls_by_term` and `:total`, bonus included); otherwise `nil`.
+    (`:rolls`, `:rolls_by_term`, `:parts` and `:total`, bonus included);
+    otherwise `nil`.
   - `:rerolls` — the kept roll's rerolled dice, as `%{from: face, to: face}`.
   - `:extra_dice` — one `%{kind, dice, rolls, total, source}` per dice
     modifier applied, `total` negative for `penalty_dice`. `:total` and
@@ -587,11 +594,23 @@ defmodule ExTTRPGDev.Characters do
   without extra dice);
   `:critical` reads the natural face, before a minimum.
 
+  Options:
+
+  - `critical: true` — make the roll for a critical hit another roll
+    scored (a damage roll after a critical attack): its dice and every
+    `bonus_dice` / `penalty_dice` modifier's dice are rolled twice over
+    (`1d8` as `2d8`, Sneak Attack's dice too), and the bonus is added once.
+    `:critical` reports the option given (`true` or `false`). Only for a
+    roll without a `crit_range`, which decides its own.
+
   Raises if the system has no such roll, if the concept isn't one of the roll's
   target type, if the roll's dice or bonus field cannot be resolved for the
-  concept, or if a modifier's gate can't be evaluated.
+  concept, or if a modifier's gate can't be evaluated. Raises
+  `ArgumentError` on a `critical:` that isn't a boolean, or one given for a
+  roll with a crit range.
   """
-  defdelegate roll!(system, character, roll_id, concept_id), to: Rolls
+  def roll!(system, character, roll_id, concept_id, opts \\ []),
+    do: Rolls.roll!(system, character, {roll_id, concept_id}, opts)
 
   @doc """
   Returns the character's current and max value of every resource the

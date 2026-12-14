@@ -7,11 +7,15 @@ defmodule ExTTRPGDev.CLI.RollResult do
     names (their IDs when they have none).
   - `dice`, `rolls`, `bonus`, `total` — as the library gives them: `rolls`
     are the kept dice as they count, after rerolls and minimums.
+  - `parts` — the dice by part, `%{dice, type, rolls, total}` each: a
+    damage roll's typed entries (`type` `"slashing"`), or one part with
+    `type` `nil` for any other roll. Their totals add up to the dice's.
   - `mode` — `"normal"`, `"advantage"` or `"disadvantage"`.
   - `dropped` — the roll advantage or disadvantage didn't keep, as
     `%{rolls, total}`, or `nil`.
   - `rerolls` — `[%{from, to}]` for each die rerolled.
-  - `critical` — `true`/`false`, or `nil` for a roll without criticals.
+  - `critical` — `true`/`false`, or `nil` for a roll without criticals. A
+    roll made with `"critical"` in the request reports the value given.
   - `modifiers` — the applied modifiers, `situational` the ones left to the
     caller: each `%{kind, value, source}` (situational ones add
     `situation`), `source` being `%{type, id, name}` of the declaring
@@ -33,6 +37,7 @@ defmodule ExTTRPGDev.CLI.RollResult do
       roll_name: name(system, {Vocabulary.roll_type(), result.roll_id}),
       dice: result.dice,
       rolls: result.rolls,
+      parts: Enum.map(result.parts, &Map.take(&1, [:dice, :type, :rolls, :total])),
       bonus: result.bonus,
       total: result.total,
       mode: Atom.to_string(result.mode),

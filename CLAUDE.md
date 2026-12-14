@@ -78,6 +78,11 @@ values may decrease (e.g. warlock pact slot count drops at level 11).
 Step values may also be dice notation (`[[1, "1d4"], [5, "1d6"]]`), resolving to a
 dice value like `dice(count, sides)` does in a formula.
 
+A contribution target may be a wildcard, `type(*).field`: the loader expands it
+(`WildcardContributions`) to every concept of the type with that field as a node,
+narrowed by `filter = {key = value}` (equal, or one of a list's values). Concepts
+without the field are skipped; a wildcard matching nothing fails the load.
+
 `hidden = true` is useful for intermediate DAG nodes that exist only to support other
 calculations (e.g. `full_caster_slots`, `half_caster_slots`) and should not appear on
 the character sheet.
@@ -126,6 +131,11 @@ is #262.
 system's `roll` concepts for a concept of its `target_type` (rolls are named,
 not found by type: an attack and a damage roll can share one). A roll may
 declare `crit_range` (lowest natural face that's a critical; one fixed die only).
+A `dice_field` without a node reads the concept's metadata: dice notation or typed
+entries (`damages = [{dice = "1d8", type = "slashing"}]`), rolled as `:parts`; a
+whole number (`dice = "1"`) is a flat part, never rolled or doubled.
+`roll!(..., critical: true)` (`roll!/5`; only for a roll without a crit range) rolls the
+dice and dice modifiers twice over (`1d8` as `2d8`), the bonus once.
 
 A concept's `roll_modifiers` change how a roll is made, separately from
 `contributes`. They apply while the concept is active, or carried for an

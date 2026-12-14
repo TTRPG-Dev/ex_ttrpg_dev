@@ -19,6 +19,7 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
         dice: "1d20",
         rolls: [14],
         rolls_by_term: [%{dice: "1d20", rolls: [14]}],
+        parts: [%{dice: "1d20", type: nil, rolls: [14], total: 14}],
         bonus: 2,
         total: 16,
         mode: :normal,
@@ -42,6 +43,7 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
                roll_name: "Saving Throw",
                dice: "1d20",
                rolls: [14],
+               parts: [%{dice: "1d20", type: nil, rolls: [14], total: 14}],
                bonus: 2,
                total: 16,
                mode: "normal",
@@ -52,6 +54,17 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
                situational: [],
                extra_dice: []
              }
+    end
+
+    test "gives a damage roll's typed parts", %{system: system} do
+      parts = [
+        %{dice: "1d8", type: "slashing", rolls: [5], total: 5},
+        %{dice: "2d6", type: "fire", rolls: [3, 4], total: 7}
+      ]
+
+      data = RollResult.serialize(system, result(%{dice: "1d8+2d6", parts: parts}))
+
+      assert data.parts == parts
     end
 
     test "gives what each dice modifier rolled, with its source", %{system: system} do
@@ -183,6 +196,49 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
       assert %{roll_name: "Saving Throw", concept_name: "Wisdom", mode: "normal"} = data
       assert data.modifiers == [%{kind: "reroll_below", value: 2, source: halfling}]
       assert [%{situation: "against being frightened", source: ^halfling}] = data.situational
+    end
+
+    defp roll(slug, roll_id, concept_id, extra \\ %{}) do
+      {response, _state} =
+        Server.handle_command(
+          Map.merge(
+            %{
+              "command" => "characters.roll",
+              "character" => slug,
+              "roll" => roll_id,
+              "concept" => concept_id
+            },
+            extra
+          ),
+          %{pending: %{}, next_id: 1}
+        )
+
+      response
+    end
+
+    test "rolls a weapon's typed damage, twice over for a critical", %{slug: slug} do
+      assert %{data: %{parts: [%{dice: "1d8", type: "slashing"}], critical: nil}} =
+               roll(slug, "weapon_damage", "longsword")
+
+      assert %{data: %{dice: "2d8", critical: true, parts: [%{rolls: [_, _]}]}} =
+               roll(slug, "weapon_damage", "longsword", %{"critical" => true})
+
+      assert %{data: %{dice: "1d8", critical: false}} =
+               roll(slug, "weapon_damage", "longsword", %{"critical" => false})
+    end
+
+    test "refuses a critical that isn't a boolean, or one for a roll with a crit range", %{
+      slug: slug
+    } do
+      assert %{status: "error", message: message} =
+               roll(slug, "weapon_damage", "longsword", %{"critical" => "yes"})
+
+      assert message =~ ~s|"critical" must be true or false|
+
+      assert %{status: "error", message: message} =
+               roll(slug, "weapon_attack", "longsword", %{"critical" => true})
+
+      assert message =~ "decides its own critical"
     end
   end
 end

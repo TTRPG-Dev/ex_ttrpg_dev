@@ -159,6 +159,16 @@ pub(crate) fn format_selected_concepts(concepts: &[SelectedConcept]) -> String {
     out
 }
 
+/// Dice notation and what they rolled ("1d8: 5"), or the notation alone
+/// for flat damage with no dice to roll ("1").
+fn dice_rolled(dice: &str, rolls: &[i64]) -> String {
+    if rolls.is_empty() {
+        dice.to_string()
+    } else {
+        format!("{dice}: {}", join_numbers(rolls))
+    }
+}
+
 fn join_numbers(numbers: &[i64]) -> String {
     numbers
         .iter()
@@ -207,9 +217,33 @@ fn advantage_cancelled(r: &ConceptRollResult) -> bool {
     r.mode == RollMode::Normal && has("advantage") && has("disadvantage")
 }
 
-/// How the dice were rolled: the dropped roll, rerolls, a critical.
+/// A typed roll's parts, one line each ("5 slashing (1d8: 5)"), or none
+/// when no part has a type: the header already shows untyped dice.
+fn part_lines(r: &ConceptRollResult) -> Vec<String> {
+    if r.parts.iter().all(|p| p.part_type.is_none()) {
+        return Vec::new();
+    }
+    r.parts
+        .iter()
+        .map(|p| {
+            let typed = p
+                .part_type
+                .as_ref()
+                .map(|t| format!(" {t}"))
+                .unwrap_or_default();
+            if p.rolls.is_empty() {
+                format!("{}{typed}", p.total)
+            } else {
+                format!("{}{typed} ({})", p.total, dice_rolled(&p.dice, &p.rolls))
+            }
+        })
+        .collect()
+}
+
+/// How the dice were rolled: typed parts, the dropped roll, rerolls, a
+/// critical.
 fn dice_lines(r: &ConceptRollResult) -> Vec<String> {
-    let mut lines = Vec::new();
+    let mut lines = part_lines(r);
     if let Some(dropped) = &r.dropped {
         let mode = if r.mode == RollMode::Disadvantage {
             "Disadvantage"
@@ -256,12 +290,11 @@ fn modifier_lines(r: &ConceptRollResult) -> Vec<String> {
 pub(crate) fn format_roll(r: &ConceptRollResult) -> String {
     let extra: String = r.extra_dice.iter().map(describe_extra_dice).collect();
     let header = format!(
-        "{} ({}): {} ({}: {}, bonus: {}{extra})",
+        "{} ({}): {} ({}, bonus: {}{extra})",
         r.concept_name,
         r.roll_name,
         r.total,
-        r.dice,
-        join_numbers(&r.rolls),
+        dice_rolled(&r.dice, &r.rolls),
         signed(r.bonus)
     );
     std::iter::once(header)
@@ -788,6 +821,7 @@ mod tests {
             roll_name: "Saving Throw".to_string(),
             dice: "1d20".to_string(),
             rolls: vec![14],
+            parts: vec![],
             bonus: 2,
             total: 16,
             mode: RollMode::Normal,
@@ -847,6 +881,70 @@ mod tests {
         assert!(out.contains("  Critical!\n"));
         assert!(
             out.contains("  Applied: disadvantage (Chain Mail); reroll dice below 2 (Halfling)\n")
+        );
+    }
+
+    #[test]
+    fn format_roll_lists_typed_parts_with_their_damage_type() {
+        let mut r = roll_result();
+        r.concept_name = "Flame Tongue".to_string();
+        r.roll_name = "Weapon Damage".to_string();
+        r.dice = "1d8+2d6".to_string();
+        r.rolls = vec![5, 3, 4];
+        r.parts = vec![
+            RollPart {
+                dice: "1d8".to_string(),
+                part_type: Some("slashing".to_string()),
+                rolls: vec![5],
+                total: 5,
+            },
+            RollPart {
+                dice: "2d6".to_string(),
+                part_type: Some("fire".to_string()),
+                rolls: vec![3, 4],
+                total: 7,
+            },
+        ];
+        r.total = 14;
+        assert_eq!(
+            format_roll(&r),
+            "Flame Tongue (Weapon Damage): 14 (1d8+2d6: 5, 3, 4, bonus: +2)\n  \
+             5 slashing (1d8: 5)\n  7 fire (2d6: 3, 4)\n"
+        );
+    }
+
+    #[test]
+    fn format_roll_shows_flat_damage_without_rolls() {
+        let mut r = roll_result();
+        r.concept_name = "Blowgun".to_string();
+        r.roll_name = "Weapon Damage".to_string();
+        r.dice = "1".to_string();
+        r.rolls = vec![];
+        r.parts = vec![RollPart {
+            dice: "1".to_string(),
+            part_type: Some("piercing".to_string()),
+            rolls: vec![],
+            total: 1,
+        }];
+        r.total = 3;
+        assert_eq!(
+            format_roll(&r),
+            "Blowgun (Weapon Damage): 3 (1, bonus: +2)\n  1 piercing\n"
+        );
+    }
+
+    #[test]
+    fn format_roll_leaves_out_untyped_parts() {
+        let mut r = roll_result();
+        r.parts = vec![RollPart {
+            dice: "1d20".to_string(),
+            part_type: None,
+            rolls: vec![14],
+            total: 14,
+        }];
+        assert_eq!(
+            format_roll(&r),
+            "Wisdom (Saving Throw): 16 (1d20: 14, bonus: +2)\n"
         );
     }
 
