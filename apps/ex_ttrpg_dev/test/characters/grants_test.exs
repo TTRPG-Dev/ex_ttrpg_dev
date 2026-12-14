@@ -136,6 +136,38 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
     end
   end
 
+  describe "random_character!/1" do
+    test "answers the choices of concepts granted at creation" do
+      {:ok, data} =
+        GrantsFixture.load_modified(fn dir ->
+          GrantsFixture.replace_in(
+            dir,
+            "concepts/classes.toml",
+            ~s|when = "class('fighter').level >= 2"|,
+            ~s|when = "class('fighter').level >= 1"|
+          )
+        end)
+
+      system = GrantsFixture.build_system!(data)
+
+      fighters =
+        1..30
+        |> Enum.map(fn _ -> Characters.random_character!(system) end)
+        |> Enum.filter(
+          &(%Decision{scope: nil, choice: "class", selection: "fighter"} in &1.decisions)
+        )
+
+      assert fighters != []
+
+      for character <- fighters do
+        assert [%Decision{selection: style}] =
+                 Enum.filter(character.decisions, &(&1.scope == {"feature", "fighting_style"}))
+
+        assert style in ~w(archery defense)
+      end
+    end
+  end
+
   describe "has_concept?/3" do
     test "held_concepts/3 holds what it's true for, from the resolved nodes",
          %{system: system} do

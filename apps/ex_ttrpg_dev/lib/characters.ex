@@ -229,6 +229,10 @@ defmodule ExTTRPGDev.Characters do
   option left is skipped and stays pending. A sub-choice that rolls on a table
   is rolled (see `resolve_table_choice/5`).
 
+  Once those are made, the choices of each concept granted to the
+  character (see `active_concepts/2`) are made the same way, and again
+  for any concept their answers make granted.
+
   Starting equipment of the chosen concepts goes into the inventory, as with
   `ExTTRPGDev.Characters.Character.gen_character!/2`, which raises the same way
   on a malformed spec.
