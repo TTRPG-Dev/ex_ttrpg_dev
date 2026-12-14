@@ -11,7 +11,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
   alias ExTTRPGDev.CLI.ConceptDisplay
   alias ExTTRPGDev.CLI.InstanceSheet
-  alias ExTTRPGDev.RuleSystem.{InventoryRules, TableRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{GrantRules, InventoryRules, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @table_type Vocabulary.table_type()
@@ -520,6 +520,9 @@ defmodule ExTTRPGDev.CLI.Serializer do
       inventory_ids: inventory_ids,
       signed: MapSet.new(system.module.display_config.signed_fields),
       choice_types: choice_types,
+      # Each has a `granted` node, so it has values whether or not the
+      # character has it; listed only while granted.
+      granted: GrantRules.granted_concepts(system.concept_metadata),
       active: active
     }
 
@@ -537,11 +540,12 @@ defmodule ExTTRPGDev.CLI.Serializer do
       ctx.concept_metadata
       |> Enum.filter(fn {{type, _id}, _} -> type == concept_type.id end)
       |> Enum.sort_by(fn {{_type, id}, _} -> id end)
-      |> Enum.filter(fn {{type, id}, meta} ->
-        Map.has_key?(resolved_by_concept, {type, id}) and
+      |> Enum.filter(fn {key, meta} ->
+        Map.has_key?(resolved_by_concept, key) and
           not Map.get(meta, "hidden", false) and
-          (not inventoriable or MapSet.member?(ctx.inventory_ids, {type, id})) and
-          (not choice_driven or MapSet.member?(ctx.active, {type, id}))
+          (not inventoriable or MapSet.member?(ctx.inventory_ids, key)) and
+          (not (choice_driven or MapSet.member?(ctx.granted, key)) or
+             MapSet.member?(ctx.active, key))
       end)
 
     if concepts == [] do
