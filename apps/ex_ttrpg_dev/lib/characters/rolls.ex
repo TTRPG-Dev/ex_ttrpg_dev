@@ -54,20 +54,21 @@ defmodule ExTTRPGDev.Characters.Rolls do
     roll_meta = Map.fetch!(system.concept_metadata, {@roll_type, roll_id})
     type_id = roll_meta["target_type"]
     node = &fetch_node!(resolved, {type_id, concept_id, &1}, roll_id)
+    concept = {resolved, {type_id, concept_id}, system.concept_metadata}
 
-    dice = roll_dice!(roll_meta, roll_id, node)
+    parts = roll_parts!(roll_meta, roll_id, concept)
     bonus = roll_bonus!(roll_meta, roll_id, node)
 
     {applied, situational} =
       RollModifiers.in_effect(system, character, resolved, {roll_id, concept_id})
 
-    result = RollModifiers.roll(dice, applied, RollRules.crit_range(roll_meta))
+    result = RollModifiers.roll(parts, applied, RollRules.crit_range(roll_meta))
 
     Map.merge(result, %{
       roll_id: roll_id,
       type_id: type_id,
       concept_id: concept_id,
-      dice: to_string(dice),
+      dice: Enum.map_join(parts, "+", &to_string(&1.dice)),
       bonus: bonus,
       total: result.total + bonus,
       dropped: result.dropped && %{result.dropped | total: result.dropped.total + bonus},
@@ -77,32 +78,68 @@ defmodule ExTTRPGDev.Characters.Rolls do
   end
 
   # A roll definition takes its dice either from fixed `dice` notation or
-  # from `dice_field`, a node on the target concept whose resolved value is
-  # dice (from `dice()` or a dice-valued mapping) or dice notation.
-  defp roll_dice!(%{"dice" => _, "dice_field" => _}, roll_id, _node) do
+  # from `dice_field`: a node on the target concept whose resolved value is
+  # dice (from `dice()` or a dice-valued mapping) or dice notation, or else
+  # a metadata key holding dice notation or a list of typed entries
+  # (`damages = [{dice = "1d8", type = "slashing"}]`), one part each.
+  defp roll_parts!(%{"dice" => _, "dice_field" => _}, roll_id, _concept) do
     raise "Roll #{inspect(roll_id)} declares both \"dice\" and \"dice_field\"; use one"
   end
 
-  defp roll_dice!(%{"dice_field" => field}, roll_id, node) do
-    case Dice.parse(node.(field)) do
+  defp roll_parts!(%{"dice_field" => field}, roll_id, {resolved, {type_id, id}, metadata}) do
+    case Map.fetch(resolved, {type_id, id, field}) do
+      {:ok, value} ->
+        [%{dice: field_dice!(value, roll_id, field), type: nil}]
+
+      :error ->
+        metadata
+        |> Map.get({type_id, id}, %{})
+        |> Map.fetch(field)
+        |> case do
+          {:ok, value} ->
+            metadata_parts!(value, roll_id, field)
+
+          :error ->
+            raise "Roll #{inspect(roll_id)} reads field #{inspect(field)}, " <>
+                    "which concept \"#{type_id}('#{id}')\" does not have"
+        end
+    end
+  end
+
+  defp roll_parts!(%{"dice" => notation}, roll_id, _concept) do
+    case Dice.parse(notation) do
+      {:ok, dice} -> [%{dice: dice, type: nil}]
+      {:error, message} -> raise "Roll #{inspect(roll_id)} has #{message}"
+    end
+  end
+
+  defp roll_parts!(_roll_meta, roll_id, _concept) do
+    raise "Roll #{inspect(roll_id)} declares neither \"dice\" nor \"dice_field\""
+  end
+
+  defp metadata_parts!([_ | _] = entries, roll_id, field) do
+    Enum.map(entries, fn
+      %{"dice" => notation} = entry ->
+        %{dice: field_dice!(notation, roll_id, field), type: entry["type"]}
+
+      other ->
+        raise "Roll #{inspect(roll_id)} reads dice from field #{inspect(field)}, " <>
+                "whose entry #{inspect(other)} has no \"dice\""
+    end)
+  end
+
+  defp metadata_parts!(value, roll_id, field),
+    do: [%{dice: field_dice!(value, roll_id, field), type: nil}]
+
+  defp field_dice!(value, roll_id, field) do
+    case Dice.parse(value) do
       {:ok, dice} ->
         dice
 
       {:error, _} ->
         raise "Roll #{inspect(roll_id)} reads dice from field #{inspect(field)}, " <>
-                "which resolved to #{inspect(node.(field))} rather than dice"
+                "which resolved to #{inspect(value)} rather than dice"
     end
-  end
-
-  defp roll_dice!(%{"dice" => notation}, roll_id, _node) do
-    case Dice.parse(notation) do
-      {:ok, dice} -> dice
-      {:error, message} -> raise "Roll #{inspect(roll_id)} has #{message}"
-    end
-  end
-
-  defp roll_dice!(_roll_meta, roll_id, _node) do
-    raise "Roll #{inspect(roll_id)} declares neither \"dice\" nor \"dice_field\""
   end
 
   # `bonus_field` is optional: a damage pool such as Sneak Attack has no

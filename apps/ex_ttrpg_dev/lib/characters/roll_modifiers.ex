@@ -107,22 +107,29 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
     its source. Rerolls and minimums don't touch them, and they don't
     affect a critical.
 
+  `parts` are the roll's dice, each `%{dice: %Dice{}, type: label | nil}`
+  (a roll's typed damage, such as `1d8` slashing and `2d6` fire). A pool
+  is every part, rolled once each: advantage keeps the higher pool,
+  rerolls and minimums apply to every part's dice.
+
   Returns the kept roll's `:rolls`, `:rolls_by_term`, `:rerolls` (as
-  `%{from: face, to: face}`) and `:total` (the dice and any extra dice),
+  `%{from: face, to: face}`), `:parts` (`%{dice, type, rolls, total}` per
+  part, `dice` in notation) and `:total` (the dice and any extra dice),
   with `:mode` (`:normal`, `:advantage` or `:disadvantage`), `:dropped`
-  (the other roll's `:rolls`, `:rolls_by_term` and `:total`, or `nil`),
+  (the other roll's `:rolls`, `:rolls_by_term`, `:parts` and `:total`, or
+  `nil`),
   `:critical` and `:extra_dice`: one `%{kind, dice, rolls, total, source}`
   per dice modifier, `total` negative for a penalty.
   """
-  @spec roll(Dice.t(), [reported()], pos_integer() | nil) :: map()
-  def roll(%Dice{} = dice, applied, crit_range) do
+  @spec roll([%{dice: Dice.t(), type: term()}], [reported()], pos_integer() | nil) :: map()
+  def roll(parts, applied, crit_range) when is_list(parts) do
     mode = mode(applied)
     settle = &settle(&1, &2, highest(applied, "reroll_below"), highest(applied, "minimum_die"))
 
     {kept, dropped} =
       mode
       |> pool_count()
-      |> then(&for(_ <- 1..&1, do: roll_pool(dice, settle)))
+      |> then(&for(_ <- 1..&1, do: roll_parts(parts, settle)))
       |> keep(mode)
 
     extra = extra_dice(applied)
@@ -136,7 +143,7 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
       dropped:
         dropped &&
           dropped
-          |> Map.take([:rolls, :rolls_by_term, :total])
+          |> Map.take([:rolls, :rolls_by_term, :parts, :total])
           |> Map.update!(:total, &(&1 + extra_total)),
       critical: critical(kept, crit_range(applied, crit_range)),
       extra_dice: extra
@@ -175,6 +182,22 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
 
   defp crit_range(applied, base),
     do: applied |> values("crit_range") |> Enum.min(fn -> base end) |> min(base)
+
+  defp roll_parts(parts, settle) do
+    rolled =
+      Enum.map(parts, fn %{dice: dice, type: type} ->
+        dice |> roll_pool(settle) |> Map.merge(%{dice: to_string(dice), type: type})
+      end)
+
+    %{
+      rolls: Enum.flat_map(rolled, & &1.rolls),
+      rolls_by_term: Enum.flat_map(rolled, & &1.rolls_by_term),
+      rerolls: Enum.flat_map(rolled, & &1.rerolls),
+      naturals: Enum.flat_map(rolled, & &1.naturals),
+      total: rolled |> Enum.map(& &1.total) |> Enum.sum(),
+      parts: Enum.map(rolled, &Map.take(&1, [:dice, :type, :rolls, :total]))
+    }
+  end
 
   defp roll_pool(%Dice{terms: terms, multiplier: multiplier, modifier: modifier}, settle) do
     by_term =

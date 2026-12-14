@@ -124,9 +124,14 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     definition targets.
   - `"dice"` *(string)* — fixed dice notation (e.g. `"d8"`, `"2d6+1"`); see
     `ExTTRPGDev.RuleSystem.Dice`. Exclusive with `"dice_field"`.
-  - `"dice_field"` *(string: node field name)* — the field on the target concept
-    whose resolved value is the dice to roll: a dice value (from `dice(...)` or a
-    dice-valued mapping) or dice notation. Exclusive with `"dice"`.
+  - `"dice_field"` *(string: field name)* — the field on the target concept
+    holding the dice to roll. A node's resolved value is a dice value (from
+    `dice(...)` or a dice-valued mapping) or dice notation. Without a node,
+    the concept's metadata under that key is read: dice notation, or a list
+    of typed entries `{dice = notation, type = label}` (a weapon's
+    `damages = [{dice = "1d8", type = "slashing"}]`), each rolled as its
+    own part. The library passes `type` through without reading it.
+    Exclusive with `"dice"`.
   - `"bonus_field"` *(string: node field name, optional)* — the field on the target
     concept that holds a numeric roll bonus. Without it the bonus is 0.
   - `"crit_range"` *(integer, optional)* — the lowest natural face of the roll's

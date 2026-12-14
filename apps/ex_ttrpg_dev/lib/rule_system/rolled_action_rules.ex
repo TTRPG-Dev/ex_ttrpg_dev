@@ -97,7 +97,7 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
         type_id = meta["target_type"]
 
         if Map.has_key?(known.concepts, {type_id, concept_id}) do
-          check_roll_fields(path, {roll_id, meta}, {type_id, concept_id}, known.nodes)
+          check_roll_fields(path, {roll_id, meta}, {type_id, concept_id}, known)
         else
           action_error(
             "#{path}.target: roll #{inspect(roll_id)} targets #{type_id} concepts, " <>
@@ -110,10 +110,15 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
     end
   end
 
-  defp check_roll_fields(path, {roll_id, meta}, {type_id, concept_id}, nodes) do
-    ~w(dice_field bonus_field)
-    |> Enum.map(&meta[&1])
-    |> Enum.reject(&(is_nil(&1) or Map.has_key?(nodes, {type_id, concept_id, &1})))
+  # The bonus is a node; the dice may be a node or the concept's metadata
+  # (typed entries such as a weapon's `damages`).
+  defp check_roll_fields(path, {roll_id, meta}, {type_id, concept_id} = concept, known) do
+    node? = &Map.has_key?(known.nodes, {type_id, concept_id, &1})
+    metadata? = &Map.has_key?(Map.get(known.concepts, concept, %{}), &1)
+
+    [{meta["dice_field"], &(node?.(&1) or metadata?.(&1))}, {meta["bonus_field"], node?}]
+    |> Enum.reject(fn {field, defined?} -> is_nil(field) or defined?.(field) end)
+    |> Enum.map(&elem(&1, 0))
     |> case do
       [] ->
         nil

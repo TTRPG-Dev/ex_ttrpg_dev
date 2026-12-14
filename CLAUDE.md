@@ -131,6 +131,8 @@ is #262.
 system's `roll` concepts for a concept of its `target_type` (rolls are named,
 not found by type: an attack and a damage roll can share one). A roll may
 declare `crit_range` (lowest natural face that's a critical; one fixed die only).
+A `dice_field` without a node reads the concept's metadata: dice notation or typed
+entries (`damages = [{dice = "1d8", type = "slashing"}]`), rolled as `:parts`.
 
 A concept's `roll_modifiers` change how a roll is made, separately from
 `contributes`. They apply while the concept is active, or carried for an

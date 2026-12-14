@@ -22,6 +22,9 @@ modifier.formula = "2 * skill('climbing').proficiency"
 [weapon.dagger]
 name = "Dagger"
 attack_bonus.formula = "ability('dexterity').modifier"
+# Typed damage entries and plain notation, rolled from metadata.
+damages = [{dice = "1d4", type = "piercing"}, {dice = "1d6", type = "fire"}]
+versatile_damage = "1d8"
 
 [background.urchin]
 name = "Urchin"
