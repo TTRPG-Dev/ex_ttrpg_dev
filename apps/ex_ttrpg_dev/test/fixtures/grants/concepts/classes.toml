@@ -1,0 +1,55 @@
+[class.barbarian]
+name = "Barbarian"
+grants = [
+  {type = "feature", id = "rage", when = "class('barbarian').level >= 1"},
+  {type = "feature", id = "fast_movement", when = "class('barbarian').level >= 3"},
+  {type = "feature", id = "unarmored_defense"},
+  {type = "feature", id = "battle_focus", when = "condition('raging').applied"},
+]
+
+[class.barbarian.multiclass]
+
+[class.fighter]
+name = "Fighter"
+grants = [{type = "feature", id = "fighting_style", when = "class('fighter').level >= 2"}]
+
+[class.fighter.multiclass]
+
+[feature.rage]
+name = "Rage"
+contributes = [{target = "character_trait('attack_bonus').bonus", value = 2}]
+
+[feature.fast_movement]
+name = "Fast Movement"
+contributes = [{target = "character_trait('speed').feet", value = 10}]
+grants = [{type = "feature", id = "feral_instinct", when = "class('barbarian').level >= 4"}]
+
+[feature.feral_instinct]
+name = "Feral Instinct"
+contributes = [{target = "character_trait('attack_bonus').bonus", value = 1}]
+
+[feature.unarmored_defense]
+name = "Unarmored Defense"
+
+[feature.battle_focus]
+name = "Battle Focus"
+
+[feature.battle_focus.choices.skill]
+type = "skill"
+options = ["athletics"]
+contributes_field = "proficiency"
+contributes_value = 1
+
+[feature.fighting_style]
+name = "Fighting Style"
+
+[feature.fighting_style.choices.style]
+type = "fighting_style"
+options = ["archery", "defense"]
+
+[fighting_style.archery]
+name = "Archery"
+contributes = [{target = "character_trait('attack_bonus').bonus", value = 2}]
+
+[fighting_style.defense]
+name = "Defense"

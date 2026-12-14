@@ -47,6 +47,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @on_depleted_key "on_depleted"
   @on_replenished_key "on_replenished"
   @contribution_filter_key "filter"
+  @grants_key "grants"
+  @granted_field "granted"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -59,7 +61,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     contributes hidden value_type multiclass
     max temporary keeps depletes_on recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
-    crit_range roll_modifiers on_depleted on_replenished outcomes
+    crit_range roll_modifiers on_depleted on_replenished outcomes grants
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -67,6 +69,19 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
 
   @doc "Reserved type ID for character advancement (progression) concepts."
   def progression_type, do: @progression_type
+
+  @doc """
+  The metadata key listing the concepts a concept grants while it is
+  active (`grants = [{type = "feature", id = "rage", when = "..."}]`).
+  """
+  def grants_key, do: @grants_key
+
+  @doc """
+  The field name of the node the library synthesizes on each granted
+  concept, at least 1 while a grant of it holds (e.g.
+  `feature('rage').granted`).
+  """
+  def granted_field, do: @granted_field
 
   @doc "Reserved type ID for die-roll definition concepts."
   def roll_type, do: @roll_type

@@ -1,0 +1,49 @@
+# A minimal system whose classes grant features by level, for tests of
+# concept grants.
+[module]
+name = "Grants Test System"
+slug = "grants_test"
+version = "0.0.1"
+level_node = "character_trait('character_level').level"
+class_concept_type = "class"
+appliable_concept_types = ["condition"]
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "character_trait"
+name = "Character Trait"
+
+[[concept_type]]
+id = "class"
+name = "Class"
+
+[[concept_type]]
+id = "feature"
+name = "Feature"
+
+[[concept_type]]
+id = "fighting_style"
+name = "Fighting Style"
+
+[[concept_type]]
+id = "skill"
+name = "Skill"
+
+[[concept_type]]
+id = "condition"
+name = "Condition"
+
+[[concept_type]]
+id = "award"
+name = "Award"
+
+[[concept_type]]
+id = "character_progression"
+name = "Character Progression"

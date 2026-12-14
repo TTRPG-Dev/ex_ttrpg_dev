@@ -1,0 +1,41 @@
+[rolling_method.flat]
+dice = "3d6"
+default = true
+
+[ability.strength]
+name = "Strength"
+score.type = "generated"
+
+[character_trait.experience_points]
+name = "Experience Points"
+total.type = "accumulator"
+total.base = "0"
+
+[character_trait.character_level]
+name = "Character Level"
+level.type = "mapping"
+level.input = "character_trait('experience_points').total"
+level.steps = [[0, 1], [100, 2], [200, 3], [300, 4]]
+
+[character_trait.attack_bonus]
+name = "Attack Bonus"
+bonus.type = "accumulator"
+bonus.base = "0"
+
+[character_trait.speed]
+name = "Speed"
+feet.type = "accumulator"
+feet.base = "30"
+
+[skill.athletics]
+name = "Athletics"
+proficiency.type = "accumulator"
+proficiency.base = "0"
+
+[award.experience_points]
+name = "Experience Points"
+value_type = "integer"
+effect_target = "character_trait('experience_points').total"
+
+[condition.raging]
+name = "Raging"

@@ -772,6 +772,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     Dice,
     Effect,
     Expression,
+    GrantRules,
     InstanceRules,
     InventoryRules,
     Node,
@@ -819,6 +820,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
          {:ok, data} <- add_class_level_nodes(data, rule_module),
          {:ok, data} <- add_resource_nodes(data),
          {:ok, data} <- add_applied_nodes(data, rule_module),
+         {:ok, data} <- GrantRules.add_granted_nodes(data),
          {:ok, data} <- WildcardContributions.expand(data),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
