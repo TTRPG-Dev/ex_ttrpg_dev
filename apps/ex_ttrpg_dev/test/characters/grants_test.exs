@@ -137,6 +137,21 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
   end
 
   describe "has_concept?/3" do
+    test "held_concepts/3 holds what it's true for, from the resolved nodes",
+         %{system: system} do
+      character = fighter(2, decisions: [style_answer("archery")])
+      held = Characters.held_concepts(system, character, resolved(system, character))
+
+      assert held ==
+               MapSet.new([
+                 {"class", "fighter"},
+                 {"feature", "fighting_style"},
+                 {"fighting_style", "archery"}
+               ])
+
+      assert Enum.all?(held, &Characters.has_concept?(system, character, &1))
+    end
+
     test "holds a granted concept only while its grant holds", %{system: system} do
       refute Characters.has_concept?(system, fighter(1), {"feature", "fighting_style"})
       assert Characters.has_concept?(system, fighter(2), {"feature", "fighting_style"})

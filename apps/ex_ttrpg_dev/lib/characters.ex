@@ -532,6 +532,14 @@ defmodule ExTTRPGDev.Characters do
   defdelegate has_concept?(system, character, key), to: Effects
 
   @doc """
+  Every concept `has_concept?/3` is true for, as a set of
+  `{type_id, concept_id}`, given the character's resolved nodes (from
+  `resolved_state/2`): asking about many concepts evaluates the
+  character once, rather than once each.
+  """
+  defdelegate held_concepts(system, character, resolved), to: Effects
+
+  @doc """
   Returns a concept's metadata as it applies to a character.
 
   For most concepts this is the concept's metadata unchanged. For a class

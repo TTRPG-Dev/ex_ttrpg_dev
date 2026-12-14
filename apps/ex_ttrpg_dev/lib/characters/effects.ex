@@ -206,13 +206,22 @@ defmodule ExTTRPGDev.Characters.Effects do
   # The concepts the character has (see has_concept?/3), granted ones only
   # while their grants hold.
   def held_concepts(%LoadedSystem{} = system, %Character{} = character),
-    do: held_concepts(system, character, active_concepts(system, character))
+    do: with_picks(system, character, active_concepts(system, character))
+
+  @doc """
+  The concepts the character has, as `has_concept?/3` tells, given its
+  resolved nodes.
+
+  See `ExTTRPGDev.Characters.held_concepts/3` for documentation.
+  """
+  def held_concepts(%LoadedSystem{} = system, %Character{} = character, resolved),
+    do: with_picks(system, character, active_concepts(system, character, resolved))
 
   # The active concepts plus those picked through a progression, each with
   # the concepts its own decided choices select. Progression picks aren't
   # active (their contributes don't apply), but they're still the
   # character's.
-  defp held_concepts(system, character, active),
+  defp with_picks(system, character, active),
     do: MapSet.union(active, picked_concepts(system, character))
 
   # The concepts picked through a progression, with those their decided
