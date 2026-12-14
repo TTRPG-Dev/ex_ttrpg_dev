@@ -25,6 +25,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Generation
   alias ExTTRPGDev.Characters.Instantiation
+  alias ExTTRPGDev.Characters.LapsedGrants
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.Characters.Preparation
   alias ExTTRPGDev.Characters.Progression
@@ -309,7 +310,8 @@ defmodule ExTTRPGDev.Characters do
   {:ok, character} = Characters.level_up(system, character, class: "fighter")
   ```
   """
-  def level_up(system, character, opts \\ []), do: ClassLevels.level_up(system, character, opts)
+  def level_up(system, character, opts \\ []),
+    do: system |> ClassLevels.level_up(character, opts) |> LapsedGrants.after_change(system)
 
   @doc """
   Applies an award concept to a character.
@@ -337,7 +339,10 @@ defmodule ExTTRPGDev.Characters do
   - `:missing_effect_target` / `{:invalid_effect_target, target}`
   """
   def apply_award(system, character, award_id, value \\ nil),
-    do: Advancement.apply_award(system, character, award_id, value)
+    do:
+      system
+      |> Advancement.apply_award(character, award_id, value)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Resolves a pending progression choice for a character.
@@ -366,7 +371,9 @@ defmodule ExTTRPGDev.Characters do
   """
   def resolve_progression_choice(system, character, progression_id, selection, value \\ nil),
     do:
-      Advancement.resolve_progression_choice(system, character, progression_id, selection, value)
+      system
+      |> Advancement.resolve_progression_choice(character, progression_id, selection, value)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Fetches the definition map of the sub-choice `choice_id` declared by the
@@ -424,7 +431,11 @@ defmodule ExTTRPGDev.Characters do
 
   Returns `{:ok, updated_character}` or `{:error, reason}`.
   """
-  defdelegate activate(system, character, type_id, item_ids), to: Preparation
+  def activate(system, character, type_id, item_ids),
+    do:
+      system
+      |> Preparation.activate(character, type_id, item_ids)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Adds a concept to the appropriate typed inventory when a qualifying character
@@ -440,8 +451,11 @@ defmodule ExTTRPGDev.Characters do
 
   Returns `{:ok, updated_character}` or `{:error, reason}`.
   """
-  defdelegate add_to_typed_inventory(system, character, progression_id, concept_id),
-    to: Preparation
+  def add_to_typed_inventory(system, character, progression_id, concept_id),
+    do:
+      system
+      |> Preparation.add_to_typed_inventory(character, progression_id, concept_id)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Returns the set of active `{type_id, concept_id}` pairs for a character.
@@ -689,7 +703,10 @@ defmodule ExTTRPGDev.Characters do
   ```
   """
   def spend(system, character, resource_id, amount, opts \\ []),
-    do: Resources.spend(system, character, {resource_id, amount}, opts)
+    do:
+      system
+      |> Resources.spend(character, {resource_id, amount}, opts)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Restores `amount` (a non-negative integer) of a resource, never past its
@@ -704,7 +721,11 @@ defmodule ExTTRPGDev.Characters do
   reasons as `spend/5` except `:insufficient_resource` and
   `:invalid_option`.
   """
-  defdelegate restore(system, character, resource_id, amount), to: Resources
+  def restore(system, character, resource_id, amount),
+    do:
+      system
+      |> Resources.restore(character, resource_id, amount)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Sets a resource's temporary pool (temporary hit points) to `amount`. The
@@ -717,7 +738,11 @@ defmodule ExTTRPGDev.Characters do
   - `{:invalid_amount, amount}`
   - `{:no_temporary_pool, id}` — the resource doesn't declare `temporary = true`
   """
-  defdelegate set_temporary(system, character, resource_id, amount), to: Resources
+  def set_temporary(system, character, resource_id, amount),
+    do:
+      system
+      |> Resources.set_temporary(character, resource_id, amount)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Triggers an event (a short rest, a long rest, dawn, the end of the
@@ -788,7 +813,11 @@ defmodule ExTTRPGDev.Characters do
   {:ok, character} = Characters.trigger_event(system, character, "long_rest")
   ```
   """
-  defdelegate trigger_event(system, character, event_id), to: Resources
+  def trigger_event(system, character, event_id),
+    do:
+      system
+      |> Resources.trigger_event(character, event_id)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Performs a resource action: a single exchange that spends a fixed amount
@@ -882,7 +911,10 @@ defmodule ExTTRPGDev.Characters do
   ```
   """
   def perform(system, character, action_id, opts \\ []),
-    do: Resources.perform(system, character, action_id, opts)
+    do:
+      system
+      |> Resources.perform(character, action_id, opts)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Applies a concept to a character: a condition (poisoned), a state
@@ -979,7 +1011,10 @@ defmodule ExTTRPGDev.Characters do
   ```
   """
   def apply_concept(system, character, type_id, concept_id, opts \\ []),
-    do: AppliedConcepts.apply_concept(system, character, {type_id, concept_id}, opts)
+    do:
+      system
+      |> AppliedConcepts.apply_concept(character, {type_id, concept_id}, opts)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Passes time for a character: `amount` (a non-negative integer) of one
@@ -1014,7 +1049,10 @@ defmodule ExTTRPGDev.Characters do
   ```
   """
   def pass_time(system, character, amount, unit),
-    do: AppliedConcepts.pass_time(system, character, amount, unit)
+    do:
+      system
+      |> AppliedConcepts.pass_time(character, amount, unit)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Removes a concept applied with `apply_concept/5`. Removing a concept
@@ -1050,7 +1088,10 @@ defmodule ExTTRPGDev.Characters do
   ```
   """
   def remove_concept(system, character, type_id, concept_id),
-    do: AppliedConcepts.remove_concept(system, character, {type_id, concept_id})
+    do:
+      system
+      |> AppliedConcepts.remove_concept(character, {type_id, concept_id})
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the
@@ -1104,7 +1145,8 @@ defmodule ExTTRPGDev.Characters do
   table choice that can't be answered (see `resolve_table_choice/5`) is left
   pending.
   """
-  defdelegate auto_resolve_pending(system, character), to: Resolution
+  def auto_resolve_pending(system, character),
+    do: system |> Resolution.auto_resolve_pending(character) |> LapsedGrants.after_change(system)
 
   @doc """
   Randomly resolves all pending progression choices for a character, regardless of level.
@@ -1122,7 +1164,8 @@ defmodule ExTTRPGDev.Characters do
   as are table choices that can't be answered (see `resolve_table_choice/5`).
   Value progressions randomly choose between "rolled" (actual dice roll) and "average" (sides/2 + 1).
   """
-  defdelegate random_resolve_all(system, character), to: Resolution
+  def random_resolve_all(system, character),
+    do: system |> Resolution.random_resolve_all(character) |> LapsedGrants.after_change(system)
 
   @doc """
   Returns `{:ok, %{slots: slots, errors: errors}}`, where `slots` is the list
@@ -1238,7 +1281,11 @@ defmodule ExTTRPGDev.Characters do
     Characters.resolve_table_choice(system, character, {"background", "acolyte"}, "bond", :roll)
   ```
   """
-  defdelegate resolve_table_choice(system, character, scope, choice_id, answer), to: Tables
+  def resolve_table_choice(system, character, scope, choice_id, answer),
+    do:
+      system
+      |> Tables.resolve_table_choice(character, scope, choice_id, answer)
+      |> LapsedGrants.after_change(system)
 
   @doc """
   Builds a character from a concept with `fixed_values` (a creature, an

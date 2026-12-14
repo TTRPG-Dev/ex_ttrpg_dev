@@ -32,6 +32,9 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
   defp style_answer(style),
     do: %Decision{scope: {"feature", "fighting_style"}, choice: "style", selection: style}
 
+  defp focus_answer,
+    do: %Decision{scope: {"feature", "battle_focus"}, choice: "skill", selection: "athletics"}
+
   describe "active_concepts/2" do
     test "includes granted concepts whose when holds", %{system: system} do
       assert features(system, barbarian(1)) == MapSet.new(~w(rage unarmored_defense))
@@ -123,6 +126,38 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
     test "holds a granted concept only while its grant holds", %{system: system} do
       refute Characters.has_concept?(system, fighter(1), {"feature", "fighting_style"})
       assert Characters.has_concept?(system, fighter(2), {"feature", "fighting_style"})
+    end
+  end
+
+  describe "a grant that stops holding" do
+    test "deletes the answers under the granted concept", %{system: system} do
+      {:ok, character} = Characters.apply_concept(system, barbarian(1), "condition", "raging")
+      assert "battle_focus" in features(system, character)
+
+      character = %{character | decisions: character.decisions ++ [focus_answer()]}
+      assert resolved(system, character)[{"skill", "athletics", "proficiency"}] == 1
+
+      {:ok, character} = Characters.remove_concept(system, character, "condition", "raging")
+
+      refute focus_answer() in character.decisions
+      assert resolved(system, character)[{"skill", "athletics", "proficiency"}] == 0
+    end
+
+    test "deletes the answers under what the granted concept's choices selected",
+         %{system: system} do
+      # Hand-built, as a grant that held once and no longer does leaves it.
+      under_archery = %Decision{scope: {"fighting_style", "archery"}, choice: "x", selection: "y"}
+      character = fighter(1, decisions: [style_answer("archery"), under_archery])
+
+      character = Characters.auto_resolve_pending(system, character)
+
+      refute style_answer("archery") in character.decisions
+      refute under_archery in character.decisions
+    end
+
+    test "keeps the answers while the grant holds", %{system: system} do
+      character = fighter(2, decisions: [style_answer("archery")])
+      assert Characters.auto_resolve_pending(system, character).decisions == character.decisions
     end
   end
 end

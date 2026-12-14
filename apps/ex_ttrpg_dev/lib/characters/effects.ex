@@ -66,6 +66,16 @@ defmodule ExTTRPGDev.Characters.Effects do
         do: key
   end
 
+  @doc false
+  # The concepts the character could have only through grants, whether or
+  # not they hold.
+  def grant_only_concepts(%LoadedSystem{} = system, %Character{} = character) do
+    for {key, gate} <- gated_concepts(system, character),
+        gate != :always,
+        into: MapSet.new(),
+        do: key
+  end
+
   defp open_concepts(gates, resolved) do
     for {key, gate} <- gates, open?(gate, resolved), into: MapSet.new(), do: key
   end
