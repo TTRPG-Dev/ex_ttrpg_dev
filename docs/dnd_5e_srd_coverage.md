@@ -57,7 +57,7 @@ omitted from the encoding rather than filled in from another source.
 | Languages | 13728–13921 | Encoded | |
 | Inspiration | 13922–13975 | Gap | G7 (play state: a boolean the GM awards and the player spends). |
 | Backgrounds (Acolyte only) | 13976–14236 | Partial | Skills (with proficiency bonus), languages, equipment, and the personality trait / ideal / bond / flaw tables (roll, pick, or write your own) encoded. Starting gold (15 gp) is not: there's no currency-holdings model. |
-| Equipment: wealth, armor, weapons, gear, tools | 14237–17540 | Partial | All armor, weapons, tools encoded. The SRD 5.0 text has no starting-wealth-by-class table (it only mentions the optional rule to spend coin on gear). Weapon damage rolls are G10. Encumbrance is Encodable (weights exist; needs a carried-weight accumulator). |
+| Equipment: wealth, armor, weapons, gear, tools | 14237–17540 | Partial | All armor, weapons, tools encoded. The SRD 5.0 text has no starting-wealth-by-class table (it only mentions the optional rule to spend coin on gear). Weapon attack and damage rolls encoded (#219): `weapon_damage` (typed `damages`) and `versatile_damage` (two-handed), with `attack_bonus` / `damage_bonus` accumulators. Encumbrance is Encodable (weights exist; needs a carried-weight accumulator). |
 | Mounts, vehicles, trade goods | 17541–17965 | Partial | Trade goods encoded. Mounts / tack / vehicles are Encodable as equipment. Mount stat blocks are Encodable as creatures (riding horse encoded). |
 | Expenses, lifestyle, food, services | 17966–18440 | Encodable | Equipment-like price lists. |
 | Feats (Grappler only) | 18441–18492 | Encoded | Prerequisite (Str 13) encoded. Its advantage against a creature you're grappling is Encodable as a situational roll modifier (#213), but a feat taken through a progression isn't an active concept, so its roll modifiers (like its `contributes`) wouldn't apply; the pin is procedure. |
@@ -65,7 +65,7 @@ omitted from the encoding rather than filled in from another source.
 | Adventuring: time, movement, environment | 19683–20210 | Partial / Reference | Units of time (second, round, minute, hour, day) encoded as `time_unit` concepts (#260). Travel pace, falling, suffocation, vision — procedure. Exhaustion-producing hazards are G7. |
 | Resting | 20211–20278 | Encoded | #278: `short_rest` (1 hour) and `long_rest` (8 hours, needs 1 hit point) events; a `hit_points` resource with temporary hit points, all restored on a long rest; one Hit Dice pool per die size (a multiclass character has several), spent during a short rest for the die + Con modifier. A long rest refills a hidden budget of half the character's level (minimum 1), and the caller spends it on `regain_hit_die_dN` actions for the sizes the player picks, after triggering the rest: the budget isn't emptied between rests, so regaining first gives back too many (#298). The rests' "at least" length, an interrupted rest and one long rest per 24 hours are the caller's. Song of Rest's bonus die is still G7. |
 | Between adventures (downtime) | 20279–20470 | Reference | |
-| Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack/damage rolls G10; dropping to 0 encoded (#243): unconscious, instant death from left-over damage, death saves as a rolled action making the saving throw roll for a hidden `death` saving throw (so saving throw bonuses and roll modifiers apply), with success and failure tallies, `stable` and `dead` conditions, all cleared or reset by healing; damage taken at 0 hit points, when to roll and a stable creature's 1d4-hour recovery are the caller's; conditions encoded (#226, see the appendix row); a natural 20 is a critical hit on `weapon_attack` (`crit_range`, #213); cover and two-weapon fighting G10. |
+| Combat | 20471–21881 | Partial / Gap | Initiative and AC encoded. Attack and damage rolls encoded (#219), a critical hit doubling the damage dice when the caller passes `critical: true`; damage's floor of 0 is the caller's; dropping to 0 encoded (#243): unconscious, instant death from left-over damage, death saves as a rolled action making the saving throw roll for a hidden `death` saving throw (so saving throw bonuses and roll modifiers apply), with success and failure tallies, `stable` and `dead` conditions, all cleared or reset by healing; damage taken at 0 hit points, when to roll and a stable creature's 1d4-hour recovery are the caller's; conditions encoded (#226, see the appendix row); a natural 20 is a critical hit on `weapon_attack` (`crit_range`, #213); cover and two-weapon fighting are the caller's. |
 | Spellcasting rules | 21882–22487 | Encoded | Slots, known/prepared, save DC, attack bonus, multiclass slot table, per-class DC and attack bonus. Per-class spell lists and per-source ability for non-class sources G14. |
 | Spell lists | 22488–24131 | Encoded | `classes` on each spell. |
 | Spell descriptions (304) | 24132–35812 | Partial | All 304, and only these, are encoded. Name, level, school, casting time, range, components, duration, concentration, ritual, classes encoded. Description text, material component text, "at higher levels" scaling, damage/save info are Encodable as metadata. Cantrip damage scaling is Encodable as a mapping node. Spell effects on the target are mostly not encoded; Bless's is, as the `blessed` condition (#300): a d4 added to attack rolls and saving throws (death saves included) for 1 minute, applied by the caller, who also ends it early when concentration ends. |
@@ -94,7 +94,7 @@ omitted from the encoding rather than filled in from another source.
 | High Elf: wizard cantrip (Intelligence-based) | Partial — the choice is Encodable; casting it with Int while a class casts with another ability is G14 |
 | Half-Elf: +1 to two other abilities, two skills (Skill Versatility) | Encoded as choices. "Two *different* abilities" is not enforced — G3 |
 | Half-Orc: Menacing (Intimidation proficiency) | Encoded |
-| Half-Orc: Relentless Endurance, Savage Attacks | G7, G10 |
+| Half-Orc: Relentless Endurance, Savage Attacks | G7; Savage Attacks needs extra dice on a critical only (a roll modifier gated on `critical: true`), open |
 | Dragonborn: Draconic Ancestry (damage type, resistance, breath weapon DC and dice) | Encoded (`draconic_ancestry` concept type) |
 | Tiefling: Infernal Legacy (thaumaturgy; *hellish rebuke* at 3rd, *darkness* at 5th) | G1 (level-gated grants), G14 |
 | Fey Ancestry, Brave, Gnome Cunning, Dwarven Resilience (advantage) | Encoded as situational roll modifiers (#213): reported with the roll, not applied |
@@ -116,14 +116,14 @@ bonus and XP stay on the total level.
 | --- | --- | --- |
 | Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself is Encodable (a resource plus an applied concept, #216, lasting 1 minute with `lasts`, #260); Reckless Attack / Danger Sense encoded as situational roll modifiers (#213); Berserker features (G7) |
 | Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (G1) |
-| Cleric | Channel Divinity uses, Destroy Undead CR | Life Domain always-prepared spells exist already; Disciple of Life healing bonus is G10 |
+| Cleric | Channel Divinity uses, Destroy Undead CR | Life Domain always-prepared spells exist already; Disciple of Life healing bonus needs spell healing rolls, open |
 | Druid | Wild Shape max CR, swim/fly unlock | Wild Shape replaces stats with a beast's: the form can be held as a linked character (G11, fixed); switching to it while active is G12 |
-| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range (a `crit_range` roll modifier, #213) | Remarkable Athlete (Encodable — see note); Fighting Style choice: Defense (+1 AC in armor) Encodable; Archery / Dueling / Great Weapon / Protection / Two-Weapon need G10 |
-| Monk | Martial Arts die, Ki points, Ki save DC, Unarmored Defense (Wis, no shield), Unarmored Movement | Martial Arts using Dex for monk weapons (G10); Ki spending (G7) |
-| Paladin | Lay on Hands pool, Divine Sense uses, Aura of Protection (+Cha to all saves), aura range | Divine Smite (G10); Channel Divinity Oaths (G7) |
+| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range (a `crit_range` roll modifier, #213) | Remarkable Athlete (Encodable — see note); Fighting Style choice encoded (#219): Archery (+2 to ranged weapon attacks, a wildcard contribution); Great Weapon Fighting Encodable (`reroll_below` on two-handed / versatile melee damage rolls); Defense needs whether armor is worn; Dueling how many weapons are wielded; Protection and Two-Weapon Fighting are procedure. Paladin and ranger styles at 2nd level are G1 |
+| Monk | Martial Arts die, Ki points, Ki save DC, Unarmored Defense (Wis, no shield), Unarmored Movement | Martial Arts using Dex for monk weapons (Encodable now that weapon bonuses are accumulators, #219, but a contribution of the difference would need a max-combining accumulator); Ki spending (G7) |
+| Paladin | Lay on Hands pool, Divine Sense uses, Aura of Protection (+Cha to all saves), aura range | Divine Smite (extra radiant dice on a hit, the caller's to roll; open); Channel Divinity Oaths (G7) |
 | Ranger | Favored Enemy / Natural Explorer counts | Favored enemy creature-type choice (Encodable as concept type), Hunter's choices at 3/7/11/15 (G1) |
 | Rogue | Sneak Attack dice, Reliable Talent (a `minimum_die` roll modifier, #213) | Expertise (G3), Evasion / Uncanny Dodge (G7) |
-| Sorcerer | Sorcery points, Metamagic known count, Draconic Resilience (+1 HP/level, AC 13 + Dex unarmored) | Metamagic options as a progression (Encodable), Dragon Ancestor choice (Encodable, can reuse `draconic_ancestry`), Elemental Affinity (G10) |
+| Sorcerer | Sorcery points, Metamagic known count, Draconic Resilience (+1 HP/level, AC 13 + Dex unarmored) | Metamagic options as a progression (Encodable), Dragon Ancestor choice (Encodable, can reuse `draconic_ancestry`), Elemental Affinity (spell damage rolls, open) |
 | Warlock | Invocations known count, Mystic Arcanum levels | Invocation prerequisites by pact / spell (G3), Pact Boon choice (Encodable) |
 | Wizard | Arcane Recovery slot levels | Spell Mastery / Signature Spells (G7) |
 
@@ -266,7 +266,7 @@ and reports those with a `situation` ("against being frightened") instead of
 applying them. Encoded: Lucky, Brave, Dwarven Resilience, Fey Ancestry, Gnome
 Cunning, Danger Sense, Reckless Attack, Reliable Talent, Champion's Improved
 and Superior Critical, and armor's Stealth disadvantage while worn. Great
-Weapon Fighting waits on weapon damage rolls (G10). Stonecunning's
+Weapon Fighting is Encodable now that weapons have damage rolls (#219). Stonecunning's
 conditional double proficiency isn't a roll modifier kind.
 
 ### G6. Dice-valued nodes — fixed (#214)
@@ -361,7 +361,7 @@ spell inventories.
 **Wanted.** A generic activation cap on any inventory type (`max_active =
 "3"`), and optionally item-quantity awareness for weight.
 
-### G10. Attack and damage rolls
+### G10. Attack and damage rolls — fixed (#219)
 
 **Problem.** `weapon_attack` rolls a d20 + `attack_bonus`, and that bonus is a
 per-weapon formula, so nothing can contribute to it (Archery fighting style,
@@ -373,6 +373,19 @@ class features (Rage, Dueling, Divine Smite, Sneak Attack).
 **Wanted.** Roll definitions that read dice from the target concept
 (`dice_field = "damages"`), and weapon `attack_bonus` / `damage_bonus` as
 accumulators so features and items can contribute.
+
+**Now.** A roll's `dice_field` that names no node reads the concept's
+metadata: dice notation, or typed entries (`[{dice = "1d8", type =
+"slashing"}]`) rolled as one part each, reported in the result's `parts`.
+`roll!/5` takes `critical: true` to roll the dice (and dice modifiers)
+twice over. A contribution may target `type(*).field`, narrowed by a
+metadata `filter`, reaching every concept with that field. Weapons'
+`attack_bonus` and new `damage_bonus` are accumulators; the
+`weapon_damage` and `versatile_damage` rolls use them; the fighter's
+Fighting Style is a choice, with Archery encoded. Still open: Dueling,
+Rage damage, Sneak Attack and Divine Smite as contributions or extra dice
+gated on how the weapon is used, Savage Attacks / Brutal Critical (extra
+dice on a critical only), and damage's floor of 0.
 
 ### G11. Creatures and stat blocks — fixed (#220)
 
