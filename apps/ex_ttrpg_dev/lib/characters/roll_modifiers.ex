@@ -42,7 +42,7 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
         {roll_id, concept_id}
       ) do
     system
-    |> sources(character)
+    |> sources(character, resolved)
     |> Enum.flat_map(fn {key, item_fields} ->
       system.concept_metadata
       |> RollRules.modifiers(key, roll_id, concept_id)
@@ -52,10 +52,10 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
     |> Enum.split_with(&is_nil(&1.situation))
   end
 
-  defp sources(system, character) do
+  defp sources(system, character, resolved) do
     active =
       system
-      |> Effects.active_concepts(character)
+      |> Effects.active_concepts(character, resolved)
       |> Enum.sort()
       |> Enum.map(&{&1, %{}})
 

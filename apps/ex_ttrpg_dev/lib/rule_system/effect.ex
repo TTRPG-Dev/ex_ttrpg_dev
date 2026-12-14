@@ -19,6 +19,11 @@ defmodule ExTTRPGDev.RuleSystem.Effect do
   - `:item_fields` — field map of the inventory item that granted this
     effect (`%{}` otherwise); the substitution source for `item.<field>`
     references in `:value` and `:when`.
+  - `:gate` — node keys of which at least one must resolve to 1 or more
+    for the effect to apply, checked before `:when`; empty for no gate.
+    Set only on the effects of a concept the character has through a
+    grant, gated on its `granted` node (see
+    `ExTTRPGDev.RuleSystem.GrantRules`), and never saved.
   - `:unknown_fields` — only for an effect saved on a character: the saved
     entry's JSON keys this version of the library doesn't know, kept so
     they're written back on save (see `ExTTRPGDev.Characters.UnknownFields`).
@@ -34,8 +39,18 @@ defmodule ExTTRPGDev.RuleSystem.Effect do
           when: String.t() | nil,
           class_role: :first | :additional | nil,
           item_fields: %{optional(String.t()) => term()},
+          gate: [node_key()],
           unknown_fields: %{optional(String.t()) => term()}
         }
 
-  defstruct [:source, :target, :value, :when, :class_role, item_fields: %{}, unknown_fields: %{}]
+  defstruct [
+    :source,
+    :target,
+    :value,
+    :when,
+    :class_role,
+    item_fields: %{},
+    gate: [],
+    unknown_fields: %{}
+  ]
 end

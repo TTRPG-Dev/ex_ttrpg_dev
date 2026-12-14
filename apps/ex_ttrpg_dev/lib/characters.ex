@@ -457,10 +457,25 @@ defmodule ExTTRPGDev.Characters do
   active too, along with their decided sub-choices, and so are the concepts
   applied to the character (see `apply_concept/5`).
 
+  A concept an active concept grants (its `grants`; see "Grants" in
+  `ExTTRPGDev.RuleSystem.Loader`) is active while the grant's `when`
+  holds, and so are the concepts its decided sub-choices select. Telling
+  whether it holds takes evaluating the character, which this does
+  when the character could have a granted concept; with its resolved
+  nodes at hand, use `active_concepts/3`.
+
   Called as `active_concepts(decisions, concept_metadata)`: the same walk
-  from decisions alone, which can't see classes taken by multiclassing.
+  from decisions alone, which can't see classes taken by multiclassing,
+  applied concepts or grants.
   """
   defdelegate active_concepts(system_or_decisions, character_or_concept_metadata), to: Effects
+
+  @doc """
+  `active_concepts/2` for a character whose resolved nodes (from
+  `resolved_state/2`) are at hand, so it isn't evaluated again to tell
+  which grants hold.
+  """
+  defdelegate active_concepts(system, character, resolved), to: Effects
 
   @doc """
   Returns the set of `{type_id, concept_id}` pairs attributed to a
@@ -492,7 +507,8 @@ defmodule ExTTRPGDev.Characters do
 
   A character has every concept in `active_concepts/2`: its root choices,
   the concepts their decided sub-choices select, and classes taken by
-  multiclassing, and concepts applied to it (`apply_concept/5`). It also has each concept picked through a selection
+  multiclassing, concepts applied to it (`apply_concept/5`), and concepts
+  granted to it while their grants hold. It also has each concept picked through a selection
   progression (a feat from an Ability Score Improvement), with the
   concepts that concept's own decided sub-choices select. Those picks
   aren't active concepts (their `contributes` don't apply), so
