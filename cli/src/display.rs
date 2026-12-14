@@ -159,6 +159,16 @@ pub(crate) fn format_selected_concepts(concepts: &[SelectedConcept]) -> String {
     out
 }
 
+/// Dice notation and what they rolled ("1d8: 5"), or the notation alone
+/// for flat damage with no dice to roll ("1").
+fn dice_rolled(dice: &str, rolls: &[i64]) -> String {
+    if rolls.is_empty() {
+        dice.to_string()
+    } else {
+        format!("{dice}: {}", join_numbers(rolls))
+    }
+}
+
 fn join_numbers(numbers: &[i64]) -> String {
     numbers
         .iter()
@@ -221,12 +231,11 @@ fn part_lines(r: &ConceptRollResult) -> Vec<String> {
                 .as_ref()
                 .map(|t| format!(" {t}"))
                 .unwrap_or_default();
-            format!(
-                "{}{typed} ({}: {})",
-                p.total,
-                p.dice,
-                join_numbers(&p.rolls)
-            )
+            if p.rolls.is_empty() {
+                format!("{}{typed}", p.total)
+            } else {
+                format!("{}{typed} ({})", p.total, dice_rolled(&p.dice, &p.rolls))
+            }
         })
         .collect()
 }
@@ -281,12 +290,11 @@ fn modifier_lines(r: &ConceptRollResult) -> Vec<String> {
 pub(crate) fn format_roll(r: &ConceptRollResult) -> String {
     let extra: String = r.extra_dice.iter().map(describe_extra_dice).collect();
     let header = format!(
-        "{} ({}): {} ({}: {}, bonus: {}{extra})",
+        "{} ({}): {} ({}, bonus: {}{extra})",
         r.concept_name,
         r.roll_name,
         r.total,
-        r.dice,
-        join_numbers(&r.rolls),
+        dice_rolled(&r.dice, &r.rolls),
         signed(r.bonus)
     );
     std::iter::once(header)
@@ -902,6 +910,26 @@ mod tests {
             format_roll(&r),
             "Flame Tongue (Weapon Damage): 14 (1d8+2d6: 5, 3, 4, bonus: +2)\n  \
              5 slashing (1d8: 5)\n  7 fire (2d6: 3, 4)\n"
+        );
+    }
+
+    #[test]
+    fn format_roll_shows_flat_damage_without_rolls() {
+        let mut r = roll_result();
+        r.concept_name = "Blowgun".to_string();
+        r.roll_name = "Weapon Damage".to_string();
+        r.dice = "1".to_string();
+        r.rolls = vec![];
+        r.parts = vec![RollPart {
+            dice: "1".to_string(),
+            part_type: Some("piercing".to_string()),
+            rolls: vec![],
+            total: 1,
+        }];
+        r.total = 3;
+        assert_eq!(
+            format_roll(&r),
+            "Blowgun (Weapon Damage): 3 (1, bonus: +2)\n  1 piercing\n"
         );
     }
 
