@@ -40,7 +40,7 @@ defmodule ExTTRPGDev.Characters.Generation do
     character =
       system
       |> decide_sub_choices(character, queue)
-      |> then(&decide_granted_choices(system, &1, MapSet.new()))
+      |> then(&decide_granted_choices(system, &1, %{}))
 
     case Character.inventory_from_decisions(character.decisions, system) do
       {:ok, %{items: items, errors: []}} ->
@@ -106,22 +106,26 @@ defmodule ExTTRPGDev.Characters.Generation do
   # only known by evaluating the character built so far. Its answers can
   # make another grant hold (a choice selecting a concept that grants), so
   # this repeats until no granted concept is left to visit. A concept
-  # already visited, or with answers, isn't visited again.
+  # already visited, or with answers, isn't visited again. `visited` is a
+  # map rather than a MapSet, whose opaque type dialyzer loses across the
+  # recursion.
   defp decide_granted_choices(system, character, visited) do
     {_effects, resolved} = Effects.resolved_state(system, character)
     answered = MapSet.new(character.decisions, & &1.scope)
 
     case system
          |> Effects.granted_concepts(character, resolved)
-         |> Enum.reject(&(MapSet.member?(visited, &1) or MapSet.member?(answered, &1)))
+         |> Enum.reject(&(Map.has_key?(visited, &1) or MapSet.member?(answered, &1)))
          |> Enum.sort() do
       [] ->
         character
 
       granted ->
+        visited = Enum.reduce(granted, visited, &Map.put(&2, &1, true))
+
         system
         |> decide_sub_choices(character, granted)
-        |> then(&decide_granted_choices(system, &1, MapSet.union(visited, MapSet.new(granted))))
+        |> then(&decide_granted_choices(system, &1, visited))
     end
   end
 
