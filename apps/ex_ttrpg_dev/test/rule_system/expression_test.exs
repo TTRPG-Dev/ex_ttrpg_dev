@@ -243,6 +243,46 @@ defmodule ExTTRPGDev.RuleSystem.ExpressionTest do
     end
   end
 
+  describe "if/3" do
+    @body {"character_trait", "armor_worn", "body"}
+    @con {"ability", "constitution", "modifier"}
+    @formula "if(character_trait('armor_worn').body == 0, ability('constitution').modifier, 0)"
+
+    test "is the first branch when the condition is true, the second when false" do
+      assert {:ok, 3} = Expression.evaluate(@formula, %{@body => 0, @con => 3})
+      assert {:ok, 0} = Expression.evaluate(@formula, %{@body => 1, @con => 3})
+    end
+
+    test "references in every argument are dependencies" do
+      assert Enum.sort(Expression.extract_refs(@formula)) == Enum.sort([@body, @con])
+
+      assert {:error, {:missing_binding, "ability('constitution').modifier"}} =
+               Expression.evaluate(@formula, %{@body => 1})
+    end
+
+    test "evaluates only the branch taken" do
+      assert {:ok, 0} = Expression.evaluate("if(true, 0, 1 / 0)", %{})
+      assert {:ok, 1} = Expression.evaluate("if(false, 1 / 0, 1)", %{})
+    end
+
+    test "a condition that isn't a boolean is an eval error" do
+      assert {:error, {:eval_error, message, _}} = Expression.evaluate("if(1, 2, 3)", %{})
+      assert message =~ ~s|"if" requires a boolean, got: 1|
+    end
+
+    test "nests, and branches may be dice" do
+      assert {:ok, %Dice{}} = Expression.evaluate("if(true, dice(1, 6), 0)", %{})
+      assert {:ok, 2} = Expression.evaluate("if(false, 1, if(true, 2, 3))", %{})
+    end
+
+    test "any other arity is an eval error" do
+      for formula <- ["if(true, 1)", "if(true, 1, 2, 3)", "if()"] do
+        assert {:error, {:eval_error, message, ^formula}} = Expression.evaluate(formula, %{})
+        assert message =~ "use if(condition, then, else)"
+      end
+    end
+  end
+
   describe "parse/1" do
     test "parses a valid formula" do
       assert {:ok, _ast} = Expression.parse("floor((attr('dexterity').total_score - 10) / 2)")
