@@ -551,6 +551,8 @@ defmodule ExTTRPGDev.Characters do
   concept (e.g. a `dice(...)` formula or a dice-valued mapping), or else the
   concept's metadata under that key: dice notation, or typed entries
   (`[%{"dice" => "1d8", "type" => "slashing"}]`), rolled as one part each.
+  A whole number there (`"1"`) is a flat part with no dice, which a
+  critical doesn't double.
 
   Rolls are named rather than found by the concept's type, because several
   rolls can target one type (an attack and a damage roll on a weapon).

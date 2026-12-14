@@ -42,6 +42,26 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDWeapons do
     end
   end
 
+  test "every weapon that deals damage can roll it, on a critical too", %{system: system} do
+    character = character(system)
+
+    for {id, %{"damages" => _}} <- weapons(system), critical <- [false, true] do
+      assert %{total: total} =
+               Characters.roll!(system, character, "weapon_damage", id, critical: critical)
+
+      assert is_integer(total), id
+    end
+  end
+
+  test "a blowgun deals a flat 1 piercing, which a critical doesn't double", %{system: system} do
+    character = character(system, %{"dexterity" => 14})
+
+    for critical <- [false, true] do
+      assert %{dice: "1", bonus: 2, rolls: [], parts: [%{type: "piercing", total: 1}], total: 3} =
+               Characters.roll!(system, character, "weapon_damage", "blowgun", critical: critical)
+    end
+  end
+
   test "a damage roll is the weapon's typed dice plus the attack's ability modifier", %{
     system: system
   } do

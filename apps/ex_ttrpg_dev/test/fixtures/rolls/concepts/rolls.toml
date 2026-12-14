@@ -22,6 +22,12 @@ dice_field = "damages"
 target_type = "weapon"
 bonus_field = "attack_bonus"
 
+[roll.flat_damage]
+name = "Flat Damage"
+dice_field = "flat_damages"
+target_type = "weapon"
+bonus_field = "attack_bonus"
+
 [roll.versatile]
 name = "Versatile Damage"
 dice_field = "versatile_damage"

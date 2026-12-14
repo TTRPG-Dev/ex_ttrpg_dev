@@ -146,7 +146,7 @@ defmodule ExTTRPGDev.Characters.Rolls do
   defp metadata_parts!([_ | _] = entries, roll_id, field) do
     Enum.map(entries, fn
       %{"dice" => notation} = entry ->
-        %{dice: field_dice!(notation, roll_id, field), type: entry["type"]}
+        field_part!(notation, entry["type"], {roll_id, field})
 
       other ->
         raise "Roll #{inspect(roll_id)} reads dice from field #{inspect(field)}, " <>
@@ -155,7 +155,23 @@ defmodule ExTTRPGDev.Characters.Rolls do
   end
 
   defp metadata_parts!(value, roll_id, field),
-    do: [%{dice: field_dice!(value, roll_id, field), type: nil}]
+    do: [field_part!(value, nil, {roll_id, field})]
+
+  # A whole number is flat damage with no dice: the SRD blowgun deals "1
+  # piercing". It stays a part of its own rather than a `Dice` with no
+  # terms, so every dice value keeps at least one die.
+  defp field_part!(amount, type, _source) when is_integer(amount) and amount >= 0,
+    do: %{flat: amount, type: type}
+
+  defp field_part!(value, type, {roll_id, field} = source) when is_binary(value) do
+    case Integer.parse(value) do
+      {amount, ""} when amount >= 0 -> field_part!(amount, type, source)
+      _ -> %{dice: field_dice!(value, roll_id, field), type: type}
+    end
+  end
+
+  defp field_part!(value, type, {roll_id, field}),
+    do: %{dice: field_dice!(value, roll_id, field), type: type}
 
   defp field_dice!(value, roll_id, field) do
     case Dice.parse(value) do

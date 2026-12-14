@@ -132,7 +132,8 @@ system's `roll` concepts for a concept of its `target_type` (rolls are named,
 not found by type: an attack and a damage roll can share one). A roll may
 declare `crit_range` (lowest natural face that's a critical; one fixed die only).
 A `dice_field` without a node reads the concept's metadata: dice notation or typed
-entries (`damages = [{dice = "1d8", type = "slashing"}]`), rolled as `:parts`.
+entries (`damages = [{dice = "1d8", type = "slashing"}]`), rolled as `:parts`; a
+whole number (`dice = "1"`) is a flat part, never rolled or doubled.
 `roll!(..., critical: true)` (`roll!/5`; only for a roll without a crit range) rolls the
 dice and dice modifiers twice over (`1d8` as `2d8`), the bonus once.
 

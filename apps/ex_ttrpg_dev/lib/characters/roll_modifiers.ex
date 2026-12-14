@@ -108,9 +108,11 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
     affect a critical.
 
   `parts` are the roll's dice, each `%{dice: %Dice{}, type: label | nil}`
-  (a roll's typed damage, such as `1d8` slashing and `2d6` fire). A pool
+  (a roll's typed damage, such as `1d8` slashing and `2d6` fire), or
+  `%{flat: n, type: label | nil}` for a fixed amount with no dice. A pool
   is every part, rolled once each: advantage keeps the higher pool,
-  rerolls and minimums apply to every part's dice.
+  rerolls and minimums apply to every part's dice. A flat part is never
+  rolled or doubled, and reports its amount as its `dice`.
 
   Returns the kept roll's `:rolls`, `:rolls_by_term`, `:rerolls` (as
   `%{from: face, to: face}`), `:parts` (`%{dice, type, rolls, total}` per
@@ -127,12 +129,17 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
   a roll without a crit range (`crit_range` `nil`), which would decide its
   own.
   """
-  @spec roll([%{dice: Dice.t(), type: term()}], [reported()], pos_integer() | nil, keyword()) ::
+  @spec roll(
+          [%{dice: Dice.t(), type: term()} | %{flat: non_neg_integer(), type: term()}],
+          [reported()],
+          pos_integer() | nil,
+          keyword()
+        ) ::
           map()
   def roll(parts, applied, crit_range, opts \\ []) when is_list(parts) do
     given = Keyword.fetch(opts, :critical)
     double? = given == {:ok, true}
-    parts = if double?, do: Enum.map(parts, &%{&1 | dice: double(&1.dice)}), else: parts
+    parts = if double?, do: Enum.map(parts, &double_part/1), else: parts
     mode = mode(applied)
     settle = &settle(&1, &2, highest(applied, "reroll_below"), highest(applied, "minimum_die"))
 
@@ -176,6 +183,9 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
     end
   end
 
+  defp double_part(%{flat: _} = part), do: part
+  defp double_part(part), do: %{part | dice: double(part.dice)}
+
   # A critical hit rolls the dice twice over; a modifier the dice carry
   # (`1d4+1`) is added once, as the SRD adds modifiers "as normal".
   defp double(%Dice{terms: terms} = dice),
@@ -205,8 +215,13 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
 
   defp roll_parts(parts, settle) do
     rolled =
-      Enum.map(parts, fn %{dice: dice, type: type} ->
-        dice |> roll_pool(settle) |> Map.merge(%{dice: to_string(dice), type: type})
+      Enum.map(parts, fn
+        %{flat: amount, type: type} ->
+          %{rolls: [], rolls_by_term: [], rerolls: [], naturals: [], total: amount}
+          |> Map.merge(%{dice: Integer.to_string(amount), type: type})
+
+        %{dice: dice, type: type} ->
+          dice |> roll_pool(settle) |> Map.merge(%{dice: to_string(dice), type: type})
       end)
 
     %{

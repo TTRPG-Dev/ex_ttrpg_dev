@@ -130,7 +130,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     the concept's metadata under that key is read: dice notation, or a list
     of typed entries `{dice = notation, type = label}` (a weapon's
     `damages = [{dice = "1d8", type = "slashing"}]`), each rolled as its
-    own part. The library passes `type` through without reading it.
+    own part. The library passes `type` through without reading it. A
+    whole number in metadata (`dice = "1"`, the blowgun's "1 piercing") is
+    flat damage: a part with no dice, never rerolled or doubled.
     Exclusive with `"dice"`.
   - `"bonus_field"` *(string: node field name, optional)* — the field on the target
     concept that holds a numeric roll bonus. Without it the bonus is 0.

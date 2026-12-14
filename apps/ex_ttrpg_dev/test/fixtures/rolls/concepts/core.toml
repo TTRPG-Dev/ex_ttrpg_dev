@@ -25,6 +25,8 @@ attack_bonus.formula = "ability('dexterity').modifier"
 # Typed damage entries and plain notation, rolled from metadata.
 damages = [{dice = "1d4", type = "piercing"}, {dice = "1d6", type = "fire"}]
 versatile_damage = "1d8"
+# A whole number is flat damage, as the SRD blowgun's "1 piercing".
+flat_damages = [{dice = "1", type = "piercing"}, {dice = "1d6", type = "fire"}]
 
 [background.urchin]
 name = "Urchin"

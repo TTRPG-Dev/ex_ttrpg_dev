@@ -318,6 +318,31 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
       assert result.total == Enum.sum(result.rolls) + 2
     end
 
+    test "a whole number is a flat part, with no dice to roll", %{
+      system: system,
+      character: character
+    } do
+      result = Characters.roll!(system, character, "flat_damage", "dagger")
+
+      assert result.dice == "1+1d6"
+
+      assert [
+               %{dice: "1", type: "piercing", rolls: [], total: 1},
+               %{dice: "1d6", type: "fire", rolls: [d6], total: d6}
+             ] = result.parts
+
+      assert result.rolls == [d6]
+      assert result.total == 1 + d6 + 2
+    end
+
+    test "critical: true leaves a flat part as it is", %{system: system, character: character} do
+      result = Characters.roll!(system, character, "flat_damage", "dagger", critical: true)
+
+      assert result.dice == "1+2d6"
+      assert [%{dice: "1", total: 1, rolls: []}, %{dice: "2d6", rolls: [_, _]}] = result.parts
+      assert result.total == 1 + Enum.sum(result.rolls) + 2
+    end
+
     test "critical: false rolls as usual and reports it", %{
       system: system,
       character: character
@@ -345,7 +370,8 @@ defmodule ExTTRPGDevTest.Characters.Rolls do
       for {damages, message} <- [
             {[%{"type" => "fire"}], ~r/whose entry .* has no "dice"/},
             {[%{"dice" => "lots", "type" => "fire"}], ~r/resolved to "lots" rather than dice/},
-            {5, ~r/resolved to 5 rather than dice/}
+            {-1, ~r/resolved to -1 rather than dice/},
+            {[%{"dice" => "-1", "type" => "fire"}], ~r/resolved to "-1" rather than dice/}
           ] do
         system = put_in(system.concept_metadata[{"weapon", "dagger"}]["damages"], damages)
 
