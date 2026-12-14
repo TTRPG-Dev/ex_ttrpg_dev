@@ -155,6 +155,25 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
       refute under_archery in character.decisions
     end
 
+    test "keeps the answers under a concept also picked through a progression",
+         %{system: system} do
+      pick = %Decision{
+        scope: {"character_progression", "bonus_feature"},
+        choice: "choice_1",
+        selection: "battle_focus"
+      }
+
+      {:ok, character} = Characters.apply_concept(system, barbarian(1), "condition", "raging")
+      character = %{character | decisions: character.decisions ++ [pick, focus_answer()]}
+
+      {:ok, character} = Characters.remove_concept(system, character, "condition", "raging")
+      character = Characters.auto_resolve_pending(system, character)
+
+      assert focus_answer() in character.decisions
+      # The pick's answer counts with the pick, though Battle Focus isn't granted.
+      assert resolved(system, character)[{"skill", "athletics", "proficiency"}] == 1
+    end
+
     test "keeps the answers while the grant holds", %{system: system} do
       character = fighter(2, decisions: [style_answer("archery")])
       assert Characters.auto_resolve_pending(system, character).decisions == character.decisions

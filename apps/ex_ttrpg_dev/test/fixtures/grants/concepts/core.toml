@@ -39,3 +39,8 @@ effect_target = "character_trait('experience_points').total"
 
 [condition.raging]
 name = "Raging"
+
+[character_progression.bonus_feature]
+name = "Bonus Feature"
+type = "feature"
+required_count = "0"

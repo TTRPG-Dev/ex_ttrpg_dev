@@ -68,10 +68,19 @@ defmodule ExTTRPGDev.Characters.Effects do
 
   @doc false
   # The concepts the character could have only through grants, whether or
-  # not they hold.
+  # not they hold. A concept it also has another way (picked through a
+  # progression, or attributed to it) isn't one: its answers belong to
+  # that way too.
   def grant_only_concepts(%LoadedSystem{} = system, %Character{} = character) do
+    other_ways =
+      MapSet.union(
+        picked_concepts(system, character),
+        attributed_concepts(character.decisions, system.concept_metadata)
+      )
+
     for {key, gate} <- gated_concepts(system, character),
         gate != :always,
+        not MapSet.member?(other_ways, key),
         into: MapSet.new(),
         do: key
   end
@@ -194,11 +203,16 @@ defmodule ExTTRPGDev.Characters.Effects do
   # the concepts its own decided choices select. Progression picks aren't
   # active (their contributes don't apply), but they're still the
   # character's.
-  defp held_concepts(system, character, active) do
+  defp held_concepts(system, character, active),
+    do: MapSet.union(active, picked_concepts(system, character))
+
+  # The concepts picked through a progression, with those their decided
+  # choices select.
+  defp picked_concepts(system, character) do
     character.decisions
     |> Progression.progression_selection_counts(system.concept_metadata)
     |> Map.keys()
-    |> Enum.reduce(active, fn key, acc ->
+    |> Enum.reduce(MapSet.new(), fn key, acc ->
       collect_active_concepts(key, character.decisions, system.concept_metadata, acc)
     end)
   end
@@ -213,8 +227,13 @@ defmodule ExTTRPGDev.Characters.Effects do
 
     # Every concept whose grants might hold: which do is only known once
     # the character is evaluated, so what they bring is gated on it.
-    held = held_concepts(system, character, gates |> Map.keys() |> MapSet.new())
+    picked = picked_concepts(system, character)
+    held = MapSet.union(MapSet.new(Map.keys(gates)), picked)
     gate = &gate_for(gates, &1)
+
+    # An answer under a concept picked through a progression counts with
+    # the pick, whether or not a grant of the same concept holds.
+    answer_gate = &if(MapSet.member?(picked, &1), do: [], else: gate.(&1))
 
     decision_effects =
       character.decisions
@@ -229,7 +248,7 @@ defmodule ExTTRPGDev.Characters.Effects do
     end)
     |> Kernel.++(grant_effects(system.concept_metadata, gates))
     |> Enum.map(&%{&1 | gate: gate.(source_key(&1.source))})
-    |> Kernel.++(Enum.map(decision_effects, &%{&1 | gate: gate.(&1.source)}))
+    |> Kernel.++(Enum.map(decision_effects, &%{&1 | gate: answer_gate.(&1.source)}))
     |> Kernel.++(inventory_effects(system, character.inventory))
     |> Kernel.++(ClassLevels.level_effects(system, character))
     |> Kernel.++(Resources.usage_effects(system, character))
