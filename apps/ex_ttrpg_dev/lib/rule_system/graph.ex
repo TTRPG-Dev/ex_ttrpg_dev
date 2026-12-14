@@ -9,6 +9,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.AppliedRules
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.FormulaRules
   alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
@@ -43,6 +44,13 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
       |> Enum.reduce(Graph.new(type: :directed), &Graph.add_vertex(&2, &1))
 
     with :ok <- validate_choice_options(concept_metadata, nodes),
+         :ok <-
+           FormulaRules.validate(
+             nodes,
+             effects,
+             concept_metadata,
+             Map.keys(item_fields(loader_data))
+           ),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
          # Before the checks that read units, so a broken unit is reported as
          # itself rather than as an undeclared unit named by `lasts` or `takes`.
