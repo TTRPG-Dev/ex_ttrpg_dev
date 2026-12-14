@@ -16,3 +16,19 @@ dice = "1d20"
 target_type = "equipment"
 bonus_field = "attack_bonus"
 crit_range = 20
+
+# Damage rolls take a weapon's typed `damages` (or, wielded in two hands,
+# its `versatile_damage`), plus the same ability modifier as the attack.
+# A critical hit is the caller's to pass (`critical: true`), from the
+# attack roll's result.
+[roll.weapon_damage]
+name = "Weapon Damage"
+dice_field = "damages"
+target_type = "equipment"
+bonus_field = "damage_bonus"
+
+[roll.versatile_damage]
+name = "Versatile Damage"
+dice_field = "versatile_damage"
+target_type = "equipment"
+bonus_field = "damage_bonus"

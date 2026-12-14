@@ -14,6 +14,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('club').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.dagger]
 name = "Dagger"
@@ -31,6 +33,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier) + equipment('dagger').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier)"
 
 [equipment.greatclub]
 name = "Greatclub"
@@ -46,6 +50,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('greatclub').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.handaxe]
 name = "Handaxe"
@@ -63,6 +69,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('handaxe').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.javelin]
 name = "Javelin"
@@ -80,6 +88,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('javelin').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.light_hammer]
 name = "Light Hammer"
@@ -97,6 +107,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('light_hammer').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.mace]
 name = "Mace"
@@ -112,6 +124,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('mace').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.quarterstaff]
 name = "Quarterstaff"
@@ -123,11 +137,13 @@ cost.currency = "sp"
 damages = [{dice = "1d6", type = "bludgeoning"}]
 weight = 4
 properties = ["versatile"]
-versatile_damage = "1d8"
+versatile_damage = [{dice = "1d8", type = "bludgeoning"}]
 is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('quarterstaff').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.sickle]
 name = "Sickle"
@@ -143,6 +159,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('sickle').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.spear]
 name = "Spear"
@@ -156,11 +174,13 @@ weight = 3
 properties = ["thrown", "versatile"]
 range_normal = 20
 range_long = 60
-versatile_damage = "1d8"
+versatile_damage = [{dice = "1d8", type = "piercing"}]
 is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('spear').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 # Simple Ranged Weapons
 
@@ -180,6 +200,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('dexterity').modifier + equipment('light_crossbow').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('dexterity').modifier"
 
 [equipment.dart]
 name = "Dart"
@@ -197,6 +219,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier) + equipment('dart').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier)"
 
 [equipment.shortbow]
 name = "Shortbow"
@@ -214,6 +238,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('dexterity').modifier + equipment('shortbow').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('dexterity').modifier"
 
 [equipment.sling]
 name = "Sling"
@@ -230,6 +256,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('dexterity').modifier + equipment('sling').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('dexterity').modifier"
 
 # Martial Melee Weapons
 
@@ -243,11 +271,13 @@ cost.currency = "gp"
 damages = [{dice = "1d8", type = "slashing"}]
 weight = 4
 properties = ["versatile"]
-versatile_damage = "1d10"
+versatile_damage = [{dice = "1d10", type = "slashing"}]
 is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('battleaxe').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.flail]
 name = "Flail"
@@ -263,6 +293,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('flail').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.glaive]
 name = "Glaive"
@@ -278,6 +310,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('glaive').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.greataxe]
 name = "Greataxe"
@@ -293,6 +327,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('greataxe').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.greatsword]
 name = "Greatsword"
@@ -308,6 +344,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('greatsword').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.halberd]
 name = "Halberd"
@@ -323,6 +361,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('halberd').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.lance]
 name = "Lance"
@@ -338,6 +378,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('lance').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.longsword]
 name = "Longsword"
@@ -349,11 +391,13 @@ cost.currency = "gp"
 damages = [{dice = "1d8", type = "slashing"}]
 weight = 3
 properties = ["versatile"]
-versatile_damage = "1d10"
+versatile_damage = [{dice = "1d10", type = "slashing"}]
 is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('longsword').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.maul]
 name = "Maul"
@@ -369,6 +413,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('maul').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.morningstar]
 name = "Morningstar"
@@ -384,6 +430,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('morningstar').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.pike]
 name = "Pike"
@@ -399,6 +447,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('pike').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.rapier]
 name = "Rapier"
@@ -414,6 +464,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier) + equipment('rapier').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier)"
 
 [equipment.scimitar]
 name = "Scimitar"
@@ -429,6 +481,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier) + equipment('scimitar').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier)"
 
 [equipment.shortsword]
 name = "Shortsword"
@@ -444,6 +498,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier) + equipment('shortsword').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier)"
 
 [equipment.trident]
 name = "Trident"
@@ -457,11 +513,13 @@ weight = 4
 properties = ["thrown", "versatile"]
 range_normal = 20
 range_long = 60
-versatile_damage = "1d8"
+versatile_damage = [{dice = "1d8", type = "piercing"}]
 is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('trident').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.war_pick]
 name = "War Pick"
@@ -477,6 +535,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('war_pick').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.warhammer]
 name = "Warhammer"
@@ -488,11 +548,13 @@ cost.currency = "gp"
 damages = [{dice = "1d8", type = "bludgeoning"}]
 weight = 2
 properties = ["versatile"]
-versatile_damage = "1d10"
+versatile_damage = [{dice = "1d10", type = "bludgeoning"}]
 is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('strength').modifier + equipment('warhammer').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('strength').modifier"
 
 [equipment.whip]
 name = "Whip"
@@ -508,6 +570,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier) + equipment('whip').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "max(ability('strength').modifier, ability('dexterity').modifier)"
 
 # Martial Ranged Weapons
 
@@ -527,6 +591,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('dexterity').modifier + equipment('blowgun').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('dexterity').modifier"
 
 [equipment.hand_crossbow]
 name = "Hand Crossbow"
@@ -544,6 +610,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('dexterity').modifier + equipment('hand_crossbow').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('dexterity').modifier"
 
 [equipment.heavy_crossbow]
 name = "Heavy Crossbow"
@@ -561,6 +629,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('dexterity').modifier + equipment('heavy_crossbow').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('dexterity').modifier"
 
 [equipment.longbow]
 name = "Longbow"
@@ -578,6 +648,8 @@ is_proficient.type = "accumulator"
 is_proficient.base = "0"
 attack_bonus.type = "accumulator"
 attack_bonus.base = "ability('dexterity').modifier + equipment('longbow').is_proficient * character_trait('proficiency_bonus').bonus"
+damage_bonus.type = "accumulator"
+damage_bonus.base = "ability('dexterity').modifier"
 
 [equipment.net]
 name = "Net"

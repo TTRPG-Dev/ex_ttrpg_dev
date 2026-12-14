@@ -398,7 +398,7 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
 
     longsword = data.concept_metadata[{"equipment", "longsword"}]
     assert longsword["weapon_category"] == "martial"
-    assert longsword["versatile_damage"] == "1d10"
+    assert longsword["versatile_damage"] == [%{"dice" => "1d10", "type" => "slashing"}]
   end
 
   test "load/1 returns concept metadata for adventuring gear" do
