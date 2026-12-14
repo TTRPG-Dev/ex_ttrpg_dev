@@ -19,15 +19,15 @@ defmodule ExTTRPGDev.Characters.LapsedGrants do
   @doc """
   The character without the answers under concepts it has only through
   grants that don't hold. A character with no such answers is returned
-  as is, without evaluating it.
+  as is, without evaluating it, and so is one that doesn't evaluate:
+  which grants hold is unknown, so nothing is deleted.
   """
   @spec prune(struct(), Character.t()) :: Character.t()
   def prune(%LoadedSystem{} = system, %Character{} = character) do
     grant_only = Effects.grant_only_concepts(system, character)
 
-    if Enum.any?(character.decisions, &MapSet.member?(grant_only, &1.scope)) do
-      {_effects, resolved} = Effects.resolved_state(system, character)
-
+    with true <- Enum.any?(character.decisions, &MapSet.member?(grant_only, &1.scope)),
+         {:ok, {_effects, resolved}} <- Effects.resolve(system, character) do
       lapsed =
         MapSet.difference(grant_only, Effects.granted_concepts(system, character, resolved))
 
@@ -36,7 +36,7 @@ defmodule ExTTRPGDev.Characters.LapsedGrants do
         | decisions: Enum.reject(character.decisions, &MapSet.member?(lapsed, &1.scope))
       }
     else
-      character
+      _ -> character
     end
   end
 

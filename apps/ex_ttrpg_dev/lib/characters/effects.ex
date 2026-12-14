@@ -36,7 +36,7 @@ defmodule ExTTRPGDev.Characters.Effects do
 
     if Enum.all?(gates, &match?({_key, :always}, &1)),
       do: gates |> Map.keys() |> MapSet.new(),
-      else: open_concepts(gates, elem(resolved_state(system, character), 1))
+      else: open_concepts(gates, resolved_or_empty(system, character))
   end
 
   def active_concepts(decisions, concept_metadata) do
@@ -83,6 +83,15 @@ defmodule ExTTRPGDev.Characters.Effects do
         not MapSet.member?(other_ways, key),
         into: MapSet.new(),
         do: key
+  end
+
+  # A character that doesn't evaluate has no grant that holds, rather
+  # than making every reader of its concepts raise.
+  defp resolved_or_empty(system, character) do
+    case resolve(system, character) do
+      {:ok, {_effects, resolved}} -> resolved
+      {:error, _reason} -> %{}
+    end
   end
 
   defp open_concepts(gates, resolved) do

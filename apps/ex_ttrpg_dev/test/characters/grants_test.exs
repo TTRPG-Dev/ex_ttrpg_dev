@@ -2,7 +2,7 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.Characters.{Decision, LapsedGrants}
   alias ExTTRPGDevTest.GrantsFixture
 
   setup_all do
@@ -119,6 +119,20 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
                Enum.filter(character.decisions, &(&1.scope == {"feature", "fighting_style"}))
 
       assert style in ~w(archery defense)
+    end
+  end
+
+  describe "a character that doesn't evaluate" do
+    test "has no grant that holds, rather than raising", %{system: system} do
+      character = %{fighter(2, decisions: [style_answer("archery")]) | generated_values: %{}}
+
+      assert Characters.active_concepts(system, character) == MapSet.new([{"class", "fighter"}])
+      refute Characters.has_concept?(system, character, {"feature", "fighting_style"})
+    end
+
+    test "keeps its answers", %{system: system} do
+      character = %{fighter(2, decisions: [style_answer("archery")]) | generated_values: %{}}
+      assert LapsedGrants.prune(system, character) == character
     end
   end
 

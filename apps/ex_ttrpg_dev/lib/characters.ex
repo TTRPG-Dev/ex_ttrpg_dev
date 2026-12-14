@@ -476,7 +476,8 @@ defmodule ExTTRPGDev.Characters do
   holds, and so are the concepts its decided sub-choices select. Telling
   whether it holds takes evaluating the character, which this does
   when the character could have a granted concept; with its resolved
-  nodes at hand, use `active_concepts/3`.
+  nodes at hand, use `active_concepts/3`. A character that doesn't
+  evaluate has no grant that holds, so this doesn't raise.
 
   Called as `active_concepts(decisions, concept_metadata)`: the same walk
   from decisions alone, which can't see classes taken by multiclassing,
