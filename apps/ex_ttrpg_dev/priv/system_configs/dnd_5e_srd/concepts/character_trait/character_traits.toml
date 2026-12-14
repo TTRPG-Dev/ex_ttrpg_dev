@@ -115,7 +115,7 @@ bonus.formula = "max(0, max(character_trait('unarmored_defense').barbarian, max(
 # Counts of equipped armor pieces. Formulas can't inspect inventory directly,
 # so each armor item contributes here while equipped; features that apply only
 # when unarmored (Unarmored Defense, Draconic Resilience) or out of heavy armor
-# (Fast Movement) gate on these with `min(1, ...)`.
+# (Fast Movement) gate on these with `if(... == 0, ...)`.
 [character_trait.armor_worn]
 name = "Armor Worn"
 hidden = true

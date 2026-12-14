@@ -32,12 +32,12 @@ formula = "character_trait('proficiency_bonus').bonus + ability('wisdom').modifi
 
 [[class.ranger.contributes]]
 target = "character_trait('spellcasting_classes').sources"
-value = "min(1, floor(class('ranger').level / 2))"
+value = "if(class('ranger').level >= 2, 1, 0)"
 
 # Half casters gain the Spellcasting feature at 2nd level.
 [[class.ranger.contributes]]
 target = "character_trait('spellcasting_classes').half"
-value = "min(1, floor(class('ranger').level / 2))"
+value = "if(class('ranger').level >= 2, 1, 0)"
 
 [[class.ranger.contributes]]
 target = "character_trait('caster_level').level"
@@ -45,7 +45,7 @@ value = "floor(class('ranger').level / 2)"
 
 [[class.ranger.contributes]]
 target = "character_trait('half_caster_level').level"
-value = "class('ranger').level * min(1, floor(class('ranger').level / 2))"
+value = "if(class('ranger').level >= 2, class('ranger').level, 0)"
 
 # Multiclassing (SRD 5.0): the prerequisite to take or leave this class, and the
 # reduced proficiencies and choices it grants as a second or later class.

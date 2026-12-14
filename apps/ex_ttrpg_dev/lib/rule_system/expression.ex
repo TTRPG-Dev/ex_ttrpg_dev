@@ -22,7 +22,20 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
     * boolean logic — `and`, `or`, `not` (booleans only)
     * grouping — `( ... )`
     * functions — `floor/1`, `ceil/1`, `trunc/1`, `abs/1`, `min/2`, `max/2`,
-      `dice/2`
+      `dice/2`, `if/3`
+
+  ## Conditionals
+
+  `if(condition, then, else)` is `then` when `condition` is `true` and `else`
+  when it is `false`; any other condition is an eval error (a number is not
+  a boolean: write `x != 0`). Only the branch taken is evaluated, so the
+  other may fail (`if(x == 0, 0, y / x)`). References in all three
+  arguments are still dependencies, so a node's value never depends on the
+  order nodes resolve in.
+
+      iex> bindings = %{{"character_trait", "armor_worn", "body"} => 0}
+      iex> ExTTRPGDev.RuleSystem.Expression.evaluate("if(character_trait('armor_worn').body == 0, 3, 0)", bindings)
+      {:ok, 3}
 
   ## Dice
 
@@ -491,6 +504,20 @@ defmodule ExTTRPGDev.RuleSystem.Expression do
          {:ok, r} <- eval_ast(right, bindings) do
       apply_comparison(op, l, r)
     end
+  end
+
+  # Only the branch taken is evaluated, like `and`/`or` short-circuiting.
+  defp eval_ast({:call, "if", [condition, then_branch, else_branch]}, bindings) do
+    with {:ok, value} <- eval_ast(condition, bindings) do
+      require_boolean(value, "if", fn
+        true -> eval_ast(then_branch, bindings)
+        false -> eval_ast(else_branch, bindings)
+      end)
+    end
+  end
+
+  defp eval_ast({:call, "if", args}, _bindings) do
+    {:error, {:eval_error, "if/#{length(args)} is not defined; use if(condition, then, else)"}}
   end
 
   defp eval_ast({:call, name, args}, bindings) do

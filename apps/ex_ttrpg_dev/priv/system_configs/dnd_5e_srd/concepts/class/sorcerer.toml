@@ -9,7 +9,7 @@ asi_slots.input = "class('sorcerer').level"
 asi_slots.steps = [[0, 0], [1, 0], [4, 1], [8, 2], [12, 3], [16, 4], [19, 5]]
 
 # Sorcery points equal sorcerer level, from 2nd level.
-sorcery_points.formula = "class('sorcerer').level * min(1, max(0, class('sorcerer').level - 1))"
+sorcery_points.formula = "if(class('sorcerer').level >= 2, class('sorcerer').level, 0)"
 # Metamagic options known.
 metamagic_known.type = "mapping"
 metamagic_known.input = "class('sorcerer').level"
@@ -127,4 +127,4 @@ value = "class('sorcerer').level"
 [[class.draconic_bloodline.contributes]]
 # Draconic Resilience: AC = 13 + Dex while wearing no armor.
 target = "character_trait('unarmored_defense').draconic_resilience"
-value = "3 * (1 - min(1, character_trait('armor_worn').body))"
+value = "if(character_trait('armor_worn').body == 0, 3, 0)"
