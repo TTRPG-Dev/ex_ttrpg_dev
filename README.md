@@ -183,6 +183,12 @@ ttrpg-dev characters copy misu_park
 # weapon_attack, ...) for a character
 ttrpg-dev characters roll misu_park skill_check acrobatics
 # Acrobatics (Skill Check): 18 (1d20: 14, bonus: +4)
+
+# Damage rolls show each damage type; --critical doubles the dice
+ttrpg-dev characters roll misu_park weapon_damage longsword --critical
+# Longsword (Weapon Damage): 11 (2d8: 3, 6, bonus: +2)
+#   9 slashing (2d8: 3, 6)
+#   Critical!
 ```
 
 ### Creatures and linked characters

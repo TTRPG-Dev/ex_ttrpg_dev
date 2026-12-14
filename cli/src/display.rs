@@ -207,9 +207,34 @@ fn advantage_cancelled(r: &ConceptRollResult) -> bool {
     r.mode == RollMode::Normal && has("advantage") && has("disadvantage")
 }
 
-/// How the dice were rolled: the dropped roll, rerolls, a critical.
+/// A typed roll's parts, one line each ("5 slashing (1d8: 5)"), or none
+/// when no part has a type: the header already shows untyped dice.
+fn part_lines(r: &ConceptRollResult) -> Vec<String> {
+    if r.parts.iter().all(|p| p.part_type.is_none()) {
+        return Vec::new();
+    }
+    r.parts
+        .iter()
+        .map(|p| {
+            let typed = p
+                .part_type
+                .as_ref()
+                .map(|t| format!(" {t}"))
+                .unwrap_or_default();
+            format!(
+                "{}{typed} ({}: {})",
+                p.total,
+                p.dice,
+                join_numbers(&p.rolls)
+            )
+        })
+        .collect()
+}
+
+/// How the dice were rolled: typed parts, the dropped roll, rerolls, a
+/// critical.
 fn dice_lines(r: &ConceptRollResult) -> Vec<String> {
-    let mut lines = Vec::new();
+    let mut lines = part_lines(r);
     if let Some(dropped) = &r.dropped {
         let mode = if r.mode == RollMode::Disadvantage {
             "Disadvantage"
@@ -788,6 +813,7 @@ mod tests {
             roll_name: "Saving Throw".to_string(),
             dice: "1d20".to_string(),
             rolls: vec![14],
+            parts: vec![],
             bonus: 2,
             total: 16,
             mode: RollMode::Normal,
@@ -847,6 +873,50 @@ mod tests {
         assert!(out.contains("  Critical!\n"));
         assert!(
             out.contains("  Applied: disadvantage (Chain Mail); reroll dice below 2 (Halfling)\n")
+        );
+    }
+
+    #[test]
+    fn format_roll_lists_typed_parts_with_their_damage_type() {
+        let mut r = roll_result();
+        r.concept_name = "Flame Tongue".to_string();
+        r.roll_name = "Weapon Damage".to_string();
+        r.dice = "1d8+2d6".to_string();
+        r.rolls = vec![5, 3, 4];
+        r.parts = vec![
+            RollPart {
+                dice: "1d8".to_string(),
+                part_type: Some("slashing".to_string()),
+                rolls: vec![5],
+                total: 5,
+            },
+            RollPart {
+                dice: "2d6".to_string(),
+                part_type: Some("fire".to_string()),
+                rolls: vec![3, 4],
+                total: 7,
+            },
+        ];
+        r.total = 14;
+        assert_eq!(
+            format_roll(&r),
+            "Flame Tongue (Weapon Damage): 14 (1d8+2d6: 5, 3, 4, bonus: +2)\n  \
+             5 slashing (1d8: 5)\n  7 fire (2d6: 3, 4)\n"
+        );
+    }
+
+    #[test]
+    fn format_roll_leaves_out_untyped_parts() {
+        let mut r = roll_result();
+        r.parts = vec![RollPart {
+            dice: "1d20".to_string(),
+            part_type: None,
+            rolls: vec![14],
+            total: 14,
+        }];
+        assert_eq!(
+            format_roll(&r),
+            "Wisdom (Saving Throw): 16 (1d20: 14, bonus: +2)\n"
         );
     }
 

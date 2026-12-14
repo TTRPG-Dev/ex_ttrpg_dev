@@ -37,11 +37,12 @@ pub(crate) fn handle_characters(
         ["build", system] => handle_characters_build(system, engine),
         ["show", rest @ ..] => handle_characters_show(rest, display_mode, engine),
         [verb @ ("link" | "unlink"), rest @ ..] => links::handle(verb, rest, engine),
-        ["roll", slug, roll_id, concept_id] => handle_characters_roll(
+        ["roll", slug, roll_id, concept_id, flags @ ..] => handle_characters_roll(
             slug,
             ConceptRollArgs {
                 roll_id,
                 concept_id,
+                critical: parse_roll_flags(flags)?,
             },
             engine,
         ),
@@ -423,11 +424,23 @@ fn handle_characters_show(
     Ok(())
 }
 
+/// `characters roll`'s flags: only `--critical`.
+fn parse_roll_flags(flags: &[&str]) -> Result<bool, Failed> {
+    match flags {
+        [] => Ok(false),
+        ["--critical"] => Ok(true),
+        _ => Err(fail(
+            "Expected `characters roll <slug> <roll> <concept> [--critical]`.",
+        )),
+    }
+}
+
 fn handle_characters_roll(slug: &str, args: ConceptRollArgs<'_>, engine: &mut Engine) -> CmdResult {
     let req = Request::CharactersRoll {
         character: slug,
         roll: args.roll_id,
         concept: args.concept_id,
+        critical: args.critical.then_some(true),
     };
     let result = call_or_report::<ConceptRollResult>(engine, &req)?;
     print!("{}", display::format_roll(&result));
@@ -727,8 +740,16 @@ fn handle_activate(verb: &str, slug: &str, items: &[&str], engine: &mut Engine) 
 mod tests {
     use super::{
         ChoiceResolution, GenArgs, PendingChoice, build_resolve_choice_request, parse_gen_args,
-        parse_instantiate_args, selection_index,
+        parse_instantiate_args, parse_roll_flags, selection_index,
     };
+
+    #[test]
+    fn roll_flags_take_only_critical() {
+        assert!(!parse_roll_flags(&[]).unwrap());
+        assert!(parse_roll_flags(&["--critical"]).unwrap());
+        assert!(parse_roll_flags(&["--crit"]).is_err());
+        assert!(parse_roll_flags(&["--critical", "extra"]).is_err());
+    }
     use crate::protocol::TableAnswer;
 
     fn table_choice(scope: Option<(&str, &str)>) -> PendingChoice {
