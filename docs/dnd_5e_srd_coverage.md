@@ -337,14 +337,17 @@ death saves and dropping to 0 (#243), concentration (one state replacing
 another), resources recovering over time, and the conditions themselves
 as content (#226).
 
-### G8. Conditional expressions
+### G8. Conditional expressions — fixed (#217)
 
-**Problem.** The expression grammar has comparisons and boolean logic but no
-way to turn a boolean into a number, and no `if`. Gated values are written as
+**Problem.** The expression grammar had comparisons and boolean logic but no
+way to turn a boolean into a number, and no `if`. Gated values were written as
 arithmetic tricks: `x * (1 - min(1, armor_worn))`, `max(0, 19 - strength)`.
 
-**Wanted.** `if(cond, a, b)` (or boolean → 0/1 coercion). Small change, large
-readability win across Unarmored Defense, Fast Movement, magic items.
+**Now.** `if(condition, then, else)`: the condition must be a boolean (no
+0/1 coercion), only the branch taken is evaluated, and references in all
+three arguments are dependencies. Unarmored Defense, Draconic Resilience,
+Fast Movement, Unarmored Movement, ki and sorcery points, Aura of
+Protection and the half casters' Spellcasting gate use it (2.13.1).
 
 ### G9. Inventory-wide state in formulas and caps on activation
 
