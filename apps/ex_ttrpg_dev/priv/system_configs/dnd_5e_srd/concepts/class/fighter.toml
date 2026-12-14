@@ -50,7 +50,21 @@ options = [
 prerequisite = "ability('strength').total_score >= 13 or ability('dexterity').total_score >= 13"
 armor_proficiencies = ["Light Armor", "Medium Armor", "Shield"]
 weapon_proficiencies = ["Simple Weapons", "Martial Weapons"]
-choices = ["subclass"]
+choices = ["subclass", "fighting_style"]
+
+# Fighting Style (1st level), so a fighter taken as an additional class
+# makes it too: multiclassing only reduces the proficiencies.
+[class.fighter.choices.fighting_style]
+required = true
+type = "fighting_style"
+options = [
+  "archery",
+  "defense",
+  "dueling",
+  "great_weapon_fighting",
+  "protection",
+  "two_weapon_fighting",
+]
 
 [class.fighter.choices.subclass]
 required = true

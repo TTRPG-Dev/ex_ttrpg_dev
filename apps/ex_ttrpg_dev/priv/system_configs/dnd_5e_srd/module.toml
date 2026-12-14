@@ -123,6 +123,10 @@ id = "draconic_ancestry"
 name = "Draconic Ancestry"
 
 [[concept_type]]
+id = "fighting_style"
+name = "Fighting Style"
+
+[[concept_type]]
 id = "creature"
 name = "Creature"
 

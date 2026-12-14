@@ -6,7 +6,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDWeapons do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.Character
+  alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.RuleSystems
 
   setup_all do
@@ -101,5 +101,46 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDWeapons do
              Characters.roll!(system, character, "weapon_damage", "greatsword", critical: true)
 
     assert total == Enum.sum(rolls) + 2
+  end
+
+  describe "Archery" do
+    defp fighter(system, style) do
+      decisions = [
+        %Decision{scope: nil, choice: "class", selection: "fighter"},
+        %Decision{scope: {"class", "fighter"}, choice: "fighting_style", selection: style}
+      ]
+
+      character(system, %{}, decisions: decisions)
+    end
+
+    defp attack_bonus(system, character, weapon),
+      do: Characters.roll!(system, character, "weapon_attack", weapon).bonus
+
+    test "adds 2 to attacks with ranged weapons, not to melee or damage", %{system: system} do
+      archer = fighter(system, "archery")
+      duelist = fighter(system, "dueling")
+
+      for weapon <- ~w(longbow light_crossbow sling net),
+          do:
+            assert(
+              attack_bonus(system, archer, weapon) == attack_bonus(system, duelist, weapon) + 2
+            )
+
+      # A dagger can be thrown, but it's a melee weapon.
+      for weapon <- ~w(longsword dagger),
+          do:
+            assert(attack_bonus(system, archer, weapon) == attack_bonus(system, duelist, weapon))
+
+      assert Characters.roll!(system, archer, "weapon_damage", "longbow").bonus ==
+               Characters.roll!(system, duelist, "weapon_damage", "longbow").bonus
+    end
+
+    test "is offered to a fighter as a choice", %{system: system} do
+      options =
+        system.concept_metadata[{"class", "fighter"}]["choices"]["fighting_style"]["options"]
+
+      assert "archery" in options
+      assert Enum.all?(options, &Map.has_key?(system.concept_metadata, {"fighting_style", &1}))
+    end
   end
 end
