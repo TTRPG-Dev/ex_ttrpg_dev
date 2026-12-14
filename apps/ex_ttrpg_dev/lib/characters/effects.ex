@@ -190,19 +190,23 @@ defmodule ExTTRPGDev.Characters.Effects do
   end
 
   defp collect_choices(key, decisions, concept_metadata, acc) do
+    key
+    |> selected_concepts(decisions, concept_metadata)
+    |> Enum.reduce(acc, &collect_active_concepts(&1, decisions, concept_metadata, &2))
+  end
+
+  # The concepts the answers to a concept's choices select. Items granted
+  # to the inventory aren't among them.
+  defp selected_concepts(key, decisions, concept_metadata) do
     choices = concept_metadata |> Map.get(key, %{}) |> Map.get("choices", %{})
 
-    Enum.reduce(choices, acc, fn {choice_id, choice_def}, acc ->
-      decision = Enum.find(decisions, &(&1.scope == key and &1.choice == choice_id))
-
-      selected =
-        decision && choice_def["grants_to"] != "inventory" &&
-          TableRules.selected_concept(choice_def, decision.selection, concept_metadata)
-
-      if selected,
-        do: collect_active_concepts(selected, decisions, concept_metadata, acc),
-        else: acc
-    end)
+    for {choice_id, choice_def} <- choices,
+        choice_def["grants_to"] != "inventory",
+        decision = Enum.find(decisions, &(&1.scope == key and &1.choice == choice_id)),
+        decision != nil,
+        selected = TableRules.selected_concept(choice_def, decision.selection, concept_metadata),
+        selected != nil,
+        do: selected
   end
 
   defp effects_from_decisions(decisions, concept_metadata) do
