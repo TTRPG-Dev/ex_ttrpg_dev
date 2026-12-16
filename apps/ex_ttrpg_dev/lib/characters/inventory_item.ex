@@ -83,7 +83,7 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
   names is true on the item (see `fields/2`), and always when it names
   none.
   """
-  @spec in_effect?(%__MODULE__{}, LoadedSystem.t()) :: boolean()
+  @spec in_effect?(%__MODULE__{}, map()) :: boolean()
   def in_effect?(%__MODULE__{} = item, %LoadedSystem{} = system) do
     case system.concept_metadata[{item.concept_type, item.concept_id}] do
       %{@requires_field_key => field} -> fields(item, system.inventory_rules)[field] == true
