@@ -120,6 +120,16 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
                Characters.set_item_field(system, character, 0, "attuned", 1)
     end
 
+    test "returns an error, not a raise, for a character that can't be evaluated",
+         %{system: system} do
+      # Saved before the system rolled Wisdom.
+      character = %{character(system, 10, [{"shield", %{}}]) | generated_values: %{}}
+
+      assert Characters.set_item_field(system, character, 0, "attuned", true) ==
+               {:error,
+                {:evaluation_failed, {:missing_generated_value, {"ability", "wisdom", "score"}}}}
+    end
+
     test "refuses a cap that isn't a whole number", %{system: system} do
       system = with_cap(system, "1.5")
       character = character(system, 10, [{"shield", %{}}])

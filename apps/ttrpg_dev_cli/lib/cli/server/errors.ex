@@ -117,6 +117,9 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:cap_reached, field, cap}),
     do: "#{field} is capped at #{cap}, already reached; unset it on another item first"
 
+  def message({:evaluation_failed, reason}),
+    do: "the character can't be evaluated: #{inspect(reason)}"
+
   def message({:invalid_cap, field, value}),
     do: "the system's cap on #{field} items isn't a whole number: #{inspect(value)}"
 
