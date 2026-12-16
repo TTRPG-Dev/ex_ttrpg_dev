@@ -240,7 +240,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   - `"starting_equipment"` *(list of `%{"type" => type_id, "id" => concept_id,
     "fields" => map}`, optional)* — inventory items granted when this concept is
-    selected at root scope (nil-scoped decision). `"fields"` is optional.
+    selected at root scope (nil-scoped decision). `"fields"` is optional, and
+    may not set a field with a `max_active` cap to true (the load fails).
 
   ### Keys on concepts with choices
 

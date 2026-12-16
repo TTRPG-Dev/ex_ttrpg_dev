@@ -506,7 +506,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     rules = Map.get(loader_data, :inventory_rules) || %InventoryRules{}
 
     with :ok <- InventoryRules.validate(rules, nodes),
-         do: InventoryRules.validate_required_fields(rules, loader_data.concept_metadata)
+         :ok <- InventoryRules.validate_required_fields(rules, loader_data.concept_metadata),
+         do: InventoryRules.validate_starting_equipment(rules, loader_data.concept_metadata)
   end
 
   # Each inventory type's item field names, for gates reading item.<field>.

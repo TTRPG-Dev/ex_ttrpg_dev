@@ -28,7 +28,11 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
 
   It isn't allowed on the `activation_field` of a type with `preparation`
   or `add_on_progression`, which set that field without the cap (a
-  preparation has its own).
+  preparation has its own). Nor, since items are also built without
+  counting caps (starting equipment, choices that grant items, a
+  preparation's added items), may a capped field default to true or be
+  set true in a `starting_equipment` entry's `fields`: every item starts
+  with it false.
 
   ## Required fields
 
@@ -255,6 +259,33 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
     if problem, do: {:error, {:invalid_requires_field, problem}}, else: :ok
   end
 
+  @doc """
+  Checks every concept's `starting_equipment`: no entry's `fields` may set
+  a field with a `max_active` cap to true. Starting equipment is added
+  without counting caps, which are evaluated per character, so a capped
+  field starts false and is turned on through
+  `ExTTRPGDev.Characters.set_item_field/5`. `:ok`, or
+  `{:error, {:invalid_starting_equipment, message}}` for the first that
+  does.
+  """
+  @spec validate_starting_equipment(t(), map()) ::
+          :ok | {:error, {:invalid_starting_equipment, String.t()}}
+  def validate_starting_equipment(%__MODULE__{} = rules, concept_metadata) do
+    problem =
+      for {{type_id, id}, %{"starting_equipment" => [_ | _] = specs}} <-
+            Enum.sort(concept_metadata),
+          %{"type" => item_type, "id" => item_id, "fields" => %{} = fields} <- specs,
+          {field, true} <- Enum.sort(fields),
+          max_active(rules, item_type, field) != nil do
+        "#{type_id}('#{id}').starting_equipment sets #{item_type}('#{item_id}').#{field}, " <>
+          "which has a max_active cap; an item starts with it false and is " <>
+          "set true through Characters.set_item_field/5"
+      end
+      |> List.first()
+
+    if problem, do: {:error, {:invalid_starting_equipment, problem}}, else: :ok
+  end
+
   defp required_field_problem(%__MODULE__{types: types}, type_id, field) do
     case {types[type_id], field} do
       {nil, _} ->
@@ -399,7 +430,8 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
 
   defp parse_field_schema(name, map) do
     with {:ok, type} <- parse_type(map["type"]),
-         {:ok, max_active} <- parse_max_active(name, type, map["max_active"]) do
+         {:ok, max_active} <- parse_max_active(name, type, map["max_active"]),
+         :ok <- check_capped_default(name, max_active, map["default"]) do
       {:ok,
        %FieldSchema{
          name: name,
@@ -412,6 +444,18 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
        }}
     end
   end
+
+  # Items are built with the default, by paths that don't count caps
+  # (choice-granted and preparation-added items), so a capped field
+  # starts false and is turned on through set_item_field.
+  defp check_capped_default(name, cap, true) when cap != nil,
+    do:
+      {:error,
+       {:invalid_max_active,
+        "#{name}: max_active isn't allowed with default = true, " <>
+          "which would make every item added count against the cap"}}
+
+  defp check_capped_default(_name, _cap, _default), do: :ok
 
   defp parse_max_active(_name, _type, nil), do: {:ok, nil}
 

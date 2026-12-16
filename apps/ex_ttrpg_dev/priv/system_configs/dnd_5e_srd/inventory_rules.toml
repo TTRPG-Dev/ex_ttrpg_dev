@@ -11,7 +11,8 @@
 #   max_active — boolean fields only: a formula capping how many of the
 #                character's items of this type may have the field true
 #                (not on the activation_field of a type with preparation or
-#                add_on_progression)
+#                add_on_progression, nor with default = true; starting_equipment
+#                fields may not set it true)
 #
 # A concept of an inventory type may set requires_field = "<field>" (a boolean
 # field of its type): its contributes and roll_modifiers apply only while the

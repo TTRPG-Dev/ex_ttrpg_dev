@@ -502,4 +502,69 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
                Graph.build(data)
     end
   end
+
+  describe "items that would start over a cap" do
+    defp capped_rules(default \\ false) do
+      InventoryRules.from_map(%{
+        "inventory_type" => %{
+          "equipment" => %{
+            "schema" => %{
+              "attuned" => %{"type" => "boolean", "default" => default, "max_active" => "3"},
+              "equipped" => %{"type" => "boolean", "default" => false}
+            }
+          }
+        }
+      })
+    end
+
+    test "a capped field may not default to true" do
+      assert {:error, {:invalid_max_active, "attuned: max_active" <> _}} = capped_rules(true)
+    end
+
+    test "starting equipment may not set a capped field to true" do
+      {:ok, rules} = capped_rules()
+
+      check = fn fields ->
+        InventoryRules.validate_starting_equipment(rules, %{
+          {"background", "noble"} => %{
+            "starting_equipment" => [
+              %{"type" => "equipment", "id" => "rope"},
+              %{"type" => "equipment", "id" => "ring", "fields" => fields}
+            ]
+          },
+          {"background", "urchin"} => %{"name" => "Urchin"}
+        })
+      end
+
+      assert check.(%{"attuned" => false, "equipped" => true}) == :ok
+
+      assert check.(%{"attuned" => true}) ==
+               {:error,
+                {:invalid_starting_equipment,
+                 "background('noble').starting_equipment sets equipment('ring').attuned, " <>
+                   "which has a max_active cap; an item starts with it false and is " <>
+                   "set true through Characters.set_item_field/5"}}
+    end
+
+    test "starting equipment over a cap fails the load" do
+      {:ok, data} =
+        RollsFixture.load_modified(fn dir ->
+          RollsFixture.append(dir, "inventory_rules.toml", """
+          [inventory_type.weapon.schema.attuned]
+          type = "boolean"
+          default = false
+          max_active = "3"
+          """)
+
+          File.write!(Path.join(dir, "concepts/noble.toml"), """
+          [background.noble]
+          name = "Noble"
+          starting_equipment = [{type = "weapon", id = "dagger", fields = {attuned = true}}]
+          """)
+        end)
+
+      assert {:error, {:invalid_starting_equipment, "background('noble')" <> _}} =
+               Graph.build(data)
+    end
+  end
 end

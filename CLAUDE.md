@@ -133,7 +133,11 @@ at most that many of the character's items of the type may have it true.
 refuse past it with `{:cap_reached, field, cap}`; checked when set, never
 again (a cap that drops leaves items over it; unsetting always works). Not
 allowed on the `activation_field` of a type with `preparation` or
-`add_on_progression`, which set it without the cap.
+`add_on_progression`, which set it without the cap; a capped field can't
+default to true or be set true in `starting_equipment` `fields` (every item
+starts with it false, since those paths don't count caps). Item fields are
+read through `InventoryItem.fields/2`, which fills in schema defaults a
+saved item lacks.
 
 ```toml
 [inventory_type.equipment.schema.attuned]
