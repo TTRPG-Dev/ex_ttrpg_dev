@@ -40,7 +40,9 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   fields as `requires_field`: its contributions and roll modifiers apply
   only while the item carrying it has that field true
   (`ExTTRPGDev.Characters.InventoryItem.in_effect?/2`). Without it they
-  apply while the item is carried, gated only by their own `when`.
+  apply while the item is carried, gated only by their own `when`. Such a
+  concept may only be selected into the inventory
+  (`validate_required_field_selections/2`).
 
   ```toml
   [equipment.cloak_of_protection]
@@ -49,7 +51,10 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   """
 
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
+
+  @table_type Vocabulary.table_type()
 
   defmodule FieldSchema do
     @moduledoc """
@@ -258,6 +263,98 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
 
     if problem, do: {:error, {:invalid_requires_field, problem}}, else: :ok
   end
+
+  @doc """
+  Checks that nothing selects a concept with `requires_field` other than
+  into the inventory. A concept selected any other way is active through
+  the selecting decision, and an active concept's effects apply with no
+  item to read the field from. Checked:
+
+  - a choice without `grants_to = "inventory"` that offers it (its
+    `options`, or without them every concept of its type)
+  - a table entry naming it
+  - an instantiable concept: itself, and a concept its `decisions` select
+  - a building choice (`building_types`, the module's character choice
+    concept types) of its type
+
+  A progression's picks aren't active, and grants can't go to inventory
+  types (`GrantRules`). `:ok`, or
+  `{:error, {:invalid_requires_field, message}}` for the first.
+  """
+  @spec validate_required_field_selections(map(), [String.t()]) ::
+          :ok | {:error, {:invalid_requires_field, String.t()}}
+  def validate_required_field_selections(concept_metadata, building_types) do
+    key = Vocabulary.requires_field_key()
+
+    required =
+      for {concept, %{^key => field}} <- concept_metadata, into: %{}, do: {concept, field}
+
+    if required == %{},
+      do: :ok,
+      else: find_required_selection(concept_metadata, building_types, required)
+  end
+
+  defp find_required_selection(concept_metadata, building_types, required) do
+    building =
+      for type <- building_types,
+          do: {"the character_choice of #{type}", ids_of(concept_metadata, type, nil)}
+
+    problem =
+      concept_metadata
+      |> Enum.sort()
+      |> Enum.flat_map(fn entry -> active_selections(concept_metadata, entry) end)
+      |> Enum.concat(Enum.sort(building))
+      |> Enum.find_value(fn {path, concepts} ->
+        Enum.find_value(concepts, &required_selection_error(path, &1, required[&1]))
+      end)
+
+    if problem, do: {:error, {:invalid_requires_field, problem}}, else: :ok
+  end
+
+  defp required_selection_error(_path, _concept, nil), do: nil
+
+  defp required_selection_error(path, {type_id, id}, field) do
+    "#{path} selects #{type_id}('#{id}'), whose effects apply only while an inventory " <>
+      "item of it has #{field} true; select it into the inventory (a choice with " <>
+      "grants_to = \"inventory\") instead"
+  end
+
+  # The concepts a concept's metadata makes active, with where: its
+  # non-inventory choices' options, its table entries, and, for an
+  # instantiable concept, itself and its decisions.
+  defp active_selections(concept_metadata, {{type_id, id}, meta}) do
+    path = "#{type_id}('#{id}')"
+
+    choices =
+      for {choice_id, %{"type" => type} = choice} <- Enum.sort(Map.get(meta, "choices", %{})),
+          is_binary(type),
+          choice["grants_to"] != "inventory",
+          do: {"#{path}.choices.#{choice_id}", ids_of(concept_metadata, type, choice["options"])}
+
+    choices ++ own_active_selections({type_id, id}, path, meta)
+  end
+
+  defp own_active_selections({@table_type, _id}, path, %{"entries" => entries})
+       when is_list(entries),
+       do: [{path <> ".entries", for(%{"type" => t, "id" => i} <- entries, do: {t, i})}]
+
+  defp own_active_selections(concept, path, meta) do
+    if InstanceRules.instantiable?(meta) do
+      decided =
+        for %{"choice" => choice, "selection" => selection} <- Map.get(meta, "decisions", []),
+            do: {choice, selection}
+
+      [{path <> " (instantiable)", [concept]}, {path <> ".decisions", decided}]
+    else
+      []
+    end
+  end
+
+  defp ids_of(_concept_metadata, type, options) when is_list(options),
+    do: for(id <- options, do: {type, id})
+
+  defp ids_of(concept_metadata, type, _options),
+    do: for({{^type, _id} = concept, _meta} <- Enum.sort(concept_metadata), do: concept)
 
   @doc """
   Checks every concept's `starting_equipment`: no entry's `fields` may set

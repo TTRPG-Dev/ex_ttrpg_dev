@@ -150,7 +150,10 @@ requires_field = "attuned"   # contributes and roll_modifiers apply only while a
 ```
 
 `InventoryItem.in_effect?/2` is the one check, used by effects and roll
-modifiers alike.
+modifiers alike. A `requires_field` concept may only be selected into the
+inventory: a choice without `grants_to = "inventory"`, a table entry, a
+creature or its decisions, or a building choice reaching it fails the load
+(it would be active, its effects applying with no item).
 
 ### Rolls and roll modifiers
 
