@@ -14,6 +14,9 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
 
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.InventoryRules.FieldSchema
+  alias ExTTRPGDev.RuleSystem.Vocabulary
+
+  @requires_field_key Vocabulary.requires_field_key()
 
   defstruct [:concept_type, :concept_id, :fields, unknown_fields: %{}]
 
@@ -54,6 +57,19 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
     with {:ok, field_schema} <- fetch_schema_field(schema, field_name),
          :ok <- validate_field_value(value, field_schema) do
       {:ok, %{item | fields: Map.put(item.fields, field_name, value)}}
+    end
+  end
+
+  @doc """
+  Whether the item's concept applies while carried: its contributions and
+  roll modifiers apply only when the field its concept's `requires_field`
+  names is true on the item, and always when it names none.
+  """
+  @spec in_effect?(%__MODULE__{}, map()) :: boolean()
+  def in_effect?(%__MODULE__{} = item, concept_metadata) do
+    case concept_metadata[{item.concept_type, item.concept_id}] do
+      %{@requires_field_key => field} -> item.fields[field] == true
+      _ -> true
     end
   end
 

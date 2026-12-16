@@ -29,9 +29,23 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   It isn't allowed on the `activation_field` of a type with `preparation`
   or `add_on_progression`, which set that field without the cap (a
   preparation has its own).
+
+  ## Required fields
+
+  A concept of an inventory type may name one of its type's boolean
+  fields as `requires_field`: its contributions and roll modifiers apply
+  only while the item carrying it has that field true
+  (`ExTTRPGDev.Characters.InventoryItem.in_effect?/2`). Without it they
+  apply while the item is carried, gated only by their own `when`.
+
+  ```toml
+  [equipment.cloak_of_protection]
+  requires_field = "attuned"
+  ```
   """
 
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.Vocabulary
 
   defmodule FieldSchema do
     @moduledoc """
@@ -214,6 +228,48 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
     problem = Enum.find_value(caps, fn {field, formula} -> cap_problem(field, formula, nodes) end)
 
     if problem, do: {:error, {:invalid_max_active, problem}}, else: :ok
+  end
+
+  @doc """
+  Checks every concept's `requires_field`: the concept must be of an
+  inventory type, and the field one of that type's boolean fields. `:ok`,
+  or `{:error, {:invalid_requires_field, message}}` for the first that
+  isn't.
+  """
+  @spec validate_required_fields(t(), map()) ::
+          :ok | {:error, {:invalid_requires_field, String.t()}}
+  def validate_required_fields(%__MODULE__{} = rules, concept_metadata) do
+    key = Vocabulary.requires_field_key()
+
+    problem =
+      concept_metadata
+      |> Enum.filter(fn {_key, meta} -> is_map_key(meta, key) end)
+      |> Enum.sort()
+      |> Enum.find_value(fn {{type_id, id}, meta} ->
+        case required_field_problem(rules, type_id, meta[key]) do
+          nil -> nil
+          message -> "#{type_id}('#{id}').#{key} #{message}"
+        end
+      end)
+
+    if problem, do: {:error, {:invalid_requires_field, problem}}, else: :ok
+  end
+
+  defp required_field_problem(%__MODULE__{types: types}, type_id, field) do
+    case {types[type_id], field} do
+      {nil, _} ->
+        "is only for concepts of an inventory type, and #{type_id} isn't one"
+
+      {%TypeConfig{schema: schema}, field} when is_binary(field) ->
+        case schema[field] do
+          %FieldSchema{type: :boolean} -> nil
+          %FieldSchema{} -> "names #{inspect(field)}, which isn't a boolean field"
+          nil -> "names #{inspect(field)}, which isn't a field of #{type_id} items"
+        end
+
+      {_config, field} ->
+        "must be a field name, got: #{inspect(field)}"
+    end
   end
 
   defp cap_problem(field, formula, nodes) do

@@ -438,4 +438,68 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
                Graph.build(data)
     end
   end
+
+  describe "validate_required_fields/2" do
+    defp check_required(field, type \\ "equipment") do
+      {:ok, rules} =
+        InventoryRules.from_map(%{
+          "inventory_type" => %{
+            "equipment" => %{
+              "schema" => %{
+                "attuned" => %{"type" => "boolean", "default" => false},
+                "charges" => %{"type" => "integer", "default" => 0}
+              }
+            }
+          }
+        })
+
+      InventoryRules.validate_required_fields(rules, %{
+        {type, "cloak"} => %{"requires_field" => field},
+        {type, "rope"} => %{"name" => "Rope"}
+      })
+    end
+
+    test "accepts a boolean field of the concept's inventory type" do
+      assert check_required("attuned") == :ok
+    end
+
+    test "refuses a field that isn't boolean, isn't in the schema or isn't a name" do
+      assert check_required("charges") ==
+               {:error,
+                {:invalid_requires_field,
+                 "equipment('cloak').requires_field names \"charges\", which isn't a boolean field"}}
+
+      assert check_required("cursed") ==
+               {:error,
+                {:invalid_requires_field,
+                 "equipment('cloak').requires_field names \"cursed\", " <>
+                   "which isn't a field of equipment items"}}
+
+      assert {:error, {:invalid_requires_field, "equipment('cloak').requires_field must be" <> _}} =
+               check_required(true)
+    end
+
+    test "refuses it on a concept that isn't of an inventory type" do
+      assert check_required("attuned", "feat") ==
+               {:error,
+                {:invalid_requires_field,
+                 "feat('cloak').requires_field is only for concepts of an inventory type, " <>
+                   "and feat isn't one"}}
+    end
+
+    test "a bad one fails the load" do
+      {:ok, data} =
+        RollsFixture.load_modified(fn dir ->
+          RollsFixture.append(dir, "concepts/core.toml", """
+          [weapon.flame_tongue]
+          name = "Flame Tongue"
+          requires_field = "attuned"
+          """)
+        end)
+
+      assert {:error,
+              {:invalid_requires_field, "weapon('flame_tongue').requires_field names" <> _}} =
+               Graph.build(data)
+    end
+  end
 end

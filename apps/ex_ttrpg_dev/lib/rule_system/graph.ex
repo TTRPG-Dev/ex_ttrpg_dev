@@ -502,10 +502,12 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
       "#{type_id}('#{concept_id}').choices.#{choice_id}.#{@option_gate_key} #{message}"}}
   end
 
-  defp validate_inventory_rules(%{inventory_rules: %InventoryRules{} = rules}, nodes),
-    do: InventoryRules.validate(rules, nodes)
+  defp validate_inventory_rules(loader_data, nodes) do
+    rules = Map.get(loader_data, :inventory_rules) || %InventoryRules{}
 
-  defp validate_inventory_rules(_loader_data, _nodes), do: :ok
+    with :ok <- InventoryRules.validate(rules, nodes),
+         do: InventoryRules.validate_required_fields(rules, loader_data.concept_metadata)
+  end
 
   # Each inventory type's item field names, for gates reading item.<field>.
   defp item_fields(%{inventory_rules: %InventoryRules{types: types}}),

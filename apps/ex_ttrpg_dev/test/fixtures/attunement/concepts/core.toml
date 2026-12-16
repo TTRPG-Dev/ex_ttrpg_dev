@@ -25,10 +25,14 @@ target_type = "ability"
 bonus_field = "modifier"
 dice = "1d20"
 
+# Its effects apply only while attuned.
 [equipment.cloak_of_protection]
 name = "Cloak of Protection"
+requires_field = "attuned"
 contributes = [{target = "character_trait('armor_class').value", value = 1}]
+roll_modifiers = [{roll = "saving_throw", kind = "minimum_die", value = 2}]
 
+# No requirement: applies while carried, gated only by its own `when`.
 [equipment.shield]
 name = "Shield"
 contributes = [{target = "character_trait('armor_class').value", value = 2, when = "item.equipped"}]

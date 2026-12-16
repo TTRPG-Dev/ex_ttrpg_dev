@@ -37,6 +37,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @reduced_on_key "reduced_on"
   @lasts_key "lasts"
   @pc_available_key "pc_available"
+  @requires_field_key "requires_field"
   @crit_range_key "crit_range"
   @roll_modifiers_key "roll_modifiers"
   @all_rolls "*"
@@ -61,7 +62,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     contributes hidden value_type multiclass
     max temporary keeps depletes_on recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
-    crit_range roll_modifiers on_depleted on_replenished outcomes grants
+    crit_range roll_modifiers on_depleted on_replenished outcomes grants requires_field
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -257,6 +258,13 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   options player-character building offers. Creatures may still select it.
   """
   def pc_available_key, do: @pc_available_key
+
+  @doc """
+  The metadata key naming the boolean item field that must be true, on an
+  inventory item of a concept, for the concept's contributions and roll
+  modifiers to apply (`requires_field = "attuned"`).
+  """
+  def requires_field_key, do: @requires_field_key
 
   @doc """
   The structural metadata keys that mean something only on a concept of

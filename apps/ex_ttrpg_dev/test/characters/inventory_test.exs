@@ -168,6 +168,41 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
     end
   end
 
+  describe "requires_field" do
+    defp armor_class(system, character) do
+      {_effects, resolved} = Characters.resolved_state(system, character)
+      resolved[{"character_trait", "armor_class", "value"}]
+    end
+
+    defp save_modifiers(system, character) do
+      system
+      |> Characters.roll!(character, "saving_throw", "wisdom")
+      |> Map.fetch!(:modifiers)
+      |> Enum.map(& &1.kind)
+    end
+
+    test "an item's contributions apply only while the field is true", %{system: system} do
+      character = character(system, 10, [{"cloak_of_protection", %{}}])
+      assert armor_class(system, character) == 10
+
+      {:ok, character} = Characters.set_item_field(system, character, 0, "attuned", true)
+      assert armor_class(system, character) == 11
+    end
+
+    test "and so do its roll modifiers", %{system: system} do
+      character = character(system, 10, [{"cloak_of_protection", %{}}])
+      assert save_modifiers(system, character) == []
+
+      {:ok, character} = Characters.set_item_field(system, character, 0, "attuned", true)
+      assert save_modifiers(system, character) == ["minimum_die"]
+    end
+
+    test "an item without one applies as before", %{system: system} do
+      character = character(system, 10, [{"shield", %{"equipped" => true}}])
+      assert armor_class(system, character) == 12
+    end
+  end
+
   defp with_cap(system, cap),
     do: put_in(system.inventory_rules.types["equipment"].schema["attuned"].max_active, cap)
 
