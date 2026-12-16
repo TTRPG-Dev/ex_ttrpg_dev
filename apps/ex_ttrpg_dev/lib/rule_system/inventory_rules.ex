@@ -9,11 +9,38 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
 
   If a rule system has no `inventory_rules.toml`, an empty `InventoryRules` is
   used — no concept types are inventoriable.
+
+  ## Activation caps
+
+  A boolean field may declare `max_active`, a formula over the character's
+  nodes: at most that many of the character's items of the type may have
+  the field true (the SRD's three attuned magic items). It is checked when
+  a field is set or an item is added (`ExTTRPGDev.Characters.set_item_field/5`,
+  `ExTTRPGDev.Characters.add_item/5`), never again: items already over a
+  cap that has since dropped stay as they are.
+
+  ```toml
+  [inventory_type.equipment.schema.attuned]
+  type = "boolean"
+  default = false
+  max_active = "3"
+  ```
+
+  It isn't allowed on the `activation_field` of a type with `preparation`
+  or `add_on_progression`, which set that field without the cap (a
+  preparation has its own).
   """
 
+  alias ExTTRPGDev.RuleSystem.Expression
+
   defmodule FieldSchema do
-    @moduledoc "Schema definition for a single inventory item instance field."
-    defstruct [:name, :type, :default, :min, :max, :values]
+    @moduledoc """
+    Schema definition for a single inventory item instance field.
+
+    `max_active` is the activation cap formula of a boolean field, or `nil`
+    (see "Activation caps" in `ExTTRPGDev.RuleSystem.InventoryRules`).
+    """
+    defstruct [:name, :type, :default, :min, :max, :values, :max_active]
   end
 
   defmodule ProgressionConfig do
@@ -63,6 +90,8 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   end
 
   defstruct types: %{}
+
+  @type t :: %__MODULE__{types: %{optional(String.t()) => %TypeConfig{}}}
 
   @doc """
   Builds an `InventoryRules` struct from a decoded TOML map.
@@ -157,22 +186,88 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
     Enum.filter(types, fn {_id, config} -> config.preparation != nil end)
   end
 
+  @doc """
+  The activation cap formula of field `field` of inventory type `type_id`,
+  or `nil` when it has none.
+  """
+  @spec max_active(t(), String.t(), String.t()) :: String.t() | nil
+  def max_active(%__MODULE__{} = rules, type_id, field) do
+    case type_schema(rules, type_id) do
+      %{^field => %FieldSchema{max_active: formula}} -> formula
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Checks every activation cap formula against the system's `nodes`: each
+  must parse and read only nodes that exist. `:ok`, or
+  `{:error, {:invalid_max_active, message}}` for the first that doesn't.
+  """
+  @spec validate(t(), map()) :: :ok | {:error, {:invalid_max_active, String.t()}}
+  def validate(%__MODULE__{types: types}, nodes) do
+    caps =
+      for {type_id, %TypeConfig{schema: schema}} <- Enum.sort(types),
+          {name, %FieldSchema{max_active: formula}} <- Enum.sort(schema),
+          formula != nil,
+          do: {"#{type_id}.#{name}", formula}
+
+    problem = Enum.find_value(caps, fn {field, formula} -> cap_problem(field, formula, nodes) end)
+
+    if problem, do: {:error, {:invalid_max_active, problem}}, else: :ok
+  end
+
+  defp cap_problem(field, formula, nodes) do
+    case Expression.parse(formula) do
+      {:ok, _ast} ->
+        case Enum.find(Expression.extract_refs(formula), &(not Map.has_key?(nodes, &1))) do
+          nil ->
+            nil
+
+          {type_id, concept_id, node_field} ->
+            "#{field}: max_active reads #{type_id}('#{concept_id}').#{node_field}, " <>
+              "which isn't a node"
+        end
+
+      {:error, {:parse_error, message}} ->
+        "#{field}: max_active #{inspect(formula)} doesn't parse: #{message}"
+    end
+  end
+
   # --- Parsing ---
 
   defp parse_type_config(type_map) do
     with {:ok, schema} <- parse_schema(Map.get(type_map, "schema", %{})),
          {:ok, preparation} <- parse_preparation(Map.get(type_map, "preparation")) do
-      {:ok,
-       %TypeConfig{
-         activate_command: type_map["activate_command"],
-         deactivate_command: type_map["deactivate_command"],
-         activation_field: type_map["activation_field"],
-         schema: schema,
-         add_on_progression: parse_progressions(Map.get(type_map, "add_on_progression", [])),
-         preparation: preparation
-       }}
+      config = %TypeConfig{
+        activate_command: type_map["activate_command"],
+        deactivate_command: type_map["deactivate_command"],
+        activation_field: type_map["activation_field"],
+        schema: schema,
+        add_on_progression: parse_progressions(Map.get(type_map, "add_on_progression", [])),
+        preparation: preparation
+      }
+
+      with :ok <- check_uncapped_activation(config), do: {:ok, config}
     end
   end
+
+  # A preparation's activate and an add_on_progression's auto_activate set
+  # the activation field without counting against a max_active.
+  defp check_uncapped_activation(%TypeConfig{activation_field: field, schema: schema} = config) do
+    case {bulk_activated?(config), schema[field]} do
+      {true, %FieldSchema{max_active: cap}} when cap != nil ->
+        {:error,
+         {:invalid_max_active,
+          "#{field}: max_active isn't allowed on the activation_field of a type " <>
+            "with preparation or add_on_progression"}}
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp bulk_activated?(%TypeConfig{preparation: nil, add_on_progression: []}), do: false
+  defp bulk_activated?(%TypeConfig{}), do: true
 
   defp parse_schema(schema_map) do
     Enum.reduce_while(schema_map, {:ok, %{}}, fn {field_name, field_map}, {:ok, acc} ->
@@ -247,22 +342,36 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   defp parse_management(other), do: {:error, {:unknown_pool_management, other}}
 
   defp parse_field_schema(name, map) do
-    case parse_type(map["type"]) do
-      {:ok, type} ->
-        {:ok,
-         %FieldSchema{
-           name: name,
-           type: type,
-           default: map["default"],
-           min: map["min"],
-           max: map["max"],
-           values: map["values"]
-         }}
-
-      error ->
-        error
+    with {:ok, type} <- parse_type(map["type"]),
+         {:ok, max_active} <- parse_max_active(name, type, map["max_active"]) do
+      {:ok,
+       %FieldSchema{
+         name: name,
+         type: type,
+         default: map["default"],
+         min: map["min"],
+         max: map["max"],
+         values: map["values"],
+         max_active: max_active
+       }}
     end
   end
+
+  defp parse_max_active(_name, _type, nil), do: {:ok, nil}
+
+  defp parse_max_active(name, type, _cap) when type != :boolean,
+    do: {:error, {:invalid_max_active, "#{name}: max_active is only for boolean fields"}}
+
+  defp parse_max_active(_name, :boolean, cap) when is_binary(cap), do: {:ok, cap}
+
+  defp parse_max_active(_name, :boolean, cap) when is_integer(cap) and cap >= 0,
+    do: {:ok, Integer.to_string(cap)}
+
+  defp parse_max_active(name, :boolean, cap),
+    do:
+      {:error,
+       {:invalid_max_active,
+        "#{name}: max_active must be a formula string or a whole number, got: #{inspect(cap)}"}}
 
   defp parse_type("boolean"), do: {:ok, :boolean}
   defp parse_type("float"), do: {:ok, :float}

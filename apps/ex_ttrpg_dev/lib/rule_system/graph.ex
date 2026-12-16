@@ -52,6 +52,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              concept_metadata,
              Map.keys(item_fields(loader_data))
            ),
+         :ok <- validate_inventory_rules(loader_data, nodes),
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
          # Before the checks that read units, so a broken unit is reported as
          # itself rather than as an undeclared unit named by `lasts` or `takes`.
@@ -500,6 +501,11 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
      {:invalid_option_available_when,
       "#{type_id}('#{concept_id}').choices.#{choice_id}.#{@option_gate_key} #{message}"}}
   end
+
+  defp validate_inventory_rules(%{inventory_rules: %InventoryRules{} = rules}, nodes),
+    do: InventoryRules.validate(rules, nodes)
+
+  defp validate_inventory_rules(_loader_data, _nodes), do: :ok
 
   # Each inventory type's item field names, for gates reading item.<field>.
   defp item_fields(%{inventory_rules: %InventoryRules{types: types}}),

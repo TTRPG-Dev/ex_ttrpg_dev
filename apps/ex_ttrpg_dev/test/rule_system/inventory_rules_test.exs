@@ -1,7 +1,9 @@
 defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
   use ExUnit.Case, async: true
   alias ExTTRPGDev.RuleSystem.InventoryRules
+  alias ExTTRPGDev.RuleSystem.Graph
   alias ExTTRPGDev.RuleSystem.InventoryRules.FieldSchema
+  alias ExTTRPGDevTest.RollsFixture
 
   defp minimal_map do
     %{
@@ -317,5 +319,123 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
 
     assert {:error, {:unknown_pool_management, "some_unknown_strategy"}} =
              InventoryRules.from_map(map)
+  end
+
+  describe "max_active" do
+    defp with_field(field_map, type_extra \\ %{}) do
+      %{
+        "inventory_type" => %{
+          "equipment" =>
+            Map.merge(
+              %{
+                "activation_field" => "equipped",
+                "schema" => %{
+                  "equipped" => %{"type" => "boolean", "default" => false},
+                  "attuned" => field_map
+                }
+              },
+              type_extra
+            )
+        }
+      }
+    end
+
+    test "a boolean field's formula is parsed, and a whole number becomes one" do
+      field = %{"type" => "boolean", "default" => false, "max_active" => "3"}
+      assert {:ok, rules} = InventoryRules.from_map(with_field(field))
+      assert InventoryRules.max_active(rules, "equipment", "attuned") == "3"
+
+      field = %{field | "max_active" => 2}
+      assert {:ok, rules} = InventoryRules.from_map(with_field(field))
+      assert InventoryRules.max_active(rules, "equipment", "attuned") == "2"
+    end
+
+    test "a field without one, or an unknown field or type, has none" do
+      field = %{"type" => "boolean", "default" => false}
+      assert {:ok, rules} = InventoryRules.from_map(with_field(field))
+      assert InventoryRules.max_active(rules, "equipment", "attuned") == nil
+      assert InventoryRules.max_active(rules, "equipment", "missing") == nil
+      assert InventoryRules.max_active(rules, "spell", "attuned") == nil
+    end
+
+    test "is refused on a field that isn't boolean" do
+      field = %{"type" => "integer", "default" => 0, "max_active" => "3"}
+
+      assert {:error, {:invalid_max_active, "attuned: max_active is only for boolean fields"}} =
+               InventoryRules.from_map(with_field(field))
+    end
+
+    test "is refused when neither a string nor a whole number" do
+      for cap <- [-1, 2.5, true] do
+        field = %{"type" => "boolean", "default" => false, "max_active" => cap}
+
+        assert {:error, {:invalid_max_active, "attuned: max_active must be" <> _}} =
+                 InventoryRules.from_map(with_field(field))
+      end
+    end
+
+    test "is refused on the activation field of a type with preparation or add_on_progression" do
+      capped = %{"type" => "boolean", "default" => false, "max_active" => "3"}
+
+      map = fn extra ->
+        %{
+          "inventory_type" => %{
+            "spell" =>
+              Map.merge(
+                %{"activation_field" => "prepared", "schema" => %{"prepared" => capped}},
+                extra
+              )
+          }
+        }
+      end
+
+      assert {:ok, _} = InventoryRules.from_map(map.(%{}))
+
+      assert {:error, {:invalid_max_active, "prepared: max_active isn't allowed" <> _}} =
+               InventoryRules.from_map(
+                 map.(%{"add_on_progression" => [%{"progression" => "cantrips"}]})
+               )
+
+      assert {:error, {:invalid_max_active, "prepared: max_active isn't allowed" <> _}} =
+               InventoryRules.from_map(map.(%{"preparation" => %{"mode_field" => "mode"}}))
+    end
+
+    test "validate/2 checks each formula parses and reads existing nodes" do
+      nodes = %{{"character_trait", "attunement", "slots"} => %{}}
+
+      check = fn cap ->
+        field = %{"type" => "boolean", "default" => false, "max_active" => cap}
+        {:ok, rules} = InventoryRules.from_map(with_field(field))
+        InventoryRules.validate(rules, nodes)
+      end
+
+      assert check.("character_trait('attunement').slots + 1") == :ok
+
+      assert check.("3 +") ==
+               {:error,
+                {:invalid_max_active,
+                 "equipment.attuned: max_active \"3 +\" doesn't parse: unexpected end of formula"}}
+
+      assert check.("character_trait('attunement').missing") ==
+               {:error,
+                {:invalid_max_active,
+                 "equipment.attuned: max_active reads character_trait('attunement').missing, " <>
+                   "which isn't a node"}}
+    end
+
+    test "a cap reading a missing node fails the load" do
+      {:ok, data} =
+        RollsFixture.load_modified(fn dir ->
+          RollsFixture.append(dir, "inventory_rules.toml", """
+          [inventory_type.weapon.schema.attuned]
+          type = "boolean"
+          default = false
+          max_active = "ability('dexterity').missing"
+          """)
+        end)
+
+      assert {:error, {:invalid_max_active, "weapon.attuned: max_active reads" <> _}} =
+               Graph.build(data)
+    end
   end
 end
