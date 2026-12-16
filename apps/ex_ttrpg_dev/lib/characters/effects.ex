@@ -422,14 +422,16 @@ defmodule ExTTRPGDev.Characters.Effects do
 
   defp inventory_effects(%LoadedSystem{} = system, inventory) do
     inventory
-    |> Enum.filter(&InventoryItem.in_effect?(&1, system.concept_metadata))
+    |> Enum.filter(&InventoryItem.in_effect?(&1, system))
     |> Enum.flat_map(fn %InventoryItem{} = item ->
       system.effects
       |> Enum.filter(fn
         %Effect{source: {type, id}} -> type == item.concept_type and id == item.concept_id
         _ -> false
       end)
-      |> Enum.map(fn %Effect{} = effect -> %{effect | item_fields: item.fields} end)
+      |> Enum.map(fn %Effect{} = effect ->
+        %{effect | item_fields: InventoryItem.fields(item, system.inventory_rules)}
+      end)
     end)
   end
 end

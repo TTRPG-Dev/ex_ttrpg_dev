@@ -61,8 +61,10 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
 
     items =
       for %InventoryItem{} = item <- character.inventory,
-          InventoryItem.in_effect?(item, system.concept_metadata),
-          do: {{item.concept_type, item.concept_id}, item.fields || %{}}
+          InventoryItem.in_effect?(item, system),
+          do:
+            {{item.concept_type, item.concept_id},
+             InventoryItem.fields(item, system.inventory_rules)}
 
     active ++ items
   end

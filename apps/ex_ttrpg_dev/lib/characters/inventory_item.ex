@@ -15,6 +15,7 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.InventoryRules.FieldSchema
   alias ExTTRPGDev.RuleSystem.Vocabulary
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @requires_field_key Vocabulary.requires_field_key()
 
@@ -61,14 +62,31 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
   end
 
   @doc """
+  The item's fields, with its type's schema default for each it lacks: an
+  item saved before its type's schema gained a field reads as having the
+  default. Read fields through this rather than `fields`, which holds
+  only what the item was saved or built with. Without inventory rules
+  (`nil`, a system built without them) there are no defaults.
+  """
+  @spec fields(%__MODULE__{}, InventoryRules.t() | nil) :: map()
+  def fields(%__MODULE__{} = item, nil), do: item.fields || %{}
+
+  def fields(%__MODULE__{} = item, %InventoryRules{} = inventory_rules) do
+    inventory_rules
+    |> InventoryRules.default_fields(item.concept_type)
+    |> Map.merge(item.fields || %{})
+  end
+
+  @doc """
   Whether the item's concept applies while carried: its contributions and
   roll modifiers apply only when the field its concept's `requires_field`
-  names is true on the item, and always when it names none.
+  names is true on the item (see `fields/2`), and always when it names
+  none.
   """
-  @spec in_effect?(%__MODULE__{}, map()) :: boolean()
-  def in_effect?(%__MODULE__{} = item, concept_metadata) do
-    case concept_metadata[{item.concept_type, item.concept_id}] do
-      %{@requires_field_key => field} -> item.fields[field] == true
+  @spec in_effect?(%__MODULE__{}, LoadedSystem.t()) :: boolean()
+  def in_effect?(%__MODULE__{} = item, %LoadedSystem{} = system) do
+    case system.concept_metadata[{item.concept_type, item.concept_id}] do
+      %{@requires_field_key => field} -> fields(item, system.inventory_rules)[field] == true
       _ -> true
     end
   end

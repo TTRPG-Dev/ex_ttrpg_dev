@@ -253,6 +253,63 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
     end
   end
 
+  describe "an item saved before its type gained a field" do
+    # Saved with only the fields it had then; the schema now defaults
+    # both fields to true.
+    defp defaults_true(system) do
+      system
+      |> put_in(
+        [
+          Access.key(:inventory_rules),
+          Access.key(:types),
+          "equipment",
+          Access.key(:schema),
+          "attuned",
+          Access.key(:default)
+        ],
+        true
+      )
+      |> put_in(
+        [
+          Access.key(:inventory_rules),
+          Access.key(:types),
+          "equipment",
+          Access.key(:schema),
+          "equipped",
+          Access.key(:default)
+        ],
+        true
+      )
+    end
+
+    defp saved(id), do: %InventoryItem{concept_type: "equipment", concept_id: id, fields: %{}}
+
+    test "reads the default for requires_field and item.<field>", %{system: system} do
+      system = defaults_true(system)
+
+      character = %{character(system, 10) | inventory: [saved("cloak_of_protection")]}
+      assert armor_class(system, character) == 11
+      assert save_modifiers(system, character) == ["minimum_die"]
+
+      character = %{character(system, 10) | inventory: [saved("shield")]}
+      assert armor_class(system, character) == 12
+    end
+
+    test "counts the default against a cap", %{system: system} do
+      system = defaults_true(system)
+
+      character = %{
+        character(system, 10)
+        | inventory: [saved("shield"), saved("cloak_of_protection")]
+      }
+
+      {:ok, character} = Characters.set_item_field(system, character, 1, "attuned", false)
+
+      assert Characters.set_item_field(system, character, 1, "attuned", true) ==
+               {:error, {:cap_reached, "attuned", 1}}
+    end
+  end
+
   defp with_cap(system, cap),
     do: put_in(system.inventory_rules.types["equipment"].schema["attuned"].max_active, cap)
 

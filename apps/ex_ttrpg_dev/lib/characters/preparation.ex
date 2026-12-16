@@ -182,7 +182,10 @@ defmodule ExTTRPGDev.Characters.Preparation do
 
     prepared =
       character.inventory
-      |> Enum.filter(&(&1.concept_type == type_id and &1.fields[af] == true))
+      |> Enum.filter(
+        &(&1.concept_type == type_id and
+            InventoryItem.fields(&1, system.inventory_rules)[af] == true)
+      )
       |> Enum.map(& &1.concept_id)
 
     %{

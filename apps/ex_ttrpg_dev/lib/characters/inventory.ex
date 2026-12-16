@@ -30,8 +30,8 @@ defmodule ExTTRPGDev.Characters.Inventory do
   """
   def add_item(%LoadedSystem{} = system, %Character{} = character, {type_id, concept_id}, fields) do
     with {:ok, item} <- InventoryItem.new(type_id, concept_id, system.inventory_rules, fields),
-         capped = capped(system, item, true_fields(item)),
-         :ok <- check_caps(system, character, character.inventory, capped) do
+         capped = capped(system, item, true_fields(system, item)),
+         :ok <- check_caps(system, character, {character.inventory, capped}) do
       KeptResources.after_change(system, character, %{
         character
         | inventory: character.inventory ++ [item]
@@ -47,9 +47,9 @@ defmodule ExTTRPGDev.Characters.Inventory do
   def set_item_field(%LoadedSystem{} = system, %Character{} = character, index, {field, value}) do
     with {:ok, item} <- fetch_item(character, index),
          {:ok, updated} <- InventoryItem.set_field(item, field, value, system.inventory_rules),
-         capped = capped(system, updated, newly_true(item, field)),
+         capped = capped(system, updated, newly_true(system, item, field)),
          others = List.delete_at(character.inventory, index),
-         :ok <- check_caps(system, character, others, capped) do
+         :ok <- check_caps(system, character, {others, capped}) do
       KeptResources.after_change(system, character, %{
         character
         | inventory: List.replace_at(character.inventory, index, updated)
@@ -65,18 +65,27 @@ defmodule ExTTRPGDev.Characters.Inventory do
 
   # Setting a field that is already true adds nothing to its count, so is
   # never refused, even over a cap that has since dropped.
-  defp newly_true(%InventoryItem{fields: before}, field) do
-    if before[field] == true, do: [], else: [field]
+  defp newly_true(system, %InventoryItem{} = before, field) do
+    if true?(system, before, field), do: [], else: [field]
   end
 
-  defp true_fields(%InventoryItem{fields: fields}),
-    do: for({field, true} <- Enum.sort(fields), do: field)
+  defp true_fields(system, %InventoryItem{} = item),
+    do:
+      for(
+        {field, true} <- Enum.sort(InventoryItem.fields(item, system.inventory_rules)),
+        do: field
+      )
+
+  # Read through the schema defaults, so an item saved before its type
+  # gained a field counts as having the default.
+  defp true?(system, %InventoryItem{} = item, field),
+    do: InventoryItem.fields(item, system.inventory_rules)[field] == true
 
   # The capped fields of `fields` that `item` has true, as
   # `{type_id, field, formula}`.
   defp capped(system, %InventoryItem{concept_type: type_id} = item, fields) do
     for field <- fields,
-        item.fields[field] == true,
+        true?(system, item, field),
         formula = InventoryRules.max_active(system.inventory_rules, type_id, field),
         formula != nil,
         do: {type_id, field, formula}
@@ -85,17 +94,17 @@ defmodule ExTTRPGDev.Characters.Inventory do
   # `others` are the character's items other than the one being added or
   # changed, which are counted. Caps are evaluated against the character
   # as it is, once, and only when there are any.
-  defp check_caps(_system, _character, _others, []), do: :ok
+  defp check_caps(_system, _character, {_others, []}), do: :ok
 
-  defp check_caps(system, character, others, capped) do
+  defp check_caps(system, character, {others, capped}) do
     with {:ok, resolved} <- Effects.resolved_nodes(system, character),
-         do: Enum.find_value(capped, :ok, &cap_problem(&1, others, resolved))
+         do: Enum.find_value(capped, :ok, &cap_problem(system, &1, {others, resolved}))
   end
 
-  defp cap_problem({type_id, field, formula}, others, resolved) do
+  defp cap_problem(system, {type_id, field, formula}, {others, resolved}) do
     case Expression.evaluate(formula, resolved) do
       {:ok, cap} when is_integer(cap) and cap >= 0 ->
-        if active_count(others, type_id, field) < cap,
+        if active_count(system, others, {type_id, field}) < cap,
           do: nil,
           else: {:error, {:cap_reached, field, cap}}
 
@@ -107,6 +116,6 @@ defmodule ExTTRPGDev.Characters.Inventory do
     end
   end
 
-  defp active_count(items, type_id, field),
-    do: Enum.count(items, &(&1.concept_type == type_id and &1.fields[field] == true))
+  defp active_count(system, items, {type_id, field}),
+    do: Enum.count(items, &(&1.concept_type == type_id and true?(system, &1, field)))
 end
