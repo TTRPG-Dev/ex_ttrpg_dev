@@ -112,7 +112,8 @@ defmodule ExTTRPGDev.RuleSystem.Evaluator do
          {:ok, acc},
          resolved
        ) do
-    with {:ok, true} <- evaluate_condition(condition, resolved, item_fields),
+    with {:ok, true} <- {:ok, gate_open?(effect.gate, resolved)},
+         {:ok, true} <- evaluate_condition(condition, resolved, item_fields),
          {:ok, n} <- resolve_effect_value(effect.value, resolved, item_fields),
          {:ok, acc} <- accumulate(acc, n, effect.target) do
       {:cont, {:ok, acc}}
@@ -121,6 +122,23 @@ defmodule ExTTRPGDev.RuleSystem.Evaluator do
       error -> {:halt, error}
     end
   end
+
+  @doc """
+  Whether an effect's `gate` is open: it has none, or one of its nodes
+  resolves to at least 1.
+
+      iex> ExTTRPGDev.RuleSystem.Evaluator.gate_open?([{"feature", "rage", "granted"}], %{{"feature", "rage", "granted"} => 0})
+      false
+
+      iex> ExTTRPGDev.RuleSystem.Evaluator.gate_open?([], %{})
+      true
+
+  """
+  @spec gate_open?([Effect.node_key()], map()) :: boolean()
+  def gate_open?([], _resolved), do: true
+
+  def gate_open?(gate, resolved),
+    do: Enum.any?(gate, &match?(n when is_number(n) and n >= 1, resolved[&1]))
 
   @doc """
   Evaluates a condition formula, such as an effect's `when`, against

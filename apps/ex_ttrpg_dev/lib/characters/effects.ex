@@ -19,6 +19,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   alias ExTTRPGDev.Characters.Resources
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Evaluator
+  alias ExTTRPGDev.RuleSystem.GrantRules
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -31,14 +32,11 @@ defmodule ExTTRPGDev.Characters.Effects do
   See `ExTTRPGDev.Characters.active_concepts/2` for documentation.
   """
   def active_concepts(%LoadedSystem{} = system, %Character{} = character) do
-    base = active_concepts(character.decisions, system.concept_metadata)
+    gates = gated_concepts(system, character)
 
-    system
-    |> ClassLevels.additional_classes(character)
-    |> Kernel.++(AppliedConcepts.active_keys(system, character))
-    |> Enum.reduce(base, fn key, acc ->
-      collect_active_concepts(key, character.decisions, system.concept_metadata, acc)
-    end)
+    if Enum.all?(gates, &match?({_key, :always}, &1)),
+      do: gates |> Map.keys() |> MapSet.new(),
+      else: open_concepts(gates, resolved_or_empty(system, character))
   end
 
   def active_concepts(decisions, concept_metadata) do
@@ -47,6 +45,116 @@ defmodule ExTTRPGDev.Characters.Effects do
     |> Enum.reduce(MapSet.new(), fn %{choice: type, selection: id}, acc ->
       collect_active_concepts({type, id}, decisions, concept_metadata, acc)
     end)
+  end
+
+  @doc """
+  As `active_concepts/2`, with the character's resolved nodes (from
+  `resolved_state/2`) to tell which grants hold.
+  """
+  def active_concepts(%LoadedSystem{} = system, %Character{} = character, resolved),
+    do: system |> gated_concepts(character) |> open_concepts(resolved)
+
+  @doc false
+  # The concepts the character has only through grants (see
+  # GrantRules) that hold in `resolved`, and the concepts those reach
+  # through their choices.
+  def granted_concepts(%LoadedSystem{} = system, %Character{} = character, resolved) do
+    for {key, gate} <- gated_concepts(system, character),
+        gate != :always,
+        open?(gate, resolved),
+        into: MapSet.new(),
+        do: key
+  end
+
+  @doc false
+  # The concepts the character could have only through grants, whether or
+  # not they hold. A concept it also has another way (picked through a
+  # progression, or attributed to it) isn't one: its answers belong to
+  # that way too.
+  def grant_only_concepts(%LoadedSystem{} = system, %Character{} = character) do
+    other_ways =
+      MapSet.union(
+        picked_concepts(system, character),
+        attributed_concepts(character.decisions, system.concept_metadata)
+      )
+
+    for {key, gate} <- gated_concepts(system, character),
+        gate != :always,
+        not MapSet.member?(other_ways, key),
+        into: MapSet.new(),
+        do: key
+  end
+
+  # A character that doesn't evaluate has no grant that holds, rather
+  # than making every reader of its concepts raise.
+  defp resolved_or_empty(system, character) do
+    case resolve(system, character) do
+      {:ok, {_effects, resolved}} -> resolved
+      {:error, _reason} -> %{}
+    end
+  end
+
+  defp open_concepts(gates, resolved) do
+    for {key, gate} <- gates, open?(gate, resolved), into: MapSet.new(), do: key
+  end
+
+  defp open?(:always, _resolved), do: true
+  defp open?(gate, resolved), do: Evaluator.gate_open?(MapSet.to_list(gate), resolved)
+
+  # Every concept the character could have, each with what it is had
+  # through: `:always` for one chosen (or reached through the choices of
+  # one chosen), a class taken by multiclassing, or one applied; or the
+  # `granted` nodes it is had through, one of which must hold. A granted
+  # concept is had through its own node, and a concept its choices select
+  # through the granting concept's. A concept reached both ways is had
+  # through all of them, and `:always` wins.
+  defp gated_concepts(system, character) do
+    roots =
+      for(
+        %Decision{scope: nil, apply: true, choice: type, selection: id} <- character.decisions,
+        do: {type, id}
+      ) ++
+        ClassLevels.additional_classes(system, character) ++
+        AppliedConcepts.active_keys(system, character)
+
+    roots
+    |> Enum.map(&{&1, :always})
+    |> gate_walk(character.decisions, system.concept_metadata, %{})
+  end
+
+  defp gate_walk([], _decisions, _concept_metadata, gates), do: gates
+
+  defp gate_walk([{key, gate} | rest], decisions, concept_metadata, gates) do
+    case widen(Map.get(gates, key), gate) do
+      :unchanged ->
+        gate_walk(rest, decisions, concept_metadata, gates)
+
+      {:changed, gate} ->
+        chosen =
+          for selected <- selected_concepts(key, decisions, concept_metadata),
+              do: {selected, gate}
+
+        granted =
+          for %{type: type, id: id} <- GrantRules.grants(Map.get(concept_metadata, key, %{})),
+              Map.has_key?(concept_metadata, {type, id}),
+              do: {{type, id}, MapSet.new([GrantRules.granted_key({type, id})])}
+
+        gate_walk(
+          chosen ++ granted ++ rest,
+          decisions,
+          concept_metadata,
+          Map.put(gates, key, gate)
+        )
+    end
+  end
+
+  defp widen(nil, gate), do: {:changed, gate}
+  defp widen(:always, _gate), do: :unchanged
+  defp widen(_known, :always), do: {:changed, :always}
+
+  defp widen(known, gate) do
+    merged = MapSet.union(known, gate)
+    if MapSet.equal?(merged, known), do: :unchanged, else: {:changed, merged}
   end
 
   @doc """
@@ -95,19 +203,34 @@ defmodule ExTTRPGDev.Characters.Effects do
   end
 
   @doc false
-  # The concepts the character has (see has_concept?/3).
+  # The concepts the character has (see has_concept?/3), granted ones only
+  # while their grants hold.
   def held_concepts(%LoadedSystem{} = system, %Character{} = character),
-    do: held_concepts(system, character, active_concepts(system, character))
+    do: with_picks(system, character, active_concepts(system, character))
+
+  @doc """
+  The concepts the character has, as `has_concept?/3` tells, given its
+  resolved nodes.
+
+  See `ExTTRPGDev.Characters.held_concepts/3` for documentation.
+  """
+  def held_concepts(%LoadedSystem{} = system, %Character{} = character, resolved),
+    do: with_picks(system, character, active_concepts(system, character, resolved))
 
   # The active concepts plus those picked through a progression, each with
   # the concepts its own decided choices select. Progression picks aren't
   # active (their contributes don't apply), but they're still the
   # character's.
-  defp held_concepts(system, character, active) do
+  defp with_picks(system, character, active),
+    do: MapSet.union(active, picked_concepts(system, character))
+
+  # The concepts picked through a progression, with those their decided
+  # choices select.
+  defp picked_concepts(system, character) do
     character.decisions
     |> Progression.progression_selection_counts(system.concept_metadata)
     |> Map.keys()
-    |> Enum.reduce(active, fn key, acc ->
+    |> Enum.reduce(MapSet.new(), fn key, acc ->
       collect_active_concepts(key, character.decisions, system.concept_metadata, acc)
     end)
   end
@@ -118,9 +241,17 @@ defmodule ExTTRPGDev.Characters.Effects do
   See `ExTTRPGDev.Characters.active_effects/2` for documentation.
   """
   def active_effects(%LoadedSystem{} = system, %Character{} = character) do
-    active = active_concepts(system, character)
+    gates = gated_concepts(system, character)
 
-    held = held_concepts(system, character, active)
+    # Every concept whose grants might hold: which do is only known once
+    # the character is evaluated, so what they bring is gated on it.
+    picked = picked_concepts(system, character)
+    held = MapSet.union(MapSet.new(Map.keys(gates)), picked)
+    gate = &gate_for(gates, &1)
+
+    # An answer under a concept picked through a progression counts with
+    # the pick, whether or not a grant of the same concept holds.
+    answer_gate = &if(MapSet.member?(picked, &1), do: [], else: gate.(&1))
 
     decision_effects =
       character.decisions
@@ -130,17 +261,44 @@ defmodule ExTTRPGDev.Characters.Effects do
     applies? = ClassLevels.class_role_filter(system, character)
 
     system.effects
-    |> Enum.filter(fn
-      %Effect{source: {type, id}} = e -> MapSet.member?(active, {type, id}) and applies?.(e)
-      %Effect{source: {type, id, _}} = e -> MapSet.member?(active, {type, id}) and applies?.(e)
-      _ -> false
+    |> Enum.filter(fn %Effect{source: source} = e ->
+      Map.has_key?(gates, source_key(source)) and applies?.(e)
     end)
-    |> Kernel.++(decision_effects)
+    |> Kernel.++(grant_effects(system.concept_metadata, gates))
+    |> Enum.map(&%{&1 | gate: gate.(source_key(&1.source))})
+    |> Kernel.++(Enum.map(decision_effects, &%{&1 | gate: answer_gate.(&1.source)}))
     |> Kernel.++(inventory_effects(system, character.inventory))
     |> Kernel.++(ClassLevels.level_effects(system, character))
     |> Kernel.++(Resources.usage_effects(system, character))
     |> Kernel.++(AppliedConcepts.level_effects(system, character))
     |> Kernel.++(character.effects)
+  end
+
+  defp source_key({type, id}), do: {type, id}
+  defp source_key({type, id, _field}), do: {type, id}
+  defp source_key(_source), do: nil
+
+  defp gate_for(gates, key) do
+    case Map.get(gates, key) do
+      %MapSet{} = gate -> gate |> MapSet.to_list() |> Enum.sort()
+      _ -> []
+    end
+  end
+
+  # A grant contributes 1 to its concept's `granted` node while its `when`
+  # holds, from the granting concept, so it's gated like the rest of what
+  # that concept brings.
+  defp grant_effects(concept_metadata, gates) do
+    for {key, _gate} <- gates,
+        %{type: type, id: id, when: condition} <-
+          GrantRules.grants(Map.get(concept_metadata, key, %{})),
+        Map.has_key?(concept_metadata, {type, id}),
+        do: %Effect{
+          source: key,
+          target: GrantRules.granted_key({type, id}),
+          value: 1,
+          when: condition
+        }
   end
 
   @doc """
@@ -155,19 +313,35 @@ defmodule ExTTRPGDev.Characters.Effects do
   # against a different max pays for it. A max that reads a kept
   # resource's current value is resolved from the first evaluation.
   def resolved_state(%LoadedSystem{} = system, %Character{} = character) do
-    effects = active_effects(system, character)
-    resolved = Evaluator.evaluate!(system, character.generated_values, effects)
+    case resolve(system, character) do
+      {:ok, state} -> state
+      {:error, reason} -> raise "Evaluation failed: #{inspect(reason)}"
+    end
+  end
 
+  @doc false
+  # resolved_state/2 without raising: `{:ok, {effects, resolved}}`, or
+  # the evaluator's `{:error, reason}`.
+  def resolve(%LoadedSystem{} = system, %Character{} = character) do
+    effects = active_effects(system, character)
+
+    with {:ok, resolved} <- Evaluator.evaluate(system, character.generated_values, effects) do
+      recount_kept_usage(system, character, {effects, resolved})
+    end
+  end
+
+  defp recount_kept_usage(system, character, {effects, resolved}) do
     case Resources.moved_maxes(character, resolved) do
       moved when moved == %{} ->
-        {effects, resolved}
+        {:ok, {effects, resolved}}
 
       moved ->
         effects =
           (effects -- Resources.usage_effects(system, character)) ++
             Resources.usage_effects(system, character, moved)
 
-        {effects, Evaluator.evaluate!(system, character.generated_values, effects)}
+        with {:ok, resolved} <- Evaluator.evaluate(system, character.generated_values, effects),
+             do: {:ok, {effects, resolved}}
     end
   end
 
@@ -190,19 +364,23 @@ defmodule ExTTRPGDev.Characters.Effects do
   end
 
   defp collect_choices(key, decisions, concept_metadata, acc) do
+    key
+    |> selected_concepts(decisions, concept_metadata)
+    |> Enum.reduce(acc, &collect_active_concepts(&1, decisions, concept_metadata, &2))
+  end
+
+  # The concepts the answers to a concept's choices select. Items granted
+  # to the inventory aren't among them.
+  defp selected_concepts(key, decisions, concept_metadata) do
     choices = concept_metadata |> Map.get(key, %{}) |> Map.get("choices", %{})
 
-    Enum.reduce(choices, acc, fn {choice_id, choice_def}, acc ->
-      decision = Enum.find(decisions, &(&1.scope == key and &1.choice == choice_id))
-
-      selected =
-        decision && choice_def["grants_to"] != "inventory" &&
-          TableRules.selected_concept(choice_def, decision.selection, concept_metadata)
-
-      if selected,
-        do: collect_active_concepts(selected, decisions, concept_metadata, acc),
-        else: acc
-    end)
+    for {choice_id, choice_def} <- choices,
+        choice_def["grants_to"] != "inventory",
+        decision = Enum.find(decisions, &(&1.scope == key and &1.choice == choice_id)),
+        decision != nil,
+        selected = TableRules.selected_concept(choice_def, decision.selection, concept_metadata),
+        selected != nil,
+        do: selected
   end
 
   defp effects_from_decisions(decisions, concept_metadata) do

@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.FormulaRules
+  alias ExTTRPGDev.RuleSystem.GrantRules
   alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
@@ -78,6 +79,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              AppliedRules.appliable_types(loader_data)
            ),
          :ok <- TableRules.validate(concept_metadata),
+         :ok <-
+           GrantRules.validate(concept_metadata, nodes, effects, grant_restrictions(loader_data)),
          :ok <- RollRules.validate(concept_metadata, nodes, item_fields(loader_data)),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
@@ -85,6 +88,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
          {:ok, graph} <- add_effect_edges(graph, nodes, effects),
          {:ok, graph} <- add_choice_contributes_edges(graph, nodes, concept_metadata),
          {:ok, graph} <- add_class_level_edges(graph, nodes, Map.get(loader_data, :module)) do
+      graph = add_grant_edges(graph, concept_metadata, nodes, effects)
+
       if Graph.is_acyclic?(graph) do
         {:ok,
          %{
@@ -105,6 +110,29 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
       %RuleModule{class_concept_type: type} -> type
       _ -> nil
     end
+  end
+
+  # Reserved concepts are never active, and items are carried rather than
+  # held, so neither grants. Nor can either be granted; nor can a class,
+  # whose levels come from the character's level record, or a concept
+  # that is the character's only by being applied.
+  defp grant_restrictions(loader_data) do
+    not_granting = Vocabulary.reserved_concept_types() ++ Map.keys(item_fields(loader_data))
+
+    %{
+      not_granting: not_granting,
+      not_grantable:
+        not_granting ++
+          AppliedRules.appliable_types(loader_data) ++ List.wrap(class_type(loader_data))
+    }
+  end
+
+  # See GrantRules.edges/3: what a granted concept brings depends on its
+  # `granted` node, which depends on what the grant's `when` reads.
+  defp add_grant_edges(graph, concept_metadata, nodes, effects) do
+    concept_metadata
+    |> GrantRules.edges(nodes, effects)
+    |> Enum.reduce(graph, fn {from, to}, g -> Graph.add_edge(g, from, to) end)
   end
 
   defp building_types(loader_data) do

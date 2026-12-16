@@ -132,7 +132,9 @@ defmodule ExTTRPGDev.RuleSystem.TableRules do
         )
   end
 
-  defp choice_targets(metadata, key) do
+  @doc false
+  # The concepts a concept's choices could select (see entry_leading_back/3).
+  def choice_targets(metadata, key) do
     case metadata[key] do
       %{"choices" => choices} when is_map(choices) ->
         Enum.flat_map(choices, fn {_id, choice_def} -> targets(choice_def, metadata) end)

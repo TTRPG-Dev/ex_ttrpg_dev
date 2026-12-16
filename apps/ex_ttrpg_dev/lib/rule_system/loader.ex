@@ -572,6 +572,54 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   `{:undefined_ref, message}` for a formula reading a node that doesn't
   exist.
 
+  ### Grants
+
+  A concept may grant other concepts while it is active: class and
+  subclass features gained at a level, a racial trait's spell at 5th
+  level. `"grants"` *(list, optional)* lists them, each
+  `{type = type_id, id = concept_id, when = formula}`:
+
+  ```toml
+  [class.barbarian]
+  grants = [
+    {type = "class_feature", id = "rage", when = "class('barbarian').level >= 1"},
+    {type = "class_feature", id = "extra_attack", when = "class('barbarian').level >= 5"},
+  ]
+  ```
+
+  A granted concept is active while the concept granting it is active and
+  the grant's `when` holds (without `when`, always while the granting
+  concept is active), so its `contributes`, metadata and roll modifiers
+  apply and it's listed with the character's active concepts
+  (`ExTTRPGDev.Characters.active_concepts/2`). Its choices are listed by
+  `ExTTRPGDev.Characters.pending_choices/3` once it is granted, and the
+  concepts its decided choices select are active while it is. Grants
+  nest: a granted concept's own grants hold while it is granted. When a
+  grant stops holding, every `ExTTRPGDev.Characters` function that
+  changes a character deletes the answers under the concept (and under
+  what its choices selected), so granting it again asks them afresh; until
+  then they apply nothing.
+
+  The loader adds a `granted` accumulator, base `0`, to every granted
+  concept; each grant that holds contributes 1 to it, so formulas can read
+  whether a concept is granted (`class_feature('rage').granted >= 1`).
+  What a granted concept brings depends on that node, and the node on what
+  `when` reads, so a `when` that reads something the granted concept (or
+  any concept its choices could select, or anything it grants) changes is a
+  cycle, and fails the load with `{:cycle_detected, message}`.
+
+  The load fails with `{:invalid_grants, message}` on a `grants` that
+  isn't a list of tables with only `type`, `id` and `when`, on a grant of
+  a concept the system doesn't define, on a `when` that isn't a formula
+  string, doesn't parse or reads a node the system doesn't have, on a
+  grant declared on a concept of a reserved type or an inventory type
+  (neither is ever active), and on a grant of a concept of a reserved
+  type, an inventory type, the system's `class_concept_type` or an
+  appliable type (each is the character's another way). `granted` is
+  reserved on granted concepts: authoring a node by that name fails the
+  load with `{:reserved_granted_field, ref}`, and contributing to one with
+  `{:granted_field_contribution, message}`.
+
   ### Applied concepts
 
   Concepts of the types a system lists in `appliable_concept_types` (see
@@ -772,6 +820,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     Dice,
     Effect,
     Expression,
+    GrantRules,
     InstanceRules,
     InventoryRules,
     Node,
@@ -819,6 +868,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
          {:ok, data} <- add_class_level_nodes(data, rule_module),
          {:ok, data} <- add_resource_nodes(data),
          {:ok, data} <- add_applied_nodes(data, rule_module),
+         {:ok, data} <- GrantRules.add_granted_nodes(data),
          {:ok, data} <- WildcardContributions.expand(data),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)

@@ -4,7 +4,7 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.Serializer
-  alias ExTTRPGDev.CLI.Test.{AppliedSystem, TablesSystem}
+  alias ExTTRPGDev.CLI.Test.{AppliedSystem, GrantsSystem, TablesSystem}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @system %LoadedSystem{
@@ -85,6 +85,25 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
 
       assert condition_ids(Serializer.serialize_character(system, poisoned, nil, :default)) ==
                ["poisoned"]
+    end
+  end
+
+  describe "serialize_character/4 with granted concepts" do
+    test "lists only the features granted to the character" do
+      system = GrantsSystem.system!()
+
+      feature_ids = fn level ->
+        sheet =
+          Serializer.serialize_character(system, GrantsSystem.barbarian(level), nil, :default)
+
+        case Enum.find(sheet.concept_types, &(&1.id == "feature")) do
+          nil -> []
+          type -> Enum.map(type.concepts, & &1.id)
+        end
+      end
+
+      assert feature_ids.(1) == ["rage", "unarmored_defense"]
+      assert feature_ids.(3) == ["fast_movement", "rage", "unarmored_defense"]
     end
   end
 

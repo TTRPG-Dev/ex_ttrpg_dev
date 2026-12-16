@@ -13,6 +13,7 @@ defmodule ExTTRPGDev.Characters.Generation do
   alias ExTTRPGDev.Characters.Advancement
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.RuleSystem.{Dice, PcAvailability, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -35,7 +36,11 @@ defmodule ExTTRPGDev.Characters.Generation do
     # are filtered.
     character = %{base | decisions: roots}
     queue = Enum.map(roots, &{&1.choice, &1.selection})
-    character = decide_sub_choices(system, character, queue)
+
+    character =
+      system
+      |> decide_sub_choices(character, queue)
+      |> then(&decide_granted_choices(system, &1, %{}))
 
     case Character.inventory_from_decisions(character.decisions, system) do
       {:ok, %{items: items, errors: []}} ->
@@ -95,6 +100,33 @@ defmodule ExTTRPGDev.Characters.Generation do
       end)
 
     decide_sub_choices(system, character, queue ++ selected)
+  end
+
+  # A granted concept's choices are made once its grant holds, which is
+  # only known by evaluating the character built so far. Its answers can
+  # make another grant hold (a choice selecting a concept that grants), so
+  # this repeats until no granted concept is left to visit. A concept
+  # already visited, or with answers, isn't visited again. `visited` is a
+  # map rather than a MapSet, whose opaque type dialyzer loses across the
+  # recursion.
+  defp decide_granted_choices(system, character, visited) do
+    {_effects, resolved} = Effects.resolved_state(system, character)
+    answered = MapSet.new(character.decisions, & &1.scope)
+
+    case system
+         |> Effects.granted_concepts(character, resolved)
+         |> Enum.reject(&(Map.has_key?(visited, &1) or MapSet.member?(answered, &1)))
+         |> Enum.sort() do
+      [] ->
+        character
+
+      granted ->
+        visited = Enum.reduce(granted, visited, &Map.put(&2, &1, true))
+
+        system
+        |> decide_sub_choices(character, granted)
+        |> then(&decide_granted_choices(system, &1, visited))
+    end
   end
 
   # Returns the decision and the concepts to follow into, or :skip for a

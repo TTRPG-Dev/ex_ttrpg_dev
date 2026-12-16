@@ -40,7 +40,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   See `ExTTRPGDev.Characters.pending_choices/3` for documentation.
   """
   def pending_choices(%LoadedSystem{} = system, %Character{} = character, resolved) do
-    active = Effects.active_concepts(system, character)
+    active = Effects.active_concepts(system, character, resolved)
 
     {progression_choices, errors} =
       system.concept_metadata
@@ -76,10 +76,11 @@ defmodule ExTTRPGDev.Characters.Progression do
     {sub_choices, sub_errors} = pending_sub_choices(context)
     {class_choices, class_errors} = pending_additional_class_choices(system, character, context)
     {applied_choices, applied_errors} = pending_applied_choices(system, character, context)
-    errors = errors ++ sub_errors ++ class_errors ++ applied_errors
+    {granted_choices, granted_errors} = pending_granted_choices(system, character, context)
+    errors = errors ++ sub_errors ++ class_errors ++ applied_errors ++ granted_errors
 
     choices =
-      (progression_choices ++ sub_choices ++ class_choices ++ applied_choices)
+      (progression_choices ++ sub_choices ++ class_choices ++ applied_choices ++ granted_choices)
       |> Enum.sort_by(& &1.id)
 
     {:ok, %{choices: choices, errors: errors}}
@@ -342,6 +343,27 @@ defmodule ExTTRPGDev.Characters.Progression do
   defp pending_applied_choices(system, character, context) do
     system
     |> AppliedConcepts.active_keys(character)
+    |> Enum.flat_map(fn key ->
+      system.concept_metadata
+      |> Map.get(key, %{})
+      |> Map.get("choices", %{})
+      |> Enum.reject(fn {_choice_id, choice_def} -> choice_def["grants_to"] == "inventory" end)
+      |> Enum.map(&pending_choice_entry(&1, context, key, 1))
+    end)
+    |> merge_entries()
+  end
+
+  # The choices of a concept the character has through a grant that holds,
+  # and of what those choices select, each made once. Inventory grants are
+  # left out: a grant gives no items. A concept also picked through a
+  # progression makes its choices there, once per pick.
+  defp pending_granted_choices(system, character, context) do
+    picked = progression_selection_counts(character.decisions, system.concept_metadata)
+
+    system
+    |> Effects.granted_concepts(character, context.resolved)
+    |> Enum.reject(&Map.has_key?(picked, &1))
+    |> Enum.sort()
     |> Enum.flat_map(fn key ->
       system.concept_metadata
       |> Map.get(key, %{})

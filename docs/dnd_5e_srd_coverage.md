@@ -96,7 +96,7 @@ omitted from the encoding rather than filled in from another source.
 | Half-Orc: Menacing (Intimidation proficiency) | Encoded |
 | Half-Orc: Relentless Endurance, Savage Attacks | G7; Savage Attacks needs extra dice on a critical only (a roll modifier gated on `critical: true`), open |
 | Dragonborn: Draconic Ancestry (damage type, resistance, breath weapon DC and dice) | Encoded (`draconic_ancestry` concept type) |
-| Tiefling: Infernal Legacy (thaumaturgy; *hellish rebuke* at 3rd, *darkness* at 5th) | G1 (level-gated grants), G14 |
+| Tiefling: Infernal Legacy (thaumaturgy; *hellish rebuke* at 3rd, *darkness* at 5th) | Encodable (level-gated grants, #210), G14 |
 | Fey Ancestry, Brave, Gnome Cunning, Dwarven Resilience (advantage) | Encoded as situational roll modifiers (#213): reported with the roll, not applied |
 | Lucky (reroll 1s) | Encoded as a `reroll_below` roll modifier (#213) |
 | Stonecunning / Artificer's Lore (conditional double proficiency) | Situational double proficiency isn't a roll modifier kind; open |
@@ -115,13 +115,13 @@ bonus and XP stay on the total level.
 | Class | Encoded | Still open |
 | --- | --- | --- |
 | Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself is Encodable (a resource plus an applied concept, #216, lasting 1 minute with `lasts`, #260); Reckless Attack / Danger Sense encoded as situational roll modifiers (#213); Berserker features (G7) |
-| Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (G1) |
+| Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (Encodable, grants #210) |
 | Cleric | Channel Divinity uses, Destroy Undead CR | Life Domain always-prepared spells exist already; Disciple of Life healing bonus needs spell healing rolls, open |
 | Druid | Wild Shape max CR, swim/fly unlock | Wild Shape replaces stats with a beast's: the form can be held as a linked character (G11, fixed); switching to it while active is G12 |
-| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range (a `crit_range` roll modifier, #213) | Remarkable Athlete (Encodable — see note); Fighting Style choice encoded (#219): Archery (+2 to ranged weapon attacks, a wildcard contribution); Great Weapon Fighting Encodable (`reroll_below` on two-handed / versatile melee damage rolls); Defense needs whether armor is worn; Dueling how many weapons are wielded; Protection and Two-Weapon Fighting are procedure. Paladin and ranger styles at 2nd level are G1 |
+| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range (a `crit_range` roll modifier, #213) | Remarkable Athlete (Encodable — see note); Fighting Style choice encoded (#219): Archery (+2 to ranged weapon attacks, a wildcard contribution); Great Weapon Fighting Encodable (`reroll_below` on two-handed / versatile melee damage rolls); Defense needs whether armor is worn; Dueling how many weapons are wielded; Protection and Two-Weapon Fighting are procedure. Paladin and ranger styles at 2nd level are Encodable (a granted feature with the style choice, #210) |
 | Monk | Martial Arts die, Ki points, Ki save DC, Unarmored Defense (Wis, no shield), Unarmored Movement | Martial Arts using Dex for monk weapons (Encodable now that weapon bonuses are accumulators, #219, but a contribution of the difference would need a max-combining accumulator); Ki spending (G7) |
 | Paladin | Lay on Hands pool, Divine Sense uses, Aura of Protection (+Cha to all saves), aura range | Divine Smite (extra radiant dice on a hit, the caller's to roll; open); Channel Divinity Oaths (G7) |
-| Ranger | Favored Enemy / Natural Explorer counts | Favored enemy creature-type choice (Encodable as concept type), Hunter's choices at 3/7/11/15 (G1) |
+| Ranger | Favored Enemy / Natural Explorer counts | Favored enemy creature-type choice (Encodable as concept type), Hunter's choices at 3/7/11/15 (Encodable, granted features with choices, #210) |
 | Rogue | Sneak Attack dice, Reliable Talent (a `minimum_die` roll modifier, #213) | Expertise (G3), Evasion / Uncanny Dodge (G7) |
 | Sorcerer | Sorcery points, Metamagic known count, Draconic Resilience (+1 HP/level, AC 13 + Dex unarmored) | Metamagic options as a progression (Encodable), Dragon Ancestor choice (Encodable, can reuse `draconic_ancestry`), Elemental Affinity (spell damage rolls, open) |
 | Warlock | Invocations known count, Mystic Arcanum levels | Invocation prerequisites by pact / spell (G3), Pact Boon choice (Encodable) |
@@ -170,7 +170,7 @@ choices are back to `contributes_value = 1`.
 
 Each entry is written to be filed as an issue.
 
-### G1. Level-gated grants
+### G1. Level-gated grants — fixed (#210)
 
 **Problem.** Most class and subclass features, and some racial traits
 (Tiefling's Infernal Legacy), are granted automatically when the character
@@ -185,6 +185,12 @@ with granted concepts becoming active (and displayed) only while the condition
 holds.
 
 **Unblocks.** Every class's feature list; subclass features; Infernal Legacy.
+
+**Now.** A concept's `grants` list concepts it makes active while it is
+active and each grant's `when` holds; grants nest, a granted concept's
+choices become pending once granted, and their answers are deleted if the
+grant stops holding. Each granted concept gets a `granted` node, so
+formulas can read it. The SRD's feature lists aren't encoded with it yet.
 
 ### G2. Per-class levels (multiclassing) — fixed (#211)
 

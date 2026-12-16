@@ -280,6 +280,30 @@ outcomes = [                                      # first match; bare `roll` = n
 `%{roll: n, total: t, outcome: index | nil, roll_result: roll!/4's map | nil}`.
 `Expression.evaluate/3` / `parse/2` take the bare variables a formula may read.
 
+### Grants (level-gated features)
+
+A concept's `grants` make other concepts active while it is active and
+each grant's `when` holds (no `when`: always). Grants nest, and a granted
+concept's choices are pending once it's granted.
+
+```toml
+[class.barbarian]
+grants = [{type = "class_feature", id = "rage", when = "class('barbarian').level >= 1"}]
+```
+
+The loader adds a `granted` accumulator to every granted concept, fed 1
+per holding grant at evaluation (`GrantRules`, `Characters.Effects`).
+What the granted concept brings (contributes, its answers' contributions
+and concepts, its own grants) is gated on that node (`Effect.gate`), so
+`active_concepts/2` evaluates the character when grants are possible
+(`active_concepts/3` takes `resolved`). The static graph gets edges from
+every granted node to all a grant could bring, any option of its choices
+included, so a `when` reading something the granted concept changes is a
+cycle. Every mutating `Characters` function ends with
+`LapsedGrants.prune/2`, deleting answers under grants that stopped
+holding. Grants can't come from or go to reserved or inventory types, nor
+grant a class or appliable concept; item grants are deferred.
+
 ### Applied concepts (conditions, states)
 
 `appliable_concept_types` in `[module]` lists the concept types a character
