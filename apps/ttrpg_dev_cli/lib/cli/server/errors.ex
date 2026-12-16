@@ -112,6 +112,14 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:below_minimum, value, min}), do: "#{value} is below the minimum of #{min}"
   def message({:above_maximum, value, max}), do: "#{value} is above the maximum of #{max}"
 
+  def message({:no_inventory_item, index}), do: "no inventory item at index #{inspect(index)}"
+
+  def message({:cap_reached, field, cap}),
+    do: "#{field} is capped at #{cap}, already reached; unset it on another item first"
+
+  def message({:invalid_cap, field, value}),
+    do: "the system's cap on #{field} items isn't a whole number: #{inspect(value)}"
+
   # --- random tables ---
 
   def message({:unknown_table, id}), do: "unknown table: #{inspect(id)}"

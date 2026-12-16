@@ -6,7 +6,6 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
   """
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.InventoryItem
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Errors
   alias ExTTRPGDev.RuleSystem.InventoryRules
@@ -31,9 +30,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     system = RuleSystems.load_system_for!(character)
     custom_fields = Map.get(cmd, "fields", %{})
 
-    case InventoryItem.new(type, id, system.inventory_rules, custom_fields) do
-      {:ok, item} ->
-        updated = %{character | inventory: character.inventory ++ [item]}
+    case Characters.add_item(system, character, type, id, custom_fields) do
+      {:ok, updated} ->
         Characters.save_character!(updated, true)
         {:ok, %{inventory: Serializer.serialize_inventory(updated.inventory)}, state}
 
@@ -55,14 +53,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)
 
-    item =
-      Enum.at(character.inventory, index) ||
-        raise("no inventory item at index #{inspect(index)}")
-
-    case InventoryItem.set_field(item, field, value, system.inventory_rules) do
-      {:ok, updated_item} ->
-        new_inventory = List.replace_at(character.inventory, index, updated_item)
-        updated = %{character | inventory: new_inventory}
+    case Characters.set_item_field(system, character, index, field, value) do
+      {:ok, updated} ->
         Characters.save_character!(updated, true)
         {:ok, %{inventory: Serializer.serialize_inventory(updated.inventory)}, state}
 
