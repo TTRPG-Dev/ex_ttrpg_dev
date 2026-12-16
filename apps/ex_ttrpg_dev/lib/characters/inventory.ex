@@ -4,6 +4,11 @@ defmodule ExTTRPGDev.Characters.Inventory do
   to the activation caps (`max_active`) of the system's inventory rules
   (see "Activation caps" in `ExTTRPGDev.RuleSystem.InventoryRules`).
 
+  An item's contributions can move a resource's max (an item's field
+  turning its effects on or off through `requires_field`, or the item
+  arriving), so each change records the clamp of kept resources and runs
+  `on_depleted` for one it takes to 0, as applying a concept does.
+
   Callers should use the delegating functions on `ExTTRPGDev.Characters`
   (`add_item/5`, `set_item_field/5`); this module hosts the
   implementation.
@@ -12,6 +17,7 @@ defmodule ExTTRPGDev.Characters.Inventory do
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.InventoryItem
+  alias ExTTRPGDev.Characters.KeptResources
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -26,7 +32,10 @@ defmodule ExTTRPGDev.Characters.Inventory do
     with {:ok, item} <- InventoryItem.new(type_id, concept_id, system.inventory_rules, fields),
          capped = capped(system, item, true_fields(item)),
          :ok <- check_caps(system, character, character.inventory, capped) do
-      {:ok, %{character | inventory: character.inventory ++ [item]}}
+      KeptResources.after_change(system, character, %{
+        character
+        | inventory: character.inventory ++ [item]
+      })
     end
   end
 
@@ -41,7 +50,10 @@ defmodule ExTTRPGDev.Characters.Inventory do
          capped = capped(system, updated, newly_true(item, field)),
          others = List.delete_at(character.inventory, index),
          :ok <- check_caps(system, character, others, capped) do
-      {:ok, %{character | inventory: List.replace_at(character.inventory, index, updated)}}
+      KeptResources.after_change(system, character, %{
+        character
+        | inventory: List.replace_at(character.inventory, index, updated)
+      })
     end
   end
 

@@ -29,3 +29,7 @@ name = "Equipment"
 [[concept_type]]
 id = "roll"
 name = "Roll"
+
+[[concept_type]]
+id = "resource"
+name = "Resource"

@@ -36,3 +36,25 @@ roll_modifiers = [{roll = "saving_throw", kind = "minimum_die", value = 2}]
 [equipment.shield]
 name = "Shield"
 contributes = [{target = "character_trait('armor_class').value", value = 2, when = "item.equipped"}]
+
+# Hit points come only from the amulet, and keep their current value when
+# the max moves: unattuning it takes them to 0, which spends luck.
+[character_trait.vitality]
+name = "Vitality"
+points.type = "accumulator"
+points.base = "0"
+
+[resource.hit_points]
+name = "Hit Points"
+max = "character_trait('vitality').points"
+keeps = "current"
+on_depleted = [{spend = {resource = "luck", amount = 1}}]
+
+[resource.luck]
+name = "Luck"
+max = 1
+
+[equipment.amulet_of_vitality]
+name = "Amulet of Vitality"
+requires_field = "attuned"
+contributes = [{target = "character_trait('vitality').points", value = 10}]

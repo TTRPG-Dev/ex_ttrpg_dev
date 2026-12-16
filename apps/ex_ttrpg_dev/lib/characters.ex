@@ -452,6 +452,10 @@ defmodule ExTTRPGDev.Characters do
   have room: fewer of the character's items of the type with it true than
   the cap, evaluated against the character.
 
+  A resource whose max the item moves is handled as when a concept is
+  applied (see `apply_concept/5`): a kept one records the clamp, and runs
+  its `on_depleted` hooks when the change takes it to 0.
+
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
   - `{:cap_reached, field, cap}` — `field` is already true on `cap` items
@@ -459,6 +463,7 @@ defmodule ExTTRPGDev.Characters do
     than a whole number, or failed to evaluate (`value` is the reason)
   - `{:not_inventoriable, type_id}`, `{:unknown_field, field}` and the
     field validation errors of `ExTTRPGDev.Characters.InventoryItem.new/4`
+  - a resource hook's error, as for `apply_concept/5`
 
   ```elixir
   {:ok, character} = Characters.add_item(system, character, "equipment", "cloak_of_protection", %{"attuned" => true})
@@ -478,7 +483,8 @@ defmodule ExTTRPGDev.Characters do
   among the character's other items of the type. Setting it to false,
   or to true on an item that already has it true, always succeeds: the
   cap is checked when a field is set, never again, so items over a cap
-  that has since dropped stay as they are.
+  that has since dropped stay as they are. Resources whose max the change
+  moves are handled as in `add_item/5`.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
@@ -487,6 +493,7 @@ defmodule ExTTRPGDev.Characters do
     `add_item/5`
   - `{:unknown_field, field}` and the field validation errors of
     `ExTTRPGDev.Characters.InventoryItem.set_field/4`
+  - a resource hook's error, as for `apply_concept/5`
 
   ```elixir
   Characters.set_item_field(system, character, 3, "attuned", true)

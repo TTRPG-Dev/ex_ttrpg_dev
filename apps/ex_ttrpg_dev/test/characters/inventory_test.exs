@@ -203,6 +203,36 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
     end
   end
 
+  describe "kept resources" do
+    defp hit_points_and_luck(system, character) do
+      resources = Characters.resources(system, character)
+      {resources["hit_points"], resources["luck"].current}
+    end
+
+    test "an item change records the clamp, and runs on_depleted at 0", %{system: system} do
+      character = character(system, 10, [{"amulet_of_vitality", %{"attuned" => true}}])
+      assert {%{current: 10, max: 10}, 1} = hit_points_and_luck(system, character)
+
+      {:ok, character} = Characters.set_item_field(system, character, 0, "attuned", false)
+      assert {%{current: 0, max: 0}, 0} = hit_points_and_luck(system, character)
+
+      # Kept at 0 when the max comes back, rather than refilling.
+      {:ok, character} = Characters.set_item_field(system, character, 0, "attuned", true)
+      assert {%{current: 0, max: 10}, 0} = hit_points_and_luck(system, character)
+    end
+
+    test "adding an item records it too", %{system: system} do
+      character = character(system, 10)
+
+      {:ok, character} =
+        Characters.add_item(system, character, "equipment", "amulet_of_vitality", %{
+          "attuned" => true
+        })
+
+      assert {%{current: 0, max: 10}, 1} = hit_points_and_luck(system, character)
+    end
+  end
+
   defp with_cap(system, cap),
     do: put_in(system.inventory_rules.types["equipment"].schema["attuned"].max_active, cap)
 
