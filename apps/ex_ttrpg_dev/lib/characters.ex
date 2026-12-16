@@ -766,6 +766,9 @@ defmodule ExTTRPGDev.Characters do
     resolve to a non-negative integer
   - `{:invalid_option, :overflow, value}` — an `:overflow` other than
     `:clamp`
+  - `{:evaluation_failed, reason}` — the character can't be evaluated
+    (`reason` is the evaluator's: a rolled value it lacks, a formula that
+    fails); nothing changes
   - `{:invalid_hook_condition, hook, reason}` — a resource hook's `when`
     failed to evaluate (see "Resource hooks" in
     `ExTTRPGDev.RuleSystem.Loader`); nothing changes
@@ -887,6 +890,7 @@ defmodule ExTTRPGDev.Characters do
     amounts" in `ExTTRPGDev.RuleSystem.Loader`)
   - `{:invalid_resource_max, resource_id, value}` — a resource the event
     empties has a max that isn't a non-negative integer (see `spend/5`)
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `spend/5`
 
   ```elixir
@@ -964,6 +968,7 @@ defmodule ExTTRPGDev.Characters do
     evaluate, or didn't resolve to an integer or dice (usually an unrounded
     `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.Loader`)
   - `{:invalid_resource_max, resource_id, value}` — see `spend/5`
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `spend/5`; the spend
     and the restore each run the hooks they trigger
   - `{:action_unavailable, id}` — the action's `available_when` is false;
@@ -1058,6 +1063,7 @@ defmodule ExTTRPGDev.Characters do
   - `{:not_appliable, type_id}` — the type isn't one of the system's
     `appliable_concept_types`
   - `{:unknown_concept, {type_id, concept_id}}`
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — a hook that change ran
     (see `spend/5`)
   - `{:level_required, {type_id, concept_id}}` — the concept has `levels`
@@ -1119,6 +1125,7 @@ defmodule ExTTRPGDev.Characters do
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
   - `:no_time_units` — the system declares none
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `apply_concept/5`
   - `{:unknown_time_unit, unit}`
   - `{:invalid_amount, amount}` — not a non-negative integer
@@ -1158,6 +1165,7 @@ defmodule ExTTRPGDev.Characters do
     `appliable_concept_types`, and the concept isn't applied
   - `{:unknown_concept, {type_id, concept_id}}` — the system has no such
     concept and it isn't applied
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `apply_concept/5`
 
   Both are about concepts that aren't applied: an applied entry can always

@@ -64,9 +64,8 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
         {:ok, character}
 
       entries ->
-        {_effects, resolved} = Effects.resolved_state(system, character)
-
-        with {:ok, entries} <- matching(entries, resolved, {id, kind, overflow}) do
+        with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+             {:ok, entries} <- matching(entries, resolved, {id, kind, overflow}) do
           reduce_ok(entries, character, &run_entry(system, &2, &1))
         end
     end
@@ -113,10 +112,11 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
     do: AppliedConcepts.remove_concept(system, character, key, run_hooks: false)
 
   defp reset(system, character, id) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
-    meta = system.concept_metadata[{@resource_type, id}]
-    reset = ResourceUsage.reset(character, resolved, {id, meta})
-    after_change(system, character, reset, {id, resolved, 0})
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character) do
+      meta = system.concept_metadata[{@resource_type, id}]
+      reset = ResourceUsage.reset(character, resolved, {id, meta})
+      after_change(system, character, reset, {id, resolved, 0})
+    end
   end
 
   defp spend(_system, character, nil), do: {:ok, character}
@@ -124,10 +124,10 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
   # A hook's spend stops at 0: a hook reacts to what happened, and can't
   # refuse it because a tally is already nearly used up.
   defp spend(system, character, {id, amount}) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
     meta = system.concept_metadata[{@resource_type, id}]
 
-    with {:ok, spent, overflow} <-
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+         {:ok, spent, overflow} <-
            ResourceUsage.spend(character, resolved, {id, meta}, {amount, :clamp}) do
       after_change(system, character, spent, {id, resolved, overflow})
     end
