@@ -35,8 +35,8 @@ defmodule ExTTRPGDev.Characters.KeptResources do
         {:ok, changed}
 
       kept ->
-        with {:ok, resolved_before} <- resolve(system, before),
-             {:ok, resolved_after} <- resolve(system, changed),
+        with {:ok, resolved_before} <- Effects.resolved_nodes(system, before),
+             {:ok, resolved_after} <- Effects.resolved_nodes(system, changed),
              do: record_all(system, {changed, kept}, {resolved_before, resolved_after}, opts)
     end
   end
@@ -54,15 +54,6 @@ defmodule ExTTRPGDev.Characters.KeptResources do
     if run_hooks?,
       do: ResourceHooks.run_all(system, character, Enum.reverse(crossings)),
       else: {:ok, character}
-  end
-
-  # A character that can't be evaluated has no maxes to record against:
-  # the change is refused rather than raising.
-  defp resolve(system, character) do
-    case Effects.resolve(system, character) do
-      {:ok, {_effects, resolved}} -> {:ok, resolved}
-      {:error, reason} -> {:error, {:evaluation_failed, reason}}
-    end
   end
 
   defp kept(system) do

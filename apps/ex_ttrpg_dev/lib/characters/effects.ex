@@ -320,6 +320,17 @@ defmodule ExTTRPGDev.Characters.Effects do
   end
 
   @doc false
+  # The character's resolved nodes, for a function that returns errors
+  # rather than raising: `{:ok, resolved}`, or
+  # `{:error, {:evaluation_failed, reason}}` with the evaluator's reason.
+  def resolved_nodes(%LoadedSystem{} = system, %Character{} = character) do
+    case resolve(system, character) do
+      {:ok, {_effects, resolved}} -> {:ok, resolved}
+      {:error, reason} -> {:error, {:evaluation_failed, reason}}
+    end
+  end
+
+  @doc false
   # resolved_state/2 without raising: `{:ok, {effects, resolved}}`, or
   # the evaluator's `{:error, reason}`.
   def resolve(%LoadedSystem{} = system, %Character{} = character) do

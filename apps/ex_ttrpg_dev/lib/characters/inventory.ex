@@ -88,13 +88,8 @@ defmodule ExTTRPGDev.Characters.Inventory do
   defp check_caps(_system, _character, _others, []), do: :ok
 
   defp check_caps(system, character, others, capped) do
-    case Effects.resolve(system, character) do
-      {:ok, {_effects, resolved}} ->
-        Enum.find_value(capped, :ok, &cap_problem(&1, others, resolved))
-
-      {:error, reason} ->
-        {:error, {:evaluation_failed, reason}}
-    end
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+         do: Enum.find_value(capped, :ok, &cap_problem(&1, others, resolved))
   end
 
   defp cap_problem({type_id, field, formula}, others, resolved) do
