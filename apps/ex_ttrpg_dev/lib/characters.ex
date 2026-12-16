@@ -463,7 +463,10 @@ defmodule ExTTRPGDev.Characters do
   - `{:invalid_cap, field, value}` — the cap evaluated to something other
     than a whole number, or failed to evaluate (`value` is the reason)
   - `{:evaluation_failed, reason}` — the character can't be evaluated, to
-    check a cap or record a resource clamp (`reason` is the evaluator's)
+    check a cap, or can't be once changed (`reason` is the evaluator's). A
+    character that can't be evaluated may still be changed into one that
+    can (unequipping the item that broke it); no resource clamp is
+    recorded for that change
   - `{:not_inventoriable, type_id}`, `{:unknown_field, field}` and the
     field validation errors of `ExTTRPGDev.Characters.InventoryItem.new/4`
   - a resource hook's error, as for `apply_concept/5`

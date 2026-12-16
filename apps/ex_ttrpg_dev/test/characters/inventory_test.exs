@@ -2,7 +2,7 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, Metadata}
+  alias ExTTRPGDev.Characters.{Character, Decision, Effects, InventoryItem, Metadata}
   alias ExTTRPGDev.RuleSystem.{InventoryRules, Loader}
   alias ExTTRPGDevTest.ClassLevelsFixture
 
@@ -239,6 +239,24 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
       assert Characters.set_item_field(system, character, 0, "equipped", true) ==
                {:error,
                 {:evaluation_failed, {:missing_generated_value, {"ability", "wisdom", "score"}}}}
+    end
+
+    test "a change that makes the character evaluable again goes through", %{system: system} do
+      # The shield's bonus can't be evaluated (a value no load would
+      # accept), so the equipped shield breaks the character; unequipping
+      # it is how the player fixes that.
+      effects =
+        Enum.map(system.effects, fn
+          %{source: {"equipment", "shield"}} = effect -> %{effect | value: "item.charges"}
+          effect -> effect
+        end)
+
+      system = %{system | effects: effects}
+      character = character(system, 10, [{"shield", %{"equipped" => true}}])
+      assert {:error, {:evaluation_failed, _}} = Effects.resolved_nodes(system, character)
+
+      assert {:ok, character} = Characters.set_item_field(system, character, 0, "equipped", false)
+      assert {%{current: 0, max: 0}, 1} = hit_points_and_luck(system, character)
     end
 
     test "adding an item records it too", %{system: system} do

@@ -28,16 +28,28 @@ defmodule ExTTRPGDev.Characters.KeptResources do
   # reset, so hooks reached through a hook's apply or remove could call
   # each other forever. Returns `{:ok, character}`, a hook's
   # `{:error, reason}`, or `{:error, {:evaluation_failed, reason}}` when
-  # the character before or after the change can't be evaluated.
+  # the character after the change can't be evaluated. A character that
+  # couldn't be evaluated before it has no old max to clamp against, so
+  # the change goes through unclamped: it may be what repairs the
+  # character (unequipping the item that broke it).
   def after_change(system, before, changed, opts \\ []) do
     case kept(system) do
       [] ->
         {:ok, changed}
 
       kept ->
-        with {:ok, resolved_before} <- Effects.resolved_nodes(system, before),
-             {:ok, resolved_after} <- Effects.resolved_nodes(system, changed),
-             do: record_all(system, {changed, kept}, {resolved_before, resolved_after}, opts)
+        with {:ok, resolved_after} <- Effects.resolved_nodes(system, changed),
+             do: record_against_before(system, {before, changed, kept}, resolved_after, opts)
+    end
+  end
+
+  defp record_against_before(system, {before, changed, kept}, resolved_after, opts) do
+    case Effects.resolved_nodes(system, before) do
+      {:ok, resolved_before} ->
+        record_all(system, {changed, kept}, {resolved_before, resolved_after}, opts)
+
+      {:error, {:evaluation_failed, _}} ->
+        {:ok, changed}
     end
   end
 
