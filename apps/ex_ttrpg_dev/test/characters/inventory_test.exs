@@ -231,6 +231,16 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
       assert {%{current: 0, max: 10}, 0} = hit_points_and_luck(system, character)
     end
 
+    test "a character that can't be evaluated gets an error, not a raise", %{system: system} do
+      # Saved before the system rolled Wisdom; `equipped` has no cap, so
+      # only the clamp evaluates it.
+      character = %{character(system, 10, [{"shield", %{}}]) | generated_values: %{}}
+
+      assert Characters.set_item_field(system, character, 0, "equipped", true) ==
+               {:error,
+                {:evaluation_failed, {:missing_generated_value, {"ability", "wisdom", "score"}}}}
+    end
+
     test "adding an item records it too", %{system: system} do
       character = character(system, 10)
 

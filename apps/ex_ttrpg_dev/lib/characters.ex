@@ -461,8 +461,8 @@ defmodule ExTTRPGDev.Characters do
   - `{:cap_reached, field, cap}` — `field` is already true on `cap` items
   - `{:invalid_cap, field, value}` — the cap evaluated to something other
     than a whole number, or failed to evaluate (`value` is the reason)
-  - `{:evaluation_failed, reason}` — a cap had to be checked, and the
-    character can't be evaluated (`reason` is the evaluator's)
+  - `{:evaluation_failed, reason}` — the character can't be evaluated, to
+    check a cap or record a resource clamp (`reason` is the evaluator's)
   - `{:not_inventoriable, type_id}`, `{:unknown_field, field}` and the
     field validation errors of `ExTTRPGDev.Characters.InventoryItem.new/4`
   - a resource hook's error, as for `apply_concept/5`
@@ -491,8 +491,8 @@ defmodule ExTTRPGDev.Characters do
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
   - `{:no_inventory_item, index}` — no item at `index`
-  - `{:cap_reached, field, cap}`, `{:invalid_cap, field, value}` — see
-    `add_item/5`
+  - `{:cap_reached, field, cap}`, `{:invalid_cap, field, value}`,
+    `{:evaluation_failed, reason}` — see `add_item/5`
   - `{:unknown_field, field}` and the field validation errors of
     `ExTTRPGDev.Characters.InventoryItem.set_field/4`
   - a resource hook's error, as for `apply_concept/5`

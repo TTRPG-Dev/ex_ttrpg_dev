@@ -26,29 +26,42 @@ defmodule ExTTRPGDev.Characters.KeptResources do
   # made) the clamp is recorded but runs no hooks: the load's cycle check
   # (ResourceHookRules.check_cycles/1) only knows a hook's spend and
   # reset, so hooks reached through a hook's apply or remove could call
-  # each other forever. Returns `{:ok, character}` or a hook's
-  # `{:error, reason}`.
+  # each other forever. Returns `{:ok, character}`, a hook's
+  # `{:error, reason}`, or `{:error, {:evaluation_failed, reason}}` when
+  # the character before or after the change can't be evaluated.
   def after_change(system, before, changed, opts \\ []) do
-    full = Keyword.get(opts, :full, [])
-    run_hooks? = Keyword.get(opts, :run_hooks, true)
-
     case kept(system) do
       [] ->
         {:ok, changed}
 
       kept ->
-        {_effects, resolved_before} = Effects.resolved_state(system, before)
-        {_effects, resolved_after} = Effects.resolved_state(system, changed)
-        old_max = &if(&1 in full, do: :full, else: max_of(resolved_before, &1))
+        with {:ok, resolved_before} <- resolve(system, before),
+             {:ok, resolved_after} <- resolve(system, changed),
+             do: record_all(system, {changed, kept}, {resolved_before, resolved_after}, opts)
+    end
+  end
 
-        {character, crossings} =
-          Enum.reduce(kept, {changed, []}, fn {id, meta}, acc ->
-            record(acc, {id, meta}, old_max.(id), max_of(resolved_after, id))
-          end)
+  defp record_all(system, {changed, kept}, {resolved_before, resolved_after}, opts) do
+    full = Keyword.get(opts, :full, [])
+    run_hooks? = Keyword.get(opts, :run_hooks, true)
+    old_max = &if(&1 in full, do: :full, else: max_of(resolved_before, &1))
 
-        if run_hooks?,
-          do: ResourceHooks.run_all(system, character, Enum.reverse(crossings)),
-          else: {:ok, character}
+    {character, crossings} =
+      Enum.reduce(kept, {changed, []}, fn {id, meta}, acc ->
+        record(acc, {id, meta}, old_max.(id), max_of(resolved_after, id))
+      end)
+
+    if run_hooks?,
+      do: ResourceHooks.run_all(system, character, Enum.reverse(crossings)),
+      else: {:ok, character}
+  end
+
+  # A character that can't be evaluated has no maxes to record against:
+  # the change is refused rather than raising.
+  defp resolve(system, character) do
+    case Effects.resolve(system, character) do
+      {:ok, {_effects, resolved}} -> {:ok, resolved}
+      {:error, reason} -> {:error, {:evaluation_failed, reason}}
     end
   end
 
