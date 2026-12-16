@@ -8,6 +8,14 @@
 #
 # [inventory_type.<id>.schema.<field>]
 #   type, default, and optional min/max/values — same as before.
+#   max_active — boolean fields only: a formula capping how many of the
+#                character's items of this type may have the field true
+#                (not on the activation_field of a type with preparation or
+#                add_on_progression)
+#
+# A concept of an inventory type may set requires_field = "<field>" (a boolean
+# field of its type): its contributes and roll_modifiers apply only while the
+# item has that field true.
 #
 # [[inventory_type.<id>.add_on_progression]]
 #   progression       — character_progression id whose resolved selections enter this inventory

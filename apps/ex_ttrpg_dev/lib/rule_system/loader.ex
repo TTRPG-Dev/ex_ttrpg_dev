@@ -228,6 +228,14 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     reach them; a concept reached only through hidden concepts should be
     marked hidden too.
 
+  ### Keys on concepts of an inventory type
+
+  - `"requires_field"` *(string, optional)* — one of the type's boolean item
+    fields: the concept's contributions and roll modifiers apply only while
+    the carrying item has it true (see "Required fields" in
+    `ExTTRPGDev.RuleSystem.InventoryRules`). The load fails on a concept of
+    another type, or a field that isn't one of the type's booleans.
+
   ### Keys on concepts with starting inventory
 
   - `"starting_equipment"` *(list of `%{"type" => type_id, "id" => concept_id,
