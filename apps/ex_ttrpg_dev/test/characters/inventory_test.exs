@@ -1,0 +1,188 @@
+defmodule ExTTRPGDev.Characters.InventoryTest do
+  use ExUnit.Case, async: true
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, Metadata}
+  alias ExTTRPGDev.RuleSystem.{InventoryRules, Loader}
+  alias ExTTRPGDevTest.ClassLevelsFixture
+
+  # test/fixtures/attunement: equipment's `attuned` is capped at
+  # max(1, Wisdom modifier).
+  @path Path.expand("../fixtures/attunement", __DIR__)
+
+  setup_all do
+    %{system: ClassLevelsFixture.build_system!(Loader.load!(@path))}
+  end
+
+  # A sage with the given Wisdom score, carrying `items` ({id, fields}).
+  defp character(system, wisdom, items \\ []) do
+    inventory =
+      Enum.map(items, fn {id, fields} ->
+        {:ok, item} = InventoryItem.new("equipment", id, system.inventory_rules, fields)
+        item
+      end)
+
+    %Character{
+      name: "Test",
+      generated_values: %{{"ability", "wisdom", "score"} => wisdom},
+      decisions: [%Decision{scope: nil, choice: "background", selection: "sage"}],
+      inventory: inventory,
+      metadata: %Metadata{slug: "test", rule_system: "attunement_test"}
+    }
+  end
+
+  defp attuned(character),
+    do: Enum.map(character.inventory, & &1.fields["attuned"])
+
+  describe "set_item_field/5" do
+    test "sets a capped field while there's room", %{system: system} do
+      # Wisdom 14: two slots
+      character = character(system, 14, [{"shield", %{}}, {"cloak_of_protection", %{}}])
+
+      {:ok, character} = Characters.set_item_field(system, character, 0, "attuned", true)
+      {:ok, character} = Characters.set_item_field(system, character, 1, "attuned", true)
+      assert attuned(character) == [true, true]
+    end
+
+    test "refuses to set it past the cap, naming field and cap", %{system: system} do
+      character =
+        character(system, 10, [{"shield", %{"attuned" => true}}, {"cloak_of_protection", %{}}])
+
+      assert Characters.set_item_field(system, character, 1, "attuned", true) ==
+               {:error, {:cap_reached, "attuned", 1}}
+    end
+
+    test "evaluates the cap against the character", %{system: system} do
+      items = [{"shield", %{"attuned" => true}}, {"cloak_of_protection", %{}}]
+
+      assert {:error, {:cap_reached, "attuned", 1}} =
+               Characters.set_item_field(system, character(system, 10, items), 1, "attuned", true)
+
+      assert {:ok, _} =
+               Characters.set_item_field(system, character(system, 14, items), 1, "attuned", true)
+    end
+
+    test "only counts items of the same type", %{system: system} do
+      character = character(system, 10, [{"cloak_of_protection", %{}}])
+
+      {:ok, spell} = InventoryItem.new("spell", "light", spell_rules(), %{"attuned" => true})
+      character = %{character | inventory: [spell | character.inventory]}
+      system = %{system | inventory_rules: merge_rules(system.inventory_rules, spell_rules())}
+
+      assert {:ok, _} = Characters.set_item_field(system, character, 1, "attuned", true)
+    end
+
+    test "always unsets, and re-sets an item already set, even over the cap", %{system: system} do
+      # Two attuned with one slot: the cap dropped after they were set.
+      character =
+        character(system, 10, [
+          {"shield", %{"attuned" => true}},
+          {"cloak_of_protection", %{"attuned" => true}}
+        ])
+
+      assert {:ok, same} = Characters.set_item_field(system, character, 0, "attuned", true)
+      assert attuned(same) == [true, true]
+
+      assert {:ok, character} = Characters.set_item_field(system, character, 0, "attuned", false)
+      assert attuned(character) == [false, true]
+
+      assert {:error, {:cap_reached, "attuned", 1}} =
+               Characters.set_item_field(system, character, 0, "attuned", true)
+    end
+
+    test "leaves uncapped fields alone", %{system: system} do
+      character =
+        character(system, 10, [
+          {"shield", %{"equipped" => true}},
+          {"cloak_of_protection", %{"equipped" => true}}
+        ])
+
+      assert {:ok, character} = Characters.set_item_field(system, character, 0, "equipped", true)
+      assert Enum.all?(character.inventory, & &1.fields["equipped"])
+    end
+
+    test "refuses an index without an item", %{system: system} do
+      character = character(system, 10, [{"shield", %{}}])
+
+      for index <- [1, -1, "0"] do
+        assert Characters.set_item_field(system, character, index, "attuned", true) ==
+                 {:error, {:no_inventory_item, index}}
+      end
+    end
+
+    test "returns the item's field errors", %{system: system} do
+      character = character(system, 10, [{"shield", %{}}])
+
+      assert {:error, {:unknown_field, "cursed"}} =
+               Characters.set_item_field(system, character, 0, "cursed", true)
+
+      assert {:error, {:invalid_type, :boolean}} =
+               Characters.set_item_field(system, character, 0, "attuned", 1)
+    end
+
+    test "refuses a cap that isn't a whole number", %{system: system} do
+      system = with_cap(system, "1.5")
+      character = character(system, 10, [{"shield", %{}}])
+
+      assert {:error, {:invalid_cap, "attuned", 1.5}} =
+               Characters.set_item_field(system, character, 0, "attuned", true)
+    end
+  end
+
+  describe "add_item/5" do
+    test "adds an item with its fields at the end", %{system: system} do
+      character = character(system, 10, [{"shield", %{}}])
+
+      assert {:ok, character} =
+               Characters.add_item(system, character, "equipment", "cloak_of_protection", %{
+                 "attuned" => true
+               })
+
+      assert [%{concept_id: "shield"}, %{concept_id: "cloak_of_protection"}] =
+               character.inventory
+
+      assert attuned(character) == [false, true]
+    end
+
+    test "defaults to no fields over the type's defaults", %{system: system} do
+      character = character(system, 10)
+      assert {:ok, character} = Characters.add_item(system, character, "equipment", "shield")
+      assert [%{fields: %{"attuned" => false, "equipped" => false}}] = character.inventory
+    end
+
+    test "refuses an item with a capped field set past the cap", %{system: system} do
+      character = character(system, 10, [{"shield", %{"attuned" => true}}])
+
+      assert Characters.add_item(system, character, "equipment", "cloak_of_protection", %{
+               "attuned" => true
+             }) == {:error, {:cap_reached, "attuned", 1}}
+
+      assert {:ok, _} = Characters.add_item(system, character, "equipment", "cloak_of_protection")
+    end
+
+    test "returns the item's errors", %{system: system} do
+      character = character(system, 10)
+
+      assert {:error, {:not_inventoriable, "background"}} =
+               Characters.add_item(system, character, "background", "sage")
+    end
+  end
+
+  defp with_cap(system, cap),
+    do: put_in(system.inventory_rules.types["equipment"].schema["attuned"].max_active, cap)
+
+  defp spell_rules do
+    {:ok, rules} =
+      InventoryRules.from_map(%{
+        "inventory_type" => %{
+          "spell" => %{
+            "schema" => %{"attuned" => %{"type" => "boolean", "default" => false}}
+          }
+        }
+      })
+
+    rules
+  end
+
+  defp merge_rules(a, b), do: %{a | types: Map.merge(a.types, b.types)}
+end

@@ -14,6 +14,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Advancement` — awards and progression-choice resolution
   - `ExTTRPGDev.Characters.Progression` — pending-choice computation and slots
   - `ExTTRPGDev.Characters.Resolution` — random resolution of pending choices
+  - `ExTTRPGDev.Characters.Inventory` — adding inventory items and setting their fields, within activation caps
   - `ExTTRPGDev.Characters.Preparation` — preparation-managed inventory
   - `ExTTRPGDev.Characters.Rolls` — rolls
   - `ExTTRPGDev.Characters.Resources` — table-time resources, recovery events and resource actions
@@ -25,6 +26,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Generation
   alias ExTTRPGDev.Characters.Instantiation
+  alias ExTTRPGDev.Characters.Inventory
   alias ExTTRPGDev.Characters.LapsedGrants
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.Characters.Preparation
@@ -439,6 +441,62 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Preparation.activate(character, type_id, item_ids)
+      |> LapsedGrants.after_change(system)
+
+  @doc """
+  Adds an item of concept `{type_id, concept_id}` to the end of the
+  character's inventory, with `fields` over its type's defaults.
+
+  A boolean field with a `max_active` cap (see "Activation caps" in
+  `ExTTRPGDev.RuleSystem.InventoryRules`) that the new item has true must
+  have room: fewer of the character's items of the type with it true than
+  the cap, evaluated against the character.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:cap_reached, field, cap}` — `field` is already true on `cap` items
+  - `{:invalid_cap, field, value}` — the cap evaluated to something other
+    than a whole number, or failed to evaluate (`value` is the reason)
+  - `{:not_inventoriable, type_id}`, `{:unknown_field, field}` and the
+    field validation errors of `ExTTRPGDev.Characters.InventoryItem.new/4`
+
+  ```elixir
+  {:ok, character} = Characters.add_item(system, character, "equipment", "cloak_of_protection", %{"attuned" => true})
+  ```
+  """
+  def add_item(system, character, type_id, concept_id, fields \\ %{}),
+    do:
+      system
+      |> Inventory.add_item(character, {type_id, concept_id}, fields)
+      |> LapsedGrants.after_change(system)
+
+  @doc """
+  Sets field `field` of the character's inventory item at `index` (its
+  position in `character.inventory`) to `value`.
+
+  Setting a capped boolean field to true (see `add_item/5`) needs room
+  among the character's other items of the type. Setting it to false,
+  or to true on an item that already has it true, always succeeds: the
+  cap is checked when a field is set, never again, so items over a cap
+  that has since dropped stay as they are.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:no_inventory_item, index}` — no item at `index`
+  - `{:cap_reached, field, cap}`, `{:invalid_cap, field, value}` — see
+    `add_item/5`
+  - `{:unknown_field, field}` and the field validation errors of
+    `ExTTRPGDev.Characters.InventoryItem.set_field/4`
+
+  ```elixir
+  Characters.set_item_field(system, character, 3, "attuned", true)
+  #=> {:error, {:cap_reached, "attuned", 3}}
+  ```
+  """
+  def set_item_field(system, character, index, field, value),
+    do:
+      system
+      |> Inventory.set_item_field(character, index, {field, value})
       |> LapsedGrants.after_change(system)
 
   @doc """

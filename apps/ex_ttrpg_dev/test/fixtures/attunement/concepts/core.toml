@@ -1,0 +1,34 @@
+[rolling_method.flat]
+dice = "3d6"
+default = true
+
+[ability.wisdom]
+name = "Wisdom"
+score.type = "generated"
+modifier.formula = "floor((ability('wisdom').score - 10) / 2)"
+
+[character_trait.attunement]
+name = "Attunement"
+slots.formula = "max(1, ability('wisdom').modifier)"
+
+[character_trait.armor_class]
+name = "Armor Class"
+value.type = "accumulator"
+value.base = "10"
+
+[background.sage]
+name = "Sage"
+
+[roll.saving_throw]
+name = "Saving Throw"
+target_type = "ability"
+bonus_field = "modifier"
+dice = "1d20"
+
+[equipment.cloak_of_protection]
+name = "Cloak of Protection"
+contributes = [{target = "character_trait('armor_class').value", value = 1}]
+
+[equipment.shield]
+name = "Shield"
+contributes = [{target = "character_trait('armor_class').value", value = 2, when = "item.equipped"}]

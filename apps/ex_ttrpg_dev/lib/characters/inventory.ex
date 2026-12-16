@@ -1,0 +1,100 @@
+defmodule ExTTRPGDev.Characters.Inventory do
+  @moduledoc """
+  Adding items to a character's inventory and setting their fields, held
+  to the activation caps (`max_active`) of the system's inventory rules
+  (see "Activation caps" in `ExTTRPGDev.RuleSystem.InventoryRules`).
+
+  Callers should use the delegating functions on `ExTTRPGDev.Characters`
+  (`add_item/5`, `set_item_field/5`); this module hosts the
+  implementation.
+  """
+
+  alias ExTTRPGDev.Characters.Character
+  alias ExTTRPGDev.Characters.Effects
+  alias ExTTRPGDev.Characters.InventoryItem
+  alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.InventoryRules
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @doc """
+  Adds an item of concept `{type_id, concept_id}` to the character's
+  inventory.
+
+  See `ExTTRPGDev.Characters.add_item/5` for documentation.
+  """
+  def add_item(%LoadedSystem{} = system, %Character{} = character, {type_id, concept_id}, fields) do
+    with {:ok, item} <- InventoryItem.new(type_id, concept_id, system.inventory_rules, fields),
+         capped = capped(system, item, true_fields(item)),
+         :ok <- check_caps(system, character, character.inventory, capped) do
+      {:ok, %{character | inventory: character.inventory ++ [item]}}
+    end
+  end
+
+  @doc """
+  Sets field `field` of the character's inventory item at `index`.
+
+  See `ExTTRPGDev.Characters.set_item_field/5` for documentation.
+  """
+  def set_item_field(%LoadedSystem{} = system, %Character{} = character, index, {field, value}) do
+    with {:ok, item} <- fetch_item(character, index),
+         {:ok, updated} <- InventoryItem.set_field(item, field, value, system.inventory_rules),
+         capped = capped(system, updated, newly_true(item, field)),
+         others = List.delete_at(character.inventory, index),
+         :ok <- check_caps(system, character, others, capped) do
+      {:ok, %{character | inventory: List.replace_at(character.inventory, index, updated)}}
+    end
+  end
+
+  defp fetch_item(%Character{inventory: inventory}, index)
+       when is_integer(index) and index >= 0 and index < length(inventory),
+       do: {:ok, Enum.at(inventory, index)}
+
+  defp fetch_item(_character, index), do: {:error, {:no_inventory_item, index}}
+
+  # Setting a field that is already true adds nothing to its count, so is
+  # never refused, even over a cap that has since dropped.
+  defp newly_true(%InventoryItem{fields: before}, field) do
+    if before[field] == true, do: [], else: [field]
+  end
+
+  defp true_fields(%InventoryItem{fields: fields}),
+    do: for({field, true} <- Enum.sort(fields), do: field)
+
+  # The capped fields of `fields` that `item` has true, as
+  # `{type_id, field, formula}`.
+  defp capped(system, %InventoryItem{concept_type: type_id} = item, fields) do
+    for field <- fields,
+        item.fields[field] == true,
+        formula = InventoryRules.max_active(system.inventory_rules, type_id, field),
+        formula != nil,
+        do: {type_id, field, formula}
+  end
+
+  # `others` are the character's items other than the one being added or
+  # changed, which are counted. Caps are evaluated against the character
+  # as it is, once, and only when there are any.
+  defp check_caps(_system, _character, _others, []), do: :ok
+
+  defp check_caps(system, character, others, capped) do
+    {_effects, resolved} = Effects.resolved_state(system, character)
+    Enum.find_value(capped, :ok, &cap_problem(&1, others, resolved))
+  end
+
+  defp cap_problem({type_id, field, formula}, others, resolved) do
+    case Expression.evaluate(formula, resolved) do
+      {:ok, cap} when is_integer(cap) and cap >= 0 ->
+        if active_count(others, type_id, field) < cap,
+          do: nil,
+          else: {:error, {:cap_reached, field, cap}}
+
+      {:ok, other} ->
+        {:error, {:invalid_cap, field, other}}
+
+      {:error, reason} ->
+        {:error, {:invalid_cap, field, reason}}
+    end
+  end
+
+  defp active_count(items, type_id, field),
+    do: Enum.count(items, &(&1.concept_type == type_id and &1.fields[field] == true))
+end

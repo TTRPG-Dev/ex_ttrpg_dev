@@ -1,0 +1,15 @@
+[inventory_type.equipment]
+activate_command   = "equip"
+deactivate_command = "unequip"
+activation_field   = "equipped"
+
+[inventory_type.equipment.schema.equipped]
+type    = "boolean"
+default = false
+
+# One attunement slot per point of Wisdom modifier, at least one, so a
+# test can move the cap by changing the score.
+[inventory_type.equipment.schema.attuned]
+type       = "boolean"
+default    = false
+max_active = "character_trait('attunement').slots"
