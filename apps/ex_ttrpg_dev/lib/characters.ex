@@ -433,7 +433,8 @@ defmodule ExTTRPGDev.Characters do
   For preparation-managed types (e.g. spell): validates `item_ids` against the
   eligible pool and preparation cap, then updates the character's inventory to
   reflect the new prepared state. Items not in `item_ids` are deactivated or
-  removed depending on the pool's management strategy.
+  removed depending on the pool's management strategy. Resources whose max
+  that moves are handled as in `add_item/5`.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`.
   """
@@ -519,6 +520,8 @@ defmodule ExTTRPGDev.Characters do
   1. Per-progression `auto_activate` flag (e.g. cantrips — always `true`)
   2. The `auto_activate_when` class condition (e.g. Bard `preparation_mode: "all"`)
   3. Default: `false`
+
+  Resources whose max the new item moves are handled as in `add_item/5`.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`.
   """
