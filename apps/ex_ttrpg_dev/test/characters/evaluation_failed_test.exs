@@ -68,6 +68,8 @@ defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
 
     test "level_up/3 and apply_award/4", %{system: system, character: character} do
       assert Characters.level_up(system, character) == failed(@strength)
+      # A new class evaluates the character for multiclass prerequisites.
+      assert Characters.level_up(system, character, class: "fighter") == failed(@strength)
 
       assert Characters.apply_award(system, character, "experience_points", 100) ==
                failed(@strength)

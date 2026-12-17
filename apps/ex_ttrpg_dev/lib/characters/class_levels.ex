@@ -129,13 +129,13 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
         {:error, {:not_multiclassable, class_id}}
 
       true ->
-        {_effects, resolved} = Effects.resolved_state!(system, character)
-
-        Enum.find_value([class_id | held], :ok, fn id ->
-          check_prerequisite(system, id, resolved)
-        end)
+        with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+             do: check_prerequisites(system, [class_id | held], resolved)
     end
   end
+
+  defp check_prerequisites(system, class_ids, resolved),
+    do: Enum.find_value(class_ids, :ok, &check_prerequisite(system, &1, resolved))
 
   # nil when met (or undeclared), so it can drive Enum.find_value/3.
   defp check_prerequisite(system, class_id, resolved) do

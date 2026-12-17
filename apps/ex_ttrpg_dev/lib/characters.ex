@@ -313,8 +313,9 @@ defmodule ExTTRPGDev.Characters do
   - `{:multiclass_prerequisite_not_met, id}` — `id`'s prerequisite isn't met
   - `{:invalid_multiclass_prerequisite, id, reason}` — `id`'s prerequisite
     failed to evaluate
-  - `{:evaluation_failed, reason}` — the leveled character can't be
-    evaluated, to recompute its pending choice slots
+  - `{:evaluation_failed, reason}` — the character can't be evaluated, to
+    check multiclass prerequisites or, once leveled, to recompute its
+    pending choice slots
 
   ```elixir
   {:ok, character} = Characters.level_up(system, character, class: "fighter")
