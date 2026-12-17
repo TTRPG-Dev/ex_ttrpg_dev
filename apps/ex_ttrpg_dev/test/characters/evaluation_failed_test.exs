@@ -20,6 +20,22 @@ defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
 
     @constitution {"ability", "constitution", "score"}
 
+    test "resolved_state/2, and resolved_state!/2 raises", %{
+      system: system,
+      character: character
+    } do
+      assert Characters.resolved_state(system, character) == failed(@constitution)
+
+      assert_raise RuntimeError, ~r/Evaluation failed/, fn ->
+        Characters.resolved_state!(system, character)
+      end
+
+      evaluable = DeathSavesFixture.character()
+
+      assert Characters.resolved_state(system, evaluable) ==
+               {:ok, Characters.resolved_state!(system, evaluable)}
+    end
+
     test "trigger_event/3", %{system: system, character: character} do
       assert Characters.trigger_event(system, character, "long_rest") == failed(@constitution)
     end

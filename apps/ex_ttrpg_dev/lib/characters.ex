@@ -649,6 +649,16 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Computes the character's active effects and evaluates the full system DAG against them.
 
+  Returns `{:ok, {effects, resolved}}` (see `resolved_state!/2`), or
+  `{:error, {:evaluation_failed, reason}}` with the evaluator's reason when
+  the character can't be evaluated. Prefer this to `resolved_state!/2`
+  in any function that returns errors rather than raising.
+  """
+  defdelegate resolved_state(system, character), to: Effects
+
+  @doc """
+  Computes the character's active effects and evaluates the full system DAG against them.
+
   Returns `{effects, resolved}` where `effects` is the output of `active_effects/2`
   (with kept resources' usage counted against a moved max; see `active_effects/2`) and
   `resolved` is the node-value map from `Evaluator.evaluate!/3`. Callers that need only
