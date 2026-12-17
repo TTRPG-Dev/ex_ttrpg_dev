@@ -6,7 +6,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   system DAG against them.
 
   Callers should use the delegating functions on `ExTTRPGDev.Characters`
-  (e.g. `ExTTRPGDev.Characters.resolved_state!/2`); this module hosts the
+  (e.g. `ExTTRPGDev.Characters.resolved_state/2`); this module hosts the
   implementation.
   """
 
@@ -49,7 +49,7 @@ defmodule ExTTRPGDev.Characters.Effects do
 
   @doc """
   As `active_concepts/2`, with the character's resolved nodes (from
-  `resolved_state!/2`) to tell which grants hold.
+  `resolved_state/2`) to tell which grants hold.
   """
   def active_concepts(%LoadedSystem{} = system, %Character{} = character, resolved),
     do: system |> gated_concepts(character) |> open_concepts(resolved)

@@ -237,7 +237,8 @@ defmodule ExTTRPGDev.Characters do
 
   Starting equipment of the chosen concepts goes into the inventory, as with
   `ExTTRPGDev.Characters.Character.gen_character!/2`, which raises the same way
-  on a malformed spec.
+  on a malformed spec. Raises, as `resolved_state!/2` does, when the
+  character being built can't be evaluated (a system whose formulas fail).
   """
   defdelegate random_character!(system), to: Generation
 
@@ -580,7 +581,7 @@ defmodule ExTTRPGDev.Characters do
 
   @doc """
   `active_concepts/2` for a character whose resolved nodes (from
-  `resolved_state!/2`) are at hand, so it isn't evaluated again to tell
+  `resolved_state/2`) are at hand, so it isn't evaluated again to tell
   which grants hold.
   """
   defdelegate active_concepts(system, character, resolved), to: Effects
@@ -627,7 +628,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Every concept `has_concept?/3` is true for, as a set of
   `{type_id, concept_id}`, given the character's resolved nodes (from
-  `resolved_state!/2`): asking about many concepts evaluates the
+  `resolved_state/2`): asking about many concepts evaluates the
   character once, rather than once each.
   """
   defdelegate held_concepts(system, character, resolved), to: Effects
@@ -658,7 +659,7 @@ defmodule ExTTRPGDev.Characters do
   whose max has moved since its usage was recorded needs that usage
   counted against the new max, which takes an evaluation, so evaluating
   these effects directly reads such a resource wrong. Use
-  `resolved_state!/2` for resource values.
+  `resolved_state/2` for resource values.
   """
   defdelegate active_effects(system, character), to: Effects
 
@@ -748,7 +749,8 @@ defmodule ExTTRPGDev.Characters do
 
   Raises if the system has no such roll, if the concept isn't one of the roll's
   target type, if the roll's dice or bonus field cannot be resolved for the
-  concept, or if a modifier's gate can't be evaluated. Raises
+  concept, if a modifier's gate can't be evaluated, or, as `resolved_state!/2`
+  does, if the character can't be evaluated. Raises
   `ArgumentError` on a `critical:` that isn't a boolean, or one given for a
   roll with a crit range.
   """
