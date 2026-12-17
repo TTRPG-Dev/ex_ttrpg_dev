@@ -301,15 +301,19 @@ defmodule ExTTRPGDevTest.Characters.RandomTables do
       metadata: %Metadata{slug: "test", rule_system: "tables_test"}
     }
 
-    {updated, resolutions} = Characters.random_resolve_all(system, character)
+    {:ok, updated, resolutions} = Characters.random_resolve_all(system, character)
 
     assert %Decision{scope: {"feat", "storied"}, choice: "bond", selection: nil, text: text} =
              Enum.find(updated.decisions, &(&1.scope == {"feat", "storied"}))
 
     assert [%{name: "bond", concept_type: nil, selection_id: nil, text: ^text}] = resolutions
 
-    assert Characters.auto_resolve_pending(system, character).decisions
-           |> Enum.any?(&(&1.scope == {"feat", "storied"} and is_binary(&1.text)))
+    {:ok, auto_resolved} = Characters.auto_resolve_pending(system, character)
+
+    assert Enum.any?(
+             auto_resolved.decisions,
+             &(&1.scope == {"feat", "storied"} and is_binary(&1.text))
+           )
   end
 
   test "random_resolve_all/2 leaves a table choice it can't roll pending", %{system: system} do
@@ -329,7 +333,7 @@ defmodule ExTTRPGDevTest.Characters.RandomTables do
       metadata: %Metadata{slug: "test", rule_system: "tables_test"}
     }
 
-    assert Characters.random_resolve_all(system, character) == {character, []}
-    assert Characters.auto_resolve_pending(system, character) == character
+    assert Characters.random_resolve_all(system, character) == {:ok, character, []}
+    assert Characters.auto_resolve_pending(system, character) == {:ok, character}
   end
 end

@@ -695,7 +695,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     test "are answered by resolving pending choices", %{system: system} do
       character = apply!(system, AppliedFixture.character(), "empowered")
 
-      {resolved_character, _resolutions} = Characters.random_resolve_all(system, character)
+      {:ok, resolved_character, _resolutions} = Characters.random_resolve_all(system, character)
 
       assert %Decision{selection: "strength"} =
                Enum.find(resolved_character.decisions, &(&1.scope == {"condition", "empowered"}))

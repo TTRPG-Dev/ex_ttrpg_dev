@@ -351,7 +351,7 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
     end
 
     test "are never resolved at random with a gated-out option", %{system: system} do
-      {character, _resolutions} = Characters.random_resolve_all(system, wizard_fighter())
+      {:ok, character, _resolutions} = Characters.random_resolve_all(system, wizard_fighter())
 
       assert %{selection: "athletics"} =
                Enum.find(character.decisions, &(&1.scope == {"class", "fighter"}))

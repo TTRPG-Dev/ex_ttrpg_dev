@@ -166,18 +166,20 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   concept that raises what a progression requires, and a progression can
   pick a concept with required choices of its own.
 
-  Returns `{character, resolutions}` in the order they were made.
+  Returns `{:ok, character, resolutions}`, with resolutions in the order
+  they were made, or the library's `{:error, {:evaluation_failed, reason}}`.
   """
   def random_resolve_all(%LoadedSystem{} = system, %Character{} = character),
     do: random_resolve_all(system, character, [])
 
   defp random_resolve_all(system, character, acc) do
-    {character, library} = Characters.random_resolve_all(system, character)
-    {character, required} = random_resolve(system, character)
+    with {:ok, character, library} <- Characters.random_resolve_all(system, character) do
+      {character, required} = random_resolve(system, character)
 
-    case library ++ required do
-      [] -> {character, acc}
-      resolutions -> random_resolve_all(system, character, acc ++ resolutions)
+      case library ++ required do
+        [] -> {:ok, character, acc}
+        resolutions -> random_resolve_all(system, character, acc ++ resolutions)
+      end
     end
   end
 

@@ -113,7 +113,7 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
     end
 
     test "random resolution answers them", %{system: system} do
-      {character, _resolutions} = Characters.random_resolve_all(system, fighter(2))
+      {:ok, character, _resolutions} = Characters.random_resolve_all(system, fighter(2))
 
       assert [%Decision{selection: style}] =
                Enum.filter(character.decisions, &(&1.scope == {"feature", "fighting_style"}))
@@ -210,7 +210,7 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
       under_archery = %Decision{scope: {"fighting_style", "archery"}, choice: "x", selection: "y"}
       character = fighter(1, decisions: [style_answer("archery"), under_archery])
 
-      character = Characters.auto_resolve_pending(system, character)
+      {:ok, character} = Characters.auto_resolve_pending(system, character)
 
       refute style_answer("archery") in character.decisions
       refute under_archery in character.decisions
@@ -228,7 +228,7 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
       character = %{character | decisions: character.decisions ++ [pick, focus_answer()]}
 
       {:ok, character} = Characters.remove_concept(system, character, "condition", "raging")
-      character = Characters.auto_resolve_pending(system, character)
+      {:ok, character} = Characters.auto_resolve_pending(system, character)
 
       assert focus_answer() in character.decisions
       # The pick's answer counts with the pick, though Battle Focus isn't granted.
@@ -237,7 +237,8 @@ defmodule ExTTRPGDev.Characters.GrantsTest do
 
     test "keeps the answers while the grant holds", %{system: system} do
       character = fighter(2, decisions: [style_answer("archery")])
-      assert Characters.auto_resolve_pending(system, character).decisions == character.decisions
+      assert {:ok, %{decisions: decisions}} = Characters.auto_resolve_pending(system, character)
+      assert decisions == character.decisions
     end
   end
 end

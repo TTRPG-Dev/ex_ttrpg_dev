@@ -31,10 +31,9 @@ defmodule ExTTRPGDev.Characters.Resolution do
   See `ExTTRPGDev.Characters.auto_resolve_pending/2` for documentation.
   """
   def auto_resolve_pending(%LoadedSystem{} = system, %Character{} = character) do
-    {resolved, _resolutions} =
-      resolve_all(system, character, &resolvable_at_level_1?/1, &rolled_value_method/1)
-
-    resolved
+    with {:ok, resolved, _resolutions} <-
+           resolve_all(system, character, &resolvable_at_level_1?/1, &rolled_value_method/1),
+         do: {:ok, resolved}
   end
 
   @doc """
@@ -77,12 +76,12 @@ defmodule ExTTRPGDev.Characters.Resolution do
   # keys. They stay pending, so without it the loop would pick them again
   # forever.
   defp resolve_all(%LoadedSystem{} = system, %Character{} = character, loop) do
-    {_effects, resolved} = Effects.resolved_state!(system, character)
-    {:ok, %{choices: choices}} = Progression.pending_choices(system, character, resolved)
-
-    case Enum.find(choices, &(loop.resolvable?.(&1) and not Map.has_key?(loop.skipped, &1))) do
-      nil -> {character, Enum.reverse(loop.acc)}
-      entry -> resolve_entry(system, character, entry, loop)
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+         {:ok, %{choices: choices}} <- Progression.pending_choices(system, character, resolved) do
+      case Enum.find(choices, &(loop.resolvable?.(&1) and not Map.has_key?(loop.skipped, &1))) do
+        nil -> {:ok, character, Enum.reverse(loop.acc)}
+        entry -> resolve_entry(system, character, entry, loop)
+      end
     end
   end
 

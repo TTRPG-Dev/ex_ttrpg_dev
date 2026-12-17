@@ -52,7 +52,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
     test "answers choices one resolver's answers make pending for the other" do
       system = system_with_a_boon_unlocked_pick()
 
-      {character, resolutions} =
+      {:ok, character, resolutions} =
         RequiredChoices.random_resolve_all(system, TablesSystem.acolyte())
 
       assert "Boon Feat" in Enum.map(resolutions, & &1.name)
@@ -131,7 +131,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
     test "makes a missing building choice, then the required choices it brings" do
       system = TablesSystem.system!()
 
-      {character, resolutions} =
+      {:ok, character, resolutions} =
         RequiredChoices.random_resolve_all(system, TablesSystem.without_background())
 
       assert [%{name: "Background", concept_type: "background", selection_id: "acolyte"} | rest] =

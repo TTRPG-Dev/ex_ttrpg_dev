@@ -1265,6 +1265,9 @@ defmodule ExTTRPGDev.Characters do
   Loops until `pending_choices/3` returns no resolvable level-1 entries. A
   table choice that can't be answered (see `resolve_table_choice/5`) is left
   pending.
+
+  Returns `{:ok, updated_character}`, or `{:error, {:evaluation_failed, reason}}`
+  when the character can't be evaluated, before or after any choice.
   """
   def auto_resolve_pending(system, character),
     do: system |> Resolution.auto_resolve_pending(character) |> LapsedGrants.after_change(system)
@@ -1272,7 +1275,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Randomly resolves all pending progression choices for a character, regardless of level.
 
-  Returns `{updated_character, resolutions}` where `resolutions` is a list of maps
+  Returns `{:ok, updated_character, resolutions}` where `resolutions` is a list of maps
   describing each resolved choice:
 
   - Selection progressions: `%{name, concept_type, selection_id, rolled_value: nil, method: nil, earned_at_level}`
@@ -1284,6 +1287,9 @@ defmodule ExTTRPGDev.Characters do
   Intended for the `--random-resolve` CLI flag. Choices with no available options are skipped,
   as are table choices that can't be answered (see `resolve_table_choice/5`).
   Value progressions randomly choose between "rolled" (actual dice roll) and "average" (sides/2 + 1).
+
+  Returns `{:error, {:evaluation_failed, reason}}` when the character can't be
+  evaluated, before or after any choice.
   """
   def random_resolve_all(system, character),
     do: system |> Resolution.random_resolve_all(character) |> LapsedGrants.after_change(system)
