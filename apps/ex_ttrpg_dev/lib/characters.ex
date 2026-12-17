@@ -754,17 +754,17 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Returns the character's current and max value of every resource the
   system declares (see "Resources, events and resource actions" in
-  `ExTTRPGDev.RuleSystem.Loader`), keyed by resource ID.
+  `ExTTRPGDev.RuleSystem.Loader`): `{:ok, resources}`, keyed by resource ID.
 
   Each value is `%{current: n, max: n}`, plus `:temporary` (the temporary
   pool, e.g. temporary hit points) for a resource with `temporary = true`.
   `current` is `max` minus what the character has used, never below 0.
 
       Characters.resources(system, character)
-      #=> %{"hit_points" => %{current: 31, max: 44, temporary: 0}, "rage" => %{current: 2, max: 3}}
+      #=> {:ok, %{"hit_points" => %{current: 31, max: 44, temporary: 0}, "rage" => %{current: 2, max: 3}}}
 
-  Raises if the system fails to evaluate for the character, like
-  `resolved_state!/2`.
+  Returns `{:error, {:evaluation_failed, reason}}` when the character can't
+  be evaluated.
   """
   defdelegate resources(system, character), to: Resources
 

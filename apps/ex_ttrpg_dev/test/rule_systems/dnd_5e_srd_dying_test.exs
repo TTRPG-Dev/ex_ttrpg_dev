@@ -11,6 +11,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
   alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   setup_all do
     {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
@@ -46,7 +47,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
   end
 
   defp current(system, character, id),
-    do: Characters.resources(system, character)[id].current
+    do: resources!(system, character)[id].current
 
   defp conditions(character), do: character.applied_concepts |> Enum.map(& &1.id) |> Enum.sort()
 
@@ -119,7 +120,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
     end
 
     defp tallies(system, character) do
-      resources = Characters.resources(system, character)
+      resources = resources!(system, character)
       {resources["death_save_successes"].current, resources["death_save_failures"].current}
     end
 

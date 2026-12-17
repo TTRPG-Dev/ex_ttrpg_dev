@@ -9,6 +9,7 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, Metadata}
   alias ExTTRPGDev.RuleSystem.Loader
   alias ExTTRPGDevTest.ClassLevelsFixture
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   # The attunement fixture (hit points from vitality, kept, spending luck
   # at 0), with the sage a prepared caster of spells whose prepared Aid
@@ -101,7 +102,7 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
   end
 
   defp hit_points_and_luck(system, character) do
-    resources = Characters.resources(system, character)
+    resources = resources!(system, character)
     {resources["hit_points"], resources["luck"].current}
   end
 

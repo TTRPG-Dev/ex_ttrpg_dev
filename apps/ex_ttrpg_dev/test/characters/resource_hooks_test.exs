@@ -3,6 +3,7 @@ defmodule ExTTRPGDevTest.Characters.ResourceHooks do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDevTest.DeathSavesFixture, as: Fixture
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   setup_all do
     {:ok, system: Fixture.system!()}
@@ -259,7 +260,7 @@ defmodule ExTTRPGDevTest.Characters.ResourceHooks do
       # The spent pool's on_depleted applied stable, then the restore's
       # on_replenished removed unconscious and stable.
       assert applied(character) == []
-      assert Characters.resources(system, character)["hit_points"].current == 5
+      assert resources!(system, character)["hit_points"].current == 5
     end
   end
 end

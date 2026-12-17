@@ -5,6 +5,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
   alias ExTTRPGDev.Characters.{AppliedConcept, Decision, Duration}
   alias ExTTRPGDev.Characters.Duration.{Countdown, TimeLeft}
   alias ExTTRPGDevTest.AppliedFixture
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   setup_all do
     %{system: AppliedFixture.system!()}
@@ -766,7 +767,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
   end
 
   describe "perform/4 with applies" do
-    defp rages(system, character), do: Characters.resources(system, character)["rages"].current
+    defp rages(system, character), do: resources!(system, character)["rages"].current
 
     test "spends and applies together", %{system: system} do
       character = AppliedFixture.character()
@@ -792,7 +793,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert {:ok, character, %{rolled: nil, restored: 3}} =
                Characters.perform(system, hurt, "battle_cry")
 
-      assert Characters.resources(system, character)["hit_points"].current == 8
+      assert resources!(system, character)["hit_points"].current == 8
       assert [%AppliedConcept{id: "raging"}] = character.applied_concepts
     end
 

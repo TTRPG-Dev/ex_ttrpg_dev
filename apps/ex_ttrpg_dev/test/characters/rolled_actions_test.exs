@@ -3,6 +3,7 @@ defmodule ExTTRPGDevTest.Characters.RolledActions do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDevTest.DeathSavesFixture, as: Fixture
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   @resources "concepts/resources.toml"
   @saving_throws "concepts/saving_throws.toml"
@@ -50,7 +51,7 @@ defmodule ExTTRPGDevTest.Characters.RolledActions do
                )
 
       # Regaining a hit point ran on_replenished: conscious, tallies reset.
-      assert Characters.resources(system, character)["hit_points"].current == 1
+      assert resources!(system, character)["hit_points"].current == 1
       assert applied(character) == []
       refute Map.has_key?(character.resource_usage, "death_save_failures")
     end

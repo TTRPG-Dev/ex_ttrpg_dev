@@ -5,6 +5,7 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
   alias ExTTRPGDev.Characters.{Character, Decision, Effects, InventoryItem, Metadata}
   alias ExTTRPGDev.RuleSystem.{InventoryRules, Loader}
   alias ExTTRPGDevTest.ClassLevelsFixture
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   # test/fixtures/attunement: equipment's `attuned` is capped at
   # max(1, Wisdom modifier).
@@ -215,7 +216,7 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
 
   describe "kept resources" do
     defp hit_points_and_luck(system, character) do
-      resources = Characters.resources(system, character)
+      resources = resources!(system, character)
       {resources["hit_points"], resources["luck"].current}
     end
 

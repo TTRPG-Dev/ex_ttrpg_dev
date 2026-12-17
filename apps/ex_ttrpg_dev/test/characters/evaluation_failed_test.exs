@@ -36,6 +36,10 @@ defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
                {:ok, Characters.resolved_state!(system, evaluable)}
     end
 
+    test "resources/2", %{system: system, character: character} do
+      assert Characters.resources(system, character) == failed(@constitution)
+    end
+
     test "trigger_event/3", %{system: system, character: character} do
       assert Characters.trigger_event(system, character, "long_rest") == failed(@constitution)
     end

@@ -10,6 +10,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
   alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   @xp %{1 => 0, 2 => 300, 3 => 900, 4 => 2700, 5 => 6500}
 
@@ -45,7 +46,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
   end
 
   defp resource(system, character, id) do
-    system |> Characters.resources(character) |> Map.fetch!(id)
+    system |> resources!(character) |> Map.fetch!(id)
   end
 
   defp current(system, character, id), do: resource(system, character, id).current
@@ -93,7 +94,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
 
   describe "Hit Dice" do
     defp pools(system, character) do
-      resources = Characters.resources(system, character)
+      resources = resources!(system, character)
       Map.new(~w(d6 d8 d10 d12), &{&1, resources["hit_dice_" <> &1].max})
     end
 
