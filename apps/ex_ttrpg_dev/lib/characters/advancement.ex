@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.Characters.Advancement do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Character
+  alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.SubChoices
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
@@ -106,36 +107,43 @@ defmodule ExTTRPGDev.Characters.Advancement do
   end
 
   defp resolve_selection_progression(system, character, progression_id, selection) do
-    {_effects, resolved} = Characters.resolved_state!(system, character)
-    {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
+    with {:ok, entry} <- pending_progression(system, character, progression_id),
+         :ok <- check_selection(entry, selection) do
+      decision =
+        Characters.next_progression_decision(character.decisions, progression_id, selection)
 
-    entry =
-      Enum.find(choices, fn c ->
-        c.type == :pending and c.id == progression_id and not Map.has_key?(c, :scope_type)
-      end)
+      with_decision = %{
+        character
+        | decisions: character.decisions ++ [decision],
+          pending_choice_slots: consume_slot(character.pending_choice_slots, progression_id)
+      }
 
-    cond do
-      entry == nil ->
-        {:error, {:no_pending_choice, progression_id}}
-
-      selection not in entry.options ->
-        {:error, {:invalid_selection, selection}}
-
-      true ->
-        decision =
-          Characters.next_progression_decision(character.decisions, progression_id, selection)
-
-        with_decision = %{
-          character
-          | decisions: character.decisions ++ [decision],
-            pending_choice_slots: consume_slot(character.pending_choice_slots, progression_id)
-        }
-
-        case Characters.add_to_typed_inventory(system, with_decision, progression_id, selection) do
-          {:ok, updated} -> {:ok, updated}
-          {:error, reason} -> {:error, {:inventory_error, reason}}
-        end
+      case Characters.add_to_typed_inventory(system, with_decision, progression_id, selection) do
+        {:ok, updated} -> {:ok, updated}
+        {:error, reason} -> {:error, {:inventory_error, reason}}
+      end
     end
+  end
+
+  # The progression's pending choice entry, from the character's pending
+  # choices.
+  defp pending_progression(system, character, progression_id) do
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+         {:ok, %{choices: choices}} <- Characters.pending_choices(system, character, resolved) do
+      case Enum.find(choices, &pending_progression?(&1, progression_id)) do
+        nil -> {:error, {:no_pending_choice, progression_id}}
+        entry -> {:ok, entry}
+      end
+    end
+  end
+
+  defp pending_progression?(choice, progression_id),
+    do:
+      choice.type == :pending and choice.id == progression_id and
+        not Map.has_key?(choice, :scope_type)
+
+  defp check_selection(entry, selection) do
+    if selection in entry.options, do: :ok, else: {:error, {:invalid_selection, selection}}
   end
 
   defp resolve_value_progression(character, progression_id, meta, {selection, value}) do

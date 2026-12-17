@@ -381,6 +381,8 @@ defmodule ExTTRPGDev.Characters do
   - `:value_required` / `:value_must_be_integer`
   - `:missing_effect_target` / `{:invalid_effect_target, target}`
   - `{:inventory_error, reason}` — from `add_to_typed_inventory/4`
+  - `{:evaluation_failed, reason}` — the character can't be evaluated, to
+    find a selection progression's pending choice
   """
   def resolve_progression_choice(system, character, progression_id, selection, value \\ nil),
     do:
