@@ -66,41 +66,33 @@ defmodule ExTTRPGDev.Characters.Resolution do
   defp resolvable?(%{type: :pending, roll: roll}) when is_binary(roll), do: true
   defp resolvable?(_), do: false
 
-  defp resolve_all(system, character, resolvable?, value_method),
-    do: resolve_all(system, character, resolvable?, value_method, [], %{})
+  defp resolve_all(system, character, resolvable?, value_method) do
+    loop = %{resolvable?: resolvable?, value_method: value_method, acc: [], skipped: %{}}
+    resolve_all(system, character, loop)
+  end
 
-  # `skipped` holds entries that couldn't be resolved, as map keys. They stay pending,
-  # so without it the loop would pick them again forever.
-  defp resolve_all(
-         %LoadedSystem{} = system,
-         %Character{} = character,
-         resolvable?,
-         value_method,
-         acc,
-         skipped
-       ) do
+  # `loop` carries what's fixed for the whole resolution (`resolvable?`,
+  # `value_method`) and what accumulates: `acc`, the resolutions so far,
+  # newest first, and `skipped`, entries that couldn't be resolved, as map
+  # keys. They stay pending, so without it the loop would pick them again
+  # forever.
+  defp resolve_all(%LoadedSystem{} = system, %Character{} = character, loop) do
     {_effects, resolved} = Effects.resolved_state!(system, character)
     {:ok, %{choices: choices}} = Progression.pending_choices(system, character, resolved)
 
-    case Enum.find(choices, &(resolvable?.(&1) and not Map.has_key?(skipped, &1))) do
-      nil ->
-        {character, Enum.reverse(acc)}
+    case Enum.find(choices, &(loop.resolvable?.(&1) and not Map.has_key?(loop.skipped, &1))) do
+      nil -> {character, Enum.reverse(loop.acc)}
+      entry -> resolve_entry(system, character, entry, loop)
+    end
+  end
 
-      entry ->
-        case apply_resolution(system, entry, character, value_method) do
-          {updated, resolution} ->
-            resolve_all(system, updated, resolvable?, value_method, [resolution | acc], skipped)
+  defp resolve_entry(system, character, entry, loop) do
+    case apply_resolution(system, entry, character, loop.value_method) do
+      {updated, resolution} ->
+        resolve_all(system, updated, %{loop | acc: [resolution | loop.acc]})
 
-          :skip ->
-            resolve_all(
-              system,
-              character,
-              resolvable?,
-              value_method,
-              acc,
-              Map.put(skipped, entry, true)
-            )
-        end
+      :skip ->
+        resolve_all(system, character, %{loop | skipped: Map.put(loop.skipped, entry, true)})
     end
   end
 
