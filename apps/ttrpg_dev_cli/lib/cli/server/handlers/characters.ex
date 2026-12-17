@@ -157,7 +157,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)
 
-    {_effects, resolved} = Characters.resolved_state!(system, character)
+    {_effects, resolved} = Errors.unwrap!(Characters.resolved_state(system, character))
 
     {:ok, %{choices: choices, errors: errors}} =
       Characters.pending_choices(system, character, resolved)

@@ -61,6 +61,18 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
       assert %{character_lists: [%{label: "Feats", items: ["Lucky"]}]} =
                Serializer.serialize_character(system, character, nil, :default)
     end
+
+    # Raised below the server's rescue boundary, which sends it as the
+    # command's error message.
+    test "raises with the protocol message for a character that can't be evaluated", %{
+      system: system
+    } do
+      character = %{TablesSystem.acolyte() | generated_values: %{}}
+
+      assert_raise RuntimeError, ~r/^the character can't be evaluated: /, fn ->
+        Serializer.serialize_character(system, character, nil, :default)
+      end
+    end
   end
 
   describe "serialize_character/4 with appliable concepts" do

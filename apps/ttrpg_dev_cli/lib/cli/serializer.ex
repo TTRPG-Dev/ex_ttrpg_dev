@@ -48,7 +48,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
         display_mode,
         resolved \\ nil
       ) do
-    resolved = resolved || elem(Characters.resolved_state!(system, character), 1)
+    resolved = resolved || elem(Errors.unwrap!(Characters.resolved_state(system, character)), 1)
     active = Characters.active_concepts(system, character, resolved)
     resolved_by_concept = Enum.group_by(resolved, fn {{type, id, _field}, _} -> {type, id} end)
     inventory_ids = MapSet.new(character.inventory, &{&1.concept_type, &1.concept_id})
