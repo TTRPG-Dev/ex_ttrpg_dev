@@ -57,7 +57,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
 
       assert "Boon Feat" in Enum.map(resolutions, & &1.name)
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       assert {:ok, %{choices: []}} = Characters.pending_choices(system, character, resolved)
       assert RequiredChoices.pending(system, character) == []
     end

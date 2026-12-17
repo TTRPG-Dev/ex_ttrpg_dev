@@ -69,7 +69,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
   describe "formulas" do
     test "can read a resource's current and max", %{system: system} do
       character = Fixture.character(level: 3, resource_usage: %{"hit_dice" => usage(1)})
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
 
       assert resolved[{"resource", "hit_dice", "current"}] == 2
       assert resolved[{"resource", "hit_dice", "max"}] == 3

@@ -85,7 +85,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDWeapons do
 
   test "the damage bonus leaves out proficiency, which only the attack adds", %{system: system} do
     character = character(system, %{"strength" => 14})
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
     pb = resolved[{"character_trait", "proficiency_bonus", "bonus"}]
 
     proficient =

@@ -110,7 +110,7 @@ defmodule ExTTRPGDev.Characters.Generation do
   # map rather than a MapSet, whose opaque type dialyzer loses across the
   # recursion.
   defp decide_granted_choices(system, character, visited) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
+    {_effects, resolved} = Effects.resolved_state!(system, character)
     answered = MapSet.new(character.decisions, & &1.scope)
 
     case system

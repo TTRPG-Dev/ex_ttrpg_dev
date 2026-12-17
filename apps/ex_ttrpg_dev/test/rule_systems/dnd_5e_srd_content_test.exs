@@ -76,7 +76,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
   end
 
   defp resolve(system, opts) do
-    {_effects, values} = Characters.resolved_state(system, character(system, opts))
+    {_effects, values} = Characters.resolved_state!(system, character(system, opts))
     values
   end
 
@@ -435,7 +435,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
           level_classes: ["ranger"]
         )
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
       ranger_skill =
@@ -548,7 +548,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
       assert meta["tool_proficiencies"] == ["Thieves' Tools"]
       refute Map.has_key?(meta, "weapon_proficiencies")
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
       rogue_choices =
@@ -938,7 +938,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
 
     defp creature_values(system, id) do
       {:ok, creature} = Characters.instantiate(system, "creature", id)
-      {_effects, values} = Characters.resolved_state(system, creature)
+      {_effects, values} = Characters.resolved_state!(system, creature)
       values
     end
 
@@ -975,7 +975,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         {:ok, first} = Characters.instantiate(system, "creature", id)
         {:ok, second} = Characters.instantiate(system, "creature", id)
         assert first.generated_values == second.generated_values
-        assert {_effects, %{}} = Characters.resolved_state(system, first)
+        assert {_effects, %{}} = Characters.resolved_state!(system, first)
       end
     end
 
@@ -991,7 +991,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
           Enum.find(@proficiency_by_challenge, fn {range, _} -> challenge in range end)
 
         rated = %{wolf | decisions: [root("creature", "wolf"), root("challenge_rating", id)]}
-        {_effects, values} = Characters.resolved_state(system, rated)
+        {_effects, values} = Characters.resolved_state!(system, rated)
 
         assert node(values, "character_trait", "proficiency_bonus", "bonus") == expected,
                "challenge #{meta["name"]}"
@@ -1022,7 +1022,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
       form = restored.linked_characters["wild_shape"]
 
       assert form == wolf
-      assert {_effects, values} = Characters.resolved_state(system, form)
+      assert {_effects, values} = Characters.resolved_state!(system, form)
       assert node(values, "character_trait", "max_hit_points", "points") == 11
     end
   end

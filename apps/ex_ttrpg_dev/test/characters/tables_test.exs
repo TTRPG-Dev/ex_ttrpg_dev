@@ -122,7 +122,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
 
       assert MapSet.member?(Characters.active_concepts(system, character), {"feat", "lucky"})
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       assert resolved[{"ability", "strength", "total"}] == 11
     end
 
@@ -160,7 +160,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
                  :roll
                )
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
       refute Enum.any?(choices, &(&1[:scope_type] == "feat"))
     end
@@ -186,7 +186,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
       assert Characters.resolve_table_choice(system, character, scope, "bond", :roll) ==
                {:error, {:choice_already_made, "bond"}}
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
       refute Enum.any?(choices, &(&1[:scope_type] == "feat"))
     end
@@ -245,7 +245,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
         }
       ])
 
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
     {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
     assert %{

@@ -10,7 +10,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     %{system: AppliedFixture.system!()}
   end
 
-  defp resolved(system, character), do: elem(Characters.resolved_state(system, character), 1)
+  defp resolved(system, character), do: elem(Characters.resolved_state!(system, character), 1)
 
   defp attack_bonus(system, character),
     do: resolved(system, character)[{"character_trait", "attack_bonus", "bonus"}]

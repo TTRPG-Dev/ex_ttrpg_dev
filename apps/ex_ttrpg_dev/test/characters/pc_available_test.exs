@@ -12,7 +12,7 @@ defmodule ExTTRPGDev.Characters.PcAvailableTest do
   end
 
   defp dexterity(system, character) do
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
     resolved[{"ability", "dexterity", "total"}]
   end
 

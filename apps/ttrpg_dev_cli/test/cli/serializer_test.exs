@@ -160,7 +160,7 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
       }
 
       character = TablesSystem.acolyte([pick])
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
       assert [entry] = Serializer.serialize_choices_list(choices, system, :default)

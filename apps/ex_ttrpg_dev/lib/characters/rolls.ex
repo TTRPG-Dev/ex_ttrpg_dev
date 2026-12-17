@@ -44,7 +44,7 @@ defmodule ExTTRPGDev.Characters.Rolls do
 
     check_critical_option!(roll_meta, roll_id, opts)
 
-    {_effects, resolved} = Effects.resolved_state(system, character)
+    {_effects, resolved} = Effects.resolved_state!(system, character)
     make(system, {character, resolved}, {roll_id, concept_id}, opts)
   end
 

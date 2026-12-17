@@ -564,7 +564,7 @@ defmodule ExTTRPGDev.Characters do
 
   @doc """
   `active_concepts/2` for a character whose resolved nodes (from
-  `resolved_state/2`) are at hand, so it isn't evaluated again to tell
+  `resolved_state!/2`) are at hand, so it isn't evaluated again to tell
   which grants hold.
   """
   defdelegate active_concepts(system, character, resolved), to: Effects
@@ -611,7 +611,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Every concept `has_concept?/3` is true for, as a set of
   `{type_id, concept_id}`, given the character's resolved nodes (from
-  `resolved_state/2`): asking about many concepts evaluates the
+  `resolved_state!/2`): asking about many concepts evaluates the
   character once, rather than once each.
   """
   defdelegate held_concepts(system, character, resolved), to: Effects
@@ -642,7 +642,7 @@ defmodule ExTTRPGDev.Characters do
   whose max has moved since its usage was recorded needs that usage
   counted against the new max, which takes an evaluation, so evaluating
   these effects directly reads such a resource wrong. Use
-  `resolved_state/2` for resource values.
+  `resolved_state!/2` for resource values.
   """
   defdelegate active_effects(system, character), to: Effects
 
@@ -651,11 +651,12 @@ defmodule ExTTRPGDev.Characters do
 
   Returns `{effects, resolved}` where `effects` is the output of `active_effects/2`
   (with kept resources' usage counted against a moved max; see `active_effects/2`) and
-  `resolved` is the node-value map from `Evaluator.evaluate!/3`. This is the canonical
-  way to obtain a character's resolved state; callers that need only one element can
-  discard the other.
+  `resolved` is the node-value map from `Evaluator.evaluate!/3`. Callers that need only
+  one element can discard the other.
+
+  Raises when the character can't be evaluated.
   """
-  defdelegate resolved_state(system, character), to: Effects
+  defdelegate resolved_state!(system, character), to: Effects
 
   @doc """
   Makes one of the system's rolls (a concept of the `roll` type, by ID) for a
@@ -741,7 +742,7 @@ defmodule ExTTRPGDev.Characters do
       #=> %{"hit_points" => %{current: 31, max: 44, temporary: 0}, "rage" => %{current: 2, max: 3}}
 
   Raises if the system fails to evaluate for the character, like
-  `resolved_state/2`.
+  `resolved_state!/2`.
   """
   defdelegate resources(system, character), to: Resources
 
@@ -1404,7 +1405,7 @@ defmodule ExTTRPGDev.Characters do
 
   ```elixir
   {:ok, wolf} = Characters.instantiate(system, "creature", "wolf")
-  Characters.resolved_state(system, wolf)
+  Characters.resolved_state!(system, wolf)
   ```
   """
   defdelegate instantiate(system, type_id, concept_id), to: Instantiation

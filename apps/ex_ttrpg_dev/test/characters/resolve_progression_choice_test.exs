@@ -26,7 +26,7 @@ defmodule ExTTRPGDevTest.Characters.ResolveProgressionChoice do
   end
 
   defp pending_options(system, character, progression_id) do
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
 
     {:ok, %{choices: choices, errors: []}} =
       Characters.pending_choices(system, character, resolved)

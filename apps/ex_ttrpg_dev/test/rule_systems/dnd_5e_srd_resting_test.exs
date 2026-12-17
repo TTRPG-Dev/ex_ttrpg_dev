@@ -53,7 +53,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
   describe "hit points" do
     test "the maximum is the character's max hit points", %{system: system} do
       fighter = character(system, "fighter")
-      {_effects, values} = Characters.resolved_state(system, fighter)
+      {_effects, values} = Characters.resolved_state!(system, fighter)
 
       assert resource(system, fighter, "hit_points").max ==
                values[{"character_trait", "max_hit_points", "points"}]
@@ -169,7 +169,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
       # Constitution 2 (1 + the human's 1) is a -4 modifier, and the
       # wizard has 2 hit points: down to 1, so any heal fits.
       frail = character(system, "wizard", score: 1)
-      {_effects, values} = Characters.resolved_state(system, frail)
+      {_effects, values} = Characters.resolved_state!(system, frail)
       assert values[{"ability", "constitution", "modifier"}] == -4
 
       max = current(system, frail, "hit_points")

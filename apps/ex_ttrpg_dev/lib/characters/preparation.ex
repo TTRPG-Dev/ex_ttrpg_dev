@@ -138,7 +138,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
   # while preparation_state degrades tolerantly.
   defp prep_context(system, character, {class_type, class_id} = class_key, opts) do
     %{type_id: type_id, prep: prep} = opts
-    {_effects, resolved} = Effects.resolved_state(system, character)
+    {_effects, resolved} = Effects.resolved_state!(system, character)
     max_level = trunc(resolved[prep.max_level_node] || 0)
     pool_name = get_in(system.concept_metadata, [class_key, prep.pool_field])
     pool_config = fetch_pool_config(prep, pool_name)

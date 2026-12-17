@@ -214,7 +214,7 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
 
     assert with_unknowns != plain
 
-    {_effects, resolved} = Characters.resolved_state(system, plain)
-    assert {_effects, ^resolved} = Characters.resolved_state(system, with_unknowns)
+    {_effects, resolved} = Characters.resolved_state!(system, plain)
+    assert {_effects, ^resolved} = Characters.resolved_state!(system, with_unknowns)
   end
 end

@@ -114,7 +114,7 @@ defmodule ExTTRPGDevTest.Characters.Generation do
       character = Characters.random_character!(system)
 
       assert map_size(character.generated_values) > 0
-      assert {_effects, _resolved} = Characters.resolved_state(system, character)
+      assert {_effects, _resolved} = Characters.resolved_state!(system, character)
     end
 
     test "a concept's same-type choices never select the same option", %{system: system} do

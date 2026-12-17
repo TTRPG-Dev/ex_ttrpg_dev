@@ -79,7 +79,7 @@ defmodule ExTTRPGDev.Characters.Resolution do
          acc,
          skipped
        ) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
+    {_effects, resolved} = Effects.resolved_state!(system, character)
     {:ok, %{choices: choices}} = Progression.pending_choices(system, character, resolved)
 
     case Enum.find(choices, &(resolvable?.(&1) and not Map.has_key?(skipped, &1))) do

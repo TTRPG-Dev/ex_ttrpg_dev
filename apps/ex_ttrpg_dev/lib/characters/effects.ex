@@ -6,7 +6,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   system DAG against them.
 
   Callers should use the delegating functions on `ExTTRPGDev.Characters`
-  (e.g. `ExTTRPGDev.Characters.resolved_state/2`); this module hosts the
+  (e.g. `ExTTRPGDev.Characters.resolved_state!/2`); this module hosts the
   implementation.
   """
 
@@ -49,7 +49,7 @@ defmodule ExTTRPGDev.Characters.Effects do
 
   @doc """
   As `active_concepts/2`, with the character's resolved nodes (from
-  `resolved_state/2`) to tell which grants hold.
+  `resolved_state!/2`) to tell which grants hold.
   """
   def active_concepts(%LoadedSystem{} = system, %Character{} = character, resolved),
     do: system |> gated_concepts(character) |> open_concepts(resolved)
@@ -304,7 +304,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   @doc """
   Computes the character's active effects and evaluates the full system DAG against them.
 
-  See `ExTTRPGDev.Characters.resolved_state/2` for documentation.
+  See `ExTTRPGDev.Characters.resolved_state!/2` for documentation.
   """
   # Usage a resource keeps against a moved max (see
   # Resources.usage_effects/3) needs the max, which the evaluation
@@ -312,7 +312,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   # counted against it. Only a character whose kept usage was recorded
   # against a different max pays for it. A max that reads a kept
   # resource's current value is resolved from the first evaluation.
-  def resolved_state(%LoadedSystem{} = system, %Character{} = character) do
+  def resolved_state!(%LoadedSystem{} = system, %Character{} = character) do
     case resolve(system, character) do
       {:ok, state} -> state
       {:error, reason} -> raise "Evaluation failed: #{inspect(reason)}"
@@ -331,7 +331,7 @@ defmodule ExTTRPGDev.Characters.Effects do
   end
 
   @doc false
-  # resolved_state/2 without raising: `{:ok, {effects, resolved}}`, or
+  # resolved_state!/2 without raising: `{:ok, {effects, resolved}}`, or
   # the evaluator's `{:error, reason}`.
   def resolve(%LoadedSystem{} = system, %Character{} = character) do
     effects = active_effects(system, character)

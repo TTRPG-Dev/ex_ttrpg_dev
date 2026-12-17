@@ -180,7 +180,7 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
 
   describe "requires_field" do
     defp armor_class(system, character) do
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       resolved[{"character_trait", "armor_class", "value"}]
     end
 

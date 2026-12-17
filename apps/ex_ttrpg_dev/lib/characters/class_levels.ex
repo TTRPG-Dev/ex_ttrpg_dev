@@ -32,7 +32,7 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
   end
 
   defp resolved_class_levels(system, character, class_type) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
+    {_effects, resolved} = Effects.resolved_state!(system, character)
     level_field = Vocabulary.class_level_field()
 
     for {{^class_type, id, ^level_field}, level} <- resolved, level > 0, into: %{} do
@@ -129,7 +129,7 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
         {:error, {:not_multiclassable, class_id}}
 
       true ->
-        {_effects, resolved} = Effects.resolved_state(system, character)
+        {_effects, resolved} = Effects.resolved_state!(system, character)
 
         Enum.find_value([class_id | held], :ok, fn id ->
           check_prerequisite(system, id, resolved)

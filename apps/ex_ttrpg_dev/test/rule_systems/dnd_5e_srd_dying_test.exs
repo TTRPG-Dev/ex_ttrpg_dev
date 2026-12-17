@@ -251,7 +251,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
     test "a paladin's Aura of Protection adds to it while conscious", %{system: system} do
       # Charisma 14 (13, +1 human): +2 from level 6.
       paladin = adventurer(system, "human", "paladin", 6)
-      {_effects, values} = Characters.resolved_state(system, paladin)
+      {_effects, values} = Characters.resolved_state!(system, paladin)
       assert values[{"saving_throw", "death", "modifier"}] == 2
       # Wisdom +2, proficiency +3, the aura +2.
       assert values[{"saving_throw", "wisdom", "modifier"}] == 2 + 3 + 2
@@ -262,7 +262,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
     } do
       # "You must be conscious to grant this bonus."
       down = down(system, adventurer(system, "human", "paladin", 6))
-      {_effects, values} = Characters.resolved_state(system, down)
+      {_effects, values} = Characters.resolved_state!(system, down)
 
       assert death_save(system, down).bonus == 0
       assert values[{"saving_throw", "wisdom", "modifier"}] == 2 + 3

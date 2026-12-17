@@ -109,7 +109,7 @@ defmodule ExTTRPGDev.Characters.Advancement do
   end
 
   defp resolve_selection_progression(system, character, progression_id, selection) do
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
     {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
     entry =
@@ -180,7 +180,7 @@ defmodule ExTTRPGDev.Characters.Advancement do
     # evaluated only for one.
     resolved =
       if SubChoices.gated?(choice_def),
-        do: elem(Characters.resolved_state(system, character), 1)
+        do: elem(Characters.resolved_state!(system, character), 1)
 
     context = %{
       concept_metadata: system.concept_metadata,

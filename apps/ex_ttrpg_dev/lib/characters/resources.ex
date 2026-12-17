@@ -36,7 +36,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   max it was counted against (a resource with `keeps = "current"`) is
   counted again against the resource's max here when it differs, so what
   was left stays put; without a max here it's taken as stored. See
-  `ExTTRPGDev.Characters.Effects.resolved_state/2`.
+  `ExTTRPGDev.Characters.Effects.resolved_state!/2`.
 
   Usage of a resource the system doesn't declare (e.g. one removed from
   the system since) is left out.
@@ -88,7 +88,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   See `ExTTRPGDev.Characters.resources/2` for documentation.
   """
   def resources(%LoadedSystem{} = system, %Character{} = character) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
+    {_effects, resolved} = Effects.resolved_state!(system, character)
     fields = Vocabulary.resource_fields()
 
     for {{@resource_type, id}, meta} <- system.concept_metadata, into: %{} do

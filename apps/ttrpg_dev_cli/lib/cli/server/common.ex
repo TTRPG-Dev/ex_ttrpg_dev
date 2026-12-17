@@ -33,7 +33,7 @@ defmodule ExTTRPGDev.CLI.Server.Common do
   vanishing from `:pending_choices`.
   """
   def character_with_choices_response(system, character, slug, msg) do
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
 
     {:ok, %{choices: choices, errors: errors}} =
       Characters.pending_choices(system, character, resolved)

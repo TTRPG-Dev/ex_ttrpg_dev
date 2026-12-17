@@ -265,7 +265,7 @@ dice, for amounts). `/` is fractional division, so wrap it in `floor`/`ceil`;
 an unrounded one fails the event or action at the table, not the load.
 
 `keeps = "current"` usage records `counted_max` (the max it was counted
-against); `Effects.resolved_state/2` evaluates a second time, counting it
+against); `Effects.resolved_state!/2` evaluates a second time, counting it
 against the max, only when that max differs. Usage without it (older
 saves, untouched resources) moves with the max until its next change.
 Applying, removing or ending a concept records the clamp

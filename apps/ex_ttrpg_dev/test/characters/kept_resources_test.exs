@@ -60,7 +60,7 @@ defmodule ExTTRPGDevTest.Characters.KeptResources do
 
     test "the used node reads the recounted usage", %{system: system} do
       character = system |> spent_at_level_4(1) |> at_level(6)
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
 
       assert resolved[{"resource", "hit_dice", "used"}] == 3
     end

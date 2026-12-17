@@ -114,7 +114,7 @@ defmodule ExTTRPGDev.Characters.Progression do
   end
 
   defp slots_from_level_node(system, character, level_node_key) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
+    {_effects, resolved} = Effects.resolved_state!(system, character)
     current_level = trunc(resolved[level_node_key] || 1)
 
     thresholds = Leveling.level_xp_thresholds(system)
@@ -132,7 +132,7 @@ defmodule ExTTRPGDev.Characters.Progression do
         # A class taken later isn't held yet at this level, so its effects
         # mustn't count towards slots earned here. Only slots are read here,
         # so kept resources' usage needn't be recounted (see
-        # Effects.resolved_state/2).
+        # Effects.resolved_state!/2).
         at_level = ClassLevels.as_of_level(character, level)
 
         {level,
