@@ -11,6 +11,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
   alias ExTTRPGDev.CLI.ConceptDisplay
   alias ExTTRPGDev.CLI.InstanceSheet
+  alias ExTTRPGDev.CLI.Server.Errors
   alias ExTTRPGDev.RuleSystem.{GrantRules, InventoryRules, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -660,6 +661,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
     rendered =
       system
       |> Characters.valid_sub_choices(scope, choice_def, character)
+      |> Errors.unwrap!()
       |> Enum.map(fn id ->
         fields = system.concept_metadata[{choice_type, id}] || %{"name" => id}
         %{id: id, label: ConceptDisplay.render(template, fields, :default)}

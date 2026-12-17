@@ -414,6 +414,10 @@ defmodule ExTTRPGDev.Characters do
     (`"skill(option).proficiency == 0"` leaves out skills the character is
     already proficient in, however it became so). An option whose formula
     can't be evaluated is left out too; `pending_choices/3` reports why.
+
+  Returns `{:ok, options}`, or `{:error, {:evaluation_failed, reason}}` when
+  the choice declares `option_available_when` and the character can't be
+  evaluated. A choice without it never evaluates the character.
   """
   def valid_sub_choices(system, scope, choice_def, character),
     do: Advancement.valid_sub_choices(system, scope, choice_def, character)

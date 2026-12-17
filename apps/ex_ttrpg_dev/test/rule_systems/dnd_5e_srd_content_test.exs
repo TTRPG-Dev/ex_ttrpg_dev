@@ -456,7 +456,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
         Characters.fetch_choice_def!(system, {"class", "cleric"}, "skill_proficiency_1")
 
       assert Characters.valid_sub_choices(system, {"class", "cleric"}, choice_def, character) ==
-               ["history", "medicine", "persuasion"]
+               {:ok, ["history", "medicine", "persuasion"]}
     end
   end
 

@@ -47,7 +47,7 @@ defmodule ExTTRPGDev.Characters.PcAvailableTest do
                subrace_def(system),
                elf(system)
              ) ==
-               ["high_elf"]
+               {:ok, ["high_elf"]}
     end
 
     test "random generation never picks one", %{system: system} do

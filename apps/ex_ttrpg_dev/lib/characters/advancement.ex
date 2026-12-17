@@ -183,19 +183,22 @@ defmodule ExTTRPGDev.Characters.Advancement do
   def valid_sub_choices(system, scope, choice_def, %Character{} = character) do
     # Only a gated choice reads the character's nodes, so the DAG is
     # evaluated only for one.
-    resolved =
-      if SubChoices.gated?(choice_def),
-        do: elem(Characters.resolved_state!(system, character), 1)
+    with {:ok, resolved} <- gate_nodes(system, character, choice_def) do
+      context = %{
+        concept_metadata: system.concept_metadata,
+        decisions: character.decisions,
+        resolved: resolved
+      }
 
-    context = %{
-      concept_metadata: system.concept_metadata,
-      decisions: character.decisions,
-      resolved: resolved
-    }
+      {options, _gate_errors} = SubChoices.valid(context, scope, choice_def)
+      {:ok, options}
+    end
+  end
 
-    {options, _gate_errors} = SubChoices.valid(context, scope, choice_def)
-
-    options
+  defp gate_nodes(system, character, choice_def) do
+    if SubChoices.gated?(choice_def),
+      do: Effects.resolved_nodes(system, character),
+      else: {:ok, nil}
   end
 
   @doc """

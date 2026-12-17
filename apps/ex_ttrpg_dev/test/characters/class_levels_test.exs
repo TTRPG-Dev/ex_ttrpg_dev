@@ -339,7 +339,15 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
                choice_def,
                wizard_fighter()
              ) ==
-               ["athletics"]
+               {:ok, ["athletics"]}
+    end
+
+    test "need a character that can be evaluated", %{system: system} do
+      choice_def = Characters.fetch_choice_def!(system, {"class", "fighter"}, "skill_1")
+      character = %{wizard_fighter() | generated_values: %{}}
+
+      assert {:error, {:evaluation_failed, {:missing_generated_value, _}}} =
+               Characters.valid_sub_choices(system, {"class", "fighter"}, choice_def, character)
     end
 
     test "are never resolved at random with a gated-out option", %{system: system} do

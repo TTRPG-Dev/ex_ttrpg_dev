@@ -138,8 +138,17 @@ defmodule ExTTRPGDev.Characters.Generation do
       else: random_option_decision(system, character, scope, {choice_id, choice_def})
   end
 
-  defp random_option_decision(system, character, scope, {choice_id, choice_def}) do
+  # random_character!/1 raises when the character it's building can't be
+  # evaluated, as resolved_state!/2 does elsewhere in it.
+  defp valid_options!(system, scope, choice_def, character) do
     case Advancement.valid_sub_choices(system, scope, choice_def, character) do
+      {:ok, options} -> options
+      {:error, {:evaluation_failed, reason}} -> raise "Evaluation failed: #{inspect(reason)}"
+    end
+  end
+
+  defp random_option_decision(system, character, scope, {choice_id, choice_def}) do
+    case valid_options!(system, scope, choice_def, character) do
       [] ->
         :skip
 
