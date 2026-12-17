@@ -432,7 +432,9 @@ defmodule ExTTRPGDev.Characters do
 
   Computes mode, cap, eligible pool, always-prepared items, and currently
   prepared items for the character's class. Returns `{:ok, %{mode: nil}}`
-  when no class with preparation config is active for this character.
+  when no class with preparation config is active for this character, and
+  `{:error, {:evaluation_failed, reason}}` when the character can't be
+  evaluated.
   """
   defdelegate preparation_state(system, character, type_id), to: Preparation
 
@@ -445,7 +447,8 @@ defmodule ExTTRPGDev.Characters do
   removed depending on the pool's management strategy. Resources whose max
   that moves are handled as in `add_item/5`.
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`.
+  Returns `{:ok, updated_character}` or `{:error, reason}`, which is
+  `{:evaluation_failed, reason}` when the character can't be evaluated.
   """
   def activate(system, character, type_id, item_ids),
     do:

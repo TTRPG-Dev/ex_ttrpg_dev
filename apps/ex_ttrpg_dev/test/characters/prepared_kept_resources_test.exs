@@ -118,6 +118,16 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
     assert {%{current: 0, max: 10}, 0} = hit_points_and_luck(system, character)
   end
 
+  test "a character that can't be evaluated is an error", %{system: system} do
+    character = %{sage() | generated_values: %{}}
+
+    failed =
+      {:error, {:evaluation_failed, {:missing_generated_value, {"ability", "wisdom", "score"}}}}
+
+    assert Characters.preparation_state(system, character, "spell") == failed
+    assert Characters.activate(system, character, "spell", ["aid"]) == failed
+  end
+
   test "an item added from a progression records it too", %{system: system} do
     {:ok, character} = Characters.add_to_typed_inventory(system, sage(), "cantrips", "aid")
     assert [%{fields: %{"prepared" => true}}] = character.inventory
