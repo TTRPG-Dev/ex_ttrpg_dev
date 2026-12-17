@@ -62,6 +62,10 @@ defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
       assert Characters.compute_pending_choice_slots(system, character) == failed(@strength)
     end
 
+    test "class_levels/2", %{system: system, character: character} do
+      assert Characters.class_levels(system, character) == failed(@strength)
+    end
+
     test "level_up/3 and apply_award/4", %{system: system, character: character} do
       assert Characters.level_up(system, character) == failed(@strength)
 

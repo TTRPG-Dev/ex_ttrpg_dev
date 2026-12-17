@@ -272,8 +272,10 @@ defmodule ExTTRPGDev.Characters do
   same split through each class's `level` node (`class('fighter').level`).
 
   Returns `{:ok, %{class_id => level}}` (classes without levels are left
-  out), or `{:error, :class_levels_not_enabled}` for a system without a
-  `class_concept_type`.
+  out), or `{:error, reason}`:
+
+  - `:class_levels_not_enabled` — the system has no `class_concept_type`
+  - `{:evaluation_failed, reason}` — the character can't be evaluated
 
       Characters.class_levels(system, character)
       #=> {:ok, %{"barbarian" => 3, "fighter" => 1}}

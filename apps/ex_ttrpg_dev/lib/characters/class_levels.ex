@@ -27,16 +27,18 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
   def class_levels(%LoadedSystem{} = system, %Character{} = character) do
     case class_type(system) do
       nil -> {:error, :class_levels_not_enabled}
-      class_type -> {:ok, resolved_class_levels(system, character, class_type)}
+      class_type -> resolved_class_levels(system, character, class_type)
     end
   end
 
   defp resolved_class_levels(system, character, class_type) do
-    {_effects, resolved} = Effects.resolved_state!(system, character)
     level_field = Vocabulary.class_level_field()
 
-    for {{^class_type, id, ^level_field}, level} <- resolved, level > 0, into: %{} do
-      {id, trunc(level)}
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character) do
+      {:ok,
+       for {{^class_type, id, ^level_field}, level} <- resolved, level > 0, into: %{} do
+         {id, trunc(level)}
+       end}
     end
   end
 
