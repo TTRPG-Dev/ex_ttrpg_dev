@@ -47,16 +47,14 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
   """
   def level_up(%LoadedSystem{} = system, %Character{} = character, opts \\ []) do
     with {:ok, xp_needed, next_level} <- Leveling.xp_to_next_level(system, character),
-         {:ok, level_classes} <- record_level(system, character, next_level, opts[:class]) do
-      xp_effect = %Effect{target: Leveling.xp_effect_target(system), value: xp_needed}
-
-      updated = %{
-        character
-        | effects: character.effects ++ [xp_effect],
-          level_classes: level_classes
-      }
-
-      {:ok, %{slots: slots}} = Progression.compute_pending_choice_slots(system, updated)
+         {:ok, level_classes} <- record_level(system, character, next_level, opts[:class]),
+         xp_effect = %Effect{target: Leveling.xp_effect_target(system), value: xp_needed},
+         updated = %{
+           character
+           | effects: character.effects ++ [xp_effect],
+             level_classes: level_classes
+         },
+         {:ok, %{slots: slots}} <- Progression.compute_pending_choice_slots(system, updated) do
       {:ok, %{updated | pending_choice_slots: slots}}
     end
   end

@@ -1,12 +1,12 @@
 defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
-  # Table-time changes to a character that can't be evaluated (here, one
-  # saved before its system rolled a score) return
+  # Functions given a character that can't be evaluated (here, one saved
+  # before its system rolled a score) return
   # `{:error, {:evaluation_failed, reason}}` instead of raising.
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.RuleSystem.Loader
-  alias ExTTRPGDevTest.{ClassLevelsFixture, DeathSavesFixture}
+  alias ExTTRPGDevTest.{ClassLevelsFixture, DeathSavesFixture, GrantsFixture}
 
   defp failed(score), do: {:error, {:evaluation_failed, {:missing_generated_value, score}}}
 
@@ -47,6 +47,26 @@ defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
     test "spend/5 and restore/4", %{system: system, character: character} do
       assert Characters.spend(system, character, "hit_points", 1) == failed(@constitution)
       assert Characters.restore(system, character, "hit_points", 1) == failed(@constitution)
+    end
+  end
+
+  describe "in a system with levels" do
+    setup do
+      character = %{GrantsFixture.character("barbarian") | generated_values: %{}}
+      %{system: GrantsFixture.system!(), character: character}
+    end
+
+    @strength {"ability", "strength", "score"}
+
+    test "compute_pending_choice_slots/2", %{system: system, character: character} do
+      assert Characters.compute_pending_choice_slots(system, character) == failed(@strength)
+    end
+
+    test "level_up/3 and apply_award/4", %{system: system, character: character} do
+      assert Characters.level_up(system, character) == failed(@strength)
+
+      assert Characters.apply_award(system, character, "experience_points", 100) ==
+               failed(@strength)
     end
   end
 

@@ -311,6 +311,8 @@ defmodule ExTTRPGDev.Characters do
   - `{:multiclass_prerequisite_not_met, id}` — `id`'s prerequisite isn't met
   - `{:invalid_multiclass_prerequisite, id, reason}` — `id`'s prerequisite
     failed to evaluate
+  - `{:evaluation_failed, reason}` — the leveled character can't be
+    evaluated, to recompute its pending choice slots
 
   ```elixir
   {:ok, character} = Characters.level_up(system, character, class: "fighter")
@@ -343,6 +345,8 @@ defmodule ExTTRPGDev.Characters do
   - `{:unsupported_value_type, value_type}`
   - `:max_level` / `:no_level_thresholds` — from `xp_to_next_level/2`
   - `:missing_effect_target` / `{:invalid_effect_target, target}`
+  - `{:evaluation_failed, reason}` — the awarded character can't be
+    evaluated, to recompute its pending choice slots
   """
   def apply_award(system, character, award_id, value \\ nil),
     do:
@@ -1296,6 +1300,9 @@ defmodule ExTTRPGDev.Characters do
   `module.level_node` error, since it isn't scoped to one progression). A
   progression/level with an error contributes no slot for that level, but
   every other progression and level still resolves normally.
+
+  Returns `{:error, {:evaluation_failed, reason}}` when the character, or
+  the character as it was at one of its past levels, can't be evaluated.
   """
   defdelegate compute_pending_choice_slots(system, character), to: Progression
 

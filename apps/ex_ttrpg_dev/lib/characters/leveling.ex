@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.Characters.Leveling do
   """
 
   alias ExTTRPGDev.Characters.Character
+  alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Evaluator
   alias ExTTRPGDev.RuleSystem.Expression
@@ -93,17 +94,16 @@ defmodule ExTTRPGDev.Characters.Leveling do
     end
   end
 
-  # Evaluates the DAG as it would resolve at `level`: the character's XP
-  # effects are replaced by exactly the XP required for that level.
+  # Evaluates the DAG as it would resolve at `level`, for a character as
+  # it was at that level (see ClassLevels.as_of_level/2): its XP effects are
+  # replaced by exactly the XP required for that level. Kept resources'
+  # usage isn't recounted (see Effects.resolved_state/2).
+  # `{:ok, resolved}`, or `{:error, {:evaluation_failed, reason}}`.
   @doc false
-  def evaluate_at_level(
-        %LoadedSystem{} = system,
-        %Character{} = character,
-        level,
-        thresholds,
-        xp_target,
-        all_effects
-      ) do
+  def evaluate_at_level(%LoadedSystem{} = system, %Character{} = character, level) do
+    thresholds = level_xp_thresholds(system)
+    xp_target = xp_effect_target(system)
+    all_effects = Effects.active_effects(system, character)
     xp_for_level = Map.get(thresholds, level, 0)
     non_xp_effects = Enum.reject(all_effects, &(&1.target == xp_target))
 
@@ -114,6 +114,9 @@ defmodule ExTTRPGDev.Characters.Leveling do
         non_xp_effects
       end
 
-    Evaluator.evaluate!(system, character.generated_values, level_effects)
+    case Evaluator.evaluate(system, character.generated_values, level_effects) do
+      {:ok, resolved} -> {:ok, resolved}
+      {:error, reason} -> {:error, {:evaluation_failed, reason}}
+    end
   end
 end

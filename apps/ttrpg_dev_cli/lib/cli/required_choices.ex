@@ -85,17 +85,18 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   Returns `{:ok, character, inventory_errors}` (see
   `ExTTRPGDev.CLI.Server.Common.record_decision/3`), or `{:error, reason}`
   when `type` isn't a building choice of the system, the character already
-  made it, the character was instantiated, or `selection` isn't offered.
+  made it, the character was instantiated, `selection` isn't offered, or the
+  character can't be evaluated (`{:evaluation_failed, reason}`).
   """
   def answer_building_choice(%LoadedSystem{} = system, %Character{} = character, type, selection) do
-    with :ok <- check_missing(system, character, type),
-         :ok <- check_offered(system, type, selection) do
-      decision = %Decision{scope: nil, choice: type, selection: selection}
-      {updated, inventory_errors} = Common.record_decision(system, character, decision)
+    decision = %Decision{scope: nil, choice: type, selection: selection}
 
-      # A slot whose expression fails is left out; the same expression
-      # failing is reported in the response's pending_choice_errors.
-      {:ok, %{slots: slots}} = Characters.compute_pending_choice_slots(system, updated)
+    # A slot whose expression fails is left out; the same expression
+    # failing is reported in the response's pending_choice_errors.
+    with :ok <- check_missing(system, character, type),
+         :ok <- check_offered(system, type, selection),
+         {updated, inventory_errors} = Common.record_decision(system, character, decision),
+         {:ok, %{slots: slots}} <- Characters.compute_pending_choice_slots(system, updated) do
       {:ok, %{updated | pending_choice_slots: slots}, inventory_errors}
     end
   end

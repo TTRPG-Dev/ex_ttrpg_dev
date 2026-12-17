@@ -29,16 +29,13 @@ defmodule ExTTRPGDev.Characters.Advancement do
   def apply_award(%LoadedSystem{} = system, %Character{} = character, award_id, value \\ nil) do
     with {:ok, meta} <- fetch_award_meta(system, award_id),
          {:ok, awarded} <- award_value(system, character, meta, value),
-         {:ok, target} <- fetch_effect_target(meta) do
-      updated = %{
-        character
-        | effects: character.effects ++ [%Effect{target: target, value: awarded}]
-      }
-
-      {:ok, %{slots: slots}} = Characters.compute_pending_choice_slots(system, updated)
-      updated = %{updated | pending_choice_slots: slots}
-
-      {:ok, updated, awarded}
+         {:ok, target} <- fetch_effect_target(meta),
+         updated = %{
+           character
+           | effects: character.effects ++ [%Effect{target: target, value: awarded}]
+         },
+         {:ok, %{slots: slots}} <- Characters.compute_pending_choice_slots(system, updated) do
+      {:ok, %{updated | pending_choice_slots: slots}, awarded}
     end
   end
 

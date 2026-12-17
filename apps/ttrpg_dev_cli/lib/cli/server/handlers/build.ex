@@ -133,19 +133,22 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
     {:ok, %{items: inv, errors: inventory_errors}} =
       Character.inventory_from_decisions(char.decisions, sys)
 
-    {:ok, %{slots: slots, errors: slot_errors}} =
-      Characters.compute_pending_choice_slots(sys, %{char | inventory: inv})
+    case Characters.compute_pending_choice_slots(sys, %{char | inventory: inv}) do
+      {:ok, %{slots: slots, errors: slot_errors}} ->
+        updated = %{char | inventory: inv, pending_choice_slots: slots}
+        Characters.save_character!(updated)
+        new_state = %{state | pending: Map.delete(state.pending, temp_id)}
 
-    updated = %{char | inventory: inv, pending_choice_slots: slots}
-    Characters.save_character!(updated)
-    new_state = %{state | pending: Map.delete(state.pending, temp_id)}
+        data =
+          Common.character_with_choices_response(sys, updated, updated.metadata.slug, msg)
+          |> Map.put(:inventory_errors, inventory_errors)
+          |> Map.put(:pending_choice_slot_errors, slot_errors)
 
-    data =
-      Common.character_with_choices_response(sys, updated, updated.metadata.slug, msg)
-      |> Map.put(:inventory_errors, inventory_errors)
-      |> Map.put(:pending_choice_slot_errors, slot_errors)
+        {:ok, data, new_state}
 
-    {:ok, data, new_state}
+      {:error, reason} ->
+        {:error, Errors.message(reason)}
+    end
   end
 
   def handle(%{"command" => cmd}, _state),
