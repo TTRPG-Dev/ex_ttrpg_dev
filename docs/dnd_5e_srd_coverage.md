@@ -77,7 +77,7 @@ omitted from the encoding rather than filled in from another source.
 | Madness | 38190–38557 | Reference / Gap | Random tables Encodable, though their ranged entries must be repeated (G13); applied effects G7. |
 | Objects | 38558–38723 | Reference | Object AC/HP tables. |
 | Poisons | 38724–39040 | Encodable / Gap | Purchasable as equipment (Encodable); effects G7. |
-| Magic items A–Z (~240) | 39041–46959 | Encodable / Gap | Name, type, rarity, attunement Encodable as equipment metadata. Flat bonuses (`+1` armor, Ring/Cloak of Protection) Encodable via `when = "item.equipped"`. "Set a score to N" items (Gauntlets of Ogre Power, Belt of Giant Strength, Amulet of Health) Encodable via an intermediate node: `total_score = max(score_before_items, set_score)`, with items contributing N to `set_score`. Contributing `max(0, N - total_score)` to `total_score` directly would be a cycle. Exact for one set-score item per ability; two would sum, which needs a max-combining accumulator. Attunement limit is G9. Charges are G7. |
+| Magic items A–Z (~240) | 39041–46959 | Encodable / Gap | Name, type, rarity, attunement Encodable as equipment metadata. Flat bonuses (`+1` armor, Ring/Cloak of Protection) Encodable via `when = "item.equipped"`. "Set a score to N" items (Gauntlets of Ogre Power, Belt of Giant Strength, Amulet of Health) Encodable via an intermediate node: `total_score = max(score_before_items, set_score)`, with items contributing N to `set_score`. Contributing `max(0, N - total_score)` to `total_score` directly would be a cycle. Exact for one set-score item per ability; two would sum, which needs a max-combining accumulator. Attunement: `requires_field = "attuned"` and a `max_active` cap (G9, #218). Charges are G7. |
 | Sentient items, artifacts | 46960–47362 | Reference | |
 | Monsters (rules + ~210 stat blocks) | 47363–61763 | Partial | Drow and kobold encoded as creatures; the rest Encodable as creatures (G11, fixed). A humanoid's race is attributed without applying its mechanics (`apply = false`, drow) or is a creature-only race (`pc_available = false`, kobold). The challenge rating table (XP, proficiency bonus) is encoded. Legendary actions, lair actions, innate spellcasting are Encodable as metadata text. |
 | Appendix: Misc. creatures (~97) | 61764–65798 | Partial | Mastiff, riding horse, wolf, brown bear and mammoth encoded as creatures; the rest Encodable the same way. |
@@ -355,7 +355,7 @@ three arguments are dependencies. Unarmored Defense, Draconic Resilience,
 Fast Movement, Unarmored Movement, ki and sorcery points, Aura of
 Protection and the half casters' Spellcasting gate use it (2.13.1).
 
-### G9. Inventory-wide state in formulas and caps on activation
+### G9. Inventory-wide state in formulas and caps on activation — caps fixed (#218)
 
 **Problem.** Formulas can't ask "is any body armor equipped?", "how many
 items are attuned?", or "total carried weight". The workaround is to have each
@@ -364,8 +364,13 @@ counter in this system does), but caps cannot be enforced: attunement is
 limited to three items, and activation caps only exist for preparation-managed
 spell inventories.
 
-**Wanted.** A generic activation cap on any inventory type (`max_active =
-"3"`), and optionally item-quantity awareness for weight.
+**Fixed.** A boolean item field may declare `max_active` (a formula), held
+when a field is set or an item added; a concept's `requires_field = "attuned"`
+applies its contributions and roll modifiers only while the item has that
+field true.
+
+**Still wanted.** Inventory-wide state in formulas (counts without a counter
+accumulator, item-quantity awareness for weight).
 
 ### G10. Attack and damage rolls — fixed (#219)
 

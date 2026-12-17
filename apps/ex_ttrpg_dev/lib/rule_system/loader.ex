@@ -228,11 +228,25 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     reach them; a concept reached only through hidden concepts should be
     marked hidden too.
 
+  ### Keys on concepts of an inventory type
+
+  - `"requires_field"` *(string, optional)* — one of the type's boolean item
+    fields: the concept's contributions and roll modifiers apply only while
+    the carrying item has it true (see "Required fields" in
+    `ExTTRPGDev.RuleSystem.InventoryRules`). The load fails on a concept of
+    another type, or a field that isn't one of the type's booleans. Such a
+    concept may only be selected into the inventory: the load also fails on
+    a choice without `grants_to = "inventory"` that offers it, a table entry
+    naming it, a creature that is it or decides it, or a building choice of
+    its type (any of these would make it active, its effects applying with
+    no item).
+
   ### Keys on concepts with starting inventory
 
   - `"starting_equipment"` *(list of `%{"type" => type_id, "id" => concept_id,
     "fields" => map}`, optional)* — inventory items granted when this concept is
-    selected at root scope (nil-scoped decision). `"fields"` is optional.
+    selected at root scope (nil-scoped decision). `"fields"` is optional, and
+    may not set a field with a `max_active` cap to true (the load fails).
 
   ### Keys on concepts with choices
 

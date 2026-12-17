@@ -113,9 +113,8 @@ defmodule ExTTRPGDev.Characters.Resources do
     with {:ok, mode} <- overflow_mode(opts),
          :ok <- check_amount(amount),
          {:ok, meta} <- fetch_resource(system, resource_id) do
-      {_effects, resolved} = Effects.resolved_state(system, character)
-
-      with {:ok, spent, overflow} <-
+      with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+           {:ok, spent, overflow} <-
              ResourceUsage.spend(character, resolved, {resource_id, meta}, {amount, mode}),
            {:ok, spent} <-
              ResourceHooks.after_change(
@@ -148,9 +147,8 @@ defmodule ExTTRPGDev.Characters.Resources do
   def restore(%LoadedSystem{} = system, %Character{} = character, resource_id, amount) do
     with :ok <- check_amount(amount),
          {:ok, meta} <- fetch_resource(system, resource_id) do
-      {_effects, resolved} = Effects.resolved_state(system, character)
-
-      with {:ok, restored} <-
+      with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+           {:ok, restored} <-
              ResourceUsage.restore(character, resolved, {resource_id, meta}, amount) do
         ResourceHooks.after_change(system, character, restored, {resource_id, resolved, 0})
       end
@@ -179,9 +177,8 @@ defmodule ExTTRPGDev.Characters.Resources do
   """
   def trigger_event(%LoadedSystem{} = system, %Character{} = character, event_id) do
     with {:ok, event_meta} <- fetch_event(system, event_id) do
-      {_effects, resolved} = Effects.resolved_state(system, character)
-
-      with :ok <- check_event_requirement(event_id, event_meta, resolved),
+      with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+           :ok <- check_event_requirement(event_id, event_meta, resolved),
            {:ok, character} <- apply_usage_changes(system, character, resolved, event_id) do
         character = expire_temporary_pools(system, character, event_id)
 
@@ -315,9 +312,8 @@ defmodule ExTTRPGDev.Characters.Resources do
   def perform(%LoadedSystem{} = system, %Character{} = character, action_id, opts \\ []) do
     with {:ok, action} <- fetch_action(system, action_id),
          :ok <- check_during(action_id, action.during, opts[:during]) do
-      {_effects, resolved} = Effects.resolved_state(system, character)
-
-      with :ok <- check_available(action_id, action.available_when, resolved),
+      with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+           :ok <- check_available(action_id, action.available_when, resolved),
            do: perform_kind(system, character, {action_id, action}, resolved)
     end
   end

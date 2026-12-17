@@ -1,0 +1,35 @@
+# A minimal system with an attunement cap on equipment, for tests of
+# activation caps (`max_active`) and of item effects that require a field
+# (`requires_field`).
+[module]
+name = "Attunement Test System"
+slug = "attunement_test"
+version = "0.0.1"
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "character_trait"
+name = "Character Trait"
+
+[[concept_type]]
+id = "background"
+name = "Background"
+
+[[concept_type]]
+id = "equipment"
+name = "Equipment"
+
+[[concept_type]]
+id = "roll"
+name = "Roll"
+
+[[concept_type]]
+id = "resource"
+name = "Resource"

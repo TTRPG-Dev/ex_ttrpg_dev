@@ -5,6 +5,10 @@ defmodule ExTTRPGDev.Characters.Preparation do
   a preparation-managed type, and adding concepts to typed inventories when
   qualifying progressions are resolved.
 
+  Activating and adding change which items' contributions are in effect,
+  so they record kept resources' clamps as
+  `ExTTRPGDev.Characters.add_item/5` does.
+
   Callers should use the delegating functions on `ExTTRPGDev.Characters`
   (e.g. `ExTTRPGDev.Characters.preparation_state/3`); this module hosts the
   implementation.
@@ -14,6 +18,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.InventoryItem
+  alias ExTTRPGDev.Characters.KeptResources
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -51,16 +56,18 @@ defmodule ExTTRPGDev.Characters.Preparation do
              {:ok, pool_config} <- ctx.pool_config,
              item_ids = Enum.uniq(item_ids),
              :ok <- validate_eligible_items(item_ids, ctx.eligible),
-             :ok <- validate_cap_limit(item_ids, cap) do
-          apply_activation(
-            character,
-            type_id,
-            item_ids,
-            system.inventory_rules,
-            activation_field,
-            pool_config,
-            ctx.eligible
-          )
+             :ok <- validate_cap_limit(item_ids, cap),
+             {:ok, changed} <-
+               apply_activation(
+                 character,
+                 type_id,
+                 item_ids,
+                 system.inventory_rules,
+                 activation_field,
+                 pool_config,
+                 ctx.eligible
+               ) do
+          KeptResources.after_change(system, character, changed)
         end
     end
   end
@@ -91,8 +98,14 @@ defmodule ExTTRPGDev.Characters.Preparation do
             else: %{}
 
         case InventoryItem.new(type_id, concept_id, system.inventory_rules, initial_fields) do
-          {:ok, item} -> {:ok, %{character | inventory: character.inventory ++ [item]}}
-          error -> error
+          {:ok, item} ->
+            KeptResources.after_change(system, character, %{
+              character
+              | inventory: character.inventory ++ [item]
+            })
+
+          error ->
+            error
         end
     end
   end
@@ -169,7 +182,10 @@ defmodule ExTTRPGDev.Characters.Preparation do
 
     prepared =
       character.inventory
-      |> Enum.filter(&(&1.concept_type == type_id and &1.fields[af] == true))
+      |> Enum.filter(
+        &(&1.concept_type == type_id and
+            InventoryItem.fields(&1, system.inventory_rules)[af] == true)
+      )
       |> Enum.map(& &1.concept_id)
 
     %{

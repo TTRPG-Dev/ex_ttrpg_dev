@@ -60,9 +60,11 @@ defmodule ExTTRPGDev.Characters.RollModifiers do
       |> Enum.map(&{&1, %{}})
 
     items =
-      Enum.map(character.inventory, fn %InventoryItem{} = item ->
-        {{item.concept_type, item.concept_id}, item.fields || %{}}
-      end)
+      for %InventoryItem{} = item <- character.inventory,
+          InventoryItem.in_effect?(item, system),
+          do:
+            {{item.concept_type, item.concept_id},
+             InventoryItem.fields(item, system.inventory_rules)}
 
     active ++ items
   end

@@ -320,6 +320,17 @@ defmodule ExTTRPGDev.Characters.Effects do
   end
 
   @doc false
+  # The character's resolved nodes, for a function that returns errors
+  # rather than raising: `{:ok, resolved}`, or
+  # `{:error, {:evaluation_failed, reason}}` with the evaluator's reason.
+  def resolved_nodes(%LoadedSystem{} = system, %Character{} = character) do
+    case resolve(system, character) do
+      {:ok, {_effects, resolved}} -> {:ok, resolved}
+      {:error, reason} -> {:error, {:evaluation_failed, reason}}
+    end
+  end
+
+  @doc false
   # resolved_state/2 without raising: `{:ok, {effects, resolved}}`, or
   # the evaluator's `{:error, reason}`.
   def resolve(%LoadedSystem{} = system, %Character{} = character) do
@@ -410,13 +421,17 @@ defmodule ExTTRPGDev.Characters.Effects do
   end
 
   defp inventory_effects(%LoadedSystem{} = system, inventory) do
-    Enum.flat_map(inventory, fn %InventoryItem{} = item ->
+    inventory
+    |> Enum.filter(&InventoryItem.in_effect?(&1, system))
+    |> Enum.flat_map(fn %InventoryItem{} = item ->
       system.effects
       |> Enum.filter(fn
         %Effect{source: {type, id}} -> type == item.concept_type and id == item.concept_id
         _ -> false
       end)
-      |> Enum.map(fn %Effect{} = effect -> %{effect | item_fields: item.fields} end)
+      |> Enum.map(fn %Effect{} = effect ->
+        %{effect | item_fields: InventoryItem.fields(item, system.inventory_rules)}
+      end)
     end)
   end
 end

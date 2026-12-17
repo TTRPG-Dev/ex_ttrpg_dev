@@ -14,6 +14,7 @@ defmodule ExTTRPGDev.Characters do
   - `ExTTRPGDev.Characters.Advancement` — awards and progression-choice resolution
   - `ExTTRPGDev.Characters.Progression` — pending-choice computation and slots
   - `ExTTRPGDev.Characters.Resolution` — random resolution of pending choices
+  - `ExTTRPGDev.Characters.Inventory` — adding inventory items and setting their fields, within activation caps
   - `ExTTRPGDev.Characters.Preparation` — preparation-managed inventory
   - `ExTTRPGDev.Characters.Rolls` — rolls
   - `ExTTRPGDev.Characters.Resources` — table-time resources, recovery events and resource actions
@@ -25,6 +26,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Generation
   alias ExTTRPGDev.Characters.Instantiation
+  alias ExTTRPGDev.Characters.Inventory
   alias ExTTRPGDev.Characters.LapsedGrants
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.Characters.Preparation
@@ -431,7 +433,8 @@ defmodule ExTTRPGDev.Characters do
   For preparation-managed types (e.g. spell): validates `item_ids` against the
   eligible pool and preparation cap, then updates the character's inventory to
   reflect the new prepared state. Items not in `item_ids` are deactivated or
-  removed depending on the pool's management strategy.
+  removed depending on the pool's management strategy. Resources whose max
+  that moves are handled as in `add_item/5`.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`.
   """
@@ -439,6 +442,74 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Preparation.activate(character, type_id, item_ids)
+      |> LapsedGrants.after_change(system)
+
+  @doc """
+  Adds an item of concept `{type_id, concept_id}` to the end of the
+  character's inventory, with `fields` over its type's defaults.
+
+  A boolean field with a `max_active` cap (see "Activation caps" in
+  `ExTTRPGDev.RuleSystem.InventoryRules`) that the new item has true must
+  have room: fewer of the character's items of the type with it true than
+  the cap, evaluated against the character.
+
+  A resource whose max the item moves is handled as when a concept is
+  applied (see `apply_concept/5`): a kept one records the clamp, and runs
+  its `on_depleted` hooks when the change takes it to 0.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:cap_reached, field, cap}` — `field` is already true on `cap` items
+  - `{:invalid_cap, field, value}` — the cap evaluated to something other
+    than a whole number, or failed to evaluate (`value` is the reason)
+  - `{:evaluation_failed, reason}` — the character can't be evaluated, to
+    check a cap, or can't be once changed (`reason` is the evaluator's). A
+    character that can't be evaluated may still be changed into one that
+    can (unequipping the item that broke it); no resource clamp is
+    recorded for that change
+  - `{:not_inventoriable, type_id}`, `{:unknown_field, field}` and the
+    field validation errors of `ExTTRPGDev.Characters.InventoryItem.new/4`
+  - a resource hook's error, as for `apply_concept/5`
+
+  ```elixir
+  {:ok, character} = Characters.add_item(system, character, "equipment", "cloak_of_protection", %{"attuned" => true})
+  ```
+  """
+  def add_item(system, character, type_id, concept_id, fields \\ %{}),
+    do:
+      system
+      |> Inventory.add_item(character, {type_id, concept_id}, fields)
+      |> LapsedGrants.after_change(system)
+
+  @doc """
+  Sets field `field` of the character's inventory item at `index` (its
+  position in `character.inventory`) to `value`.
+
+  Setting a capped boolean field to true (see `add_item/5`) needs room
+  among the character's other items of the type. Setting it to false,
+  or to true on an item that already has it true, always succeeds: the
+  cap is checked when a field is set, never again, so items over a cap
+  that has since dropped stay as they are. Resources whose max the change
+  moves are handled as in `add_item/5`.
+
+  Returns `{:ok, updated_character}` or `{:error, reason}`:
+
+  - `{:no_inventory_item, index}` — no item at `index`
+  - `{:cap_reached, field, cap}`, `{:invalid_cap, field, value}`,
+    `{:evaluation_failed, reason}` — see `add_item/5`
+  - `{:unknown_field, field}` and the field validation errors of
+    `ExTTRPGDev.Characters.InventoryItem.set_field/4`
+  - a resource hook's error, as for `apply_concept/5`
+
+  ```elixir
+  Characters.set_item_field(system, character, 3, "attuned", true)
+  #=> {:error, {:cap_reached, "attuned", 3}}
+  ```
+  """
+  def set_item_field(system, character, index, field, value),
+    do:
+      system
+      |> Inventory.set_item_field(character, index, {field, value})
       |> LapsedGrants.after_change(system)
 
   @doc """
@@ -452,6 +523,8 @@ defmodule ExTTRPGDev.Characters do
   1. Per-progression `auto_activate` flag (e.g. cantrips — always `true`)
   2. The `auto_activate_when` class condition (e.g. Bard `preparation_mode: "all"`)
   3. Default: `false`
+
+  Resources whose max the new item moves are handled as in `add_item/5`.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`.
   """
@@ -699,6 +772,9 @@ defmodule ExTTRPGDev.Characters do
     resolve to a non-negative integer
   - `{:invalid_option, :overflow, value}` — an `:overflow` other than
     `:clamp`
+  - `{:evaluation_failed, reason}` — the character can't be evaluated
+    (`reason` is the evaluator's: a rolled value it lacks, a formula that
+    fails); nothing changes
   - `{:invalid_hook_condition, hook, reason}` — a resource hook's `when`
     failed to evaluate (see "Resource hooks" in
     `ExTTRPGDev.RuleSystem.Loader`); nothing changes
@@ -820,6 +896,7 @@ defmodule ExTTRPGDev.Characters do
     amounts" in `ExTTRPGDev.RuleSystem.Loader`)
   - `{:invalid_resource_max, resource_id, value}` — a resource the event
     empties has a max that isn't a non-negative integer (see `spend/5`)
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `spend/5`
 
   ```elixir
@@ -897,6 +974,7 @@ defmodule ExTTRPGDev.Characters do
     evaluate, or didn't resolve to an integer or dice (usually an unrounded
     `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.Loader`)
   - `{:invalid_resource_max, resource_id, value}` — see `spend/5`
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `spend/5`; the spend
     and the restore each run the hooks they trigger
   - `{:action_unavailable, id}` — the action's `available_when` is false;
@@ -991,6 +1069,7 @@ defmodule ExTTRPGDev.Characters do
   - `{:not_appliable, type_id}` — the type isn't one of the system's
     `appliable_concept_types`
   - `{:unknown_concept, {type_id, concept_id}}`
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — a hook that change ran
     (see `spend/5`)
   - `{:level_required, {type_id, concept_id}}` — the concept has `levels`
@@ -1052,6 +1131,7 @@ defmodule ExTTRPGDev.Characters do
   Returns `{:ok, updated_character}` or `{:error, reason}`:
 
   - `:no_time_units` — the system declares none
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `apply_concept/5`
   - `{:unknown_time_unit, unit}`
   - `{:invalid_amount, amount}` — not a non-negative integer
@@ -1091,6 +1171,7 @@ defmodule ExTTRPGDev.Characters do
     `appliable_concept_types`, and the concept isn't applied
   - `{:unknown_concept, {type_id, concept_id}}` — the system has no such
     concept and it isn't applied
+  - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `apply_concept/5`
 
   Both are about concepts that aren't applied: an applied entry can always

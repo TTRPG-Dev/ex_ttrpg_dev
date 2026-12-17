@@ -125,6 +125,36 @@ later (a background granting a skill already picked) isn't caught, and two
 fixed grants have no choice to gate. SRD duplicate-proficiency replacement
 is #262.
 
+### Activation caps and required fields (inventory)
+
+A boolean item field may declare `max_active` (a formula over the character):
+at most that many of the character's items of the type may have it true.
+`Characters.add_item/5` and `set_item_field/5` (item by inventory index)
+refuse past it with `{:cap_reached, field, cap}`; checked when set, never
+again (a cap that drops leaves items over it; unsetting always works). Not
+allowed on the `activation_field` of a type with `preparation` or
+`add_on_progression`, which set it without the cap; a capped field can't
+default to true or be set true in `starting_equipment` `fields` (every item
+starts with it false, since those paths don't count caps). Item fields are
+read through `InventoryItem.fields/2`, which fills in schema defaults a
+saved item lacks.
+
+```toml
+[inventory_type.equipment.schema.attuned]
+type = "boolean"
+default = false
+max_active = "3"
+
+[equipment.cloak_of_protection]
+requires_field = "attuned"   # contributes and roll_modifiers apply only while attuned
+```
+
+`InventoryItem.in_effect?/2` is the one check, used by effects and roll
+modifiers alike. A `requires_field` concept may only be selected into the
+inventory: a choice without `grants_to = "inventory"`, a table entry, a
+creature or its decisions, or a building choice reaching it fails the load
+(it would be active, its effects applying with no item).
+
 ### Rolls and roll modifiers
 
 `Characters.roll!(system, character, roll_id, concept_id)` makes one of the
