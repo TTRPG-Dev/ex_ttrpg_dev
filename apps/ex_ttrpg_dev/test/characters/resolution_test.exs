@@ -1,9 +1,10 @@
 defmodule ExTTRPGDevTest.Characters.Resolution do
   use ExUnit.Case, async: true
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.Character
-  alias ExTTRPGDev.RuleSystem.Effect
+  alias ExTTRPGDev.Characters.{Character, Decision, Metadata}
+  alias ExTTRPGDev.RuleSystem.{Effect, InventoryRules}
   alias ExTTRPGDev.RuleSystems
+  alias ExTTRPGDevTest.TablesFixture
 
   describe "auto_resolve_pending/2" do
     setup do
@@ -165,6 +166,55 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
         assert is_integer(r.rolled_value) and r.rolled_value > 0
         assert r.method in ["rolled", "average"]
       end)
+    end
+  end
+
+  describe "random_resolve_all/2 and inventory choices" do
+    # The tables fixture, with a feat picked through feat_pick whose kit
+    # choice grants an item.
+    setup do
+      {:ok, rules} =
+        InventoryRules.from_map(%{
+          "inventory_type" => %{
+            "equipment" => %{
+              "activation_field" => "equipped",
+              "schema" => %{"equipped" => %{"type" => "boolean", "default" => false}}
+            }
+          }
+        })
+
+      system = TablesFixture.system!()
+
+      metadata =
+        system.concept_metadata
+        |> Map.put({"equipment", "lantern"}, %{"name" => "Lantern"})
+        |> put_in([{"feat", "lucky"}, "choices"], %{
+          "kit" => %{"type" => "equipment", "options" => ["lantern"], "grants_to" => "inventory"}
+        })
+
+      %{system: %{system | concept_metadata: metadata, inventory_rules: rules}}
+    end
+
+    test "adds the item an inventory choice it answers grants", %{system: system} do
+      character = %Character{
+        name: "Test",
+        generated_values: %{{"ability", "strength", "score"} => 10},
+        decisions: [
+          %Decision{
+            scope: {"character_progression", "feat_pick"},
+            choice: "choice_1",
+            selection: "lucky"
+          }
+        ],
+        metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+      }
+
+      {:ok, updated, _resolutions} = Characters.random_resolve_all(system, character)
+
+      assert %Decision{selection: "lantern"} =
+               Enum.find(updated.decisions, &(&1.scope == {"feat", "lucky"}))
+
+      assert [%{concept_type: "equipment", concept_id: "lantern"}] = updated.inventory
     end
   end
 end

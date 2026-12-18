@@ -73,14 +73,18 @@ defmodule ExTTRPGDev.Characters.Progression do
       resolved: resolved
     }
 
+    {root_choices, root_errors} = pending_root_choices(character, context)
     {sub_choices, sub_errors} = pending_sub_choices(context)
     {class_choices, class_errors} = pending_additional_class_choices(system, character, context)
     {applied_choices, applied_errors} = pending_applied_choices(system, character, context)
     {granted_choices, granted_errors} = pending_granted_choices(system, character, context)
-    errors = errors ++ sub_errors ++ class_errors ++ applied_errors ++ granted_errors
+
+    errors =
+      errors ++ root_errors ++ sub_errors ++ class_errors ++ applied_errors ++ granted_errors
 
     choices =
-      (progression_choices ++ sub_choices ++ class_choices ++ applied_choices ++ granted_choices)
+      (progression_choices ++
+         root_choices ++ sub_choices ++ class_choices ++ applied_choices ++ granted_choices)
       |> Enum.sort_by(& &1.id)
 
     {:ok, %{choices: choices, errors: errors}}
@@ -351,6 +355,27 @@ defmodule ExTTRPGDev.Characters.Progression do
     |> merge_entries()
   end
 
+  # The choices of the character's root decisions (its building choices,
+  # or a creature and its decisions) and of the concepts their answers
+  # select, each made once (active_concepts/2), inventory grants included:
+  # a root concept's starting equipment is its own. A concept also picked
+  # through a progression makes its choices there, once per pick.
+  defp pending_root_choices(character, context) do
+    picked = progression_selection_counts(character.decisions, context.concept_metadata)
+
+    character.decisions
+    |> Effects.active_concepts(context.concept_metadata)
+    |> Enum.reject(&Map.has_key?(picked, &1))
+    |> Enum.sort()
+    |> Enum.flat_map(fn key ->
+      context.concept_metadata
+      |> Map.get(key, %{})
+      |> Map.get("choices", %{})
+      |> Enum.map(&pending_choice_entry(&1, context, key, 1))
+    end)
+    |> merge_entries()
+  end
+
   # The choices of a concept the character has through a grant that holds,
   # and of what those choices select, each made once. Inventory grants are
   # left out: a grant gives no items. A concept also picked through a
@@ -358,9 +383,11 @@ defmodule ExTTRPGDev.Characters.Progression do
   defp pending_granted_choices(system, character, context) do
     picked = progression_selection_counts(character.decisions, system.concept_metadata)
 
+    rooted = Effects.active_concepts(character.decisions, context.concept_metadata)
+
     system
     |> Effects.granted_concepts(character, context.resolved)
-    |> Enum.reject(&Map.has_key?(picked, &1))
+    |> Enum.reject(&(Map.has_key?(picked, &1) or MapSet.member?(rooted, &1)))
     |> Enum.sort()
     |> Enum.flat_map(fn key ->
       system.concept_metadata

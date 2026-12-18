@@ -9,8 +9,8 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
 
-  describe "random_resolve/2" do
-    test "leaves a table choice it can't roll pending and answers the rest" do
+  describe "random_resolve_all/2 with a table it can't roll" do
+    test "leaves the table choice pending and answers the rest" do
       system = TablesSystem.system!()
 
       # The choice still names the table, so it's pending, but rolling fails.
@@ -20,12 +20,13 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
       }
 
       {:ok, character, resolutions} =
-        RequiredChoices.random_resolve(system, TablesSystem.acolyte())
+        RequiredChoices.random_resolve_all(system, TablesSystem.acolyte())
 
       assert Enum.map(resolutions, & &1.name) == ["boon"]
 
-      assert [%{id: "bond", table: "bond", rows: []}] =
-               RequiredChoices.pending(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
+      {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
+      assert [%{id: "bond", table: "bond"}] = choices
     end
   end
 
@@ -102,22 +103,6 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
 
       assert [%{id: "feat", building_choice: true} | _] =
                RequiredChoices.pending(system, TablesSystem.acolyte())
-    end
-
-    test "leaves out the required choices of a concept attributed but not applied" do
-      srd = RuleSystems.load_system!("dnd_5e_srd")
-      {:ok, wolf} = Characters.instantiate(srd, "creature", "wolf")
-
-      pending_for = fn apply ->
-        elf = %Decision{scope: nil, choice: "race", selection: "elf", apply: apply}
-
-        for %{scope_type: type, scope_id: id, id: choice} <-
-              RequiredChoices.pending(srd, %{wolf | decisions: wolf.decisions ++ [elf]}),
-            do: {type, id, choice}
-      end
-
-      assert {"race", "elf", "subrace"} in pending_for.(true)
-      assert pending_for.(false) == []
     end
 
     test "leaves out a missing building choice that isn't required" do

@@ -41,7 +41,7 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
       |> Enum.filter(&(&1.route in [:choice, :inventory_choice]))
 
     with :ok <- check_values(concept_metadata),
-         :ok <- check_roots(concept_metadata, choices, building_types) do
+         :ok <- check_roots(concept_metadata, building_types) do
       check_choices(concept_metadata, choices)
     end
   end
@@ -58,9 +58,9 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
     end)
   end
 
-  defp check_roots(concept_metadata, choices, building_types) do
+  defp check_roots(concept_metadata, building_types) do
     Enum.find_value(building_types, :ok, fn type_id ->
-      roots = root_ids(concept_metadata, choices, type_id)
+      roots = Selections.root_ids(concept_metadata, type_id)
 
       if roots != [] and not Enum.any?(roots, &available?(concept_metadata, type_id, &1)) do
         error(
@@ -91,21 +91,6 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
           "(#{options |> Enum.sort() |> Enum.join(", ")}), so the choice can't be answered"
       )
     end
-  end
-
-  # Root concepts as ExTTRPGDev.Characters lists them (root_concept_ids/2):
-  # those no choice of the type lists among its declared options, before
-  # this key filters them. Listed here rather than called, so the rule
-  # system doesn't depend on the character layer (as Graph does for option
-  # gates).
-  defp root_ids(concept_metadata, choices, type_id) do
-    sub_ids =
-      for %Selection{type: ^type_id, options: options} when is_list(options) <- choices,
-          id <- options,
-          into: MapSet.new(),
-          do: id
-
-    for {{^type_id, id}, _meta} <- concept_metadata, not MapSet.member?(sub_ids, id), do: id
   end
 
   defp error(message), do: {:error, {:invalid_pc_available, message}}

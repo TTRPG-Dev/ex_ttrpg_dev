@@ -134,6 +134,27 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
         do: concept
   end
 
+  @doc """
+  The ids of `type_id`'s root concepts: those no choice of the type names
+  among its declared options, so a character can only start with them, not
+  reach them through another concept's choice. `pc_available` isn't
+  applied here (see `ExTTRPGDev.Characters.root_concept_ids/2`).
+  """
+  @spec root_ids(map(), String.t()) :: [String.t()]
+  def root_ids(concept_metadata, type_id) do
+    sub_ids =
+      for %Selection{route: route, type: ^type_id, options: options} when is_list(options) <-
+            all(concept_metadata, []),
+          route in [:choice, :inventory_choice],
+          id <- options,
+          into: MapSet.new(),
+          do: id
+
+    for {{^type_id, id}, _meta} <- Enum.sort(concept_metadata),
+        not MapSet.member?(sub_ids, id),
+        do: id
+  end
+
   defp of_concept({type_id, id} = key, meta) do
     path = "#{type_id}('#{id}')"
     choices(key, path, meta) ++ own(key, path, meta) ++ grants(key, path, meta)

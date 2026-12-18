@@ -225,17 +225,16 @@ defmodule ExTTRPGDev.Characters do
 
   Root concepts (those not referenced as sub-options of any other concept of the
   same type) are the valid top-level picks. Every root is picked before any
-  sub-choice, and sub-choices are made breadth first, so each is made against
-  everything decided before it. A sub-choice picks from the options
-  `valid_sub_choices/4` accepts for the character at that point: no selection a
-  same-type sibling made, and only options its `option_available_when` allows,
-  evaluated against the values this character keeps. A sub-choice with no valid
-  option left is skipped and stays pending. A sub-choice that rolls on a table
-  is rolled (see `resolve_table_choice/5`).
-
-  Once those are made, the choices of each concept granted to the
-  character (see `active_concepts/2`) are made the same way, and again
-  for any concept their answers make granted.
+  sub-choice. Sub-choices are then answered one at a time, as
+  `random_resolve_all/2` answers pending ones: the first pending sub-choice
+  (see `pending_choices/3`, by choice id) is answered against the character
+  built so far, from the options `valid_sub_choices/4` accepts, and the list
+  is worked out again. So every rule a pending choice follows applies: no
+  selection a same-type sibling made, only options its
+  `option_available_when` allows, the choices of granted concepts once their
+  grant holds. A sub-choice with no valid option left is skipped and stays
+  pending. A sub-choice that rolls on a table is rolled (see
+  `resolve_table_choice/5`). Progressions are left to `auto_resolve_pending/2`.
 
   Starting equipment of the chosen concepts goes into the inventory, as with
   `ExTTRPGDev.Characters.Character.gen_character!/2`, which raises the same way
@@ -1298,9 +1297,17 @@ defmodule ExTTRPGDev.Characters do
   A pending sub-choice that rolls on a table also has `:table` (the table ID) and
   `:allow_custom_text`, and empty `:options`; answer it with `resolve_table_choice/5`.
 
-  Pending sub-choices come from concepts picked through a progression,
-  classes taken by multiclassing, and concepts applied to the character
-  (see `apply_concept/5`), each with `:scope_type` and `:scope_id`.
+  Pending sub-choices, each with `:scope_type` and `:scope_id`, come from:
+
+  - the character's root decisions (its building choices, or a creature and
+    its decisions) and the concepts their answers select, each once
+    (`active_concepts/2`), whether or not a choice is `required`
+  - concepts picked through a progression, once per pick
+  - classes taken by multiclassing (only their `multiclass` table's choices)
+  - concepts applied to the character (see `apply_concept/5`)
+  - concepts granted while their grant holds
+
+  A concept reached more than one of these ways makes its choices once.
 
   A pending sub-choice's `:options` are those `valid_sub_choices/4` accepts.
 
