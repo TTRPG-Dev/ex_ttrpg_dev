@@ -4,6 +4,56 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
 
   Each node in the DAG is identified by a `{type_id, concept_id, field_name}` 3-tuple.
   Directed edges flow from dependency to dependent (e.g. `base_score` → `total_score`).
+
+  ## Validation order
+
+  `build/1` runs its checks in one chain and stops at the first error. Most
+  checks are order-free: they read only what they validate, or read other
+  metadata tolerantly, skipping what's malformed for its own check to
+  report. The rest rely on an earlier check, either so they don't crash
+  on malformed input or so a mistake is reported as itself rather than as
+  a confusing error elsewhere. Those dependencies (module names are under
+  `ExTTRPGDev.RuleSystem`):
+
+  - `validate_choice_options` runs first. It guarantees every `choices` is
+    a table of tables with defined types, options and tables, valid option
+    gates and a number or formula `contributes_value`. Relying on it:
+    `validate_multiclass_tables` (looks a class's choices up as a map),
+    `ResourceRules.validate_contributions/2` (enumerates them) and
+    `add_choice_contributes_edges` (enumerates them and their
+    `contributes_value` formulas). Each would crash on a malformed table.
+  - `FormulaRules.validate/4` guarantees every formula is a string that
+    parses. `add_node_edges` relies on it: extracting a formula's
+    references crashes on a non-string.
+  - `TimeRules.validate/1` runs before the checks that read units by name
+    (`ResourceRules.validate/3` for an event's `takes` and an action's
+    `lasts`, `AppliedRules.validate_durations/2` for `lasts`), so a broken
+    unit is reported as itself rather than as an undeclared unit (#277).
+  - `ResourceRules.validate/3` reads the roll a rolled outcome action
+    makes, so it should run after `RollRules.validate/3`. Today it runs
+    before, and a broken roll is reported as an error in the action
+    (#347).
+  - Within `validate_inventory_rules`,
+    `InventoryRules.validate_required_fields/2` runs before
+    `InventoryRules.validate_required_field_selections/2`, so a malformed
+    `requires_field` is reported as such rather than inside a selection
+    error that quotes it.
+  - Before any of these, the loader has checked each appliable concept's
+    `levels` (`AppliedRules.check_levels/3`), which
+    `ResourceRules.validate/3` reads for an action's `applies`, and the
+    module's `level_node`, which `add_class_level_edges` reads.
+
+  Order-free: `validate_inventory_rules`' other checks,
+  `AppliedRules.validate_not_selected/2` and
+  `AppliedRules.validate_contributions/2`, `TableRules.validate/1`,
+  `GrantRules.validate/4`, `RollRules.validate/3` itself,
+  `InstanceRules.validate/3` and `PcAvailability.validate/2` (the
+  selection checks read through `Selections`, which skips malformed
+  choices, entries and decisions), and the graph steps `add_effect_edges`
+  and `add_grant_edges` (each skips a value that isn't a formula string).
+
+  A new check that reads something another check validates goes after it,
+  and says so here.
   """
 
   alias ExTTRPGDev.RuleSystem.AppliedRules
@@ -44,7 +94,11 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
       |> Map.keys()
       |> Enum.reduce(Graph.new(type: :directed), &Graph.add_vertex(&2, &1))
 
+    # Order: see "Validation order" in the moduledoc. Each step's comment
+    # names what it relies on; a step without one is order-free.
+    # First: later steps enumerate `choices` and would crash on a bad one.
     with :ok <- validate_choice_options(concept_metadata, nodes),
+         # Before add_node_edges, which crashes on a formula that isn't a string.
          :ok <-
            FormulaRules.validate(
              nodes,
@@ -53,16 +107,20 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              Map.keys(item_fields(loader_data))
            ),
          :ok <- validate_inventory_rules(loader_data, nodes),
+         # After validate_choice_options: looks the class's choices up as a map.
          :ok <- validate_multiclass_tables(nodes, concept_metadata, Map.get(loader_data, :module)),
          # Before the checks that read units, so a broken unit is reported as
          # itself rather than as an undeclared unit named by `lasts` or `takes`.
          :ok <- TimeRules.validate(concept_metadata),
+         # After TimeRules (takes, lasts). Should follow RollRules, whose rolls
+         # a rolled action reads (#347).
          :ok <-
            ResourceRules.validate(
              nodes,
              concept_metadata,
              AppliedRules.appliable_types(loader_data)
            ),
+         # After validate_choice_options: enumerates each concept's choices.
          :ok <- ResourceRules.validate_contributions(effects, concept_metadata),
          :ok <-
            AppliedRules.validate_not_selected(
@@ -74,6 +132,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              effects,
              AppliedRules.appliable_types(loader_data)
            ),
+         # After TimeRules: reads `lasts` units by name.
          :ok <-
            AppliedRules.validate_durations(
              concept_metadata,
@@ -85,8 +144,10 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
          :ok <- RollRules.validate(concept_metadata, nodes, item_fields(loader_data)),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
+         # After FormulaRules.
          {:ok, graph} <- add_node_edges(graph, nodes),
          {:ok, graph} <- add_effect_edges(graph, nodes, effects),
+         # After validate_choice_options.
          {:ok, graph} <- add_choice_contributes_edges(graph, nodes, concept_metadata),
          {:ok, graph} <- add_class_level_edges(graph, nodes, Map.get(loader_data, :module)) do
       graph = add_grant_edges(graph, concept_metadata, nodes, effects)
@@ -508,6 +569,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     metadata = loader_data.concept_metadata
 
     with :ok <- InventoryRules.validate(rules, nodes),
+         # Before validate_required_field_selections, so a malformed
+         # requires_field is reported as itself.
          :ok <- InventoryRules.validate_required_fields(rules, metadata),
          :ok <-
            InventoryRules.validate_required_field_selections(
