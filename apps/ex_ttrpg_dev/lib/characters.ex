@@ -453,6 +453,8 @@ defmodule ExTTRPGDev.Characters do
   - `{:unknown_choice, scope, choice_id}` — the concept declares no such choice
   - `{:concept_not_held, scope}` — the character doesn't have the concept
     (see `has_concept?/3`)
+  - `{:choice_already_made, choice_id}` — the sub-choice has all its answers:
+    one per time the concept was selected
   - `{:invalid_selection, selection}` — not one of the valid options
   - `{:not_a_building_choice, type}` — no `[[character_choice]]` of that type
   - `{:building_choice_made, type}` — the character already has one

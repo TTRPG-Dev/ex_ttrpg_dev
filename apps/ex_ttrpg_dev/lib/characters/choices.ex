@@ -55,6 +55,7 @@ defmodule ExTTRPGDev.Characters.Choices do
 
     with {:ok, choice_def} <- fetch_choice(system, scope, choice_id),
          :ok <- check_held(system, character, scope),
+         :ok <- check_answers_left(system, character, scope, choice_id),
          {:ok, valid} <- Advancement.valid_sub_choices(system, scope, choice_def, character),
          :ok <- check_valid(selection, valid) do
       record(system, character, decision)
@@ -89,6 +90,20 @@ defmodule ExTTRPGDev.Characters.Choices do
     if Effects.has_concept?(system, character, scope),
       do: :ok,
       else: {:error, {:concept_not_held, scope}}
+  end
+
+  # A concept's choice is answered once per time the concept was
+  # selected (a feat picked twice through a progression asks its choices
+  # twice), as pending_choices/3 counts it and table answers check it.
+  defp check_answers_left(system, character, scope, choice_id) do
+    allowed =
+      character.decisions
+      |> Progression.progression_selection_counts(system.concept_metadata)
+      |> Map.get(scope, 1)
+
+    made = Enum.count(character.decisions, &(&1.scope == scope and &1.choice == choice_id))
+
+    if made < allowed, do: :ok, else: {:error, {:choice_already_made, choice_id}}
   end
 
   defp check_valid(selection, valid) do

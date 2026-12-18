@@ -59,6 +59,12 @@ defmodule ExTTRPGDevTest.Characters.ResolveChoice do
       assert Characters.resolve_choice(system, fighter, scope, "starting_weapon", "dagger") ==
                {:error, {:invalid_selection, "dagger"}}
 
+      {:ok, answered, []} =
+        Characters.resolve_choice(system, fighter, scope, "starting_weapon", "longsword")
+
+      assert Characters.resolve_choice(system, answered, scope, "starting_weapon", "longsword") ==
+               {:error, {:choice_already_made, "starting_weapon"}}
+
       wizard = ClassLevelsFixture.character("wizard")
 
       assert Characters.resolve_choice(system, wizard, scope, "starting_weapon", "longsword") ==
