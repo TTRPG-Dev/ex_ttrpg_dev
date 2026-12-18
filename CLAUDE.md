@@ -157,46 +157,10 @@ creature or its decisions, or a building choice reaching it fails the load
 
 `Characters.roll!(system, character, roll_id, concept_id)` makes one of the
 system's `roll` concepts for a concept of its `target_type` (rolls are named,
-not found by type: an attack and a damage roll can share one). A roll may
-declare `crit_range` (lowest natural face that's a critical; one fixed die only).
-A `dice_field` without a node reads the concept's metadata: dice notation or typed
-entries (`damages = [{dice = "1d8", type = "slashing"}]`), rolled as `:parts`; a
-whole number (`dice = "1"`) is a flat part, never rolled or doubled.
-`roll!(..., critical: true)` (`roll!/5`; only for a roll without a crit range) rolls the
-dice and dice modifiers twice over (`1d8` as `2d8`), the bonus once.
-
-A concept's `roll_modifiers` change how a roll is made, separately from
-`contributes`. They apply while the concept is active, or carried for an
-inventory item (whose gates may read `item.<field>`: only on an inventory
-type's concepts, and only its schema's fields, or the load fails).
-
-```toml
-[[race.halfling.roll_modifiers]]
-roll = ["weapon_attack", "skill_check", "saving_throw"]  # an ID, a list, or "*"
-kind = "reroll_below"                     # advantage | disadvantage | reroll_below | minimum_die | crit_range | bonus_dice | penalty_dice
-value = 2                                 # whole number; dice notation ("1d4") for the dice kinds; none for advantage/disadvantage
-
-[[class.rogue.roll_modifiers]]            # Reliable Talent
-roll = "skill_check"
-kind = "minimum_die"
-value = 10
-target = ["stealth"]                      # optional: which target concepts
-when = "class('rogue').level >= 11"       # optional: gate over the character
-target_when = "skill(target).proficiency >= 1"   # optional: per target, bound to `target`
-
-[[race.halfling.roll_modifiers]]
-roll = "saving_throw"
-kind = "advantage"
-situation = "against being frightened"    # text: reported in :situational, never applied
-```
-
-Any advantage and any disadvantage cancel; the highest `reroll_below` and
-`minimum_die` and the lowest `crit_range` apply. Every `bonus_dice` /
-`penalty_dice` applies: rolled once after the kept roll is chosen, added to
-(taken from) the total, untouched by rerolls and minimums, never a
-critical. Results report `:modifiers`, `:situational`, `:mode`, `:dropped`,
-`:rerolls`, `:extra_dice` and `:critical` (`nil` without a crit range). The load checks every gate's nodes exist
-(`target_when` once per possible target).
+not found by type: an attack and a damage roll can share one). A concept's
+`roll_modifiers` change how a roll is made, separately from `contributes`.
+Format: `RuleSystem.RollRules`. How modifiers combine and what a roll
+reports: `Characters.roll!/5`.
 
 ### Class Levels (multiclassing)
 

@@ -777,7 +777,7 @@ defmodule ExTTRPGDev.Characters do
   the roll's `crit_range`, or `nil` for a roll without one.
 
   The roll modifiers in effect (see "Roll modifiers" in
-  `ExTTRPGDev.RuleSystem.Loader`) come from the character's active concepts
+  `ExTTRPGDev.RuleSystem.RollRules`) come from the character's active concepts
   and inventory items, for this roll and concept, where `when` and
   `target_when` hold. Those without a `situation` are applied: advantage
   and disadvantage (any of each cancel out), rerolling dice below the
