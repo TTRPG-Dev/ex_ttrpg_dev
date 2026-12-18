@@ -72,17 +72,10 @@ for intermediate nodes such as `full_caster_slots`.
 
 ### Concepts kept from player characters
 
-`pc_available = false` (any concept type, default `true`) keeps a concept
-out of what player-character building offers: `root_concept_ids/2` (so
-random generation and the CLI's building list), a concept's choice options
-(`SubChoices.valid/3`, so `valid_sub_choices/4`, pending sub-choices and
-random resolution) and selection-progression options
-(`concept_options/4`). It never invalidates a decision: saved characters
-and creature `decisions` may still select it (a creature-only race, or a
-drow subrace listed in elf's `options`). Table entries ignore it: an
-entry naming a hidden concept is still rolled or picked. The load fails on
-a non-boolean, on a building type whose roots are all hidden, and on a
-choice of an offered, non-instantiable concept whose options are all hidden.
+`pc_available = false` (any concept type, default `true`) keeps a concept out
+of what player-character building offers: roots, choice options and
+progression options. It never invalidates a decision, and table entries
+ignore it. Format and checks: `RuleSystem.PcAvailability`.
 
 ### Choice options gated by character state
 
