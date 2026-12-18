@@ -1205,7 +1205,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Passes time for a character: `amount` (a non-negative integer) of one
   of the system's time units (see "Time units" in
-  `ExTTRPGDev.RuleSystem.Loader`). Every applied concept's duration that
+  `ExTTRPGDev.RuleSystem.TimeRules`). Every applied concept's duration that
   is limited in time loses that much (see `apply_concept/5`), in one
   step rather than one round at a time. A duration whose time runs out
   ends, and a concept whose last duration ends is removed, as
