@@ -33,15 +33,14 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     `ExTTRPGDev.Characters.Character`), and is counted again against the
     max whenever it differs. Usage saved without one counts as `"used"`
     until its next change. A resource with no usage at all is full, and
-    stays full as its max moves until it first changes. Applying,
-    removing or ending a concept (see
-    `ExTTRPGDev.Characters.apply_concept/5`) records what it did, so a
-    clamp stays when the max comes back up (10 of 13, max to 6, then back
-    to 13 is 6 of 13); other changes (a level up, an ability score) are
-    counted when the max is next read. A concept that takes the resource
-    to 0 runs its `on_depleted` hooks, unless a hook applied or removed
-    it: the load's cycle check doesn't follow that route, so it records
-    the clamp and runs nothing.
+    stays full as its max moves until it first changes. Every change to
+    a character (applying, removing or ending a concept, an item, a level,
+    an award, an answered choice) records what it did, so a clamp stays
+    when the max comes back up (10 of 13, max to 6, then back to 13 is 6
+    of 13). A change that takes the resource to 0 runs its `on_depleted`
+    hooks, unless a hook applied or removed the concept that did: the
+    load's cycle check doesn't follow that route, so it records the clamp
+    and runs nothing.
   - `"depletes_on"` *(list of event IDs, optional)* — events that empty
     the resource (its usage becomes its max; the temporary pool is left
     alone). Emptying runs before `recovers_on`, so a resource that does both
