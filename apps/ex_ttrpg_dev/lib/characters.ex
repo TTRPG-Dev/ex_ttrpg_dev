@@ -1298,9 +1298,17 @@ defmodule ExTTRPGDev.Characters do
   A pending sub-choice that rolls on a table also has `:table` (the table ID) and
   `:allow_custom_text`, and empty `:options`; answer it with `resolve_table_choice/5`.
 
-  Pending sub-choices come from concepts picked through a progression,
-  classes taken by multiclassing, and concepts applied to the character
-  (see `apply_concept/5`), each with `:scope_type` and `:scope_id`.
+  Pending sub-choices, each with `:scope_type` and `:scope_id`, come from:
+
+  - the character's root decisions (its building choices, or a creature and
+    its decisions) and the concepts their answers select, each once
+    (`active_concepts/2`), whether or not a choice is `required`
+  - concepts picked through a progression, once per pick
+  - classes taken by multiclassing (only their `multiclass` table's choices)
+  - concepts applied to the character (see `apply_concept/5`)
+  - concepts granted while their grant holds
+
+  A concept reached more than one of these ways makes its choices once.
 
   A pending sub-choice's `:options` are those `valid_sub_choices/4` accepts.
 

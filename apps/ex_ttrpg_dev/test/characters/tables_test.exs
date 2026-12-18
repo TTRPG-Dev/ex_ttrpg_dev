@@ -235,6 +235,22 @@ defmodule ExTTRPGDevTest.Characters.Tables do
     assert Characters.valid_sub_choices(system, @acolyte, choice_def, acolyte()) == {:ok, []}
   end
 
+  test "a root concept's unanswered choices are pending, once each", %{system: system} do
+    pending = fn character ->
+      {_effects, resolved} = Characters.resolved_state!(system, character)
+      {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
+      for %{scope_type: type, scope_id: id, id: choice} <- choices, do: {type, id, choice}
+    end
+
+    assert pending.(acolyte()) == [
+             {"background", "acolyte", "bond"},
+             {"background", "acolyte", "boon"}
+           ]
+
+    bond = %Decision{scope: @acolyte, choice: "bond", text: "Mine"}
+    assert pending.(acolyte([bond])) == [{"background", "acolyte", "boon"}]
+  end
+
   test "a pending table sub-choice names its table", %{system: system} do
     character =
       acolyte([
@@ -306,7 +322,11 @@ defmodule ExTTRPGDevTest.Characters.RandomTables do
     assert %Decision{scope: {"feat", "storied"}, choice: "bond", selection: nil, text: text} =
              Enum.find(updated.decisions, &(&1.scope == {"feat", "storied"}))
 
-    assert [%{name: "bond", concept_type: nil, selection_id: nil, text: ^text}] = resolutions
+    assert %{name: "bond", concept_type: nil, selection_id: nil} =
+             Enum.find(resolutions, &(&1[:text] == text))
+
+    # The acolyte's own choices, a root concept's, are pending and answered too.
+    assert Enum.count(updated.decisions, &(&1.scope == {"background", "acolyte"})) == 2
 
     {:ok, auto_resolved} = Characters.auto_resolve_pending(system, character)
 

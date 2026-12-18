@@ -175,7 +175,9 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
       {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
-      assert [entry] = Serializer.serialize_choices_list(choices, system, :default)
+      # The acolyte's own table choices are pending too; this is the feat's.
+      serialized = Serializer.serialize_choices_list(choices, system, :default)
+      entry = Enum.find(serialized, &(&1[:scope_type] == "feat"))
 
       assert %{
                id: "bond",
