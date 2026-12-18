@@ -1113,7 +1113,7 @@ defmodule ExTTRPGDev.Characters do
   (see `has_concept?/3`), and those it hasn't answered are listed by
   `pending_choices/3`. Formulas read the state
   through `type('id').level` and `type('id').applied` (see "Applied
-  concepts" in `ExTTRPGDev.RuleSystem.Loader`).
+  concepts" in `ExTTRPGDev.RuleSystem.AppliedRules`).
 
   Options, for a concept with `levels` (it needs exactly one; a concept
   without levels takes neither):

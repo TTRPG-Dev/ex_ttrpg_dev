@@ -58,7 +58,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     clear the temporary pool. Only on resources with `temporary = true`.
   - `"on_depleted"`, `"on_replenished"` *(lists of tables, optional)* —
     hooks run when the resource's current value drops to 0 or rises from
-    it; see "Resource hooks" below.
+    it; see `ExTTRPGDev.RuleSystem.ResourceHookRules`.
 
   The loader adds these nodes to each resource, so formulas can read them
   (e.g. `resource('hit_points').current`):
@@ -92,7 +92,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     event to apply (e.g. `"resource('hit_points').current >= 1"`). Unlike
     `"requires"` on selectable concepts, this is a single formula.
   - `"takes"` *(`{amount = n, unit = id}`, optional)* — how much time the
-    event takes (see "Time units" below): triggering it also passes that
+    event takes (see `ExTTRPGDev.RuleSystem.TimeRules`): triggering it also passes that
     much time, so a long rest with `{amount = 8, unit = "hour"}` ends
     8-hour effects without the caller passing the hours as well. Needs a
     system with time units; a bad one fails the load with
@@ -110,14 +110,14 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     a non-negative integer. A formula must resolve to a whole number or dice
     (see "Whole-number amounts" below).
   - `"applies"` *(`{type = type_id, id = concept_id}`, optional)* — a
-    concept the action applies to the character (see "Applied concepts"
-    below), e.g. Rage spending a use to apply raging. `type` must be one of
+    concept the action applies to the character (see
+    `ExTTRPGDev.RuleSystem.AppliedRules`), e.g. Rage spending a use to apply raging. `type` must be one of
     the system's `appliable_concept_types`, and the concept declared. A
     concept with `levels` needs exactly one of `add_levels = n` (a non-zero
     integer, to gain or lose levels) or `level = n` (within `1..levels`, to
     set it), as `ExTTRPGDev.Characters.apply_concept/5` takes them; one
     without levels takes neither. `ends_on` and `lasts` (as on the
-    concept, see "Applied concepts" below) replace the concept's whole
+    concept, see `ExTTRPGDev.RuleSystem.AppliedRules`) replace the concept's whole
     default duration for what this action applies, as
     `ExTTRPGDev.Characters.apply_concept/5`'s options do. Performing the action spends even when the concept is
     already applied (see `ExTTRPGDev.Characters.perform/4`).

@@ -22,8 +22,8 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
     `1..levels` (exhaustion's 6): applying it gains or loses levels, or
     sets one. Without
     it the concept is applied or not.
-  - `"ends_on"` *(list, optional)* — the events that end the concept (see
-    `"event"` above): an event ID, which ends it on the event's first
+  - `"ends_on"` *(list, optional)* — the events that end the concept (`"event"`
+    concepts, see `ExTTRPGDev.RuleSystem.ResourceRules`): an event ID, which ends it on the event's first
     occurrence, or `{event = id, after = n}`, which ends it on the `n`th (a
     positive integer). With several entries, whichever comes first ends it.
     It's a default: applying the concept may give another. A turn boundary
@@ -32,7 +32,7 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
     Without it the concept stays applied until removed. See
     `ExTTRPGDev.Characters.trigger_event/3`.
   - `"lasts"` *(`{amount = n, unit = id}`, optional)* — how long the
-    concept lasts in time (see "Time units" below), e.g. *mage armor*'s
+    concept lasts in time (see `ExTTRPGDev.RuleSystem.TimeRules`), e.g. *mage armor*'s
     `{amount = 8, unit = "hour"}`. It counts down as the caller passes
     time (`ExTTRPGDev.Characters.pass_time/4`), and is a default like
     `ends_on`. With both, whichever comes first ends the concept. Needs a

@@ -4,8 +4,11 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   reserved concept type IDs and metadata keys the library itself defines to
   interpret rule-system config.
 
-  The *semantics* of every name are documented in the "Structural Vocabulary"
-  section of `ExTTRPGDev.RuleSystem.Loader`. This module exists so each name
+  The *semantics* of every name are documented in the moduledoc of the
+  module that reads it: the "Structural Vocabulary" section of
+  `ExTTRPGDev.RuleSystem.Loader`, which links to each feature's rules module
+  (`ExTTRPGDev.RuleSystem.ResourceRules` for a resource's keys, say). This
+  module exists so each name
   is spelled exactly once in code: renaming or extending the vocabulary must
   never require a grep-sweep across the library.
 

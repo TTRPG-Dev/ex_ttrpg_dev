@@ -7,7 +7,7 @@ defmodule ExTTRPGDev.Characters.Resources do
   temporary pool, see `ExTTRPGDev.Characters.Character`). That usage
   contributes to each resource's `used` node, and the resource's `current`
   node is derived from it and the resource's `max` (see "Resources, events
-  and resource actions" in `ExTTRPGDev.RuleSystem.Loader`).
+  and resource actions" in `ExTTRPGDev.RuleSystem.ResourceRules`).
 
   Callers should use the delegating functions on `ExTTRPGDev.Characters`
   (e.g. `ExTTRPGDev.Characters.resources/2`); this module hosts the

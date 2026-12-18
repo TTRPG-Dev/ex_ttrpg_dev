@@ -26,7 +26,8 @@ defmodule ExTTRPGDev.RuleSystem.TimeRules do
   Exactly one unit has no `equals`: the base unit, which durations are
   counted in. Every other unit is a whole multiple of another, so every
   unit is a whole number of base units, with no fractions. Time units
-  are separate from events (see `"event"` above): an event marks a moment
+  are separate from events (`"event"` concepts, see
+  `ExTTRPGDev.RuleSystem.ResourceRules`): an event marks a moment
   the caller announces (dawn, the end of a turn), and has no length.
 
   A time unit is never active, so it may not declare `contributes`. A

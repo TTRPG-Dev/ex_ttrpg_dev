@@ -52,7 +52,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   Each `contributes` entry adds `value` (a number, or a formula) to the
   accumulator node `target` names, while the concept is active and its
   optional `when` formula holds. A target may name every concept of a type
-  (see "Wildcard contribution targets" below), and a class's contribution may
+  (see `ExTTRPGDev.RuleSystem.WildcardContributions`), and a class's contribution may
   set `first_class_only` (see "Class levels" below).
 
   ## Structural Vocabulary
@@ -93,7 +93,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       method should set it; multiple defaults warn at load time.
   - `"resource"`, `"event"`, `"resource_action"` — resources a character
     spends and recovers, the events that recover them, and exchanges between
-    them; see "Resources, events and resource actions" below.
+    them; see `ExTTRPGDev.RuleSystem.ResourceRules`.
 
   ### Universal keys (any concept type)
 

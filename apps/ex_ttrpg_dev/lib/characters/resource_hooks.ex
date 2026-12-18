@@ -1,7 +1,7 @@
 defmodule ExTTRPGDev.Characters.ResourceHooks do
   @moduledoc false
   # Runs resource hooks (`on_depleted`, `on_replenished`; see "Resource
-  # hooks" in ExTTRPGDev.RuleSystem.Loader) after a change to a
+  # hooks" in ExTTRPGDev.RuleSystem.ResourceHookRules) after a change to a
   # resource's usage.
   #
   # A hook's own spends and resets run the hooks they trigger in turn. The
