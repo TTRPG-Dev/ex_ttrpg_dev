@@ -57,33 +57,18 @@ it's read as unknown. `Characters.random_character!/1` rolls first, then picks r
 
 ### TOML Concept Format
 
-```toml
-[concept_type.concept_id]
-name = "Display Name"
-hidden = true                            # optional — omits concept from character sheet display
-field_name.type = "generated"            # or "accumulator" / "formula" / "mapping"
-field_name.method = "rolling_method_id"  # for generated nodes
-field_name.base = "formula_string"       # for accumulators
-field_name.formula = "expression_string" # for formula nodes
-field_name.type = "mapping"              # for mapping nodes (lookup table)
-field_name.input = "formula_string"      #   expression whose result is looked up
-field_name.steps = [[0, 1], [300, 2]]    #   [[threshold, value], ...] — returns the value
-                                         #   of the last step whose threshold ≤ input
-contributes = [{target = "type('id').field", value = 2}]
-```
+Concepts are TOML tables, `[concept_type.concept_id]`. A field with a `type`
+is a DAG node (`generated`, `accumulator`, `formula`, `mapping`); other keys
+are metadata, and `contributes` entries add to accumulators. The format is
+documented in the library's moduledocs, which HexDocs publishes: concept
+files and the keys without a rules module of their own in
+`RuleSystem.Loader`, each feature's keys in its rules module
+(`RollRules`, `ResourceRules`, `GrantRules`, `AppliedRules`, `TimeRules`,
+`TableRules`, `InstanceRules`, `InventoryRules`, `PcAvailability`,
+`WildcardContributions`). Edit the format there, not here.
 
-Mapping steps example: `[[1, 0], [9, 1], [10, 2], [18, 3]]` with input 15 returns `2`
-(last matching threshold is 10). Steps must be ordered by threshold ascending; output
-values may decrease (e.g. warlock pact slot count drops at level 11).
-Step values may also be dice notation (`[[1, "1d4"], [5, "1d6"]]`), resolving to a
-dice value like `dice(count, sides)` does in a formula.
-
-A contribution target may be a wildcard, `type(*).field`, expanded by the loader
-to every concept of the type with that field (`RuleSystem.WildcardContributions`).
-
-`hidden = true` is useful for intermediate DAG nodes that exist only to support other
-calculations (e.g. `full_caster_slots`, `half_caster_slots`) and should not appear on
-the character sheet.
+`hidden = true` (read by the CLI) keeps a concept off the character sheet,
+for intermediate nodes such as `full_caster_slots`.
 
 ### Concepts kept from player characters
 

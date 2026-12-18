@@ -20,6 +20,40 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   message}` naming the node or contributing concept (see
   `ExTTRPGDev.RuleSystem.FormulaRules`).
 
+  ## Concept files
+
+  A system is a `module.toml` plus concept files under `concepts/**/*.toml`.
+  Each concept is a table keyed by its type and ID. A field that's a table
+  with a `type` (or, for an accumulator, a `base`) is a node of the DAG
+  (see `ExTTRPGDev.RuleSystem.Node`); every other key is the concept's
+  metadata, read as the sections below describe.
+
+  ```toml
+  [concept_type.concept_id]
+  name = "Display Name"
+  field_name.type = "generated"            # or "accumulator" / "formula" / "mapping"
+  field_name.method = "rolling_method_id"  # generated: the rolling method (default: the system's)
+  field_name.base = "formula_string"       # accumulator: the base, plus every contribution
+  field_name.formula = "expression_string" # formula: an expression over other nodes
+  field_name.input = "formula_string"      # mapping: the value looked up
+  field_name.steps = [[0, 1], [300, 2]]    # mapping: [[threshold, value], ...]
+  contributes = [{target = "type('id').field", value = 2}]
+  ```
+
+  Formulas and expressions use `ExTTRPGDev.RuleSystem.Expression`'s syntax
+  (`ability('strength').modifier`). A mapping returns the value of the last
+  step whose threshold is at most its input: `[[1, 0], [9, 1], [10, 2],
+  [18, 3]]` with input 15 returns `2`. Steps are ordered by threshold,
+  ascending; their values may decrease (a warlock's pact slots drop at level
+  11), and may be dice notation (`[[1, "1d4"], [5, "1d6"]]`), resolving to a
+  dice value as `dice(count, sides)` does in a formula.
+
+  Each `contributes` entry adds `value` (a number, or a formula) to the
+  accumulator node `target` names, while the concept is active and its
+  optional `when` formula holds. A target may name every concept of a type
+  (see "Wildcard contribution targets" below), and a class's contribution may
+  set `first_class_only` (see "Class levels" below).
+
   ## Structural Vocabulary
 
   The library reads the following keys from `concept_metadata` values. These are
