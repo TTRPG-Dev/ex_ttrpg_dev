@@ -20,6 +20,41 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   message}` naming the node or contributing concept (see
   `ExTTRPGDev.RuleSystem.FormulaRules`).
 
+  ## Concept files
+
+  A system is a `module.toml` plus concept files under `concepts/**/*.toml`.
+  Each concept is a table keyed by its type and ID. A field that's a table
+  with a `type` or a `formula` is a node of the DAG (see
+  `ExTTRPGDev.RuleSystem.Node`), unless it's one of the structural keys a
+  reserved type reads as a table; every other key is the concept's
+  metadata, read as the sections below describe.
+
+  ```toml
+  [concept_type.concept_id]
+  name = "Display Name"
+  field_name.type = "generated"            # or "accumulator" / "formula" / "mapping"
+  field_name.method = "rolling_method_id"  # generated: the rolling method (default: the system's)
+  field_name.base = "formula_string"       # accumulator: the base, plus every contribution
+  field_name.formula = "expression_string" # formula: an expression over other nodes
+  field_name.input = "formula_string"      # mapping: the value looked up
+  field_name.steps = [[0, 1], [300, 2]]    # mapping: [[threshold, value], ...]
+  contributes = [{target = "type('id').field", value = 2}]
+  ```
+
+  Formulas and expressions use `ExTTRPGDev.RuleSystem.Expression`'s syntax
+  (`ability('strength').modifier`). A mapping returns the value of the last
+  step whose threshold is at most its input: `[[1, 0], [9, 1], [10, 2],
+  [18, 3]]` with input 15 returns `2`. Steps are ordered by threshold,
+  ascending; their values may decrease (a warlock's pact slots drop at level
+  11), and may be dice notation (`[[1, "1d4"], [5, "1d6"]]`), resolving to a
+  dice value as `dice(count, sides)` does in a formula.
+
+  Each `contributes` entry adds `value` (a number, or a formula) to the
+  accumulator node `target` names, while the concept is active and its
+  optional `when` formula holds. A target may name every concept of a type
+  (see `ExTTRPGDev.RuleSystem.WildcardContributions`), and a class's contribution may
+  set `first_class_only` (see "Class levels" below).
+
   ## Structural Vocabulary
 
   The library reads the following keys from `concept_metadata` values. These are
@@ -32,7 +67,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   These concept type IDs have structural meaning to the library:
 
   - `"roll"` — concepts of this type define die rolling methods. Each must have
-    `target_type` and exactly one of `dice` / `dice_field` (see below).
+    `target_type` and exactly one of `dice` / `dice_field` (see
+    `ExTTRPGDev.RuleSystem.RollRules`).
   - `"character_progression"` — concepts of this type define character advancement
     tables. The library uses this type ID to locate progression decisions.
   - `"award"` — concepts of this type define grantable awards applied via
@@ -57,7 +93,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       method should set it; multiple defaults warn at load time.
   - `"resource"`, `"event"`, `"resource_action"` — resources a character
     spends and recovers, the events that recover them, and exchanges between
-    them; see "Resources, events and resource actions" below.
+    them; see `ExTTRPGDev.RuleSystem.ResourceRules`.
 
   ### Universal keys (any concept type)
 
@@ -65,26 +101,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   ### Wildcard contribution targets
 
-  A `contributes` entry's `"target"` may name every concept of a type,
-  `"type(*).field"`, instead of one. It contributes to that field on every
-  concept of the type that has it as a node (concepts without it are
-  skipped, so `equipment(*).attack_bonus` reaches weapons and not armor),
-  narrowed by an optional `"filter"`: a table of plain values, each of
-  which must equal the concept's metadata value under its key, or be one
-  of its values when that is a list.
-
-  ```toml
-  [[fighting_style.archery.contributes]]
-  target = "equipment(*).attack_bonus"
-  filter = {weapon_type = "ranged"}
-  value = 2
-  ```
-
-  The loader expands it into one effect per matching concept, with the
-  entry's `"value"`, `"when"` and `"first_class_only"`. The load fails with
-  `{:error, {:invalid_contribution, message}}` when a wildcard matches no
-  concept, when a `"filter"` isn't a table of plain values, and on a
-  `"filter"` with a target that isn't a wildcard.
+  See `ExTTRPGDev.RuleSystem.WildcardContributions`.
 
   ### Keys on `"character_progression"` concepts
 
@@ -120,78 +137,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   ### Keys on `"roll"` concepts
 
-  - `"target_type"` *(string: concept type ID)* — the concept type this roll
-    definition targets.
-  - `"dice"` *(string)* — fixed dice notation (e.g. `"d8"`, `"2d6+1"`); see
-    `ExTTRPGDev.RuleSystem.Dice`. Exclusive with `"dice_field"`.
-  - `"dice_field"` *(string: field name)* — the field on the target concept
-    holding the dice to roll. A node's resolved value is a dice value (from
-    `dice(...)` or a dice-valued mapping) or dice notation. Without a node,
-    the concept's metadata under that key is read: dice notation, or a list
-    of typed entries `{dice = notation, type = label}` (a weapon's
-    `damages = [{dice = "1d8", type = "slashing"}]`), each rolled as its
-    own part. The library passes `type` through without reading it. A
-    whole number in metadata (`dice = "1"`, the blowgun's "1 piercing") is
-    flat damage: a part with no dice, never rerolled or doubled.
-    Exclusive with `"dice"`.
-  - `"bonus_field"` *(string: node field name, optional)* — the field on the target
-    concept that holds a numeric roll bonus. Without it the bonus is 0.
-  - `"crit_range"` *(integer, optional)* — the lowest natural face of the roll's
-    die that is a critical (`20` for a natural 20). Only a roll with fixed
-    `"dice"` of one die (`"1d20"`) may have one, from 1 to its sides; otherwise
-    the load fails with `{:error, {:invalid_roll, message}}`. A roll without
-    one reports no criticals.
+  See `ExTTRPGDev.RuleSystem.RollRules`.
 
   ### Roll modifiers
 
-  `"roll_modifiers"` *(list of tables, optional, any concept type)* — changes
-  to how a roll is made, rather than additions to a node, so separate from
-  `contributes`. They apply to the character's rolls while the concept is
-  active, or while the character carries it, for an inventory item. Each
-  entry has:
-
-  - `"roll"` *(required)* — the roll ID it affects, a list of them, or `"*"`
-    for every roll the system defines.
-  - `"kind"` *(required)* — one of:
-    - `"advantage"` / `"disadvantage"` — no `"value"`.
-    - `"reroll_below"` — rerolls each die below `"value"` once.
-    - `"minimum_die"` — each die below `"value"` counts as `"value"`.
-    - `"crit_range"` — lowers the roll's `"crit_range"` to `"value"`. A roll
-      it names must have a `"crit_range"`; with `"*"` it affects only the
-      rolls that do.
-    - `"bonus_dice"` / `"penalty_dice"` — rolls `"value"`, dice notation
-      (`"1d4"`), and adds it to the roll's total or takes it away (bless,
-      bane). The dice are rolled once, after advantage or disadvantage
-      keeps a roll; rerolls and minimums don't touch them, and they never
-      make a critical. Every one in effect applies: two sources add two
-      dice.
-
-    `"value"` is a whole number of at least 1, or dice notation rolling at
-    least one die for the dice kinds.
-
-  Four optional keys narrow it, each with one job:
-
-  - `"target"` *(concept ID or list)* — the concepts of the rolls' target
-    type it affects (`"stealth"`); without it, all of them. Each must be a
-    concept of every named roll's target type, so not with `"*"`.
-  - `"when"` *(formula)* — a gate over the character, as on an effect. On a
-    concept of an inventory type it may read `item.<field>` (`"item.equipped"`),
-    for a field of that type's schema; anywhere else `item.` fails the load.
-  - `"target_when"` *(formula)* — a gate evaluated for the concept being
-    rolled for, bound to `target` in reference position
-    (`"skill(target).proficiency >= 1"`). Checked at load for every concept
-    it can be evaluated for.
-  - `"situation"` *(text)* — not evaluated: a modifier with one only applies
-    in a situation the caller has to judge ("against being frightened").
-
-  `ExTTRPGDev.Characters.roll!/4` applies the modifiers in effect without a
-  situation and reports the situational ones.
-
-  Mistakes fail the load with `{:error, {:invalid_roll_modifier, message}}`:
-  an unknown key, kind or roll, a missing or misplaced `"value"`, a target
-  that isn't a concept of the roll's target type, or a gate that doesn't
-  parse, reads a node that doesn't exist, or reads an item field the
-  concept's items don't have.
+  See `ExTTRPGDev.RuleSystem.RollRules`.
 
   ### Keys on selectable concepts (any type eligible for selection)
 
@@ -201,45 +151,14 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     prerequisites that must all be satisfied for the concept to be selectable.
     Each entry checks that `expr` evaluates to a value `>= min`.
   - `"pc_available"` *(boolean, optional)* — `false` keeps the concept out of
-    what player-character building offers. Defaults to `true`. A concept
-    with `pc_available = false` isn't:
-    - a root option of a character-building choice
-      (`ExTTRPGDev.Characters.root_concept_ids/2`, random generation);
-    - an option of a concept's choice: it's left out of pending sub-choices
-      and random resolution, and refused when the choice is answered
-      (`ExTTRPGDev.Characters.valid_sub_choices/4`). A subrace or subclass
-      only creatures have can still be listed in its parent's `options`;
-    - an option of a selection progression
-      (`ExTTRPGDev.Characters.concept_options/4`).
-
-    A table entry naming such a concept is still rolled or picked: the
-    author put that concept on that table, so the key doesn't filter
-    entries.
-
-    It never invalidates a decision: a saved character that selects such a
-    concept still loads and evaluates, and an instantiable concept's
-    `"decisions"` may select it (a creature-only race).
-
-    The load fails with `{:invalid_pc_available, message}` when the value
-    isn't a boolean, when every root concept of a character-building
-    choice's type is hidden, or when every option of a choice on an offered
-    concept is hidden (a choice that could never be answered). Choices on
-    a hidden or instantiable concept aren't checked, since only creatures
-    reach them; a concept reached only through hidden concepts should be
-    marked hidden too.
+    what player-character building offers; see
+    `ExTTRPGDev.RuleSystem.PcAvailability`.
 
   ### Keys on concepts of an inventory type
 
   - `"requires_field"` *(string, optional)* — one of the type's boolean item
-    fields: the concept's contributions and roll modifiers apply only while
-    the carrying item has it true (see "Required fields" in
-    `ExTTRPGDev.RuleSystem.InventoryRules`). The load fails on a concept of
-    another type, or a field that isn't one of the type's booleans. Such a
-    concept may only be selected into the inventory: the load also fails on
-    a choice without `grants_to = "inventory"` that offers it, a table entry
-    naming it, a creature that is it or decides it, or a building choice of
-    its type (any of these would make it active, its effects applying with
-    no item).
+    fields its effects need true; see "Required fields" in
+    `ExTTRPGDev.RuleSystem.InventoryRules`.
 
   ### Keys on concepts with starting inventory
 
@@ -266,7 +185,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     - `"contributes_value"` *(number or string, optional)* — value contributed
       to `"contributes_field"`. A number is contributed as-is; a string is a
       formula evaluated against the resolved nodes. Any other type is rejected
-      by `Graph.build/1` with `{:error, {:invalid_contributes_value, message}}`.
+      by `ExTTRPGDev.RuleSystem.Graph.build/1` with `{:error, {:invalid_contributes_value, message}}`.
       Required when `"contributes_field"` is present.
     - `"option_available_when"` *(formula string, optional)* — a gate evaluated
       once per option against the character's resolved nodes, with the option
@@ -274,10 +193,12 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       offers only skills the character isn't yet proficient in, whether a
       decision, a fixed `contributes` or anything else made it so. Options it is
       false for are left out of the choice's pending options and refused when
-      the choice is answered. `Graph.build/1` checks it for every option (each
+      the choice is answered. `ExTTRPGDev.RuleSystem.Graph.build/1` checks it for every option (each
       bound reference must be a node) and rejects a bad one with
       `{:error, {:invalid_option_available_when, message}}`. Not allowed on a
-      table choice.
+      table choice. The gate is checked when the choice is answered, never
+      again: a source added later (a background granting a skill already
+      picked) doesn't undo the answer.
 
   ### Class levels
 
@@ -319,505 +240,27 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   ### Resources, events and resource actions
 
-  Concepts of the reserved `"resource"` type are table-time quantities a
-  character spends and recovers: hit points, Hit Dice, spell slots,
-  limited-use features, item charges. The library owns no resource, event
-  or action names; a system declares the concept types and their concepts.
-  Keys on `"resource"` concepts:
-
-  - `"max"` *(formula string or non-negative integer, required)* — the
-    resource's maximum. A formula must resolve to a whole number (see
-    "Whole-number amounts" below).
-  - `"temporary"` *(boolean, optional)* — the resource also tracks a
-    temporary pool (temporary hit points), spent before the resource itself.
-    Setting it replaces the old value rather than stacking.
-  - `"keeps"` *(`"used"` or `"current"`, optional, default `"used"`)* —
-    what stays put when the max changes. With `"used"` the usage does, so
-    the current value moves with the max (a level's worth of Hit Dice
-    gained is a Hit Die to spend). With `"current"` what's left does,
-    clamped to the new max: hit points don't rise with a higher maximum,
-    and a lower one only cuts what's above it. The character's usage
-    records the max it was counted against (`counted_max`; see
-    `ExTTRPGDev.Characters.Character`), and is counted again against the
-    max whenever it differs. Usage saved without one counts as `"used"`
-    until its next change. A resource with no usage at all is full, and
-    stays full as its max moves until it first changes. Applying,
-    removing or ending a concept (see
-    `ExTTRPGDev.Characters.apply_concept/5`) records what it did, so a
-    clamp stays when the max comes back up (10 of 13, max to 6, then back
-    to 13 is 6 of 13); other changes (a level up, an ability score) are
-    counted when the max is next read. A concept that takes the resource
-    to 0 runs its `on_depleted` hooks, unless a hook applied or removed
-    it: the load's cycle check doesn't follow that route, so it records
-    the clamp and runs nothing.
-  - `"depletes_on"` *(list of event IDs, optional)* — events that empty
-    the resource (its usage becomes its max; the temporary pool is left
-    alone). Emptying runs before `recovers_on`, so a resource that does both
-    on one event keeps only that event's recovery: e.g. a budget a long
-    rest grants, which mustn't carry over to be spent after a later rest
-    or before the next one. A new character starts with the resource full,
-    as with any resource.
-  - `"recovers_on"` *(list, optional)* — what the resource recovers when an
-    event is triggered. Each entry is an event ID (recover fully) or
-    `{event = id, amount = formula}` (recover that much, e.g.
-    `"max(1, floor(resource('hit_dice').max / 2))"`; an integer or dice).
-    A formula must resolve to a whole number or dice (see "Whole-number
-    amounts" below).
-  - `"temporary_expires_on"` *(list of event IDs, optional)* — events that
-    clear the temporary pool. Only on resources with `temporary = true`.
-  - `"on_depleted"`, `"on_replenished"` *(lists of tables, optional)* —
-    hooks run when the resource's current value drops to 0 or rises from
-    it; see "Resource hooks" below.
-
-  The loader adds these nodes to each resource, so formulas can read them
-  (e.g. `resource('hit_points').current`):
-
-  - `max` — a formula node from the `"max"` key.
-  - `used` — an accumulator, base `0`, that the character's stored usage
-    contributes to.
-  - `current` — `max - used`, never below `0`. A character stores only
-    usage, so when the max drops (e.g. on level loss) the current value
-    drops with it, unless the resource keeps its current value (`keeps`),
-    whose `used` is counted against the max it has now. A max that doesn't resolve to a non-negative integer
-    (dice, a fraction) gives a current value of `0`, and spending or
-    restoring the resource returns `{:invalid_resource_max, id, value}`;
-    it doesn't fail the rest of the character's evaluation.
-  - `temporary` — an accumulator, base `0`, holding the temporary pool;
-    only on resources with `temporary = true`.
-
-  These field names are reserved on resource concepts: authoring a node
-  with one of them fails the load with `{:reserved_resource_field, ref}`,
-  and contributing to one (through `contributes`, `metadata_contributions`
-  or a choice's `contributes_field`) fails it with
-  `{:resource_field_contribution, message}`. To raise a resource's max,
-  contribute to a node its `max` formula reads.
-  A missing or malformed `"max"` or `"temporary"` fails it with
-  `{:invalid_resource, message}`.
-
-  Keys on `"event"` concepts (e.g. short rest, long rest, dawn), which the
-  caller triggers with `ExTTRPGDev.Characters.trigger_event/3`:
-
-  - `"requires"` *(formula string, optional)* — must evaluate truthy for the
-    event to apply (e.g. `"resource('hit_points').current >= 1"`). Unlike
-    `"requires"` on selectable concepts, this is a single formula.
-  - `"takes"` *(`{amount = n, unit = id}`, optional)* — how much time the
-    event takes (see "Time units" below): triggering it also passes that
-    much time, so a long rest with `{amount = 8, unit = "hour"}` ends
-    8-hour effects without the caller passing the hours as well. Needs a
-    system with time units; a bad one fails the load with
-    `{:invalid_event, message}`.
-
-  Keys on `"resource_action"` concepts, exchanges the caller performs with
-  `ExTTRPGDev.Characters.perform/4` (e.g. spending a Hit Die to regain hit
-  points):
-
-  - `"spends"` *(`{resource = id, amount = n}`, required)* — the resource
-    consumed and how much, a positive integer.
-  - `"restores"` *(`{resource = id, amount = formula}`, optional)* — the
-    resource restored and how much: a formula (which may produce dice, which
-    are rolled, e.g. `"dice(1, 10) + ability('constitution').modifier"`) or
-    a non-negative integer. A formula must resolve to a whole number or dice
-    (see "Whole-number amounts" below).
-  - `"applies"` *(`{type = type_id, id = concept_id}`, optional)* — a
-    concept the action applies to the character (see "Applied concepts"
-    below), e.g. Rage spending a use to apply raging. `type` must be one of
-    the system's `appliable_concept_types`, and the concept declared. A
-    concept with `levels` needs exactly one of `add_levels = n` (a non-zero
-    integer, to gain or lose levels) or `level = n` (within `1..levels`, to
-    set it), as `ExTTRPGDev.Characters.apply_concept/5` takes them; one
-    without levels takes neither. `ends_on` and `lasts` (as on the
-    concept, see "Applied concepts" below) replace the concept's whole
-    default duration for what this action applies, as
-    `ExTTRPGDev.Characters.apply_concept/5`'s options do. Performing the action spends even when the concept is
-    already applied (see `ExTTRPGDev.Characters.perform/4`).
-
-  An action needs `restores`, `applies`, or both.
-  - `"during"` *(list of event IDs, optional)* — the events the action may be
-    performed in. Without it the action may be performed any time.
-  - `"available_when"` *(formula string, optional)* — the action may be
-    performed only while this is truthy (e.g.
-    `"resource('hit_points').current == 0"`); otherwise `perform/4`
-    returns `{:action_unavailable, id}` and changes nothing.
-
-  #### Rolled outcome actions
-
-  Instead of `spends` (and `restores` / `applies`), an action may roll
-  dice and apply the first of its outcomes that matches: a "roll, then
-  tally" mechanic such as a death saving throw. Declaring both shapes, or
-  neither, fails the load.
-
-  - `"roll"` *(required)* — dice notation (`"1d20"`), a formula
-    producing dice (`"dice(1, 20) + 2"`), or `{id = roll, target =
-    concept}`: one of the system's `roll` concepts, made for a concept of
-    its `target_type` as `ExTTRPGDev.Characters.roll!/4` makes it, with
-    its bonus and the character's roll modifiers. A death saving throw
-    made as the system's saving throw gets what helps every saving throw.
-    The load fails on an unknown roll, a target that isn't one of its
-    target type's concepts, or a target without the `dice_field` or
-    `bonus_field` the roll reads.
-  - `"outcomes"` *(non-empty list of tables, required)* — checked in
-    order. Each has:
-    - `"when"` *(formula string, required)* — the outcome applies when
-      it's truthy (`"true"` for a fallback). It may read two bare
-      variables: `roll`, the natural roll (the dice summed before any
-      modifier; for a made roll, the kept dice after rerolls and
-      minimums), and `total`, with the dice's modifier and the made
-      roll's bonus. Either anywhere else is a parse error.
-    - `"spend"` *(`{resource = id, amount = n}`, optional)* — a positive
-      integer to spend. It stops at 0 rather than failing, so a natural 1
-      counts two failures even with one left.
-    - `"restore"` *(`{resource = id, amount = formula}`, optional)* — as
-      an exchange's `restores`.
-
-  `during` and `available_when` work as on an exchange. The outcome's
-  spend, then its restore, run the hooks they trigger. If no outcome
-  matches, nothing changes. Roll modifiers (`roll_modifiers`) apply only
-  to a made roll.
-
-  ```toml
-  [resource_action.death_save]
-  available_when = "resource('hit_points').current == 0"
-  roll = {id = "saving_throw", target = "death"}  # or plain "1d20"
-  outcomes = [                                  # first match wins
-    {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
-    {when = "roll == 1",  spend = {resource = "death_save_failures", amount = 2}},
-    {when = "total >= 10", spend = {resource = "death_save_successes", amount = 1}},
-    {when = "true",       spend = {resource = "death_save_failures", amount = 1}},
-  ]
-  ```
-
-  #### Resource hooks
-
-  A resource's `on_depleted` entries run when a change takes its current
-  value from above 0 to 0; its `on_replenished` entries when a change
-  takes it from 0 to above 0. A change that doesn't cross 0 (a spend the
-  temporary pool absorbs, a spend at 0) runs neither. The changes that
-  run hooks are `spend`, `restore`, an event's depletions and recoveries
-  (`trigger_event`, for the net change across them: a resource the event
-  empties and then refills runs neither), and a resource action's spend and restore
-  (`perform`). A max that changes runs none, except for a resource with
-  `keeps = "current"` that applying, removing or ending a concept takes
-  to 0, which runs `on_depleted` (not when a hook's `apply` or `remove`
-  made the change). Each entry may:
-
-  - `"when"` *(formula string, optional)* — the entry runs only when it's
-    truthy. It may read `overflow`, a bare variable holding what the spend
-    that triggered the hook left over (see `ExTTRPGDev.Characters.spend/5`
-    with `overflow: :clamp`; 0 for any other change). `overflow` anywhere
-    else is a parse error.
-  - `"apply"` *(`{type = type_id, id = concept_id}`, optional)* — a
-    concept to apply, as a resource action's `applies` (levels, `ends_on`
-    and `lasts` included).
-  - `"remove"` *(list of `{type, id}`, optional)* — applied concepts to
-    remove; one not applied is skipped.
-  - `"reset"` *(list of resource IDs, optional)* — resources to recover
-    fully.
-  - `"spend"` *(`{resource = id, amount = n}`, optional)* — a positive
-    integer to spend from a resource. It stops at 0 rather than failing.
-
-  An entry needs at least one of `apply`, `remove`, `reset` or `spend`.
-  Every entry's `when` is evaluated against the character just after the
-  change, before any entry runs; then the matching entries run in order,
-  each applying, removing, resetting and spending, in that order. A
-  `reset` or `spend` runs the hooks it triggers in turn. Hooks that could
-  trigger each other in a cycle fail the load (a `spend` can only deplete
-  and a `reset` only replenish, so every cycle is known at load; `when`
-  isn't taken into account). A hook that fails at the table (a `when`
-  that isn't a boolean or number) returns
-  `{:invalid_hook_condition, {resource_id, :depleted | :replenished, n}, reason}`
-  (`n` counting entries from 1), and the change that triggered it isn't
-  made.
-
-  Dropping to 0 hit points, massive damage and death saves, wired up in
-  content:
-
-  ```toml
-  [[resource.hit_points.on_depleted]]          # any drop to 0
-  apply = {type = "condition", id = "unconscious"}
-
-  [[resource.hit_points.on_depleted]]          # massive damage
-  when = "overflow >= resource('hit_points').max"
-  apply = {type = "condition", id = "dead"}
-
-  [[resource.hit_points.on_replenished]]       # healed from 0
-  remove = [{type = "condition", id = "unconscious"}, {type = "condition", id = "stable"}]
-  reset = ["death_save_successes", "death_save_failures"]
-
-  [resource.death_save_failures]               # counts down: 3 left until dead
-  max = 3
-  [[resource.death_save_failures.on_depleted]]
-  apply = {type = "condition", id = "dead"}
-  ```
-
-  #### Whole-number amounts
-
-  Usage is counted in whole units, so a resource's `max` and every amount
-  formula (`recovers_on`, `restores` and outcome `restore` amounts) must
-  resolve to a whole number (or, for amounts, dice). In formulas `/` is always fractional
-  division, even between whole numbers: `3 / 2` is `1.5`. Wrap any
-  division in `floor(...)` or `ceil(...)`, whichever the rules call for:
-
-  ```toml
-  # Fails at odd levels: max(1, 3 / 2) is 1.5
-  amount = "max(1, resource('hit_dice').max / 2)"
-
-  # Rounds down, as the SRD's "half your total number of Hit Dice" does
-  amount = "max(1, floor(resource('hit_dice').max / 2))"
-  ```
-
-  A load can't always tell a formula's result type, so a fractional
-  amount surfaces when the event or action runs: `trigger_event/3`
-  returns `{:invalid_recovery_amount, ...}` and recovers nothing, and
-  `perform/4` returns `{:invalid_restore_amount, ...}`. A fractional max
-  reads as a current value of 0 (see above).
-
-  #### Other checks
-
-  The resource keys (`max`, `temporary`, `keeps`, `depletes_on`, `recovers_on`,
-  `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource
-  action keys (`during`, `spends`, `restores`, `applies`, `outcomes`) mean
-  nothing on other concept types; finding one there logs a warning, unless
-  the system lists it in `custom_metadata_keys`.
-
-  None of these concepts is ever active (they aren't chosen), so they may
-  not declare `contributes`. Mistakes in these keys fail the load with
-  `{:invalid_resource, message}`,
-  `{:invalid_event, message}`, `{:invalid_resource_action, message}`, or
-  `{:undefined_ref, message}` for a formula reading a node that doesn't
-  exist.
+  See `ExTTRPGDev.RuleSystem.ResourceRules`.
 
   ### Grants
 
-  A concept may grant other concepts while it is active: class and
-  subclass features gained at a level, a racial trait's spell at 5th
-  level. `"grants"` *(list, optional)* lists them, each
-  `{type = type_id, id = concept_id, when = formula}`:
-
-  ```toml
-  [class.barbarian]
-  grants = [
-    {type = "class_feature", id = "rage", when = "class('barbarian').level >= 1"},
-    {type = "class_feature", id = "extra_attack", when = "class('barbarian').level >= 5"},
-  ]
-  ```
-
-  A granted concept is active while the concept granting it is active and
-  the grant's `when` holds (without `when`, always while the granting
-  concept is active), so its `contributes`, metadata and roll modifiers
-  apply and it's listed with the character's active concepts
-  (`ExTTRPGDev.Characters.active_concepts/2`). Its choices are listed by
-  `ExTTRPGDev.Characters.pending_choices/3` once it is granted, and the
-  concepts its decided choices select are active while it is. Grants
-  nest: a granted concept's own grants hold while it is granted. When a
-  grant stops holding, every `ExTTRPGDev.Characters` function that
-  changes a character deletes the answers under the concept (and under
-  what its choices selected), so granting it again asks them afresh; until
-  then they apply nothing.
-
-  The loader adds a `granted` accumulator, base `0`, to every granted
-  concept; each grant that holds contributes 1 to it, so formulas can read
-  whether a concept is granted (`class_feature('rage').granted >= 1`).
-  What a granted concept brings depends on that node, and the node on what
-  `when` reads, so a `when` that reads something the granted concept (or
-  any concept its choices could select, or anything it grants) changes is a
-  cycle, and fails the load with `{:cycle_detected, message}`.
-
-  The load fails with `{:invalid_grants, message}` on a `grants` that
-  isn't a list of tables with only `type`, `id` and `when`, on a grant of
-  a concept the system doesn't define, on a `when` that isn't a formula
-  string, doesn't parse or reads a node the system doesn't have, on a
-  grant declared on a concept of a reserved type or an inventory type
-  (neither is ever active), and on a grant of a concept of a reserved
-  type, an inventory type, the system's `class_concept_type` or an
-  appliable type (each is the character's another way). `granted` is
-  reserved on granted concepts: authoring a node by that name fails the
-  load with `{:reserved_granted_field, ref}`, and contributing to one with
-  `{:granted_field_contribution, message}`.
+  See `ExTTRPGDev.RuleSystem.GrantRules`.
 
   ### Applied concepts
 
-  Concepts of the types a system lists in `appliable_concept_types` (see
-  `ExTTRPGDev.RuleSystem.RuleModule`) can be applied to a character and
-  removed again: conditions (poisoned, prone), states (raging), exhaustion.
-  While applied, a concept is active like one chosen through a decision:
-  its `contributes`, its metadata and its decided choices apply. See
-  `ExTTRPGDev.Characters.apply_concept/5`. Keys:
-
-  - `"levels"` *(positive integer, optional)* — the concept has levels
-    `1..levels` (exhaustion's 6): applying it gains or loses levels, or
-    sets one. Without
-    it the concept is applied or not.
-  - `"ends_on"` *(list, optional)* — the events that end the concept (see
-    `"event"` above): an event ID, which ends it on the event's first
-    occurrence, or `{event = id, after = n}`, which ends it on the `n`th (a
-    positive integer). With several entries, whichever comes first ends it.
-    It's a default: applying the concept may give another. A turn boundary
-    is an event the content declares (`[event.turn_start]`), so "until the
-    start of your next turn" is `ends_on = [{event = "turn_start", after = 1}]`.
-    Without it the concept stays applied until removed. See
-    `ExTTRPGDev.Characters.trigger_event/3`.
-  - `"lasts"` *(`{amount = n, unit = id}`, optional)* — how long the
-    concept lasts in time (see "Time units" below), e.g. *mage armor*'s
-    `{amount = 8, unit = "hour"}`. It counts down as the caller passes
-    time (`ExTTRPGDev.Characters.pass_time/4`), and is a default like
-    `ends_on`. With both, whichever comes first ends the concept. Needs a
-    system with time units.
-  - `"reduced_on"` *(list of `{event = id, amount = n}`, optional)* — on a
-    concept with `levels`, the events that lower its level by `amount` (a
-    positive integer), removing it at 0: exhaustion's
-    `reduced_on = [{event = "long_rest", amount = 1}]`.
-
-  Found on a concept of any other type, these keys are ignored with a
-  warning. An `ends_on` or `reduced_on` naming an event the system doesn't
-  declare, or otherwise malformed, fails the load with
-  `{:invalid_ends_on, message}` or `{:invalid_reduced_on, message}`, as
-  does a `reduced_on` on a concept without `levels`. A `lasts` naming an
-  undeclared unit, with an amount that isn't a positive integer, or in a
-  system without time units fails it with `{:invalid_lasts, message}`.
-
-  The loader adds these nodes to every concept of an appliable type, so
-  formulas, including `when` conditions, can read the character's state
-  (e.g. `when = "condition('exhaustion').level >= 3"`):
-
-  - `level` — an accumulator, base `0`, that the character's applied list
-    contributes to: the applied level, `1` for a concept without levels,
-    and `0` when it isn't applied.
-  - `applied` — `level >= 1`, a boolean.
-
-  These field names are reserved on those concepts: authoring a node with
-  one of them fails the load with `{:reserved_applied_field, ref}`, and
-  contributing to one (through `contributes` or `metadata_contributions`)
-  fails it with `{:applied_field_contribution, message}`. A `levels` that
-  isn't a positive integer fails it with `{:invalid_levels, message}`.
-
-  A concept of an appliable type is the character's only by being applied.
-  Selecting one any other way (a choice or progression of that type, a
-  table entry naming one, an instantiable concept of that type or with
-  such a root decision) would make it active while its `applied` node
-  reads `false` and `remove_concept/4` couldn't take it away, so it fails
-  the load with `{:appliable_concept_selected, message}`.
+  See `ExTTRPGDev.RuleSystem.AppliedRules`.
 
   ### Time units
 
-  Concepts of the reserved `"time_unit"` type are amounts of time that
-  convert by ratio: a 6-second round, a 60-second minute, a 10-minute
-  turn in a system that has one. Which units exist, and their ratios,
-  are the system's. A system without them (Blades in the Dark, PbtA) loads
-  unchanged. Keys:
-
-  - `"equals"` *(`{amount = n, unit = id}`, optional)* — how many of
-    another unit this one is, a positive integer: `[time_unit.minute]`
-    with `equals = {amount = 60, unit = "second"}`.
-
-  Exactly one unit has no `equals`: the base unit, which durations are
-  counted in. Every other unit is a whole multiple of another, so every
-  unit is a whole number of base units, with no fractions. Time units
-  are separate from events (see `"event"` above): an event marks a moment
-  the caller announces (dawn, the end of a turn), and has no length.
-
-  A time unit is never active, so it may not declare `contributes`. A
-  malformed `equals`, one naming an undeclared unit, a chain of `equals`
-  that loops, or a count of base units other than one fails the load with
-  `{:invalid_time_unit, message}`. `"equals"` on a concept of another type
-  logs a warning, unless the system lists it in `custom_metadata_keys`.
+  See `ExTTRPGDev.RuleSystem.TimeRules`.
 
   ### Random tables
 
-  Concepts of the reserved `"table"` type are random tables: a
-  background's personality traits, ideals, bonds and flaws, trinkets,
-  madness. Keys:
-
-  - `"dice"` *(dice notation, required)* — what to roll, e.g. `"1d8"`. No
-    multiplier: a multiplied roll skips totals, so some entries could
-    never come up.
-  - `"entries"` *(list, required)* — one entry per possible total, in
-    order from the dice's lowest total (a d8 table has 8 entries, the
-    first for a 1; a 2d6 table has 11, the first for a 2). An entry is
-    text, or `{type = type_id, id = concept_id}` naming a concept. Within
-    one table, a concept ID may name only one type.
-
-  ```toml
-  [table.acolyte_bond]
-  dice = "1d6"
-  entries = ["I would die to recover an ancient relic of my faith...", "..."]
-  ```
-
-  A concept's choice rolls on a table when its `type` is `"table"`:
-
-  - `"table"` *(string: table concept ID, required)* — the table to roll on.
-  - `"allow_custom_text"` *(boolean, optional)* — the player may answer
-    with their own words instead of an entry. Defaults to `false`.
-
-  ```toml
-  [background.acolyte.choices.bond]
-  type = "table"
-  table = "acolyte_bond"
-  allow_custom_text = true
-  ```
-
-  A table choice may not have `options`, `grants_to`, `contributes_field`
-  or `contributes_value`. It's answered with
-  `ExTTRPGDev.Characters.resolve_table_choice/5` (roll, pick an entry, or
-  write text). A text answer is stored on the character's decision
-  verbatim; a concept entry is selected like any chosen concept, so its
-  `contributes` apply and its own choices are followed. So a table may not
-  have a concept entry that leads back to the concept rolling on it,
-  whether directly or through that entry's own choices.
-
-  `"entries"` means nothing on other concept types; finding it there logs
-  a warning, unless the system lists it in `custom_metadata_keys`.
-  Mistakes in a table fail the load with `{:invalid_table, message}`, and
-  in a table choice with `{:invalid_table_choice, message}`.
+  See `ExTTRPGDev.RuleSystem.TableRules`.
 
   ### Instantiable concepts
 
-  A concept with `fixed_values` is one a character can be instantiated
-  from, with `ExTTRPGDev.Characters.instantiate/3`: a creature, an NPC, a
-  pregenerated character. The character is built from the concept's
-  values instead of rolled. The library owns no type for these; any
-  concept type can have them. Keys:
-
-  - `"fixed_values"` *(table, required)* — the value of every `generated`
-    node in the system, keyed by node reference (e.g.
-    `"ability('strength').base_score" = 12`). Values are integers, as a
-    rolled value is. A key that isn't a generated node, or a generated
-    node left out, fails the load.
-  - `"decisions"` *(list of `{choice = type_id, selection = concept_id}`,
-    optional)* — root decisions the instantiated character starts with,
-    which make those concepts active (e.g. a size or a challenge rating).
-    Each must select a defined concept. On a concept without
-    `fixed_values` it's ignored, with a warning unless the system lists
-    `"decisions"` in `custom_metadata_keys`.
-    - `apply` *(boolean, optional, default `true`)* — `false` attributes
-      the concept to the character without applying it, for a concept
-      whose mechanics the stat block already includes (a drow is an elf).
-      The concept, and every concept its choices reach, contributes
-      nothing, adds nothing to the character's lists, grants no starting
-      equipment and has no required choices; see
-      `ExTTRPGDev.Characters.attributed_concepts/2`. Not allowed on the
-      `class_concept_type`, whose levels always apply. Content using it
-      should set a `library_requirement`, since an older library would
-      apply the concept.
-
-  The instantiated character also has a root decision selecting the
-  concept itself, so the concept's own `contributes` (hit points, armor
-  class, speed) apply, and its `starting_equipment` is granted.
-
-  ```toml
-  [creature.wolf]
-  name = "Wolf"
-  fixed_values = {"ability('strength').base_score" = 12, "ability('dexterity').base_score" = 15}
-  decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
-  contributes = [{target = "character_trait('max_hit_points').points", value = 11}]
-
-  [creature.drow]
-  decisions = [{choice = "race", selection = "elf", apply = false}]
-  ```
-
-  Mistakes in either key on an instantiable concept fail the load with
-  `{:invalid_instantiable_concept, message}`. Listing `"decisions"` in
-  `custom_metadata_keys` doesn't change that: on a concept with
-  `fixed_values` it is always read as the instance's decisions.
+  See `ExTTRPGDev.RuleSystem.InstanceRules`.
 
   ### Note: CLI-only keys
 

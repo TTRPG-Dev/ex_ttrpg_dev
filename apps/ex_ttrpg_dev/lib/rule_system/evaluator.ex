@@ -12,7 +12,7 @@ defmodule ExTTRPGDev.RuleSystem.Evaluator do
   @doc """
   Evaluates all nodes in the DAG in topological order.
 
-  - `system` — output of `Graph.build/1`
+  - `system` — output of `ExTTRPGDev.RuleSystem.Graph.build/1`
   - `generated_values` — map of `{type_id, concept_id, field_name} => number` for generated nodes
   - `effects` — list of `%Effect{target: {type_id, concept_id, field_name}, value: number}`
 

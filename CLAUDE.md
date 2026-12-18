@@ -57,173 +57,62 @@ it's read as unknown. `Characters.random_character!/1` rolls first, then picks r
 
 ### TOML Concept Format
 
-```toml
-[concept_type.concept_id]
-name = "Display Name"
-hidden = true                            # optional — omits concept from character sheet display
-field_name.type = "generated"            # or "accumulator" / "formula" / "mapping"
-field_name.method = "rolling_method_id"  # for generated nodes
-field_name.base = "formula_string"       # for accumulators
-field_name.formula = "expression_string" # for formula nodes
-field_name.type = "mapping"              # for mapping nodes (lookup table)
-field_name.input = "formula_string"      #   expression whose result is looked up
-field_name.steps = [[0, 1], [300, 2]]    #   [[threshold, value], ...] — returns the value
-                                         #   of the last step whose threshold ≤ input
-contributes = [{target = "type('id').field", value = 2}]
-```
+Concepts are TOML tables, `[concept_type.concept_id]`. A field with a `type`
+is a DAG node (`generated`, `accumulator`, `formula`, `mapping`); other keys
+are metadata, and `contributes` entries add to accumulators. The format is
+documented in the library's moduledocs, which HexDocs publishes: concept
+files and the keys without a rules module of their own in
+`RuleSystem.Loader`, each feature's keys in its rules module
+(`RollRules`, `ResourceRules`, `GrantRules`, `AppliedRules`, `TimeRules`,
+`TableRules`, `InstanceRules`, `InventoryRules`, `PcAvailability`,
+`WildcardContributions`). Edit the format there, not here.
 
-Mapping steps example: `[[1, 0], [9, 1], [10, 2], [18, 3]]` with input 15 returns `2`
-(last matching threshold is 10). Steps must be ordered by threshold ascending; output
-values may decrease (e.g. warlock pact slot count drops at level 11).
-Step values may also be dice notation (`[[1, "1d4"], [5, "1d6"]]`), resolving to a
-dice value like `dice(count, sides)` does in a formula.
-
-A contribution target may be a wildcard, `type(*).field`: the loader expands it
-(`WildcardContributions`) to every concept of the type with that field as a node,
-narrowed by `filter = {key = value}` (equal, or one of a list's values). Concepts
-without the field are skipped; a wildcard matching nothing fails the load.
-
-`hidden = true` is useful for intermediate DAG nodes that exist only to support other
-calculations (e.g. `full_caster_slots`, `half_caster_slots`) and should not appear on
-the character sheet.
+`hidden = true` (read by the CLI) keeps a concept off the character sheet,
+for intermediate nodes such as `full_caster_slots`.
 
 ### Concepts kept from player characters
 
-`pc_available = false` (any concept type, default `true`) keeps a concept
-out of what player-character building offers: `root_concept_ids/2` (so
-random generation and the CLI's building list), a concept's choice options
-(`SubChoices.valid/3`, so `valid_sub_choices/4`, pending sub-choices and
-random resolution) and selection-progression options
-(`concept_options/4`). It never invalidates a decision: saved characters
-and creature `decisions` may still select it (a creature-only race, or a
-drow subrace listed in elf's `options`). Table entries ignore it: an
-entry naming a hidden concept is still rolled or picked. The load fails on
-a non-boolean, on a building type whose roots are all hidden, and on a
-choice of an offered, non-instantiable concept whose options are all hidden.
+`pc_available = false` (any concept type, default `true`) keeps a concept out
+of what player-character building offers: roots, choice options and
+progression options. It never invalidates a decision, and table entries
+ignore it. Format and checks: `RuleSystem.PcAvailability`.
 
 ### Choice options gated by character state
 
 A choice's `option_available_when` is evaluated once per option against the
-character's resolved nodes, with the option bound to `option` in reference
-position. Options it is false for are left out of pending choices, random
-resolution, random generation and `Characters.valid_sub_choices/4` (which
-takes the character).
-The load checks the formula for every option.
-
-```toml
-[class.rogue.choices.skill_proficiency_1]
-type = "skill"
-contributes_field = "proficiency"         # dnd_5e_srd: each skill counts its proficiency sources
-contributes_value = 1
-option_available_when = "skill(option).proficiency == 0"   # not already proficient, from any source
-```
-
-`Expression.bind_concept/3` does the binding, for any variable name.
-
-The gate is checked when a choice is answered, never again: a source added
-later (a background granting a skill already picked) isn't caught, and two
-fixed grants have no choice to gate. SRD duplicate-proficiency replacement
-is #262.
+character's resolved nodes, with the option bound to `option`
+(`"skill(option).proficiency == 0"`); `Expression.bind_concept/3` does the
+binding, for any variable name. Format: "Keys on concepts with choices" in
+`RuleSystem.Loader`. Checked when a choice is answered, never again; SRD
+duplicate-proficiency replacement is #262.
 
 ### Activation caps and required fields (inventory)
 
-A boolean item field may declare `max_active` (a formula over the character):
-at most that many of the character's items of the type may have it true.
-`Characters.add_item/5` and `set_item_field/5` (item by inventory index)
-refuse past it with `{:cap_reached, field, cap}`; checked when set, never
-again (a cap that drops leaves items over it; unsetting always works). Not
-allowed on the `activation_field` of a type with `preparation` or
-`add_on_progression`, which set it without the cap; a capped field can't
-default to true or be set true in `starting_equipment` `fields` (every item
-starts with it false, since those paths don't count caps). Item fields are
-read through `InventoryItem.fields/2`, which fills in schema defaults a
-saved item lacks.
-
-```toml
-[inventory_type.equipment.schema.attuned]
-type = "boolean"
-default = false
-max_active = "3"
-
-[equipment.cloak_of_protection]
-requires_field = "attuned"   # contributes and roll_modifiers apply only while attuned
-```
-
-`InventoryItem.in_effect?/2` is the one check, used by effects and roll
-modifiers alike. A `requires_field` concept may only be selected into the
-inventory: a choice without `grants_to = "inventory"`, a table entry, a
-creature or its decisions, or a building choice reaching it fails the load
-(it would be active, its effects applying with no item).
+A boolean item field may declare `max_active` (at most that many items with
+it true, checked when set, never again), and an inventory concept
+`requires_field` (its effects apply only while its item has that field
+true). Format and checks: "Activation caps" and "Required fields" in
+`RuleSystem.InventoryRules`. `InventoryItem.in_effect?/2` is the one check,
+used by effects and roll modifiers alike. Read item fields through
+`InventoryItem.fields/2`, which fills in schema defaults a saved item lacks.
 
 ### Rolls and roll modifiers
 
 `Characters.roll!(system, character, roll_id, concept_id)` makes one of the
 system's `roll` concepts for a concept of its `target_type` (rolls are named,
-not found by type: an attack and a damage roll can share one). A roll may
-declare `crit_range` (lowest natural face that's a critical; one fixed die only).
-A `dice_field` without a node reads the concept's metadata: dice notation or typed
-entries (`damages = [{dice = "1d8", type = "slashing"}]`), rolled as `:parts`; a
-whole number (`dice = "1"`) is a flat part, never rolled or doubled.
-`roll!(..., critical: true)` (`roll!/5`; only for a roll without a crit range) rolls the
-dice and dice modifiers twice over (`1d8` as `2d8`), the bonus once.
-
-A concept's `roll_modifiers` change how a roll is made, separately from
-`contributes`. They apply while the concept is active, or carried for an
-inventory item (whose gates may read `item.<field>`: only on an inventory
-type's concepts, and only its schema's fields, or the load fails).
-
-```toml
-[[race.halfling.roll_modifiers]]
-roll = ["weapon_attack", "skill_check", "saving_throw"]  # an ID, a list, or "*"
-kind = "reroll_below"                     # advantage | disadvantage | reroll_below | minimum_die | crit_range | bonus_dice | penalty_dice
-value = 2                                 # whole number; dice notation ("1d4") for the dice kinds; none for advantage/disadvantage
-
-[[class.rogue.roll_modifiers]]            # Reliable Talent
-roll = "skill_check"
-kind = "minimum_die"
-value = 10
-target = ["stealth"]                      # optional: which target concepts
-when = "class('rogue').level >= 11"       # optional: gate over the character
-target_when = "skill(target).proficiency >= 1"   # optional: per target, bound to `target`
-
-[[race.halfling.roll_modifiers]]
-roll = "saving_throw"
-kind = "advantage"
-situation = "against being frightened"    # text: reported in :situational, never applied
-```
-
-Any advantage and any disadvantage cancel; the highest `reroll_below` and
-`minimum_die` and the lowest `crit_range` apply. Every `bonus_dice` /
-`penalty_dice` applies: rolled once after the kept roll is chosen, added to
-(taken from) the total, untouched by rerolls and minimums, never a
-critical. Results report `:modifiers`, `:situational`, `:mode`, `:dropped`,
-`:rerolls`, `:extra_dice` and `:critical` (`nil` without a crit range). The load checks every gate's nodes exist
-(`target_when` once per possible target).
+not found by type: an attack and a damage roll can share one). A concept's
+`roll_modifiers` change how a roll is made, separately from `contributes`.
+Format: `RuleSystem.RollRules`. How modifiers combine and what a roll
+reports: `Characters.roll!/5`.
 
 ### Class Levels (multiclassing)
 
-`class_concept_type = "class"` in `[module]` (requires `level_node`) enables class
-levels. The loader adds a `level` accumulator to every concept of that type, so
-formulas use `class('fighter').level`. `level_node` stays the total level.
-`Character.level_classes` records the class that gained each level after the
-first, and unrecorded levels go to the class chosen at creation.
-`Characters.level_up(system, character, class: id)` writes that record.
-
-```toml
-[class.rogue.multiclass]                  # required to take rogue as a non-first class
-prerequisite = "ability('dexterity').total_score >= 13"   # this class's own requirement
-armor_proficiencies = ["Light Armor"]     # granted lists replace the class's own; absent = none
-choices = ["skill_proficiency_1"]         # which of the class's choices a multiclass entry makes
-
-[[class.rogue.contributes]]
-target = "saving_throw('dexterity').modifier"
-value = "character_trait('proficiency_bonus').bonus"
-first_class_only = true                   # applies only when rogue is the first class
-```
-
-A non-first class has to meet its own prerequisite and the prerequisite of every class
-the character already has. "Granted lists" are the metadata keys that a
-`character_list` or a class `metadata_contributions` entry reads.
+`class_concept_type = "class"` in `[module]` (requires `level_node`) enables
+class levels: a `level` node on every class (`class('fighter').level`), with
+`level_node` staying the total level. `Character.level_classes` records the
+class that gained each level after the first; `Characters.level_up(system,
+character, class: id)` writes it. Format (the `multiclass` table, granted
+lists, `first_class_only`): "Class levels" in `RuleSystem.Loader`.
 
 ### Resources (table-time state)
 
@@ -234,183 +123,54 @@ them in `module.toml` to use them). A character stores only usage
 `resource('hit_points').current`. The library has no clock: the caller triggers
 events and says which one an action is `during`.
 
-```toml
-[event.long_rest]
-requires = "resource('hit_points').current >= 1"
+Format: `RuleSystem.ResourceRules` (resources, events, actions, `keeps`,
+`depletes_on`, whole-number amounts), `RuleSystem.ResourceHookRules`
+(`on_depleted` / `on_replenished`) and `RuleSystem.RolledActionRules` (rolled
+outcome actions such as death saves). At the table: `Characters.resources/2`,
+`spend/5`, `restore/4`, `set_temporary/4`, `trigger_event/3`, `perform/4`.
 
-[resource.hit_points]
-max = "character_trait('max_hit_points').points"
-keeps = "current"                             # max moves: current stays (clamped); default "used"
-temporary = true                              # temp HP pool, spent first
-recovers_on = ["long_rest"]                   # bare event = full recovery
-temporary_expires_on = ["long_rest"]
-
-[resource.hit_dice]
-max = "character_trait('character_level').level"
-recovers_on = [{event = "long_rest", amount = "max(1, floor(resource('hit_dice').max / 2))"}]
-
-[resource.hit_die_regains]                    # a budget one long rest grants
-max = "max(1, floor(character_trait('character_level').level / 2))"
-depletes_on = ["short_rest", "long_rest"]     # emptied (used = max), before recovers_on
-recovers_on = ["long_rest"]
-
-[resource_action.spend_hit_die]
-during = ["short_rest"]
-spends = {resource = "hit_dice", amount = 1}
-restores = {resource = "hit_points", amount = "dice(1, 10) + ability('constitution').modifier"}
-```
-
-A resource's `max` and every amount formula must resolve to a whole number (or
-dice, for amounts). `/` is fractional division, so wrap it in `floor`/`ceil`;
-an unrounded one fails the event or action at the table, not the load.
-
-`keeps = "current"` usage records `counted_max` (the max it was counted
-against); `Effects.resolved_state/2` evaluates a second time, counting it
-against the max, only when that max differs. Usage without it (older
-saves, untouched resources) moves with the max until its next change.
-Every change to a character (applying, removing or ending a concept,
-items, levels, awards, answered choices) records the clamp (the shared
-change step, below) and runs `on_depleted` for a kept
-resource it takes to 0 (not for a hook's own apply/remove: the cycle check
-can't see that route); a full `recovers_on` refills to the event's
-final max.
-
-`trigger_event/3` empties `depletes_on` resources first, then applies
-`recovers_on`, so leftovers don't carry over. New characters start every
-resource full, `depletes_on` ones included.
-
-`Characters.resources/2`, `spend/5`, `restore/4`, `set_temporary/4`,
-`trigger_event/3`, `perform/4` (one exchange per call; rolled amounts below 0
-restore nothing). `spend(..., overflow: :clamp)` stops at 0 and returns
-`{:ok, character, %{overflow: n}}` instead of `:insufficient_resource`.
-
-Resource hooks run when a usage change (spend, restore, recoveries, perform)
-takes `current` to 0 or up from it; a max that moves doesn't run them. An
-event's hooks run once, for the net change across its emptying and
-recoveries (emptied then refilled runs neither), after every usage change. Every
-entry's `when` is evaluated before any entry runs; a hook's `spend` clamps.
-Hooks that could trigger each other in a cycle fail the load (vertices are
-`{resource, :depleted | :replenished}`), so there's no runtime cycle error.
-
-```toml
-[[resource.hit_points.on_depleted]]
-when = "overflow >= resource('hit_points').max"   # bare `overflow`: only here
-apply = {type = "condition", id = "dead"}         # also remove, reset, spend
-
-[resource_action.death_save]                      # rolled: roll + outcomes, no spends
-available_when = "resource('hit_points').current == 0"   # any action may gate
-roll = {id = "saving_throw", target = "death"}    # a system roll (bonus + roll modifiers), or "1d20"
-outcomes = [                                      # first match; bare `roll` = natural
-  {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
-  {when = "total >= 10", spend = {resource = "death_save_successes", amount = 1}},
-  {when = "true", spend = {resource = "death_save_failures", amount = 1}},  # clamps
-]
-```
-
-`perform/4` on a rolled action returns
-`%{roll: n, total: t, outcome: index | nil, roll_result: roll!/4's map | nil}`.
-`Expression.evaluate/3` / `parse/2` take the bare variables a formula may read.
+Gotchas: `/` is fractional division, so a `max` or amount needs
+`floor`/`ceil`, or it fails at the table, not the load. Hooks that could
+trigger each other in a cycle fail the load, so there's no runtime cycle
+error.
 
 ### Grants (level-gated features)
 
 A concept's `grants` make other concepts active while it is active and
-each grant's `when` holds (no `when`: always). Grants nest, and a granted
-concept's choices are pending once it's granted.
+each grant's `when` holds. Format, the `granted` node and what fails the
+load: `RuleSystem.GrantRules`.
 
-```toml
-[class.barbarian]
-grants = [{type = "class_feature", id = "rage", when = "class('barbarian').level >= 1"}]
-```
-
-The loader adds a `granted` accumulator to every granted concept, fed 1
-per holding grant at evaluation (`GrantRules`, `Characters.Effects`).
-What the granted concept brings (contributes, its answers' contributions
-and concepts, its own grants) is gated on that node (`Effect.gate`), so
-`active_concepts/2` evaluates the character when grants are possible
-(`active_concepts/3` takes `resolved`). The static graph gets edges from
-every granted node to all a grant could bring, any option of its choices
-included, so a `when` reading something the granted concept changes is a
-cycle. Every mutating `Characters` function ends with
-`LapsedGrants.prune/2` (the shared change step, below), deleting answers
-under grants that stopped holding. Grants can't come from or go to reserved or inventory types, nor
-grant a class or appliable concept; item grants are deferred.
+What a granted concept brings is gated on its `granted` node
+(`Effect.gate`), so `active_concepts/2` evaluates the character when grants
+are possible (`active_concepts/3` takes `resolved`). Answers under a grant
+that stopped holding are deleted by the shared change step
+(`LapsedGrants.prune/2`, below). Item grants are deferred (#316).
 
 ### Applied concepts (conditions, states)
 
 `appliable_concept_types` in `[module]` lists the concept types a character
-can have applied and removed (not reserved types, the class type, or a
-creation choice). An applied concept is active like a chosen one, so its
-`contributes`, metadata and decided choices apply, and its unanswered choices
-are listed by `pending_choices/3`. The loader adds `level`
-(0 when not applied) and `applied` nodes to every concept of those types, fed
-by `Character.applied_concepts` (`%AppliedConcept{type, id, level, durations}`), so
-`when` reads them without DAG cycles. Content may not author or contribute to
-those nodes, or select such a concept any way but applying it (a choice,
-progression, table entry or creature decision of that type fails the load).
+can have applied and removed (conditions, states, exhaustion). An applied
+concept is active like a chosen one. The loader adds `level` and `applied`
+nodes to every concept of those types, fed by `Character.applied_concepts`
+(`%AppliedConcept{type, id, level, durations}`), so `when` reads them without
+DAG cycles. Format (`levels`, `ends_on`, `lasts`, `reduced_on`) and what
+fails the load: `RuleSystem.AppliedRules`. At the table:
+`Characters.apply_concept/5` (levels and durations), `remove_concept/4`,
+`trigger_event/3` (counts durations down) and `pass_time/4`.
 
-```toml
-[event.turn_start]                             # a turn boundary is just an event
-
-[condition.dodging]
-ends_on = [{event = "turn_start", after = 1}] # bare "long_rest" = first occurrence
-
-[condition.exhaustion]
-levels = 6                                    # 1..6; without it, applied or not
-reduced_on = [{event = "long_rest", amount = 1}]  # leveled only; removed at 0
-[[condition.exhaustion.contributes]]
-target = "character_trait('speed').feet"
-value = -15
-when = "condition('exhaustion').level >= 2"
-
-[resource_action.rage]                        # restores optional; needs restores and/or applies
-spends = {resource = "rages", amount = 1}
-applies = {type = "condition", id = "raging"} # leveled: add_levels = n or level = n; may give ends_on
-```
-
-`Characters.apply_concept/5` (a leveled concept takes `add_levels:` to gain or
-lose levels, capped at `levels` and removed at 0, or `level:` to set one), `remove_concept/4` (no-op when not applied; deletes the answers under what it
-removes).
-`perform/4` spends and applies together or neither, and spends even when the
-concept is already applied.
-
-Durations: `ends_on` and `lasts` (time, below) are defaults; giving either of
-`apply_concept/5`'s `ends_on:` / `lasts:` (or `applies.ends_on` / `.lasts`)
-replaces the *whole* default duration for that application (what isn't given,
-it doesn't have). Each application adds a
-`%Duration{ends_on: [%Countdown{event, remaining}], time_left: %TimeLeft{remaining, unit} | nil}`
-to the entry (SRD: "each instance of the condition has its own duration"); a
-duration ends when any countdown or its time left hits 0, and the concept is
-removed when its last duration ends. An identical duration isn't added twice,
-one that never ends replaces the rest, and losing levels adds none.
-`durations: nil` (saved before #259) stands for the concept's default.
-`trigger_event/3` counts down durations, then applies `reduced_on`, then
-passes the event's `takes` time; compare `applied_concepts` before and after
-to see what ended.
+Each application adds its own `%Duration{}` to the entry (SRD: "each
+instance of the condition has its own duration"). `durations: nil` (saved
+before #259) stands for the concept's default.
 
 ### Time units
 
 `time_unit` is a reserved concept type (declare it in `module.toml` to use it).
-Exactly one unit has no `equals` (the base unit); every other is a whole
-multiple of another, so everything converts to whole base units. Time units
-aren't events: `pass_time/4` never triggers events or touches `ends_on`
-countdowns, and turn order/combat bookkeeping is the caller's.
-
-```toml
-[time_unit.second]                            # base unit
-[time_unit.round]
-equals = {amount = 6, unit = "second"}
-
-[condition.mage_armored]
-lasts = {amount = 8, unit = "hour"}           # needs time units; time_left saved in base units
-
-[event.long_rest]
-takes = {amount = 8, unit = "hour"}           # trigger_event also passes this much time
-```
-
-`Characters.pass_time(system, character, amount, unit)` (one subtraction;
-`{:error, :no_time_units}` in a system without units). `TimeLeft` keeps its
-unit so a save survives a base-unit change; a unit no longer declared doesn't
-count down. Resources recovering over time (`recovers_after`) are deferred.
+Format and checks: `RuleSystem.TimeRules`; `lasts` on applied concepts and
+`takes` on events use it. Time units aren't events: `Characters.pass_time/4`
+never triggers events or touches `ends_on` countdowns, and turn order and
+combat bookkeeping are the caller's. A saved time left keeps its unit
+(`Duration.TimeLeft`). Resources recovering over time (`recovers_after`) are
+deferred.
 
 ### Random tables and free text
 
@@ -418,23 +178,15 @@ count down. Resources recovering over time (`recovers_after`) are deferred.
 choice with `type = "table"` rolls on one. Answers are stored on the
 `Decision`: text entries and the player's own words go in `text` (with
 `selection` nil); a concept entry is a normal `selection` and becomes active.
+Format and checks: `RuleSystem.TableRules`. At the table:
+`Characters.roll_table/2`, `table_rows/2`, `resolve_table_choice/5`.
 
-```toml
-[table.acolyte_bond]
-dice = "1d6"                                  # one entry per total, lowest first; no multiplier
-entries = ["I would die to recover...", {type = "feat", id = "lucky"}]
+Over the engine protocol, a pending table choice has `table`, `rows` and
+`allow_custom_text` instead of `options`, and `build_resolve_sub` /
+`resolve_choice` take `answer` (`"roll"`, `{"pick": n}`, `{"text": "..."}`)
+in place of `selection`.
 
-[background.acolyte.choices.bond]
-type = "table"
-table = "acolyte_bond"
-allow_custom_text = true                      # roll, pick, or write your own
-```
-
-`Characters.roll_table/2`, `table_rows/2`, `resolve_table_choice/5`
-(`:roll | {:pick, roll} | {:text, text}`). Over the engine protocol, a pending
-table choice has `table`, `rows` and `allow_custom_text` instead of `options`,
-and `build_resolve_sub` / `resolve_choice` take `answer` (`"roll"`,
-`{"pick": n}`, `{"text": "..."}`) in place of `selection`.
+### Answering choices on a made character
 
 A saved character can lack a `[[character_choice]]` its system added
 later. `CLI.RequiredChoices` lists a missing `required = true` one as
@@ -459,33 +211,12 @@ through a progression, which aren't active). `resolve_table_choice/5` and
 
 A concept with `fixed_values` is instantiable: `Characters.instantiate(system,
 type, id)` builds a `Character` from it without rolling. The library owns no
-creature type. `fixed_values` must cover every `generated` node, and the load
-fails otherwise. The character's root decisions are the concept itself (so its
-`contributes` apply), followed by its `decisions`.
-
-```toml
-[creature.wolf]
-name = "Wolf"
-decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
-contributes = [{target = "character_trait('max_hit_points').points", value = 11}]
-
-[creature.wolf.fixed_values]
-"ability('strength').base_score" = 12   # every generated node, keyed by node ref
-```
-
-A decision with `apply = false` is attributed, not applied: the creature *is*
-that concept (a drow is an elf), but its stat block already includes the
-concept's mechanics. `active_concepts/2` skips it, so it and every concept
-reached only through its choices contribute nothing, add nothing to the
-sheet's lists, grant no starting equipment and have no pending choices.
-`Characters.attributed_concepts/2` lists them; the CLI sheet marks them
-"(identity only)". Stored on `Decision.apply` (default `true`, JSON only when
-false). Not allowed on the `class_concept_type`.
-
-```toml
-[creature.drow]
-decisions = [{choice = "race", selection = "elf", apply = false}]
-```
+creature type. Its root decisions are the concept itself (so its `contributes`
+apply), followed by its `decisions`. A decision with `apply = false` is
+attributed, not applied: the creature *is* that concept (a drow is an elf), but
+its stat block already includes the concept's mechanics
+(`Characters.attributed_concepts/2`; the CLI sheet marks them "(identity
+only)"). Format and checks: `RuleSystem.InstanceRules`.
 
 `Character.linked_characters` (`%{label => Character}`) embeds other characters
 (a Wild Shape form, a familiar), saved and loaded with their owner. A linked

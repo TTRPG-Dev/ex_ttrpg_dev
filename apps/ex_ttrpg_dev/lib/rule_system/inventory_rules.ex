@@ -40,9 +40,13 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   fields as `requires_field`: its contributions and roll modifiers apply
   only while the item carrying it has that field true
   (`ExTTRPGDev.Characters.InventoryItem.in_effect?/2`). Without it they
-  apply while the item is carried, gated only by their own `when`. Such a
-  concept may only be selected into the inventory
-  (`validate_required_field_selections/2`).
+  apply while the item is carried, gated only by their own `when`. The load
+  fails on a concept of another type, or a field that isn't one of the
+  type's booleans (`validate_required_fields/2`). Such a concept may only be
+  selected into the inventory: a choice without `grants_to = "inventory"`,
+  a table entry, a creature or its decisions, or a building choice reaching
+  it fails the load, since any of them would make it active, its effects
+  applying with no item (`validate_required_field_selections/2`).
 
   ```toml
   [equipment.cloak_of_protection]

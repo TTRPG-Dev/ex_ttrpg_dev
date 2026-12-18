@@ -4,7 +4,7 @@ defmodule ExTTRPGDev.Characters.RolledActions do
   # action's dice, or makes one of the system's rolls, and applies the
   # first outcome whose `when` holds for the roll. See
   # ExTTRPGDev.Characters.perform/4 and "Rolled outcome actions" in
-  # ExTTRPGDev.RuleSystem.Loader.
+  # ExTTRPGDev.RuleSystem.RolledActionRules.
 
   alias ExTTRPGDev.Characters.{ResourceHooks, ResourceUsage, Rolls}
   alias ExTTRPGDev.RuleSystem.{Dice, Expression, Vocabulary}

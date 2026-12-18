@@ -631,7 +631,7 @@ defmodule ExTTRPGDev.Characters do
   applied to the character (see `apply_concept/5`).
 
   A concept an active concept grants (its `grants`; see "Grants" in
-  `ExTTRPGDev.RuleSystem.Loader`) is active while the grant's `when`
+  `ExTTRPGDev.RuleSystem.GrantRules`) is active while the grant's `when`
   holds, and so are the concepts its decided sub-choices select. Telling
   whether it holds takes evaluating the character, which this does
   when the character could have a granted concept; with its resolved
@@ -777,7 +777,7 @@ defmodule ExTTRPGDev.Characters do
   the roll's `crit_range`, or `nil` for a roll without one.
 
   The roll modifiers in effect (see "Roll modifiers" in
-  `ExTTRPGDev.RuleSystem.Loader`) come from the character's active concepts
+  `ExTTRPGDev.RuleSystem.RollRules`) come from the character's active concepts
   and inventory items, for this roll and concept, where `when` and
   `target_when` hold. Those without a `situation` are applied: advantage
   and disadvantage (any of each cancel out), rerolling dice below the
@@ -825,7 +825,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Returns the character's current and max value of every resource the
   system declares (see "Resources, events and resource actions" in
-  `ExTTRPGDev.RuleSystem.Loader`): `{:ok, resources}`, keyed by resource ID.
+  `ExTTRPGDev.RuleSystem.ResourceRules`): `{:ok, resources}`, keyed by resource ID.
 
   Each value is `%{current: n, max: n}`, plus `:temporary` (the temporary
   pool, e.g. temporary hit points) for a resource with `temporary = true`.
@@ -871,7 +871,7 @@ defmodule ExTTRPGDev.Characters do
     fails); nothing changes
   - `{:invalid_hook_condition, hook, reason}` — a resource hook's `when`
     failed to evaluate (see "Resource hooks" in
-    `ExTTRPGDev.RuleSystem.Loader`); nothing changes
+    `ExTTRPGDev.RuleSystem.ResourceHookRules`); nothing changes
 
   A spend that takes the resource's current value to 0 runs its
   `on_depleted` hooks, which may apply or remove concepts and change
@@ -898,7 +898,7 @@ defmodule ExTTRPGDev.Characters do
 
   A restore that takes the resource's current value up from 0 runs its
   `on_replenished` hooks (see "Resource hooks" in
-  `ExTTRPGDev.RuleSystem.Loader`).
+  `ExTTRPGDev.RuleSystem.ResourceHookRules`).
 
   Returns `{:ok, updated_character}` or `{:error, reason}`, with the same
   reasons as `spend/5` except `:insufficient_resource` and
@@ -938,7 +938,7 @@ defmodule ExTTRPGDev.Characters do
      comes first, so a resource that does both on one event is left with
      exactly that event's recovery, whatever was left before.
   3. Resource hooks run for the net change across steps 1 and 2 (see
-     "Resource hooks" in `ExTTRPGDev.RuleSystem.Loader`): a resource the
+     "Resource hooks" in `ExTTRPGDev.RuleSystem.ResourceHookRules`): a resource the
      event took to 0 runs `on_depleted`, one it took up from 0 runs
      `on_replenished`, and one emptied and then refilled runs neither.
      Every crossing is found before any hook runs.
@@ -987,7 +987,7 @@ defmodule ExTTRPGDev.Characters do
     recovers, not even the event's other resources. The usual cause is an
     unrounded `/` in the amount formula, which gives a fraction at some
     levels; wrap it in `floor(...)` or `ceil(...)` (see "Whole-number
-    amounts" in `ExTTRPGDev.RuleSystem.Loader`)
+    amounts" in `ExTTRPGDev.RuleSystem.ResourceRules`)
   - `{:invalid_resource_max, resource_id, value}` — a resource the event
     empties has a max that isn't a non-negative integer (see `spend/5`)
   - `{:evaluation_failed, reason}` — see `spend/5`
@@ -1015,7 +1015,7 @@ defmodule ExTTRPGDev.Characters do
 
   A rolled outcome action (one with `roll` and `outcomes`, e.g. a death
   saving throw; see "Rolled outcome actions" in
-  `ExTTRPGDev.RuleSystem.Loader`) instead rolls its dice, or makes one of
+  `ExTTRPGDev.RuleSystem.RolledActionRules`) instead rolls its dice, or makes one of
   the system's rolls as `roll!/4` does, and applies the first outcome
   whose `when` holds for the roll. It returns
   `{:ok, updated_character, %{roll: natural, total: total, outcome: n, roll_result: result}}`:
@@ -1066,7 +1066,7 @@ defmodule ExTTRPGDev.Characters do
     affordable
   - `{:invalid_restore_amount, id, reason}` — the restored amount failed to
     evaluate, or didn't resolve to an integer or dice (usually an unrounded
-    `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.Loader`)
+    `/`; see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.ResourceRules`)
   - `{:invalid_resource_max, resource_id, value}` — see `spend/5`
   - `{:evaluation_failed, reason}` — see `spend/5`
   - `{:invalid_hook_condition, hook, reason}` — see `spend/5`; the spend
@@ -1113,7 +1113,7 @@ defmodule ExTTRPGDev.Characters do
   (see `has_concept?/3`), and those it hasn't answered are listed by
   `pending_choices/3`. Formulas read the state
   through `type('id').level` and `type('id').applied` (see "Applied
-  concepts" in `ExTTRPGDev.RuleSystem.Loader`).
+  concepts" in `ExTTRPGDev.RuleSystem.AppliedRules`).
 
   Options, for a concept with `levels` (it needs exactly one; a concept
   without levels takes neither):
@@ -1126,7 +1126,7 @@ defmodule ExTTRPGDev.Characters do
 
   Options for how long this application lasts, in place of the concept's
   own `ends_on` and `lasts` (see "Applied concepts" in
-  `ExTTRPGDev.RuleSystem.Loader`). The same condition can last differently
+  `ExTTRPGDev.RuleSystem.AppliedRules`). The same condition can last differently
   by source (poisoned by a poison for an hour, by a bite until a save), so
   the caller can say. Giving either replaces the concept's whole default
   duration: what isn't given, this application doesn't have. So
@@ -1154,7 +1154,7 @@ defmodule ExTTRPGDev.Characters do
 
   A concept that moves the max of a resource with `keeps = "current"` (see
   "Resources, events and resource actions" in
-  `ExTTRPGDev.RuleSystem.Loader`) records what's left against the new max,
+  `ExTTRPGDev.RuleSystem.ResourceRules`) records what's left against the new max,
   so a clamp to a lower max stays when the max comes back up, and a
   resource it takes to 0 runs its `on_depleted` hooks.
 
@@ -1205,7 +1205,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Passes time for a character: `amount` (a non-negative integer) of one
   of the system's time units (see "Time units" in
-  `ExTTRPGDev.RuleSystem.Loader`). Every applied concept's duration that
+  `ExTTRPGDev.RuleSystem.TimeRules`). Every applied concept's duration that
   is limited in time loses that much (see `apply_concept/5`), in one
   step rather than one round at a time. A duration whose time runs out
   ends, and a concept whose last duration ends is removed, as
@@ -1255,7 +1255,7 @@ defmodule ExTTRPGDev.Characters do
 
   A concept that moves the max of a resource with `keeps = "current"` (see
   "Resources, events and resource actions" in
-  `ExTTRPGDev.RuleSystem.Loader`) records what's left against the new max,
+  `ExTTRPGDev.RuleSystem.ResourceRules`) records what's left against the new max,
   so a clamp to a lower max stays when the max comes back up, and a
   resource it takes to 0 runs its `on_depleted` hooks.
 
@@ -1495,7 +1495,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Builds a character from a concept with `fixed_values` (a creature, an
   NPC), instead of rolling one (see "Instantiable concepts" in
-  `ExTTRPGDev.RuleSystem.Loader`).
+  `ExTTRPGDev.RuleSystem.InstanceRules`).
 
   The character's generated values are the concept's `fixed_values`, so
   nothing is rolled. Its root decisions are the concept itself, which

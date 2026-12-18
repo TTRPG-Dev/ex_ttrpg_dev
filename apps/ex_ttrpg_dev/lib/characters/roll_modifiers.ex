@@ -1,7 +1,7 @@
 defmodule ExTTRPGDev.Characters.RollModifiers do
   @moduledoc """
   The roll modifiers in effect for a character's roll, and rolling a roll's
-  dice with them (see "Roll modifiers" in `ExTTRPGDev.RuleSystem.Loader`).
+  dice with them (see "Roll modifiers" in `ExTTRPGDev.RuleSystem.RollRules`).
 
   Used by `ExTTRPGDev.Characters.Rolls`.
   """

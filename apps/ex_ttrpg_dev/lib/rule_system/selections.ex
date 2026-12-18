@@ -44,7 +44,10 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
   @progression_type Vocabulary.progression_type()
 
   defmodule Selection do
-    @moduledoc false
+    @moduledoc """
+    One place that selects concepts of one type; see
+    `ExTTRPGDev.RuleSystem.Selections` for each field.
+    """
     @enforce_keys [:route, :from, :path, :type, :options]
     defstruct [:route, :from, :path, :type, :options]
 

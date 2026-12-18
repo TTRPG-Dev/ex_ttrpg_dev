@@ -1,12 +1,179 @@
 defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   @moduledoc """
   Reads and validates a system's resources, recovery events and resource
-  actions (see "Resources, events and resource actions" in
-  `ExTTRPGDev.RuleSystem.Loader`).
+  actions (see "Resources, events and resource actions" below). Using them
+  at the table is `ExTTRPGDev.Characters.resources/2`, `spend/5`,
+  `restore/4`, `trigger_event/3` and `perform/4`.
 
   `validate/2` runs when the graph is built, so a mistake in these tables
   fails the load instead of surfacing at the table. The readers assume
   validated metadata.
+
+  ## Resources, events and resource actions
+
+  Concepts of the reserved `"resource"` type are table-time quantities a
+  character spends and recovers: hit points, Hit Dice, spell slots,
+  limited-use features, item charges. The library owns no resource, event
+  or action names; a system declares the concept types and their concepts.
+  Keys on `"resource"` concepts:
+
+  - `"max"` *(formula string or non-negative integer, required)* — the
+    resource's maximum. A formula must resolve to a whole number (see
+    "Whole-number amounts" below).
+  - `"temporary"` *(boolean, optional)* — the resource also tracks a
+    temporary pool (temporary hit points), spent before the resource itself.
+    Setting it replaces the old value rather than stacking.
+  - `"keeps"` *(`"used"` or `"current"`, optional, default `"used"`)* —
+    what stays put when the max changes. With `"used"` the usage does, so
+    the current value moves with the max (a level's worth of Hit Dice
+    gained is a Hit Die to spend). With `"current"` what's left does,
+    clamped to the new max: hit points don't rise with a higher maximum,
+    and a lower one only cuts what's above it. The character's usage
+    records the max it was counted against (`counted_max`; see
+    `ExTTRPGDev.Characters.Character`), and is counted again against the
+    max whenever it differs. Usage saved without one counts as `"used"`
+    until its next change. A resource with no usage at all is full, and
+    stays full as its max moves until it first changes. Every change to
+    a character (applying, removing or ending a concept, an item, a level,
+    an award, an answered choice) records what it did, so a clamp stays
+    when the max comes back up (10 of 13, max to 6, then back to 13 is 6
+    of 13). A change that takes the resource to 0 runs its `on_depleted`
+    hooks, unless a hook applied or removed the concept that did: the
+    load's cycle check doesn't follow that route, so it records the clamp
+    and runs nothing.
+  - `"depletes_on"` *(list of event IDs, optional)* — events that empty
+    the resource (its usage becomes its max; the temporary pool is left
+    alone). Emptying runs before `recovers_on`, so a resource that does both
+    on one event keeps only that event's recovery: e.g. a budget a long
+    rest grants, which mustn't carry over to be spent after a later rest
+    or before the next one. A new character starts with the resource full,
+    as with any resource.
+  - `"recovers_on"` *(list, optional)* — what the resource recovers when an
+    event is triggered. Each entry is an event ID (recover fully) or
+    `{event = id, amount = formula}` (recover that much, e.g.
+    `"max(1, floor(resource('hit_dice').max / 2))"`; an integer or dice).
+    A formula must resolve to a whole number or dice (see "Whole-number
+    amounts" below).
+  - `"temporary_expires_on"` *(list of event IDs, optional)* — events that
+    clear the temporary pool. Only on resources with `temporary = true`.
+  - `"on_depleted"`, `"on_replenished"` *(lists of tables, optional)* —
+    hooks run when the resource's current value drops to 0 or rises from
+    it; see `ExTTRPGDev.RuleSystem.ResourceHookRules`.
+
+  The loader adds these nodes to each resource, so formulas can read them
+  (e.g. `resource('hit_points').current`):
+
+  - `max` — a formula node from the `"max"` key.
+  - `used` — an accumulator, base `0`, that the character's stored usage
+    contributes to.
+  - `current` — `max - used`, never below `0`. A character stores only
+    usage, so when the max drops (e.g. on level loss) the current value
+    drops with it, unless the resource keeps its current value (`keeps`),
+    whose `used` is counted against the max it has now. A max that doesn't resolve to a non-negative integer
+    (dice, a fraction) gives a current value of `0`, and spending or
+    restoring the resource returns `{:invalid_resource_max, id, value}`;
+    it doesn't fail the rest of the character's evaluation.
+  - `temporary` — an accumulator, base `0`, holding the temporary pool;
+    only on resources with `temporary = true`.
+
+  These field names are reserved on resource concepts: authoring a node
+  with one of them fails the load with `{:reserved_resource_field, ref}`,
+  and contributing to one (through `contributes`, `metadata_contributions`
+  or a choice's `contributes_field`) fails it with
+  `{:resource_field_contribution, message}`. To raise a resource's max,
+  contribute to a node its `max` formula reads.
+  A missing or malformed `"max"` or `"temporary"` fails it with
+  `{:invalid_resource, message}`.
+
+  Keys on `"event"` concepts (e.g. short rest, long rest, dawn), which the
+  caller triggers with `ExTTRPGDev.Characters.trigger_event/3`:
+
+  - `"requires"` *(formula string, optional)* — must evaluate truthy for the
+    event to apply (e.g. `"resource('hit_points').current >= 1"`). Unlike
+    `"requires"` on selectable concepts, this is a single formula.
+  - `"takes"` *(`{amount = n, unit = id}`, optional)* — how much time the
+    event takes (see `ExTTRPGDev.RuleSystem.TimeRules`): triggering it also passes that
+    much time, so a long rest with `{amount = 8, unit = "hour"}` ends
+    8-hour effects without the caller passing the hours as well. Needs a
+    system with time units; a bad one fails the load with
+    `{:invalid_event, message}`.
+
+  Keys on `"resource_action"` concepts, exchanges the caller performs with
+  `ExTTRPGDev.Characters.perform/4` (e.g. spending a Hit Die to regain hit
+  points):
+
+  - `"spends"` *(`{resource = id, amount = n}`, required)* — the resource
+    consumed and how much, a positive integer.
+  - `"restores"` *(`{resource = id, amount = formula}`, optional)* — the
+    resource restored and how much: a formula (which may produce dice, which
+    are rolled, e.g. `"dice(1, 10) + ability('constitution').modifier"`) or
+    a non-negative integer. A formula must resolve to a whole number or dice
+    (see "Whole-number amounts" below).
+  - `"applies"` *(`{type = type_id, id = concept_id}`, optional)* — a
+    concept the action applies to the character (see
+    `ExTTRPGDev.RuleSystem.AppliedRules`), e.g. Rage spending a use to apply raging. `type` must be one of
+    the system's `appliable_concept_types`, and the concept declared. A
+    concept with `levels` needs exactly one of `add_levels = n` (a non-zero
+    integer, to gain or lose levels) or `level = n` (within `1..levels`, to
+    set it), as `ExTTRPGDev.Characters.apply_concept/5` takes them; one
+    without levels takes neither. `ends_on` and `lasts` (as on the
+    concept, see `ExTTRPGDev.RuleSystem.AppliedRules`) replace the concept's whole
+    default duration for what this action applies, as
+    `ExTTRPGDev.Characters.apply_concept/5`'s options do. Performing the action spends even when the concept is
+    already applied (see `ExTTRPGDev.Characters.perform/4`).
+
+  An action needs `restores`, `applies`, or both.
+  - `"during"` *(list of event IDs, optional)* — the events the action may be
+    performed in. Without it the action may be performed any time.
+  - `"available_when"` *(formula string, optional)* — the action may be
+    performed only while this is truthy (e.g.
+    `"resource('hit_points').current == 0"`); otherwise `perform/4`
+    returns `{:action_unavailable, id}` and changes nothing.
+
+  ### Rolled outcome actions
+
+  See `ExTTRPGDev.RuleSystem.RolledActionRules`.
+
+  ### Resource hooks
+
+  See `ExTTRPGDev.RuleSystem.ResourceHookRules`.
+
+  ### Whole-number amounts
+
+  Usage is counted in whole units, so a resource's `max` and every amount
+  formula (`recovers_on`, `restores` and outcome `restore` amounts) must
+  resolve to a whole number (or, for amounts, dice). In formulas `/` is always fractional
+  division, even between whole numbers: `3 / 2` is `1.5`. Wrap any
+  division in `floor(...)` or `ceil(...)`, whichever the rules call for:
+
+  ```toml
+  # Fails at odd levels: max(1, 3 / 2) is 1.5
+  amount = "max(1, resource('hit_dice').max / 2)"
+
+  # Rounds down, as the SRD's "half your total number of Hit Dice" does
+  amount = "max(1, floor(resource('hit_dice').max / 2))"
+  ```
+
+  A load can't always tell a formula's result type, so a fractional
+  amount surfaces when the event or action runs: `trigger_event/3`
+  returns `{:invalid_recovery_amount, ...}` and recovers nothing, and
+  `perform/4` returns `{:invalid_restore_amount, ...}`. A fractional max
+  reads as a current value of 0 (see above).
+
+  ### Other checks
+
+  The resource keys (`max`, `temporary`, `keeps`, `depletes_on`, `recovers_on`,
+  `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource
+  action keys (`during`, `spends`, `restores`, `applies`, `outcomes`) mean
+  nothing on other concept types; finding one there logs a warning, unless
+  the system lists it in `custom_metadata_keys`.
+
+  None of these concepts is ever active (they aren't chosen), so they may
+  not declare `contributes`. Mistakes in these keys fail the load with
+  `{:invalid_resource, message}`,
+  `{:invalid_event, message}`, `{:invalid_resource_action, message}`, or
+  `{:undefined_ref, message}` for a formula reading a node that doesn't
+  exist.
   """
 
   require Logger
