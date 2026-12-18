@@ -80,26 +80,11 @@ ignore it. Format and checks: `RuleSystem.PcAvailability`.
 ### Choice options gated by character state
 
 A choice's `option_available_when` is evaluated once per option against the
-character's resolved nodes, with the option bound to `option` in reference
-position. Options it is false for are left out of pending choices, random
-resolution, random generation and `Characters.valid_sub_choices/4` (which
-takes the character).
-The load checks the formula for every option.
-
-```toml
-[class.rogue.choices.skill_proficiency_1]
-type = "skill"
-contributes_field = "proficiency"         # dnd_5e_srd: each skill counts its proficiency sources
-contributes_value = 1
-option_available_when = "skill(option).proficiency == 0"   # not already proficient, from any source
-```
-
-`Expression.bind_concept/3` does the binding, for any variable name.
-
-The gate is checked when a choice is answered, never again: a source added
-later (a background granting a skill already picked) isn't caught, and two
-fixed grants have no choice to gate. SRD duplicate-proficiency replacement
-is #262.
+character's resolved nodes, with the option bound to `option`
+(`"skill(option).proficiency == 0"`); `Expression.bind_concept/3` does the
+binding, for any variable name. Format: "Keys on concepts with choices" in
+`RuleSystem.Loader`. Checked when a choice is answered, never again; SRD
+duplicate-proficiency replacement is #262.
 
 ### Activation caps and required fields (inventory)
 
@@ -122,28 +107,12 @@ reports: `Characters.roll!/5`.
 
 ### Class Levels (multiclassing)
 
-`class_concept_type = "class"` in `[module]` (requires `level_node`) enables class
-levels. The loader adds a `level` accumulator to every concept of that type, so
-formulas use `class('fighter').level`. `level_node` stays the total level.
-`Character.level_classes` records the class that gained each level after the
-first, and unrecorded levels go to the class chosen at creation.
-`Characters.level_up(system, character, class: id)` writes that record.
-
-```toml
-[class.rogue.multiclass]                  # required to take rogue as a non-first class
-prerequisite = "ability('dexterity').total_score >= 13"   # this class's own requirement
-armor_proficiencies = ["Light Armor"]     # granted lists replace the class's own; absent = none
-choices = ["skill_proficiency_1"]         # which of the class's choices a multiclass entry makes
-
-[[class.rogue.contributes]]
-target = "saving_throw('dexterity').modifier"
-value = "character_trait('proficiency_bonus').bonus"
-first_class_only = true                   # applies only when rogue is the first class
-```
-
-A non-first class has to meet its own prerequisite and the prerequisite of every class
-the character already has. "Granted lists" are the metadata keys that a
-`character_list` or a class `metadata_contributions` entry reads.
+`class_concept_type = "class"` in `[module]` (requires `level_node`) enables
+class levels: a `level` node on every class (`class('fighter').level`), with
+`level_node` staying the total level. `Character.level_classes` records the
+class that gained each level after the first; `Characters.level_up(system,
+character, class: id)` writes it. Format (the `multiclass` table, granted
+lists, `first_class_only`): "Class levels" in `RuleSystem.Loader`.
 
 ### Resources (table-time state)
 

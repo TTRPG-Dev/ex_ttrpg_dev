@@ -196,7 +196,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       the choice is answered. `Graph.build/1` checks it for every option (each
       bound reference must be a node) and rejects a bad one with
       `{:error, {:invalid_option_available_when, message}}`. Not allowed on a
-      table choice.
+      table choice. The gate is checked when the choice is answered, never
+      again: a source added later (a background granting a skill already
+      picked) doesn't undo the answer.
 
   ### Class levels
 
