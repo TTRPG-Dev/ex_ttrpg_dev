@@ -27,7 +27,9 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Generation
   alias ExTTRPGDev.Characters.Instantiation
   alias ExTTRPGDev.Characters.Inventory
-  alias ExTTRPGDev.Characters.LapsedGrants
+  alias ExTTRPGDev.Characters.Change
+  alias ExTTRPGDev.Characters.Choices
+  alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.Characters.Preparation
   alias ExTTRPGDev.Characters.Progression
@@ -323,7 +325,7 @@ defmodule ExTTRPGDev.Characters do
   ```
   """
   def level_up(system, character, opts \\ []),
-    do: system |> ClassLevels.level_up(character, opts) |> LapsedGrants.after_change(system)
+    do: system |> ClassLevels.level_up(character, opts) |> Change.finish(system, character)
 
   @doc """
   Applies an award concept to a character.
@@ -356,7 +358,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Advancement.apply_award(character, award_id, value)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Resolves a pending progression choice for a character.
@@ -389,7 +391,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Advancement.resolve_progression_choice(character, progression_id, selection, value)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Fetches the definition map of the sub-choice `choice_id` declared by the
@@ -422,6 +424,70 @@ defmodule ExTTRPGDev.Characters do
   """
   def valid_sub_choices(system, scope, choice_def, character),
     do: Advancement.valid_sub_choices(system, scope, choice_def, character)
+
+  @doc """
+  Answers a choice on a character that's already been made, with
+  `selection`: a sub-choice of a concept the character has (`scope` is
+  `{concept_type, concept_id}`), or, with `scope` `nil`, a character building
+  choice it's missing (`choice_id` is the building choice's concept type),
+  such as one its system added after it was built.
+
+  The selection must be one of `valid_sub_choices/4` for a sub-choice, or
+  a root concept of the type (`root_concept_ids/2`) for a building choice.
+  The decision is added (a building choice's as a root decision, as
+  building makes it), and an item it grants for a choice with
+  `grants_to = "inventory"` is added to the inventory: a character's
+  inventory is built from its decisions when it's made, so a choice
+  answered later would otherwise grant nothing. A building choice
+  recomputes `pending_choice_slots`, since its concept can bring selection
+  progressions.
+
+  Like every change, it records kept-resource clamps and deletes the
+  answers under grants it ends.
+
+  Returns `{:ok, character, inventory_errors}`, where `inventory_errors`
+  lists a malformed item spec the choice grants (see
+  `ExTTRPGDev.Characters.Character.inventory_from_decisions/2`), or
+  `{:error, reason}`:
+
+  - `{:unknown_choice, scope, choice_id}` — the concept declares no such choice
+  - `{:concept_not_held, scope}` — the character doesn't have the concept
+    (see `has_concept?/3`)
+  - `{:choice_already_made, choice_id}` — the sub-choice has all its answers:
+    one per time the concept was selected
+  - `{:invalid_selection, selection}` — not one of the valid options
+  - `{:not_a_building_choice, type}` — no `[[character_choice]]` of that type
+  - `{:building_choice_made, type}` — the character already has one
+  - `{:instantiated, type}` — an instantiated character makes no building
+    choices (see `missing_building_choices/2`)
+  - `{:not_a_building_option, type, selection}` — not a root concept of the type
+  - `{:evaluation_failed, reason}` — the character can't be evaluated
+
+  ```elixir
+  {:ok, character, []} =
+    Characters.resolve_choice(system, character, {"class", "rogue"}, "skill_proficiency_1", "stealth")
+
+  {:ok, character, []} = Characters.resolve_choice(system, character, nil, "alignment", "neutral")
+  ```
+  """
+  def resolve_choice(system, character, scope, choice_id, selection),
+    do:
+      system
+      |> Choices.resolve_choice(character, %Decision{
+        scope: scope,
+        choice: choice_id,
+        selection: selection
+      })
+      |> Change.finish(system, character)
+
+  @doc """
+  The system's character building choices (`[[character_choice]]`) the
+  character has no root decision for, required or not, in the system's
+  order. A character built before its system added a building choice
+  lacks it. An instantiated character (see `instantiate/3`) has none: its
+  root decisions are its concept's, not a builder's.
+  """
+  defdelegate missing_building_choices(system, character), to: Choices
 
   @doc """
   The raw option list for a sub-choice definition: its declared `options`
@@ -459,7 +525,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Preparation.activate(character, type_id, item_ids)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Adds an item of concept `{type_id, concept_id}` to the end of the
@@ -496,7 +562,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Inventory.add_item(character, {type_id, concept_id}, fields)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Sets field `field` of the character's inventory item at `index` (its
@@ -527,7 +593,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Inventory.set_item_field(character, index, {field, value})
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Adds a concept to the appropriate typed inventory when a qualifying character
@@ -549,7 +615,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Preparation.add_to_typed_inventory(character, progression_id, concept_id)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Returns the set of active `{type_id, concept_id}` pairs for a character.
@@ -824,7 +890,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Resources.spend(character, {resource_id, amount}, opts)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Restores `amount` (a non-negative integer) of a resource, never past its
@@ -843,7 +909,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Resources.restore(character, resource_id, amount)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Sets a resource's temporary pool (temporary hit points) to `amount`. The
@@ -860,7 +926,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Resources.set_temporary(character, resource_id, amount)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Triggers an event (a short rest, a long rest, dawn, the end of the
@@ -936,7 +1002,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Resources.trigger_event(character, event_id)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Performs a resource action: a single exchange that spends a fixed amount
@@ -1034,7 +1100,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Resources.perform(character, action_id, opts)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Applies a concept to a character: a condition (poisoned), a state
@@ -1135,7 +1201,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> AppliedConcepts.apply_concept(character, {type_id, concept_id}, opts)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Passes time for a character: `amount` (a non-negative integer) of one
@@ -1174,7 +1240,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> AppliedConcepts.pass_time(character, amount, unit)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Removes a concept applied with `apply_concept/5`. Removing a concept
@@ -1214,7 +1280,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> AppliedConcepts.remove_concept(character, {type_id, concept_id})
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Returns `{:ok, %{choices: choices, errors: errors}}`, where `choices` is the
@@ -1272,7 +1338,7 @@ defmodule ExTTRPGDev.Characters do
   when the character can't be evaluated, before or after any choice.
   """
   def auto_resolve_pending(system, character),
-    do: system |> Resolution.auto_resolve_pending(character) |> LapsedGrants.after_change(system)
+    do: system |> Resolution.auto_resolve_pending(character) |> Change.finish(system, character)
 
   @doc """
   Randomly resolves all pending progression choices for a character, regardless of level.
@@ -1294,7 +1360,7 @@ defmodule ExTTRPGDev.Characters do
   evaluated, before or after any choice.
   """
   def random_resolve_all(system, character),
-    do: system |> Resolution.random_resolve_all(character) |> LapsedGrants.after_change(system)
+    do: system |> Resolution.random_resolve_all(character) |> Change.finish(system, character)
 
   @doc """
   Returns `{:ok, %{slots: slots, errors: errors}}`, where `slots` is the list
@@ -1417,7 +1483,7 @@ defmodule ExTTRPGDev.Characters do
     do:
       system
       |> Tables.resolve_table_choice(character, scope, choice_id, answer)
-      |> LapsedGrants.after_change(system)
+      |> Change.finish(system, character)
 
   @doc """
   Builds a character from a concept with `fixed_values` (a creature, an

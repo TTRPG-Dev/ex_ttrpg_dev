@@ -8,12 +8,12 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
   # load refuses hooks that trigger each other in a cycle
   # (ResourceHookRules.check_cycles/1), so a chain always ends. A hook's
   # apply and remove record what they do to kept resources but run no
-  # hooks for it (KeptResources.after_change/4), since the check can't
-  # see that route. Characters
+  # hooks for it (Change's `run_hooks`), since the check can't see that
+  # route. Characters
   # are values: a hook that fails returns an error, and the caller keeps
   # the character it had before the change.
 
-  alias ExTTRPGDev.Characters.{AppliedConcepts, Effects, ResourceUsage}
+  alias ExTTRPGDev.Characters.{AppliedConcepts, Change, Effects, ResourceUsage}
   alias ExTTRPGDev.RuleSystem.{ResourceHookRules, Vocabulary}
 
   @resource_type Vocabulary.resource_type()
@@ -105,11 +105,23 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
 
   defp apply_concept(_system, character, nil), do: {:ok, character}
 
-  defp apply_concept(system, character, {key, opts}),
-    do: AppliedConcepts.apply_with(system, character, {key, opts}, run_hooks: false)
+  defp apply_concept(system, character, {key, opts}) do
+    system
+    |> AppliedConcepts.apply_concept(character, key, opts)
+    |> finish_without_hooks(system, character)
+  end
 
-  defp remove(system, character, key),
-    do: AppliedConcepts.remove_concept(system, character, key, run_hooks: false)
+  defp remove(system, character, key) do
+    system
+    |> AppliedConcepts.remove_concept(character, key)
+    |> finish_without_hooks(system, character)
+  end
+
+  defp finish_without_hooks({:ok, %Change{} = change}, system, character),
+    do: Change.finish({:ok, %{change | run_hooks: false}}, system, character)
+
+  defp finish_without_hooks(result, system, character),
+    do: Change.finish(result, system, character)
 
   defp reset(system, character, id) do
     with {:ok, resolved} <- Effects.resolved_nodes(system, character) do

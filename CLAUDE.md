@@ -268,8 +268,9 @@ an unrounded one fails the event or action at the table, not the load.
 against); `Effects.resolved_state/2` evaluates a second time, counting it
 against the max, only when that max differs. Usage without it (older
 saves, untouched resources) moves with the max until its next change.
-Applying, removing or ending a concept records the clamp
-(`KeptResources.after_change/4`) and runs `on_depleted` for a kept
+Every change to a character (applying, removing or ending a concept,
+items, levels, awards, answered choices) records the clamp (the shared
+change step, below) and runs `on_depleted` for a kept
 resource it takes to 0 (not for a hook's own apply/remove: the cycle check
 can't see that route); a full `recovers_on` refills to the event's
 final max.
@@ -330,8 +331,8 @@ and concepts, its own grants) is gated on that node (`Effect.gate`), so
 every granted node to all a grant could bring, any option of its choices
 included, so a `when` reading something the granted concept changes is a
 cycle. Every mutating `Characters` function ends with
-`LapsedGrants.prune/2`, deleting answers under grants that stopped
-holding. Grants can't come from or go to reserved or inventory types, nor
+`LapsedGrants.prune/2` (the shared change step, below), deleting answers
+under grants that stopped holding. Grants can't come from or go to reserved or inventory types, nor
 grant a class or appliable concept; item grants are deferred.
 
 ### Applied concepts (conditions, states)
@@ -440,13 +441,19 @@ later. `CLI.RequiredChoices` lists a missing `required = true` one as
 pending (`building_choice: true`, no scope, `id` = concept type, the
 builder's options), random resolution answers it, and `resolve_choice`
 with `choice` + `selection` and no scope records the root decision.
-Instantiated characters have no building choices.
+Instantiated characters have no building choices
+(`Characters.missing_building_choices/2`).
+
+`Characters.resolve_choice/5` answers a choice on a made character: a
+sub-choice (`scope` `{type, id}`), or with `scope` `nil` a missing
+building choice. It checks the option, adds a `grants_to = "inventory"`
+item, and ends in the shared change step like every change. The engine
+answers through it; don't append decisions to a saved character directly.
 
 A sub-choice is answered only for a concept the character has
 (`Characters.has_concept?/3`: `active_concepts/2` plus concepts picked
-through a progression, which aren't active). `resolve_table_choice/5`
-refuses the rest with `{:concept_not_held, scope}`, and the engine refuses
-concept selections the same way.
+through a progression, which aren't active). `resolve_table_choice/5` and
+`resolve_choice/5` refuse the rest with `{:concept_not_held, scope}`.
 
 ### Creatures (fixed-value characters)
 
@@ -509,6 +516,12 @@ As a heuristic: if no realistic second rule system would ever need a different v
 ## Conventions
 
 - Functions return `{:ok, result}` / `{:error, reason}`; bang variants raise.
+- Every mutating `Characters` function ends in `Change.finish/3`, the one
+  place a change's follow-up steps run: kept-resource clamps
+  (`KeptResources`), then lapsed grants (`LapsedGrants.prune/2`). An
+  operation returns the changed character, or a `%Change{}` when kept
+  resources must see it from another `before` or with `full`/`run_hooks`.
+  Never call `KeptResources` or `LapsedGrants` from an operation.
 - Evaluate a character with `Characters.resolved_state/2` (or the library's
   `Effects.resolved_nodes/2`) and pass `{:evaluation_failed, reason}` up.
   `resolved_state!/2` is only for bang functions; in the engine, unwrap with

@@ -14,10 +14,10 @@ defmodule ExTTRPGDev.Characters.Inventory do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.Change
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.InventoryItem
-  alias ExTTRPGDev.Characters.KeptResources
   alias ExTTRPGDev.RuleSystem.Expression
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -31,11 +31,12 @@ defmodule ExTTRPGDev.Characters.Inventory do
   def add_item(%LoadedSystem{} = system, %Character{} = character, {type_id, concept_id}, fields) do
     with {:ok, item} <- InventoryItem.new(type_id, concept_id, system.inventory_rules, fields),
          capped = capped(system, item, true_fields(system, item)),
-         :ok <- check_caps(system, character, {character.inventory, capped}) do
-      KeptResources.after_change(system, character, %{
-        character
-        | inventory: character.inventory ++ [item]
-      })
+         :ok <- check_caps(system, character, character.inventory, capped) do
+      {:ok,
+       %Change{
+         before: character,
+         after: %{character | inventory: character.inventory ++ [item]}
+       }}
     end
   end
 
@@ -49,11 +50,12 @@ defmodule ExTTRPGDev.Characters.Inventory do
          {:ok, updated} <- InventoryItem.set_field(item, field, value, system.inventory_rules),
          capped = capped(system, updated, newly_true(system, item, field)),
          others = List.delete_at(character.inventory, index),
-         :ok <- check_caps(system, character, {others, capped}) do
-      KeptResources.after_change(system, character, %{
-        character
-        | inventory: List.replace_at(character.inventory, index, updated)
-      })
+         :ok <- check_caps(system, character, others, capped) do
+      {:ok,
+       %Change{
+         before: character,
+         after: %{character | inventory: List.replace_at(character.inventory, index, updated)}
+       }}
     end
   end
 
@@ -94,14 +96,14 @@ defmodule ExTTRPGDev.Characters.Inventory do
   # `others` are the character's items other than the one being added or
   # changed, which are counted. Caps are evaluated against the character
   # as it is, once, and only when there are any.
-  defp check_caps(_system, _character, {_others, []}), do: :ok
+  defp check_caps(_system, _character, _others, []), do: :ok
 
-  defp check_caps(system, character, {others, capped}) do
+  defp check_caps(system, character, others, capped) do
     with {:ok, resolved} <- Effects.resolved_nodes(system, character),
-         do: Enum.find_value(capped, :ok, &cap_problem(system, &1, {others, resolved}))
+         do: Enum.find_value(capped, :ok, &cap_problem(system, &1, others, resolved))
   end
 
-  defp cap_problem(system, {type_id, field, formula}, {others, resolved}) do
+  defp cap_problem(system, {type_id, field, formula}, others, resolved) do
     case Expression.evaluate(formula, resolved) do
       {:ok, cap} when is_integer(cap) and cap >= 0 ->
         if active_count(system, others, {type_id, field}) < cap,

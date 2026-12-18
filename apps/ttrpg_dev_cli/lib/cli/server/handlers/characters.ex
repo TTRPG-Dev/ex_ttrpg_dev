@@ -9,7 +9,6 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Character
-  alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.RequiredChoices
   alias ExTTRPGDev.CLI.RollResult
   alias ExTTRPGDev.CLI.Serializer
@@ -213,59 +212,29 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)
 
-    case Characters.resolve_table_choice(
-           system,
-           character,
-           {scope_type, scope_id},
-           choice_id,
-           Common.parse_table_answer(answer)
-         ) do
-      {:ok, updated, result} ->
-        Characters.save_character!(updated, true)
-
-        data =
-          system
-          |> Common.character_with_choices_response(updated, slug, msg)
-          |> Map.put(:table_result, Common.table_result(system, result))
-
-        {:ok, data, state}
-
-      {:error, reason} ->
-        {:error, Errors.message(reason)}
-    end
+    system
+    |> Characters.resolve_table_choice(
+      character,
+      {scope_type, scope_id},
+      choice_id,
+      Common.parse_table_answer(answer)
+    )
+    |> extra(&%{table_result: Common.table_result(system, &1)})
+    |> answered(system, msg, state)
   end
 
   def handle(
         %{
           "command" => "characters.resolve_choice",
-          "character" => slug,
+          "character" => _slug,
           "scope_type" => scope_type,
           "scope_id" => scope_id,
-          "choice" => choice_id,
-          "selection" => selection
+          "choice" => _choice_id,
+          "selection" => _selection
         } = msg,
         state
-      ) do
-    character = Characters.load_character!(slug)
-    system = RuleSystems.load_system_for!(character)
-
-    scope = {scope_type, scope_id}
-    choice_def = Characters.fetch_choice_def!(system, scope, choice_id)
-    Common.check_has_concept!(system, character, scope)
-    valid = Errors.unwrap!(Characters.valid_sub_choices(system, scope, choice_def, character))
-    Common.validate_concept_selection!(selection, valid)
-
-    decision = %Decision{scope: scope, choice: choice_id, selection: selection}
-    {updated, inventory_errors} = Common.record_decision(system, character, decision)
-    Characters.save_character!(updated, true)
-
-    data =
-      system
-      |> Common.character_with_choices_response(updated, slug, msg)
-      |> Map.put(:inventory_errors, inventory_errors)
-
-    {:ok, data, state}
-  end
+      ),
+      do: resolve_selection(msg, state, {scope_type, scope_id})
 
   # Without a scope, `choice` names a character building choice (a
   # concept type) the character is missing, e.g. one its system added
@@ -274,31 +243,14 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
   def handle(
         %{
           "command" => "characters.resolve_choice",
-          "character" => slug,
-          "choice" => type,
-          "selection" => selection
+          "character" => _slug,
+          "choice" => _type,
+          "selection" => _selection
         } = msg,
         state
       )
-      when not is_map_key(msg, "scope_type") and not is_map_key(msg, "scope_id") do
-    character = Characters.load_character!(slug)
-    system = RuleSystems.load_system_for!(character)
-
-    case RequiredChoices.answer_building_choice(system, character, type, selection) do
-      {:ok, updated, inventory_errors} ->
-        Characters.save_character!(updated, true)
-
-        data =
-          system
-          |> Common.character_with_choices_response(updated, slug, msg)
-          |> Map.put(:inventory_errors, inventory_errors)
-
-        {:ok, data, state}
-
-      {:error, reason} ->
-        {:error, Errors.message(reason)}
-    end
-  end
+      when not is_map_key(msg, "scope_type") and not is_map_key(msg, "scope_id"),
+      do: resolve_selection(msg, state, nil)
 
   def handle(%{"command" => "characters.random_resolve", "character" => slug} = msg, state) do
     character = Characters.load_character!(slug)
@@ -513,4 +465,38 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
         {:error, Errors.message(reason)}
     end
   end
+
+  # Answers a choice with the message's `selection`: a sub-choice of the
+  # concept at `scope`, or with `scope` nil a building choice.
+  defp resolve_selection(%{"character" => slug} = msg, state, scope) do
+    character = Characters.load_character!(slug)
+    system = RuleSystems.load_system_for!(character)
+
+    system
+    |> Characters.resolve_choice(character, scope, msg["choice"], msg["selection"])
+    |> extra(&%{inventory_errors: &1})
+    |> answered(system, msg, state)
+  end
+
+  # What answering a choice gave besides the character, as the response
+  # fields `to_fields` makes of it.
+  defp extra({:ok, character, by_product}, to_fields),
+    do: {:ok, character, to_fields.(by_product)}
+
+  defp extra(error, _to_fields), do: error
+
+  # Saves an answered character and responds with it, its choices and
+  # `fields`, or renders the refusal.
+  defp answered({:ok, updated, fields}, system, msg, state) do
+    Characters.save_character!(updated, true)
+
+    data =
+      system
+      |> Common.character_with_choices_response(updated, msg["character"], msg)
+      |> Map.merge(fields)
+
+    {:ok, data, state}
+  end
+
+  defp answered({:error, reason}, _system, _msg, _state), do: {:error, Errors.message(reason)}
 end
