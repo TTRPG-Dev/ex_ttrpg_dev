@@ -2,10 +2,33 @@ defmodule ExTTRPGDev.RuleSystem.WildcardContributions do
   @moduledoc """
   Contributions whose target names every concept of a type,
   `type(*).field`, narrowed by an optional `filter` on their metadata (see
-  "Wildcard contribution targets" in `ExTTRPGDev.RuleSystem.Loader`).
+  "Wildcard contribution targets" below).
 
   The loader expands each into one effect per matching concept once every
   concept and node is known, so evaluation only ever sees ordinary effects.
+
+  ## Wildcard contribution targets
+
+  A `contributes` entry's `"target"` may name every concept of a type,
+  `"type(*).field"`, instead of one. It contributes to that field on every
+  concept of the type that has it as a node (concepts without it are
+  skipped, so `equipment(*).attack_bonus` reaches weapons and not armor),
+  narrowed by an optional `"filter"`: a table of plain values, each of
+  which must equal the concept's metadata value under its key, or be one
+  of its values when that is a list.
+
+  ```toml
+  [[fighting_style.archery.contributes]]
+  target = "equipment(*).attack_bonus"
+  filter = {weapon_type = "ranged"}
+  value = 2
+  ```
+
+  The loader expands it into one effect per matching concept, with the
+  entry's `"value"`, `"when"` and `"first_class_only"`. The load fails with
+  `{:error, {:invalid_contribution, message}}` when a wildcard matches no
+  concept, when a `"filter"` isn't a table of plain values, and on a
+  `"filter"` with a target that isn't a wildcard.
   """
 
   alias ExTTRPGDev.RuleSystem.{Effect, Vocabulary}
