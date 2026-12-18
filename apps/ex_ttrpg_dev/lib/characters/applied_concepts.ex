@@ -15,8 +15,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     Change,
     Character,
     Duration,
-    Effects,
-    KeptResources
+    Effects
   }
 
   alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, TimeRules, Vocabulary}
@@ -27,23 +26,11 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   See `ExTTRPGDev.Characters.apply_concept/5` for documentation.
   """
-  def apply_concept(%LoadedSystem{} = system, %Character{} = character, {type_id, id}, opts) do
-    apply_with(system, character, {{type_id, id}, opts}, run_hooks: true)
-  end
-
-  @doc false
-  # As apply_concept/4; `kept_opts` set the Change's fields (a hook
-  # applying a concept passes `run_hooks: false`).
-  def apply_with(system, character, {key, opts}, kept_opts) do
-    with {:ok, application} <- application(system, key, opts) do
-      KeptResources.after_change(
-        system,
-        struct!(
-          %Change{before: character, after: put_application(system, character, application)},
-          kept_opts
-        )
-      )
-    end
+  def apply_concept(%LoadedSystem{} = system, %Character{} = character, key, opts) do
+    with {:ok, application} <- application(system, key, opts),
+         do:
+           {:ok,
+            %Change{before: character, after: put_application(system, character, application)}}
   end
 
   @doc """
@@ -51,25 +38,14 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   See `ExTTRPGDev.Characters.remove_concept/4` for documentation.
   """
-  def remove_concept(%LoadedSystem{} = system, %Character{} = character, key),
-    do: remove_concept(system, character, key, run_hooks: true)
-
-  @doc false
-  # As remove_concept/3; `kept_opts` as for apply_with/4.
-  def remove_concept(system, character, {type_id, _id} = key, kept_opts) do
+  def remove_concept(%LoadedSystem{} = system, %Character{} = character, {type_id, _id} = key) do
     applied? = Enum.any?(character.applied_concepts, &(AppliedConcept.key(&1) == key))
 
     # An applied entry can always be removed, even one the system no
     # longer declares or can no longer apply.
     cond do
       applied? ->
-        KeptResources.after_change(
-          system,
-          struct!(
-            %Change{before: character, after: delete_entry(system, character, key)},
-            kept_opts
-          )
-        )
+        {:ok, %Change{before: character, after: delete_entry(system, character, key)}}
 
       not AppliedRules.appliable?(system, type_id) ->
         {:error, {:not_appliable, type_id}}
@@ -270,10 +246,11 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     with :ok <- check_time_units(units),
          :ok <- check_time_amount(amount),
          {:ok, base} <- TimeRules.to_base(units, amount, unit) do
-      KeptResources.after_change(system, %Change{
-        before: character,
-        after: pass_base_time(system, character, base)
-      })
+      {:ok,
+       %Change{
+         before: character,
+         after: pass_base_time(system, character, base)
+       }}
     end
   end
 

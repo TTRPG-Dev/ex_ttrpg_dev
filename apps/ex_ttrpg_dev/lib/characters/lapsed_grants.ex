@@ -4,8 +4,9 @@ defmodule ExTTRPGDev.Characters.LapsedGrants do
   no longer holds (see "Grants" in `ExTTRPGDev.RuleSystem.Loader`): the
   granted concept's own choices, and those of the concepts its choices
   selected. Each `ExTTRPGDev.Characters` function that changes a
-  character ends with `prune/2`, so a grant that holds again asks its
-  choices afresh, as an applied concept does when applied again.
+  character ends with `prune/2` (through `Characters.Change`'s shared
+  step), so a grant that holds again asks its choices afresh, as an
+  applied concept does when applied again.
 
   Until then the answers apply only while the grant holds (see
   `ExTTRPGDev.RuleSystem.GrantRules`), so a character changed some other
@@ -39,21 +40,4 @@ defmodule ExTTRPGDev.Characters.LapsedGrants do
       _ -> character
     end
   end
-
-  @doc """
-  `prune/2` on the character a `ExTTRPGDev.Characters` function returns:
-  `{:ok, character}`, `{:ok, character, extra}`, `{character, extra}` or
-  a bare character. Anything else (an error) is returned as is.
-  """
-  @spec after_change(term(), struct()) :: term()
-  def after_change({:ok, %Character{} = character}, system), do: {:ok, prune(system, character)}
-
-  def after_change({:ok, %Character{} = character, extra}, system),
-    do: {:ok, prune(system, character), extra}
-
-  def after_change({%Character{} = character, extra}, system),
-    do: {prune(system, character), extra}
-
-  def after_change(%Character{} = character, system), do: prune(system, character)
-  def after_change(other, _system), do: other
 end

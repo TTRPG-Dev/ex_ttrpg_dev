@@ -18,7 +18,6 @@ defmodule ExTTRPGDev.Characters.Resources do
   alias ExTTRPGDev.Characters.Change
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
-  alias ExTTRPGDev.Characters.KeptResources
   alias ExTTRPGDev.Characters.ResourceHooks
   alias ExTTRPGDev.Characters.RolledActions
   alias ExTTRPGDev.Characters.ResourceUsage
@@ -192,11 +191,12 @@ defmodule ExTTRPGDev.Characters.Resources do
           |> AppliedConcepts.count_event(character, event_id)
           |> then(&pass_event_time(system, &1, event_meta))
 
-        KeptResources.after_change(system, %Change{
-          before: character,
-          after: changed,
-          full: full_recoveries(system, event_id)
-        })
+        {:ok,
+         %Change{
+           before: character,
+           after: changed,
+           full: full_recoveries(system, event_id)
+         }}
       end
     end
   end
@@ -361,13 +361,8 @@ defmodule ExTTRPGDev.Characters.Resources do
            ResourceHooks.after_change(system, character, spent, {spend_id, resolved, 0}),
          {:ok, character, result} <-
            restore_action(system, spent, resolved, {action_id, action.restores}) do
-      with {:ok, character} <-
-             KeptResources.after_change(system, %Change{
-               before: character,
-               after: apply_application(system, character, applied)
-             }) do
-        {:ok, character, result}
-      end
+      change = %Change{before: character, after: apply_application(system, character, applied)}
+      {:ok, change, result}
     end
   end
 

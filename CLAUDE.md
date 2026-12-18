@@ -268,8 +268,8 @@ an unrounded one fails the event or action at the table, not the load.
 against); `Effects.resolved_state/2` evaluates a second time, counting it
 against the max, only when that max differs. Usage without it (older
 saves, untouched resources) moves with the max until its next change.
-Applying, removing or ending a concept records the clamp
-(`KeptResources.after_change/2`) and runs `on_depleted` for a kept
+Applying, removing or ending a concept records the clamp (the shared
+change step, below) and runs `on_depleted` for a kept
 resource it takes to 0 (not for a hook's own apply/remove: the cycle check
 can't see that route); a full `recovers_on` refills to the event's
 final max.
@@ -330,8 +330,8 @@ and concepts, its own grants) is gated on that node (`Effect.gate`), so
 every granted node to all a grant could bring, any option of its choices
 included, so a `when` reading something the granted concept changes is a
 cycle. Every mutating `Characters` function ends with
-`LapsedGrants.prune/2`, deleting answers under grants that stopped
-holding. Grants can't come from or go to reserved or inventory types, nor
+`LapsedGrants.prune/2` (the shared change step, below), deleting answers
+under grants that stopped holding. Grants can't come from or go to reserved or inventory types, nor
 grant a class or appliable concept; item grants are deferred.
 
 ### Applied concepts (conditions, states)
@@ -509,6 +509,12 @@ As a heuristic: if no realistic second rule system would ever need a different v
 ## Conventions
 
 - Functions return `{:ok, result}` / `{:error, reason}`; bang variants raise.
+- Every mutating `Characters` function ends in `Change.finish/3`, the one
+  place a change's follow-up steps run: kept-resource clamps
+  (`KeptResources`), then lapsed grants (`LapsedGrants.prune/2`). An
+  operation returns the changed character, or a `%Change{}` when kept
+  resources must see it from another `before` or with `full`/`run_hooks`.
+  Never call `KeptResources` or `LapsedGrants` from an operation.
 - Evaluate a character with `Characters.resolved_state/2` (or the library's
   `Effects.resolved_nodes/2`) and pass `{:evaluation_failed, reason}` up.
   `resolved_state!/2` is only for bang functions; in the engine, unwrap with
