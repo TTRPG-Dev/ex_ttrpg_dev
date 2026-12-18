@@ -54,5 +54,6 @@ defmodule ExTTRPGDev.Characters.Change do
   defp settle(system, _before, %__MODULE__{} = change),
     do: KeptResources.after_change(system, change)
 
-  defp settle(_system, _before, %Character{} = character), do: {:ok, character}
+  defp settle(system, before, %Character{} = character),
+    do: KeptResources.after_change(system, %__MODULE__{before: before, after: character})
 end

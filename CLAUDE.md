@@ -268,7 +268,8 @@ an unrounded one fails the event or action at the table, not the load.
 against); `Effects.resolved_state/2` evaluates a second time, counting it
 against the max, only when that max differs. Usage without it (older
 saves, untouched resources) moves with the max until its next change.
-Applying, removing or ending a concept records the clamp (the shared
+Every change to a character (applying, removing or ending a concept,
+items, levels, awards, answered choices) records the clamp (the shared
 change step, below) and runs `on_depleted` for a kept
 resource it takes to 0 (not for a hook's own apply/remove: the cycle check
 can't see that route); a full `recovers_on` refills to the event's

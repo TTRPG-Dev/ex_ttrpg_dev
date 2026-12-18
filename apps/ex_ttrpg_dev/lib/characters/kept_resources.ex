@@ -1,16 +1,17 @@
 defmodule ExTTRPGDev.Characters.KeptResources do
   @moduledoc false
-  # Writes down what a change to a character's applied concepts did to
-  # its kept resources (`keeps = "current"`; see "Resources, events and
-  # resource actions" in ExTTRPGDev.RuleSystem.Loader).
+  # Writes down what a change to a character did to its kept resources
+  # (`keeps = "current"`; see "Resources, events and resource actions" in
+  # ExTTRPGDev.RuleSystem.Loader).
   #
   # A kept resource's usage records the max it was counted against, and
   # evaluation counts it again against a moved max (Characters.Resources
   # .usage_effects/3). That reads a max that drops and comes back as never
-  # having dropped: 10 of 13, max to 6, back to 13 reads 10 of 13. Applying
-  # or removing a concept (exhaustion, then greater restoration) is how a
-  # max mostly moves at the table, so each such change records the clamp
-  # here, and a kept resource it takes to 0 runs its on_depleted hooks.
+  # having dropped: 10 of 13, max to 6, back to 13 reads 10 of 13. So every
+  # change to a character (Characters.Change.finish/3) records the clamp
+  # here: applying or removing a concept (exhaustion, then greater
+  # restoration), but also an item, a level or an answered choice. A kept
+  # resource a change takes to 0 runs its on_depleted hooks.
 
   alias ExTTRPGDev.Characters.{Change, Effects, ResourceHooks, ResourceUsage}
   alias ExTTRPGDev.RuleSystem.{ResourceRules, Vocabulary}
