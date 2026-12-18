@@ -3,7 +3,7 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   Applying concepts to a character and removing them (conditions, states
   such as raging, exhaustion), and how the applied list reaches the
   character's active concepts and the `level` nodes the loader synthesizes
-  (see "Applied concepts" in `ExTTRPGDev.RuleSystem.Loader`).
+  (see "Applied concepts" in `ExTTRPGDev.RuleSystem.AppliedRules`).
 
   Callers should use the delegating functions on `ExTTRPGDev.Characters`
   (e.g. `ExTTRPGDev.Characters.apply_concept/5`); this module hosts the

@@ -1,12 +1,76 @@
 defmodule ExTTRPGDev.RuleSystem.AppliedRules do
   @moduledoc """
   Reads and validates a system's appliable concepts (see "Applied
-  concepts" in `ExTTRPGDev.RuleSystem.Loader`): which concept types can be
-  applied to a character, how many levels a concept has, and the nodes
-  the loader synthesizes on them.
+  concepts" below): which concept types can be applied to a character, how
+  many levels a concept has, and the nodes the loader synthesizes on them.
+  Applying and removing them is `ExTTRPGDev.Characters.apply_concept/5` and
+  `remove_concept/4`.
 
   The readers tolerate the partial module maps hand-built systems carry,
   and assume metadata the loader has validated.
+
+  ## Applied concepts
+
+  Concepts of the types a system lists in `appliable_concept_types` (see
+  `ExTTRPGDev.RuleSystem.RuleModule`) can be applied to a character and
+  removed again: conditions (poisoned, prone), states (raging), exhaustion.
+  While applied, a concept is active like one chosen through a decision:
+  its `contributes`, its metadata and its decided choices apply. See
+  `ExTTRPGDev.Characters.apply_concept/5`. Keys:
+
+  - `"levels"` *(positive integer, optional)* — the concept has levels
+    `1..levels` (exhaustion's 6): applying it gains or loses levels, or
+    sets one. Without
+    it the concept is applied or not.
+  - `"ends_on"` *(list, optional)* — the events that end the concept (see
+    `"event"` above): an event ID, which ends it on the event's first
+    occurrence, or `{event = id, after = n}`, which ends it on the `n`th (a
+    positive integer). With several entries, whichever comes first ends it.
+    It's a default: applying the concept may give another. A turn boundary
+    is an event the content declares (`[event.turn_start]`), so "until the
+    start of your next turn" is `ends_on = [{event = "turn_start", after = 1}]`.
+    Without it the concept stays applied until removed. See
+    `ExTTRPGDev.Characters.trigger_event/3`.
+  - `"lasts"` *(`{amount = n, unit = id}`, optional)* — how long the
+    concept lasts in time (see "Time units" below), e.g. *mage armor*'s
+    `{amount = 8, unit = "hour"}`. It counts down as the caller passes
+    time (`ExTTRPGDev.Characters.pass_time/4`), and is a default like
+    `ends_on`. With both, whichever comes first ends the concept. Needs a
+    system with time units.
+  - `"reduced_on"` *(list of `{event = id, amount = n}`, optional)* — on a
+    concept with `levels`, the events that lower its level by `amount` (a
+    positive integer), removing it at 0: exhaustion's
+    `reduced_on = [{event = "long_rest", amount = 1}]`.
+
+  Found on a concept of any other type, these keys are ignored with a
+  warning. An `ends_on` or `reduced_on` naming an event the system doesn't
+  declare, or otherwise malformed, fails the load with
+  `{:invalid_ends_on, message}` or `{:invalid_reduced_on, message}`, as
+  does a `reduced_on` on a concept without `levels`. A `lasts` naming an
+  undeclared unit, with an amount that isn't a positive integer, or in a
+  system without time units fails it with `{:invalid_lasts, message}`.
+
+  The loader adds these nodes to every concept of an appliable type, so
+  formulas, including `when` conditions, can read the character's state
+  (e.g. `when = "condition('exhaustion').level >= 3"`):
+
+  - `level` — an accumulator, base `0`, that the character's applied list
+    contributes to: the applied level, `1` for a concept without levels,
+    and `0` when it isn't applied.
+  - `applied` — `level >= 1`, a boolean.
+
+  These field names are reserved on those concepts: authoring a node with
+  one of them fails the load with `{:reserved_applied_field, ref}`, and
+  contributing to one (through `contributes` or `metadata_contributions`)
+  fails it with `{:applied_field_contribution, message}`. A `levels` that
+  isn't a positive integer fails it with `{:invalid_levels, message}`.
+
+  A concept of an appliable type is the character's only by being applied.
+  Selecting one any other way (a choice or progression of that type, a
+  table entry naming one, an instantiable concept of that type or with
+  such a root decision) would make it active while its `applied` node
+  reads `false` and `remove_concept/4` couldn't take it away, so it fails
+  the load with `{:appliable_concept_selected, message}`.
   """
 
   alias ExTTRPGDev.RuleSystem.{Effect, Selections, TimeRules, Vocabulary}

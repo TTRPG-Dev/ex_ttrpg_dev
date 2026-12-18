@@ -222,54 +222,18 @@ that stopped holding are deleted by the shared change step
 ### Applied concepts (conditions, states)
 
 `appliable_concept_types` in `[module]` lists the concept types a character
-can have applied and removed (not reserved types, the class type, or a
-creation choice). An applied concept is active like a chosen one, so its
-`contributes`, metadata and decided choices apply, and its unanswered choices
-are listed by `pending_choices/3`. The loader adds `level`
-(0 when not applied) and `applied` nodes to every concept of those types, fed
-by `Character.applied_concepts` (`%AppliedConcept{type, id, level, durations}`), so
-`when` reads them without DAG cycles. Content may not author or contribute to
-those nodes, or select such a concept any way but applying it (a choice,
-progression, table entry or creature decision of that type fails the load).
+can have applied and removed (conditions, states, exhaustion). An applied
+concept is active like a chosen one. The loader adds `level` and `applied`
+nodes to every concept of those types, fed by `Character.applied_concepts`
+(`%AppliedConcept{type, id, level, durations}`), so `when` reads them without
+DAG cycles. Format (`levels`, `ends_on`, `lasts`, `reduced_on`) and what
+fails the load: `RuleSystem.AppliedRules`. At the table:
+`Characters.apply_concept/5` (levels and durations), `remove_concept/4`,
+`trigger_event/3` (counts durations down) and `pass_time/4`.
 
-```toml
-[event.turn_start]                             # a turn boundary is just an event
-
-[condition.dodging]
-ends_on = [{event = "turn_start", after = 1}] # bare "long_rest" = first occurrence
-
-[condition.exhaustion]
-levels = 6                                    # 1..6; without it, applied or not
-reduced_on = [{event = "long_rest", amount = 1}]  # leveled only; removed at 0
-[[condition.exhaustion.contributes]]
-target = "character_trait('speed').feet"
-value = -15
-when = "condition('exhaustion').level >= 2"
-
-[resource_action.rage]                        # restores optional; needs restores and/or applies
-spends = {resource = "rages", amount = 1}
-applies = {type = "condition", id = "raging"} # leveled: add_levels = n or level = n; may give ends_on
-```
-
-`Characters.apply_concept/5` (a leveled concept takes `add_levels:` to gain or
-lose levels, capped at `levels` and removed at 0, or `level:` to set one), `remove_concept/4` (no-op when not applied; deletes the answers under what it
-removes).
-`perform/4` spends and applies together or neither, and spends even when the
-concept is already applied.
-
-Durations: `ends_on` and `lasts` (time, below) are defaults; giving either of
-`apply_concept/5`'s `ends_on:` / `lasts:` (or `applies.ends_on` / `.lasts`)
-replaces the *whole* default duration for that application (what isn't given,
-it doesn't have). Each application adds a
-`%Duration{ends_on: [%Countdown{event, remaining}], time_left: %TimeLeft{remaining, unit} | nil}`
-to the entry (SRD: "each instance of the condition has its own duration"); a
-duration ends when any countdown or its time left hits 0, and the concept is
-removed when its last duration ends. An identical duration isn't added twice,
-one that never ends replaces the rest, and losing levels adds none.
-`durations: nil` (saved before #259) stands for the concept's default.
-`trigger_event/3` counts down durations, then applies `reduced_on`, then
-passes the event's `takes` time; compare `applied_concepts` before and after
-to see what ended.
+Each application adds its own `%Duration{}` to the entry (SRD: "each
+instance of the condition has its own duration"). `durations: nil` (saved
+before #259) stands for the concept's default.
 
 ### Time units
 

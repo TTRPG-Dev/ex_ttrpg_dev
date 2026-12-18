@@ -987,7 +987,7 @@ defmodule ExTTRPGDev.Characters do
     recovers, not even the event's other resources. The usual cause is an
     unrounded `/` in the amount formula, which gives a fraction at some
     levels; wrap it in `floor(...)` or `ceil(...)` (see "Whole-number
-    amounts" in `ExTTRPGDev.RuleSystem.Loader`)
+    amounts" in `ExTTRPGDev.RuleSystem.ResourceRules`)
   - `{:invalid_resource_max, resource_id, value}` — a resource the event
     empties has a max that isn't a non-negative integer (see `spend/5`)
   - `{:evaluation_failed, reason}` — see `spend/5`
@@ -1126,7 +1126,7 @@ defmodule ExTTRPGDev.Characters do
 
   Options for how long this application lasts, in place of the concept's
   own `ends_on` and `lasts` (see "Applied concepts" in
-  `ExTTRPGDev.RuleSystem.Loader`). The same condition can last differently
+  `ExTTRPGDev.RuleSystem.AppliedRules`). The same condition can last differently
   by source (poisoned by a poison for an hour, by a bite until a save), so
   the caller can say. Giving either replaces the concept's whole default
   duration: what isn't given, this application doesn't have. So
