@@ -46,6 +46,17 @@ defmodule ExTTRPGDev.Characters.Resolution do
     resolve_all(system, character, &resolvable?/1, &random_value_method/1)
   end
 
+  @doc false
+  # Randomly answers every pending sub-choice (a choice of a concept the
+  # character has, tables included), leaving progressions alone: what
+  # random_character!/1 makes after picking roots. `{:ok, character,
+  # resolutions}` or `{:error, {:evaluation_failed, reason}}`.
+  def resolve_sub_choices(%LoadedSystem{} = system, %Character{} = character),
+    do: resolve_all(system, character, &resolvable_sub_choice?/1, &random_value_method/1)
+
+  defp resolvable_sub_choice?(%{scope_type: _} = entry), do: resolvable?(entry)
+  defp resolvable_sub_choice?(_entry), do: false
+
   defp resolvable_at_level_1?(%{type: :pending, table: _, earned_at_level: level})
        when level in [nil, 1],
        do: true
