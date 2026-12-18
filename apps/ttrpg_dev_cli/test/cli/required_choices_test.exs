@@ -96,7 +96,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
           %{"ability('strength').score" => 10}
         )
 
-      assert RequiredChoices.missing_building_choices(system, TablesSystem.acolyte()) == [
+      assert Characters.missing_building_choices(system, TablesSystem.acolyte()) == [
                feat_choice
              ]
 
@@ -164,7 +164,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
     end
   end
 
-  describe "answer_building_choice/4" do
+  describe "Characters.resolve_choice/5 on a building choice" do
     test "recomputes the progression slots the new concept brings" do
       srd = RuleSystems.load_system!("dnd_5e_srd")
       built = Characters.random_character!(srd)
@@ -176,7 +176,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
       }
 
       {:ok, wizard, _inventory_errors} =
-        RequiredChoices.answer_building_choice(srd, classless, "class", "wizard")
+        Characters.resolve_choice(srd, classless, nil, "class", "wizard")
 
       {:ok, %{slots: slots}} = Characters.compute_pending_choice_slots(srd, wizard)
       assert slots != []
@@ -187,9 +187,9 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
       srd = RuleSystems.load_system!("dnd_5e_srd")
       {:ok, wolf} = Characters.instantiate(srd, "creature", "wolf")
 
-      assert RequiredChoices.missing_building_choices(srd, wolf) == []
+      assert Characters.missing_building_choices(srd, wolf) == []
 
-      assert RequiredChoices.answer_building_choice(srd, wolf, "class", "fighter") ==
+      assert Characters.resolve_choice(srd, wolf, nil, "class", "fighter") ==
                {:error, {:instantiated, "class"}}
     end
   end
