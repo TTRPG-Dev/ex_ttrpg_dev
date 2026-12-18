@@ -8,7 +8,7 @@ defmodule ExTTRPGDev.Characters.ResourceHooks do
   # load refuses hooks that trigger each other in a cycle
   # (ResourceHookRules.check_cycles/1), so a chain always ends. A hook's
   # apply and remove record what they do to kept resources but run no
-  # hooks for it (KeptResources.after_change/4), since the check can't
+  # hooks for it (KeptResources.after_change/2), since the check can't
   # see that route. Characters
   # are values: a hook that fails returns an error, and the caller keeps
   # the character it had before the change.

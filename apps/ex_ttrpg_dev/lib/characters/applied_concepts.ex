@@ -10,7 +10,15 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   implementation.
   """
 
-  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration, Effects, KeptResources}
+  alias ExTTRPGDev.Characters.{
+    AppliedConcept,
+    Change,
+    Character,
+    Duration,
+    Effects,
+    KeptResources
+  }
+
   alias ExTTRPGDev.RuleSystem.{AppliedRules, Effect, TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -24,15 +32,16 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   end
 
   @doc false
-  # As apply_concept/4; `kept_opts` go to KeptResources.after_change/4
-  # (a hook applying a concept passes `run_hooks: false`).
+  # As apply_concept/4; `kept_opts` set the Change's fields (a hook
+  # applying a concept passes `run_hooks: false`).
   def apply_with(system, character, {key, opts}, kept_opts) do
     with {:ok, application} <- application(system, key, opts) do
       KeptResources.after_change(
         system,
-        character,
-        put_application(system, character, application),
-        kept_opts
+        struct!(
+          %Change{before: character, after: put_application(system, character, application)},
+          kept_opts
+        )
       )
     end
   end
@@ -56,9 +65,10 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
       applied? ->
         KeptResources.after_change(
           system,
-          character,
-          delete_entry(system, character, key),
-          kept_opts
+          struct!(
+            %Change{before: character, after: delete_entry(system, character, key)},
+            kept_opts
+          )
         )
 
       not AppliedRules.appliable?(system, type_id) ->
@@ -260,7 +270,10 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     with :ok <- check_time_units(units),
          :ok <- check_time_amount(amount),
          {:ok, base} <- TimeRules.to_base(units, amount, unit) do
-      KeptResources.after_change(system, character, pass_base_time(system, character, base))
+      KeptResources.after_change(system, %Change{
+        before: character,
+        after: pass_base_time(system, character, base)
+      })
     end
   end
 

@@ -14,6 +14,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.Change
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Effects
@@ -68,7 +69,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
                  pool_config,
                  ctx.eligible
                ) do
-          KeptResources.after_change(system, character, changed)
+          KeptResources.after_change(system, %Change{before: character, after: changed})
         end
     end
   end
@@ -100,9 +101,9 @@ defmodule ExTTRPGDev.Characters.Preparation do
 
         case InventoryItem.new(type_id, concept_id, system.inventory_rules, initial_fields) do
           {:ok, item} ->
-            KeptResources.after_change(system, character, %{
-              character
-              | inventory: character.inventory ++ [item]
+            KeptResources.after_change(system, %Change{
+              before: character,
+              after: %{character | inventory: character.inventory ++ [item]}
             })
 
           error ->

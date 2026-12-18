@@ -14,6 +14,7 @@ defmodule ExTTRPGDev.Characters.Inventory do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.Change
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.InventoryItem
@@ -32,9 +33,9 @@ defmodule ExTTRPGDev.Characters.Inventory do
     with {:ok, item} <- InventoryItem.new(type_id, concept_id, system.inventory_rules, fields),
          capped = capped(system, item, true_fields(system, item)),
          :ok <- check_caps(system, character, {character.inventory, capped}) do
-      KeptResources.after_change(system, character, %{
-        character
-        | inventory: character.inventory ++ [item]
+      KeptResources.after_change(system, %Change{
+        before: character,
+        after: %{character | inventory: character.inventory ++ [item]}
       })
     end
   end
@@ -50,9 +51,9 @@ defmodule ExTTRPGDev.Characters.Inventory do
          capped = capped(system, updated, newly_true(system, item, field)),
          others = List.delete_at(character.inventory, index),
          :ok <- check_caps(system, character, {others, capped}) do
-      KeptResources.after_change(system, character, %{
-        character
-        | inventory: List.replace_at(character.inventory, index, updated)
+      KeptResources.after_change(system, %Change{
+        before: character,
+        after: %{character | inventory: List.replace_at(character.inventory, index, updated)}
       })
     end
   end
