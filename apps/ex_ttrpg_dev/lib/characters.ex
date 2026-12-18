@@ -1495,7 +1495,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Builds a character from a concept with `fixed_values` (a creature, an
   NPC), instead of rolling one (see "Instantiable concepts" in
-  `ExTTRPGDev.RuleSystem.Loader`).
+  `ExTTRPGDev.RuleSystem.InstanceRules`).
 
   The character's generated values are the concept's `fixed_values`, so
   nothing is rolled. Its root decisions are the concept itself, which

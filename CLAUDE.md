@@ -284,33 +284,12 @@ through a progression, which aren't active). `resolve_table_choice/5` and
 
 A concept with `fixed_values` is instantiable: `Characters.instantiate(system,
 type, id)` builds a `Character` from it without rolling. The library owns no
-creature type. `fixed_values` must cover every `generated` node, and the load
-fails otherwise. The character's root decisions are the concept itself (so its
-`contributes` apply), followed by its `decisions`.
-
-```toml
-[creature.wolf]
-name = "Wolf"
-decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
-contributes = [{target = "character_trait('max_hit_points').points", value = 11}]
-
-[creature.wolf.fixed_values]
-"ability('strength').base_score" = 12   # every generated node, keyed by node ref
-```
-
-A decision with `apply = false` is attributed, not applied: the creature *is*
-that concept (a drow is an elf), but its stat block already includes the
-concept's mechanics. `active_concepts/2` skips it, so it and every concept
-reached only through its choices contribute nothing, add nothing to the
-sheet's lists, grant no starting equipment and have no pending choices.
-`Characters.attributed_concepts/2` lists them; the CLI sheet marks them
-"(identity only)". Stored on `Decision.apply` (default `true`, JSON only when
-false). Not allowed on the `class_concept_type`.
-
-```toml
-[creature.drow]
-decisions = [{choice = "race", selection = "elf", apply = false}]
-```
+creature type. Its root decisions are the concept itself (so its `contributes`
+apply), followed by its `decisions`. A decision with `apply = false` is
+attributed, not applied: the creature *is* that concept (a drow is an elf), but
+its stat block already includes the concept's mechanics
+(`Characters.attributed_concepts/2`; the CLI sheet marks them "(identity
+only)"). Format and checks: `RuleSystem.InstanceRules`.
 
 `Character.linked_characters` (`%{label => Character}`) embeds other characters
 (a Wild Shape form, a familiar), saved and loaded with their owner. A linked
