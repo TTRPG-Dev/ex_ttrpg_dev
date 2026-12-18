@@ -164,6 +164,40 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
       assert [] = drill_options.(gated.("ability(option).total > 100"))
     end
 
+    # pending_choices/3 lists an optional choice too; the builder asks only
+    # required ones, in the shape it always has (#344).
+    test "a builder sub-choice list leaves out optional choices", %{system: system} do
+      with_drill = fn required ->
+        put_in(system.concept_metadata[{"background", "acolyte"}]["choices"]["drill"], %{
+          "type" => "ability",
+          "required" => required
+        })
+      end
+
+      ids = fn system ->
+        "background"
+        |> Serializer.serialize_concept_sub_choices("acolyte", TablesSystem.acolyte(), system)
+        |> Enum.map(& &1.id)
+      end
+
+      assert ids.(with_drill.(false)) == ["bond", "boon"]
+      assert ids.(with_drill.(true)) == ["bond", "boon", "drill"]
+
+      drill =
+        "background"
+        |> Serializer.serialize_concept_sub_choices(
+          "acolyte",
+          TablesSystem.acolyte(),
+          with_drill.(true)
+        )
+        |> Enum.find(&(&1.id == "drill"))
+
+      assert drill |> Map.keys() |> Enum.sort() ==
+               [:count, :id, :name, :options, :scope_id, :scope_type, :type]
+
+      assert Enum.map(drill.options, & &1.id) == ["strength"]
+    end
+
     test "a pending table choice names its table and rows", %{system: system} do
       pick = %Decision{
         scope: {"character_progression", "feat_pick"},
