@@ -8,7 +8,7 @@ defmodule ExTTRPGDev.RuleSystem.TableRules do
   readers assume validated metadata.
   """
 
-  alias ExTTRPGDev.RuleSystem.{Dice, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Dice, Selections, Vocabulary}
 
   @table_type Vocabulary.table_type()
 
@@ -126,38 +126,11 @@ defmodule ExTTRPGDev.RuleSystem.TableRules do
       else:
         reaches?(
           metadata,
-          rest ++ choice_targets(metadata, key),
+          rest ++ Selections.choice_targets(metadata, key),
           target,
           Map.put(seen, key, true)
         )
   end
-
-  @doc false
-  # The concepts a concept's choices could select (see entry_leading_back/3).
-  def choice_targets(metadata, key) do
-    case metadata[key] do
-      %{"choices" => choices} when is_map(choices) ->
-        Enum.flat_map(choices, fn {_id, choice_def} -> targets(choice_def, metadata) end)
-
-      _ ->
-        []
-    end
-  end
-
-  defp targets(%{"type" => @table_type, "table" => table_id}, metadata),
-    do: concept_entries(metadata[{@table_type, table_id}])
-
-  # Inventory grants are items, which make no choices.
-  defp targets(%{"grants_to" => "inventory"}, _metadata), do: []
-
-  defp targets(%{"type" => type, "options" => options}, _metadata) when is_list(options),
-    do: for(id <- options, is_binary(id), do: {type, id})
-
-  # No declared options: any concept of the type can be chosen.
-  defp targets(%{"type" => type}, metadata) when is_binary(type),
-    do: for({{^type, id}, _meta} <- metadata, do: {type, id})
-
-  defp targets(_choice_def, _metadata), do: []
 
   defp concept_entries(%{"entries" => entries}) when is_list(entries),
     do: for(%{"type" => type, "id" => id} <- entries, do: {type, id})

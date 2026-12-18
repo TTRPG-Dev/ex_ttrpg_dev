@@ -19,7 +19,7 @@ defmodule ExTTRPGDev.RuleSystem.GrantRules do
   before validation reports them.
   """
 
-  alias ExTTRPGDev.RuleSystem.{Effect, Expression, Node, TableRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Effect, Expression, Node, Selections, Vocabulary}
 
   @grants_key Vocabulary.grants_key()
   @granted_field Vocabulary.granted_field()
@@ -255,7 +255,7 @@ defmodule ExTTRPGDev.RuleSystem.GrantRules do
       else:
         reach(
           metadata,
-          TableRules.choice_targets(metadata, key) ++ rest,
+          Selections.choice_targets(metadata, key) ++ rest,
           Map.put(seen, key, true)
         )
   end
