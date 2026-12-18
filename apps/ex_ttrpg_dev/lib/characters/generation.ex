@@ -13,7 +13,7 @@ defmodule ExTTRPGDev.Characters.Generation do
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Resolution
-  alias ExTTRPGDev.RuleSystem.PcAvailability
+  alias ExTTRPGDev.RuleSystem.{PcAvailability, Selections}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -64,24 +64,8 @@ defmodule ExTTRPGDev.Characters.Generation do
   See `ExTTRPGDev.Characters.root_concept_ids/2` for documentation.
   """
   def root_concept_ids(concept_metadata, type_id) do
-    all_ids =
-      concept_metadata
-      |> Enum.filter(fn {{t, _}, meta} -> t == type_id and PcAvailability.available?(meta) end)
-      |> Enum.map(fn {{_, id}, _} -> id end)
-
-    sub_ids =
-      concept_metadata
-      |> Enum.flat_map(fn {_, meta} -> sub_option_ids(meta, type_id) end)
-      |> MapSet.new()
-
-    Enum.reject(all_ids, &MapSet.member?(sub_ids, &1))
-  end
-
-  defp sub_option_ids(meta, type_id) do
-    meta
-    |> Map.get("choices", %{})
-    |> Enum.flat_map(fn {_, choice_def} ->
-      if choice_def["type"] == type_id, do: choice_def["options"] || [], else: []
-    end)
+    for id <- Selections.root_ids(concept_metadata, type_id),
+        PcAvailability.available?(concept_metadata, type_id, id),
+        do: id
   end
 end
