@@ -441,13 +441,19 @@ later. `CLI.RequiredChoices` lists a missing `required = true` one as
 pending (`building_choice: true`, no scope, `id` = concept type, the
 builder's options), random resolution answers it, and `resolve_choice`
 with `choice` + `selection` and no scope records the root decision.
-Instantiated characters have no building choices.
+Instantiated characters have no building choices
+(`Characters.missing_building_choices/2`).
+
+`Characters.resolve_choice/5` answers a choice on a made character: a
+sub-choice (`scope` `{type, id}`), or with `scope` `nil` a missing
+building choice. It checks the option, adds a `grants_to = "inventory"`
+item, and ends in the shared change step like every change. The engine
+answers through it; don't append decisions to a saved character directly.
 
 A sub-choice is answered only for a concept the character has
 (`Characters.has_concept?/3`: `active_concepts/2` plus concepts picked
-through a progression, which aren't active). `resolve_table_choice/5`
-refuses the rest with `{:concept_not_held, scope}`, and the engine refuses
-concept selections the same way.
+through a progression, which aren't active). `resolve_table_choice/5` and
+`resolve_choice/5` refuse the rest with `{:concept_not_held, scope}`.
 
 ### Creatures (fixed-value characters)
 
