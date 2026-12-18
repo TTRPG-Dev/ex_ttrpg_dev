@@ -251,23 +251,15 @@ deferred.
 choice with `type = "table"` rolls on one. Answers are stored on the
 `Decision`: text entries and the player's own words go in `text` (with
 `selection` nil); a concept entry is a normal `selection` and becomes active.
+Format and checks: `RuleSystem.TableRules`. At the table:
+`Characters.roll_table/2`, `table_rows/2`, `resolve_table_choice/5`.
 
-```toml
-[table.acolyte_bond]
-dice = "1d6"                                  # one entry per total, lowest first; no multiplier
-entries = ["I would die to recover...", {type = "feat", id = "lucky"}]
+Over the engine protocol, a pending table choice has `table`, `rows` and
+`allow_custom_text` instead of `options`, and `build_resolve_sub` /
+`resolve_choice` take `answer` (`"roll"`, `{"pick": n}`, `{"text": "..."}`)
+in place of `selection`.
 
-[background.acolyte.choices.bond]
-type = "table"
-table = "acolyte_bond"
-allow_custom_text = true                      # roll, pick, or write your own
-```
-
-`Characters.roll_table/2`, `table_rows/2`, `resolve_table_choice/5`
-(`:roll | {:pick, roll} | {:text, text}`). Over the engine protocol, a pending
-table choice has `table`, `rows` and `allow_custom_text` instead of `options`,
-and `build_resolve_sub` / `resolve_choice` take `answer` (`"roll"`,
-`{"pick": n}`, `{"text": "..."}`) in place of `selection`.
+### Answering choices on a made character
 
 A saved character can lack a `[[character_choice]]` its system added
 later. `CLI.RequiredChoices` lists a missing `required = true` one as
