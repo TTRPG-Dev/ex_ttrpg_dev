@@ -28,6 +28,8 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Instantiation
   alias ExTTRPGDev.Characters.Inventory
   alias ExTTRPGDev.Characters.Change
+  alias ExTTRPGDev.Characters.Choices
+  alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Leveling
   alias ExTTRPGDev.Characters.Preparation
   alias ExTTRPGDev.Characters.Progression
@@ -422,6 +424,68 @@ defmodule ExTTRPGDev.Characters do
   """
   def valid_sub_choices(system, scope, choice_def, character),
     do: Advancement.valid_sub_choices(system, scope, choice_def, character)
+
+  @doc """
+  Answers a choice on a character that's already been made, with
+  `selection`: a sub-choice of a concept the character has (`scope` is
+  `{concept_type, concept_id}`), or, with `scope` `nil`, a character building
+  choice it's missing (`choice_id` is the building choice's concept type),
+  such as one its system added after it was built.
+
+  The selection must be one of `valid_sub_choices/4` for a sub-choice, or
+  a root concept of the type (`root_concept_ids/2`) for a building choice.
+  The decision is added (a building choice's as a root decision, as
+  building makes it), and an item it grants for a choice with
+  `grants_to = "inventory"` is added to the inventory: a character's
+  inventory is built from its decisions when it's made, so a choice
+  answered later would otherwise grant nothing. A building choice
+  recomputes `pending_choice_slots`, since its concept can bring selection
+  progressions.
+
+  Like every change, it records kept-resource clamps and deletes the
+  answers under grants it ends.
+
+  Returns `{:ok, character, inventory_errors}`, where `inventory_errors`
+  lists a malformed item spec the choice grants (see
+  `ExTTRPGDev.Characters.Character.inventory_from_decisions/2`), or
+  `{:error, reason}`:
+
+  - `{:unknown_choice, scope, choice_id}` — the concept declares no such choice
+  - `{:concept_not_held, scope}` — the character doesn't have the concept
+    (see `has_concept?/3`)
+  - `{:invalid_selection, selection}` — not one of the valid options
+  - `{:not_a_building_choice, type}` — no `[[character_choice]]` of that type
+  - `{:building_choice_made, type}` — the character already has one
+  - `{:instantiated, type}` — an instantiated character makes no building
+    choices (see `missing_building_choices/2`)
+  - `{:not_a_building_option, type, selection}` — not a root concept of the type
+  - `{:evaluation_failed, reason}` — the character can't be evaluated
+
+  ```elixir
+  {:ok, character, []} =
+    Characters.resolve_choice(system, character, {"class", "rogue"}, "skill_proficiency_1", "stealth")
+
+  {:ok, character, []} = Characters.resolve_choice(system, character, nil, "alignment", "neutral")
+  ```
+  """
+  def resolve_choice(system, character, scope, choice_id, selection),
+    do:
+      system
+      |> Choices.resolve_choice(character, %Decision{
+        scope: scope,
+        choice: choice_id,
+        selection: selection
+      })
+      |> Change.finish(system, character)
+
+  @doc """
+  The system's character building choices (`[[character_choice]]`) the
+  character has no root decision for, required or not, in the system's
+  order. A character built before its system added a building choice
+  lacks it. An instantiated character (see `instantiate/3`) has none: its
+  root decisions are its concept's, not a builder's.
+  """
+  defdelegate missing_building_choices(system, character), to: Choices
 
   @doc """
   The raw option list for a sub-choice definition: its declared `options`
