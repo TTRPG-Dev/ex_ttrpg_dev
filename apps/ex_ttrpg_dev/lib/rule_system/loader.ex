@@ -157,15 +157,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   ### Keys on concepts of an inventory type
 
   - `"requires_field"` *(string, optional)* — one of the type's boolean item
-    fields: the concept's contributions and roll modifiers apply only while
-    the carrying item has it true (see "Required fields" in
-    `ExTTRPGDev.RuleSystem.InventoryRules`). The load fails on a concept of
-    another type, or a field that isn't one of the type's booleans. Such a
-    concept may only be selected into the inventory: the load also fails on
-    a choice without `grants_to = "inventory"` that offers it, a table entry
-    naming it, a creature that is it or decides it, or a building choice of
-    its type (any of these would make it active, its effects applying with
-    no item).
+    fields its effects need true; see "Required fields" in
+    `ExTTRPGDev.RuleSystem.InventoryRules`.
 
   ### Keys on concepts with starting inventory
 
