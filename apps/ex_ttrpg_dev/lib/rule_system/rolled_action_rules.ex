@@ -2,10 +2,57 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRules do
   @moduledoc """
   Reads and validates rolled outcome actions: resource actions that roll
   dice and apply the first outcome whose `when` holds (see "Rolled outcome
-  actions" in `ExTTRPGDev.RuleSystem.Loader`).
+  actions" below).
 
   The checks run as part of `ExTTRPGDev.RuleSystem.ResourceRules.validate/3`,
   so a mistake fails the load. The readers assume validated metadata.
+
+  ## Rolled outcome actions
+
+  Instead of `spends` (and `restores` / `applies`), an action may roll
+  dice and apply the first of its outcomes that matches: a "roll, then
+  tally" mechanic such as a death saving throw. Declaring both shapes, or
+  neither, fails the load.
+
+  - `"roll"` *(required)* — dice notation (`"1d20"`), a formula
+    producing dice (`"dice(1, 20) + 2"`), or `{id = roll, target =
+    concept}`: one of the system's `roll` concepts, made for a concept of
+    its `target_type` as `ExTTRPGDev.Characters.roll!/4` makes it, with
+    its bonus and the character's roll modifiers. A death saving throw
+    made as the system's saving throw gets what helps every saving throw.
+    The load fails on an unknown roll, a target that isn't one of its
+    target type's concepts, or a target without the `dice_field` or
+    `bonus_field` the roll reads.
+  - `"outcomes"` *(non-empty list of tables, required)* — checked in
+    order. Each has:
+    - `"when"` *(formula string, required)* — the outcome applies when
+      it's truthy (`"true"` for a fallback). It may read two bare
+      variables: `roll`, the natural roll (the dice summed before any
+      modifier; for a made roll, the kept dice after rerolls and
+      minimums), and `total`, with the dice's modifier and the made
+      roll's bonus. Either anywhere else is a parse error.
+    - `"spend"` *(`{resource = id, amount = n}`, optional)* — a positive
+      integer to spend. It stops at 0 rather than failing, so a natural 1
+      counts two failures even with one left.
+    - `"restore"` *(`{resource = id, amount = formula}`, optional)* — as
+      an exchange's `restores`.
+
+  `during` and `available_when` work as on an exchange. The outcome's
+  spend, then its restore, run the hooks they trigger. If no outcome
+  matches, nothing changes. Roll modifiers (`roll_modifiers`) apply only
+  to a made roll.
+
+  ```toml
+  [resource_action.death_save]
+  available_when = "resource('hit_points').current == 0"
+  roll = {id = "saving_throw", target = "death"}  # or plain "1d20"
+  outcomes = [                                  # first match wins
+    {when = "roll == 20", restore = {resource = "hit_points", amount = 1}},
+    {when = "roll == 1",  spend = {resource = "death_save_failures", amount = 2}},
+    {when = "total >= 10", spend = {resource = "death_save_successes", amount = 1}},
+    {when = "true",       spend = {resource = "death_save_failures", amount = 1}},
+  ]
+  ```
   """
 
   alias ExTTRPGDev.RuleSystem.{Dice, ResourceRules, Vocabulary}

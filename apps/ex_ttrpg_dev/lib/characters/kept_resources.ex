@@ -2,7 +2,7 @@ defmodule ExTTRPGDev.Characters.KeptResources do
   @moduledoc false
   # Writes down what a change to a character did to its kept resources
   # (`keeps = "current"`; see "Resources, events and resource actions" in
-  # ExTTRPGDev.RuleSystem.Loader).
+  # ExTTRPGDev.RuleSystem.ResourceRules).
   #
   # A kept resource's usage records the max it was counted against, and
   # evaluation counts it again against a moved max (Characters.Resources
