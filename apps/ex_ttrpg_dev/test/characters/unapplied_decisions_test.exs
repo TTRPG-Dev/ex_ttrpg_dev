@@ -45,6 +45,25 @@ defmodule ExTTRPGDev.Characters.UnappliedDecisionsTest do
     assert resolved[{"ability", "strength", "total"}] == 12
   end
 
+  # Moved from the engine's RequiredChoices, which listed root concepts'
+  # required choices before pending_choices/3 did (#337).
+  test "an unapplied decision's concept makes no pending choices", %{system: system} do
+    {:ok, wolf} = Characters.instantiate(system, "creature", "wolf")
+
+    pending_for = fn apply ->
+      elf = %Decision{scope: nil, choice: "race", selection: "elf", apply: apply}
+      character = %{wolf | decisions: wolf.decisions ++ [elf]}
+
+      {:ok, %{choices: choices}} =
+        Characters.pending_choices(system, character, resolved(system, character))
+
+      for %{scope_type: "race", scope_id: id, id: choice} <- choices, do: {id, choice}
+    end
+
+    assert {"elf", "subrace"} in pending_for.(true)
+    assert pending_for.(false) == []
+  end
+
   test "a concept reached through an applied decision too is applied", %{system: system} do
     character =
       elf_wolf(system, more: [%Decision{scope: nil, choice: "race", selection: "elf"}])
