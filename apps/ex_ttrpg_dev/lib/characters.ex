@@ -237,7 +237,8 @@ defmodule ExTTRPGDev.Characters do
 
   Starting equipment of the chosen concepts goes into the inventory, as with
   `ExTTRPGDev.Characters.Character.gen_character!/2`, which raises the same way
-  on a malformed spec.
+  on a malformed spec. Raises, as `resolved_state!/2` does, when the
+  character being built can't be evaluated (a system whose formulas fail).
   """
   defdelegate random_character!(system), to: Generation
 
@@ -272,8 +273,10 @@ defmodule ExTTRPGDev.Characters do
   same split through each class's `level` node (`class('fighter').level`).
 
   Returns `{:ok, %{class_id => level}}` (classes without levels are left
-  out), or `{:error, :class_levels_not_enabled}` for a system without a
-  `class_concept_type`.
+  out), or `{:error, reason}`:
+
+  - `:class_levels_not_enabled` — the system has no `class_concept_type`
+  - `{:evaluation_failed, reason}` — the character can't be evaluated
 
       Characters.class_levels(system, character)
       #=> {:ok, %{"barbarian" => 3, "fighter" => 1}}
@@ -311,6 +314,9 @@ defmodule ExTTRPGDev.Characters do
   - `{:multiclass_prerequisite_not_met, id}` — `id`'s prerequisite isn't met
   - `{:invalid_multiclass_prerequisite, id, reason}` — `id`'s prerequisite
     failed to evaluate
+  - `{:evaluation_failed, reason}` — the character can't be evaluated, to
+    check multiclass prerequisites or, once leveled, to recompute its
+    pending choice slots
 
   ```elixir
   {:ok, character} = Characters.level_up(system, character, class: "fighter")
@@ -343,6 +349,8 @@ defmodule ExTTRPGDev.Characters do
   - `{:unsupported_value_type, value_type}`
   - `:max_level` / `:no_level_thresholds` — from `xp_to_next_level/2`
   - `:missing_effect_target` / `{:invalid_effect_target, target}`
+  - `{:evaluation_failed, reason}` — the awarded character can't be
+    evaluated, to recompute its pending choice slots
   """
   def apply_award(system, character, award_id, value \\ nil),
     do:
@@ -374,6 +382,8 @@ defmodule ExTTRPGDev.Characters do
   - `:value_required` / `:value_must_be_integer`
   - `:missing_effect_target` / `{:invalid_effect_target, target}`
   - `{:inventory_error, reason}` — from `add_to_typed_inventory/4`
+  - `{:evaluation_failed, reason}` — the character can't be evaluated, to
+    find a selection progression's pending choice
   """
   def resolve_progression_choice(system, character, progression_id, selection, value \\ nil),
     do:
@@ -405,6 +415,10 @@ defmodule ExTTRPGDev.Characters do
     (`"skill(option).proficiency == 0"` leaves out skills the character is
     already proficient in, however it became so). An option whose formula
     can't be evaluated is left out too; `pending_choices/3` reports why.
+
+  Returns `{:ok, options}`, or `{:error, {:evaluation_failed, reason}}` when
+  the choice declares `option_available_when` and the character can't be
+  evaluated. A choice without it never evaluates the character.
   """
   def valid_sub_choices(system, scope, choice_def, character),
     do: Advancement.valid_sub_choices(system, scope, choice_def, character)
@@ -423,7 +437,9 @@ defmodule ExTTRPGDev.Characters do
 
   Computes mode, cap, eligible pool, always-prepared items, and currently
   prepared items for the character's class. Returns `{:ok, %{mode: nil}}`
-  when no class with preparation config is active for this character.
+  when no class with preparation config is active for this character, and
+  `{:error, {:evaluation_failed, reason}}` when the character can't be
+  evaluated.
   """
   defdelegate preparation_state(system, character, type_id), to: Preparation
 
@@ -436,7 +452,8 @@ defmodule ExTTRPGDev.Characters do
   removed depending on the pool's management strategy. Resources whose max
   that moves are handled as in `add_item/5`.
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`.
+  Returns `{:ok, updated_character}` or `{:error, reason}`, which is
+  `{:evaluation_failed, reason}` when the character can't be evaluated.
   """
   def activate(system, character, type_id, item_ids),
     do:
@@ -649,13 +666,24 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Computes the character's active effects and evaluates the full system DAG against them.
 
-  Returns `{effects, resolved}` where `effects` is the output of `active_effects/2`
-  (with kept resources' usage counted against a moved max; see `active_effects/2`) and
-  `resolved` is the node-value map from `Evaluator.evaluate!/3`. This is the canonical
-  way to obtain a character's resolved state; callers that need only one element can
-  discard the other.
+  Returns `{:ok, {effects, resolved}}` (see `resolved_state!/2`), or
+  `{:error, {:evaluation_failed, reason}}` with the evaluator's reason when
+  the character can't be evaluated. Prefer this to `resolved_state!/2`
+  in any function that returns errors rather than raising.
   """
   defdelegate resolved_state(system, character), to: Effects
+
+  @doc """
+  Computes the character's active effects and evaluates the full system DAG against them.
+
+  Returns `{effects, resolved}` where `effects` is the output of `active_effects/2`
+  (with kept resources' usage counted against a moved max; see `active_effects/2`) and
+  `resolved` is the node-value map from `Evaluator.evaluate!/3`. Callers that need only
+  one element can discard the other.
+
+  Raises when the character can't be evaluated.
+  """
+  defdelegate resolved_state!(system, character), to: Effects
 
   @doc """
   Makes one of the system's rolls (a concept of the `roll` type, by ID) for a
@@ -721,7 +749,8 @@ defmodule ExTTRPGDev.Characters do
 
   Raises if the system has no such roll, if the concept isn't one of the roll's
   target type, if the roll's dice or bonus field cannot be resolved for the
-  concept, or if a modifier's gate can't be evaluated. Raises
+  concept, if a modifier's gate can't be evaluated, or, as `resolved_state!/2`
+  does, if the character can't be evaluated. Raises
   `ArgumentError` on a `critical:` that isn't a boolean, or one given for a
   roll with a crit range.
   """
@@ -731,17 +760,17 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Returns the character's current and max value of every resource the
   system declares (see "Resources, events and resource actions" in
-  `ExTTRPGDev.RuleSystem.Loader`), keyed by resource ID.
+  `ExTTRPGDev.RuleSystem.Loader`): `{:ok, resources}`, keyed by resource ID.
 
   Each value is `%{current: n, max: n}`, plus `:temporary` (the temporary
   pool, e.g. temporary hit points) for a resource with `temporary = true`.
   `current` is `max` minus what the character has used, never below 0.
 
       Characters.resources(system, character)
-      #=> %{"hit_points" => %{current: 31, max: 44, temporary: 0}, "rage" => %{current: 2, max: 3}}
+      #=> {:ok, %{"hit_points" => %{current: 31, max: 44, temporary: 0}, "rage" => %{current: 2, max: 3}}}
 
-  Raises if the system fails to evaluate for the character, like
-  `resolved_state/2`.
+  Returns `{:error, {:evaluation_failed, reason}}` when the character can't
+  be evaluated.
   """
   defdelegate resources(system, character), to: Resources
 
@@ -1238,6 +1267,9 @@ defmodule ExTTRPGDev.Characters do
   Loops until `pending_choices/3` returns no resolvable level-1 entries. A
   table choice that can't be answered (see `resolve_table_choice/5`) is left
   pending.
+
+  Returns `{:ok, updated_character}`, or `{:error, {:evaluation_failed, reason}}`
+  when the character can't be evaluated, before or after any choice.
   """
   def auto_resolve_pending(system, character),
     do: system |> Resolution.auto_resolve_pending(character) |> LapsedGrants.after_change(system)
@@ -1245,7 +1277,7 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Randomly resolves all pending progression choices for a character, regardless of level.
 
-  Returns `{updated_character, resolutions}` where `resolutions` is a list of maps
+  Returns `{:ok, updated_character, resolutions}` where `resolutions` is a list of maps
   describing each resolved choice:
 
   - Selection progressions: `%{name, concept_type, selection_id, rolled_value: nil, method: nil, earned_at_level}`
@@ -1257,6 +1289,9 @@ defmodule ExTTRPGDev.Characters do
   Intended for the `--random-resolve` CLI flag. Choices with no available options are skipped,
   as are table choices that can't be answered (see `resolve_table_choice/5`).
   Value progressions randomly choose between "rolled" (actual dice roll) and "average" (sides/2 + 1).
+
+  Returns `{:error, {:evaluation_failed, reason}}` when the character can't be
+  evaluated, before or after any choice.
   """
   def random_resolve_all(system, character),
     do: system |> Resolution.random_resolve_all(character) |> LapsedGrants.after_change(system)
@@ -1285,6 +1320,9 @@ defmodule ExTTRPGDev.Characters do
   `module.level_node` error, since it isn't scoped to one progression). A
   progression/level with an error contributes no slot for that level, but
   every other progression and level still resolves normally.
+
+  Returns `{:error, {:evaluation_failed, reason}}` when the character, or
+  the character as it was at one of its past levels, can't be evaluated.
   """
   defdelegate compute_pending_choice_slots(system, character), to: Progression
 
@@ -1404,7 +1442,7 @@ defmodule ExTTRPGDev.Characters do
 
   ```elixir
   {:ok, wolf} = Characters.instantiate(system, "creature", "wolf")
-  Characters.resolved_state(system, wolf)
+  Characters.resolved_state!(system, wolf)
   ```
   """
   defdelegate instantiate(system, type_id, concept_id), to: Instantiation

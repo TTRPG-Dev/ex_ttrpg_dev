@@ -88,8 +88,8 @@ defmodule ExTTRPGDev.Characters.Effects do
   # A character that doesn't evaluate has no grant that holds, rather
   # than making every reader of its concepts raise.
   defp resolved_or_empty(system, character) do
-    case resolve(system, character) do
-      {:ok, {_effects, resolved}} -> resolved
+    case resolved_nodes(system, character) do
+      {:ok, resolved} -> resolved
       {:error, _reason} -> %{}
     end
   end
@@ -313,32 +313,35 @@ defmodule ExTTRPGDev.Characters.Effects do
   # against a different max pays for it. A max that reads a kept
   # resource's current value is resolved from the first evaluation.
   def resolved_state(%LoadedSystem{} = system, %Character{} = character) do
-    case resolve(system, character) do
+    with {:error, reason} <- evaluate(system, character),
+         do: {:error, {:evaluation_failed, reason}}
+  end
+
+  @doc """
+  As `resolved_state/2`, raising when the character can't be evaluated.
+
+  See `ExTTRPGDev.Characters.resolved_state!/2` for documentation.
+  """
+  def resolved_state!(%LoadedSystem{} = system, %Character{} = character) do
+    case resolved_state(system, character) do
       {:ok, state} -> state
-      {:error, reason} -> raise "Evaluation failed: #{inspect(reason)}"
+      {:error, {:evaluation_failed, reason}} -> raise "Evaluation failed: #{inspect(reason)}"
     end
   end
 
   @doc false
-  # The character's resolved nodes, for a function that returns errors
-  # rather than raising: `{:ok, resolved}`, or
-  # `{:error, {:evaluation_failed, reason}}` with the evaluator's reason.
+  # resolved_state/2's resolved nodes alone, for a caller that doesn't
+  # need the effects.
   def resolved_nodes(%LoadedSystem{} = system, %Character{} = character) do
-    case resolve(system, character) do
-      {:ok, {_effects, resolved}} -> {:ok, resolved}
-      {:error, reason} -> {:error, {:evaluation_failed, reason}}
-    end
+    with {:ok, {_effects, resolved}} <- resolved_state(system, character),
+         do: {:ok, resolved}
   end
 
-  @doc false
-  # resolved_state/2 without raising: `{:ok, {effects, resolved}}`, or
-  # the evaluator's `{:error, reason}`.
-  def resolve(%LoadedSystem{} = system, %Character{} = character) do
+  defp evaluate(system, character) do
     effects = active_effects(system, character)
 
-    with {:ok, resolved} <- Evaluator.evaluate(system, character.generated_values, effects) do
-      recount_kept_usage(system, character, {effects, resolved})
-    end
+    with {:ok, resolved} <- Evaluator.evaluate(system, character.generated_values, effects),
+         do: recount_kept_usage(system, character, {effects, resolved})
   end
 
   defp recount_kept_usage(system, character, {effects, resolved}) do

@@ -11,6 +11,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
   alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   setup_all do
     {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
@@ -46,7 +47,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
   end
 
   defp current(system, character, id),
-    do: Characters.resources(system, character)[id].current
+    do: resources!(system, character)[id].current
 
   defp conditions(character), do: character.applied_concepts |> Enum.map(& &1.id) |> Enum.sort()
 
@@ -119,7 +120,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
     end
 
     defp tallies(system, character) do
-      resources = Characters.resources(system, character)
+      resources = resources!(system, character)
       {resources["death_save_successes"].current, resources["death_save_failures"].current}
     end
 
@@ -251,7 +252,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
     test "a paladin's Aura of Protection adds to it while conscious", %{system: system} do
       # Charisma 14 (13, +1 human): +2 from level 6.
       paladin = adventurer(system, "human", "paladin", 6)
-      {_effects, values} = Characters.resolved_state(system, paladin)
+      {_effects, values} = Characters.resolved_state!(system, paladin)
       assert values[{"saving_throw", "death", "modifier"}] == 2
       # Wisdom +2, proficiency +3, the aura +2.
       assert values[{"saving_throw", "wisdom", "modifier"}] == 2 + 3 + 2
@@ -262,7 +263,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDDying do
     } do
       # "You must be conscious to grant this bonus."
       down = down(system, adventurer(system, "human", "paladin", 6))
-      {_effects, values} = Characters.resolved_state(system, down)
+      {_effects, values} = Characters.resolved_state!(system, down)
 
       assert death_save(system, down).bonus == 0
       assert values[{"saving_throw", "wisdom", "modifier"}] == 2 + 3

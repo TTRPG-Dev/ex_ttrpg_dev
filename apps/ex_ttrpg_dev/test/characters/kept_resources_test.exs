@@ -9,6 +9,7 @@ defmodule ExTTRPGDevTest.Characters.KeptResources do
   alias ExTTRPGDev.RuleSystem.Graph
   alias ExTTRPGDevTest.ClassLevelsFixture
   alias ExTTRPGDevTest.ResourcesFixture, as: Fixture
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   @hit_dice ~s|name = "Hit Dice"\n|
 
@@ -25,7 +26,7 @@ defmodule ExTTRPGDevTest.Characters.KeptResources do
     ClassLevelsFixture.build_system!(data)
   end
 
-  defp hit_dice(system, character), do: Characters.resources(system, character)["hit_dice"]
+  defp hit_dice(system, character), do: resources!(system, character)["hit_dice"]
 
   # The same character's usage at another level (a level up or down).
   defp at_level(character, level),
@@ -60,7 +61,7 @@ defmodule ExTTRPGDevTest.Characters.KeptResources do
 
     test "the used node reads the recounted usage", %{system: system} do
       character = system |> spent_at_level_4(1) |> at_level(6)
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
 
       assert resolved[{"resource", "hit_dice", "used"}] == 3
     end

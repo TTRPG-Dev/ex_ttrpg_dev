@@ -114,36 +114,34 @@ defmodule ExTTRPGDev.Characters.Progression do
   end
 
   defp slots_from_level_node(system, character, level_node_key) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
-    current_level = trunc(resolved[level_node_key] || 1)
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+         current_level = trunc(resolved[level_node_key] || 1),
+         {:ok, level_resolved} <- resolve_each_level(system, character, current_level) do
+      {:ok, slots_by_level(system, character, level_resolved, current_level)}
+    end
+  end
 
-    thresholds = Leveling.level_xp_thresholds(system)
-    xp_target = Leveling.xp_effect_target(system)
+  # The character's nodes as they resolved at each level up to
+  # `current_level`, by level.
+  defp resolve_each_level(system, character, current_level) do
+    Enum.reduce_while(1..current_level, {:ok, %{}}, fn level, {:ok, acc} ->
+      # A class taken later isn't held yet at this level, so its effects
+      # mustn't count towards slots earned here.
+      at_level = ClassLevels.as_of_level(character, level)
 
+      case Leveling.evaluate_at_level(system, at_level, level) do
+        {:ok, resolved} -> {:cont, {:ok, Map.put(acc, level, resolved)}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp slots_by_level(system, character, level_resolved, current_level) do
     selection_progressions =
       Enum.filter(system.concept_metadata, fn {{type, _id}, meta} ->
         type == @progression_type and
           Map.has_key?(meta, "type") and
           get_in(meta, ["filter", "max_level_node"]) != nil
-      end)
-
-    level_resolved =
-      Map.new(1..current_level, fn level ->
-        # A class taken later isn't held yet at this level, so its effects
-        # mustn't count towards slots earned here. Only slots are read here,
-        # so kept resources' usage needn't be recounted (see
-        # Effects.resolved_state/2).
-        at_level = ClassLevels.as_of_level(character, level)
-
-        {level,
-         Leveling.evaluate_at_level(
-           system,
-           at_level,
-           level,
-           thresholds,
-           xp_target,
-           Effects.active_effects(system, at_level)
-         )}
       end)
 
     {slots, errors} =
@@ -156,7 +154,7 @@ defmodule ExTTRPGDev.Characters.Progression do
       end)
 
     slots = keep_unknown_fields(slots, character.pending_choice_slots)
-    {:ok, %{slots: slots, errors: Enum.uniq(errors)}}
+    %{slots: slots, errors: Enum.uniq(errors)}
   end
 
   # Slots are recomputed from scratch, so a slot the character was loaded

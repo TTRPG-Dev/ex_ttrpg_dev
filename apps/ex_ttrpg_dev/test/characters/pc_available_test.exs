@@ -12,7 +12,7 @@ defmodule ExTTRPGDev.Characters.PcAvailableTest do
   end
 
   defp dexterity(system, character) do
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
     resolved[{"ability", "dexterity", "total"}]
   end
 
@@ -47,7 +47,7 @@ defmodule ExTTRPGDev.Characters.PcAvailableTest do
                subrace_def(system),
                elf(system)
              ) ==
-               ["high_elf"]
+               {:ok, ["high_elf"]}
     end
 
     test "random generation never picks one", %{system: system} do

@@ -5,6 +5,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDevTest.ResourcesFixture, as: Fixture
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   setup_all do
     {:ok, system: Fixture.system!()}
@@ -14,7 +15,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
 
   describe "resources/2" do
     test "an unused character has every resource at its max", %{system: system} do
-      assert Characters.resources(system, Fixture.character(level: 4)) == %{
+      assert resources!(system, Fixture.character(level: 4)) == %{
                "hit_points" => %{current: 20, max: 20, temporary: 0},
                "hit_dice" => %{current: 4, max: 4},
                "second_wind" => %{current: 1, max: 1}
@@ -28,7 +29,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
           resource_usage: %{"hit_points" => usage(7, 3), "hit_dice" => usage(1)}
         )
 
-      resources = Characters.resources(system, character)
+      resources = resources!(system, character)
 
       assert resources["hit_points"] == %{current: 13, max: 20, temporary: 3}
       assert resources["hit_dice"] == %{current: 3, max: 4}
@@ -38,14 +39,14 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       # 3 Hit Dice used at level 4, then the character drops to level 2.
       character = Fixture.character(level: 2, resource_usage: %{"hit_dice" => usage(3)})
 
-      assert Characters.resources(system, character)["hit_dice"] == %{current: 0, max: 2}
+      assert resources!(system, character)["hit_dice"] == %{current: 0, max: 2}
     end
 
     test "usage of a resource the system doesn't declare is ignored", %{system: system} do
       character = Fixture.character(resource_usage: %{"mana" => usage(3)})
 
-      assert Characters.resources(system, character)["hit_points"].current == 20
-      refute Map.has_key?(Characters.resources(system, character), "mana")
+      assert resources!(system, character)["hit_points"].current == 20
+      refute Map.has_key?(resources!(system, character), "mana")
     end
   end
 
@@ -57,8 +58,8 @@ defmodule ExTTRPGDevTest.Characters.Resources do
         system = modified_system("max = 1\n", "max = \"#{@max}\"\n")
         character = Fixture.character()
 
-        assert %{current: 0} = Characters.resources(system, character)["second_wind"]
-        assert Characters.resources(system, character)["hit_points"].current == 20
+        assert %{current: 0} = resources!(system, character)["second_wind"]
+        assert resources!(system, character)["hit_points"].current == 20
 
         assert {:error, {:invalid_resource_max, "second_wind", _}} =
                  Characters.spend(system, character, "second_wind", 1)
@@ -69,7 +70,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
   describe "formulas" do
     test "can read a resource's current and max", %{system: system} do
       character = Fixture.character(level: 3, resource_usage: %{"hit_dice" => usage(1)})
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
 
       assert resolved[{"resource", "hit_dice", "current"}] == 2
       assert resolved[{"resource", "hit_dice", "max"}] == 3
@@ -98,7 +99,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       {:ok, character} = Characters.spend(system, Fixture.character(), "hit_points", 12)
 
       assert character.resource_usage == %{"hit_points" => usage(12)}
-      assert Characters.resources(system, character)["hit_points"].current == 8
+      assert resources!(system, character)["hit_points"].current == 8
     end
 
     test "spends the temporary pool before the resource", %{system: system} do
@@ -149,7 +150,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
                Characters.spend(system, character, "hit_points", 10, overflow: :clamp)
 
       assert character.resource_usage["hit_points"] == usage(20, 0)
-      assert Characters.resources(system, character)["hit_points"].current == 0
+      assert resources!(system, character)["hit_points"].current == 0
     end
 
     test "an affordable spend overflows by 0", %{system: system} do
@@ -178,7 +179,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
 
       {:ok, character} = Characters.restore(system, character, "hit_points", 8)
 
-      assert Characters.resources(system, character)["hit_points"].current == 18
+      assert resources!(system, character)["hit_points"].current == 18
     end
 
     test "never exceeds the max", %{system: system} do
@@ -186,7 +187,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
 
       {:ok, character} = Characters.restore(system, character, "hit_points", 50)
 
-      assert Characters.resources(system, character)["hit_points"] ==
+      assert resources!(system, character)["hit_points"] ==
                %{current: 20, max: 20, temporary: 4}
     end
 
@@ -196,7 +197,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
 
       {:ok, character} = Characters.restore(system, character, "hit_dice", 1)
 
-      assert Characters.resources(system, character)["hit_dice"] == %{current: 1, max: 2}
+      assert resources!(system, character)["hit_dice"] == %{current: 1, max: 2}
     end
 
     test "a fully restored resource leaves no usage entry", %{system: system} do
@@ -287,13 +288,13 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       character = Fixture.character(level: 5, resource_usage: %{"hit_dice" => usage(5)})
 
       {:ok, character} = Characters.trigger_event(system, character, "long_rest")
-      assert Characters.resources(system, character)["hit_dice"] == %{current: 2, max: 5}
+      assert resources!(system, character)["hit_dice"] == %{current: 2, max: 5}
 
       # At level 1 the formula's minimum of 1 applies.
       character = Fixture.character(level: 1, resource_usage: %{"hit_dice" => usage(1)})
 
       {:ok, character} = Characters.trigger_event(system, character, "long_rest")
-      assert Characters.resources(system, character)["hit_dice"].current == 1
+      assert resources!(system, character)["hit_dice"].current == 1
     end
 
     test "a partial recovery never exceeds the max", %{system: system} do
@@ -301,7 +302,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
 
       {:ok, character} = Characters.trigger_event(system, character, "long_rest")
 
-      assert Characters.resources(system, character)["hit_dice"] == %{current: 6, max: 6}
+      assert resources!(system, character)["hit_dice"] == %{current: 6, max: 6}
     end
 
     test "clears temporary pools that expire on the event", %{system: system} do
@@ -322,7 +323,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
         )
 
       {:ok, rested} = Characters.trigger_event(system, Fixture.character(), "short_rest")
-      assert Characters.resources(system, rested)["second_wind"] == %{current: 0, max: 1}
+      assert resources!(system, rested)["second_wind"] == %{current: 0, max: 1}
 
       {:ok, rested} = Characters.trigger_event(system, Fixture.character(), "long_rest")
       assert rested.resource_usage == %{}
@@ -354,7 +355,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       character = Fixture.character(level: 5, resource_usage: %{"hit_dice" => usage(1)})
 
       {:ok, rested} = Characters.trigger_event(system, character, "long_rest")
-      assert Characters.resources(system, rested)["hit_dice"] == %{current: 2, max: 5}
+      assert resources!(system, rested)["hit_dice"] == %{current: 2, max: 5}
     end
 
     test "a max that isn't a non-negative integer fails the event and changes nothing" do
@@ -430,7 +431,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       assert rolled in 1..10
       assert restored == rolled + 2
       assert character.resource_usage["hit_dice"] == usage(1)
-      assert Characters.resources(system, character)["hit_points"].current == 5 + restored
+      assert resources!(system, character)["hit_points"].current == 5 + restored
     end
 
     test "each call is one exchange, so a caller can loop", %{system: system} do
@@ -453,7 +454,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
         Characters.perform(system, character, "second_wind")
 
       assert restored >= 2
-      assert Characters.resources(system, character)["hit_points"].current == 20
+      assert resources!(system, character)["hit_points"].current == 20
     end
 
     test "a roll below zero restores nothing", %{system: system} do
@@ -472,7 +473,7 @@ defmodule ExTTRPGDevTest.Characters.Resources do
 
       for {after_action, %{rolled: rolled, restored: restored}} <- results do
         assert restored == max(rolled - 5, 0)
-        assert Characters.resources(system, after_action)["hit_points"].current == 10 + restored
+        assert resources!(system, after_action)["hit_points"].current == 10 + restored
       end
     end
 

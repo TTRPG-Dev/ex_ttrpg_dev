@@ -184,6 +184,15 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   # unreachable for every reason the library documents.
   def message(reason), do: inspect(reason)
 
+  @doc """
+  The value of a library `{:ok, value}`, raising with the reason's message
+  for `{:error, reason}`. For handler code below the server's rescue
+  boundary, which reports the raise as a protocol error, where threading
+  the error back up to the handler isn't worth it (rendering a sheet).
+  """
+  def unwrap!({:ok, value}), do: value
+  def unwrap!({:error, reason}), do: raise(message(reason))
+
   defp as_json(value) do
     case Jason.encode(value) do
       {:ok, json} -> json

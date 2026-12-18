@@ -1,12 +1,12 @@
 defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
-  # Table-time changes to a character that can't be evaluated (here, one
-  # saved before its system rolled a score) return
+  # Functions given a character that can't be evaluated (here, one saved
+  # before its system rolled a score) return
   # `{:error, {:evaluation_failed, reason}}` instead of raising.
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.RuleSystem.Loader
-  alias ExTTRPGDevTest.{ClassLevelsFixture, DeathSavesFixture}
+  alias ExTTRPGDevTest.{ClassLevelsFixture, DeathSavesFixture, GrantsFixture}
 
   defp failed(score), do: {:error, {:evaluation_failed, {:missing_generated_value, score}}}
 
@@ -20,6 +20,26 @@ defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
 
     @constitution {"ability", "constitution", "score"}
 
+    test "resolved_state/2, and resolved_state!/2 raises", %{
+      system: system,
+      character: character
+    } do
+      assert Characters.resolved_state(system, character) == failed(@constitution)
+
+      assert_raise RuntimeError, ~r/Evaluation failed/, fn ->
+        Characters.resolved_state!(system, character)
+      end
+
+      evaluable = DeathSavesFixture.character()
+
+      assert Characters.resolved_state(system, evaluable) ==
+               {:ok, Characters.resolved_state!(system, evaluable)}
+    end
+
+    test "resources/2", %{system: system, character: character} do
+      assert Characters.resources(system, character) == failed(@constitution)
+    end
+
     test "trigger_event/3", %{system: system, character: character} do
       assert Characters.trigger_event(system, character, "long_rest") == failed(@constitution)
     end
@@ -31,6 +51,45 @@ defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
     test "spend/5 and restore/4", %{system: system, character: character} do
       assert Characters.spend(system, character, "hit_points", 1) == failed(@constitution)
       assert Characters.restore(system, character, "hit_points", 1) == failed(@constitution)
+    end
+  end
+
+  describe "in a system with levels" do
+    setup do
+      character = %{GrantsFixture.character("barbarian") | generated_values: %{}}
+      %{system: GrantsFixture.system!(), character: character}
+    end
+
+    @strength {"ability", "strength", "score"}
+
+    test "compute_pending_choice_slots/2", %{system: system, character: character} do
+      assert Characters.compute_pending_choice_slots(system, character) == failed(@strength)
+    end
+
+    test "auto_resolve_pending/2 and random_resolve_all/2", %{
+      system: system,
+      character: character
+    } do
+      assert Characters.auto_resolve_pending(system, character) == failed(@strength)
+      assert Characters.random_resolve_all(system, character) == failed(@strength)
+    end
+
+    test "class_levels/2", %{system: system, character: character} do
+      assert Characters.class_levels(system, character) == failed(@strength)
+    end
+
+    test "resolve_progression_choice/5", %{system: system, character: character} do
+      assert Characters.resolve_progression_choice(system, character, "bonus_feature", "rage") ==
+               failed(@strength)
+    end
+
+    test "level_up/3 and apply_award/4", %{system: system, character: character} do
+      assert Characters.level_up(system, character) == failed(@strength)
+      # A new class evaluates the character for multiclass prerequisites.
+      assert Characters.level_up(system, character, class: "fighter") == failed(@strength)
+
+      assert Characters.apply_award(system, character, "experience_points", 100) ==
+               failed(@strength)
     end
   end
 

@@ -22,7 +22,7 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
       system: system,
       character: character
     } do
-      resolved_character = Characters.auto_resolve_pending(system, character)
+      {:ok, resolved_character} = Characters.auto_resolve_pending(system, character)
 
       all_effects = Characters.active_effects(system, resolved_character)
 
@@ -48,8 +48,8 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
       system: system,
       character: character
     } do
-      resolved_once = Characters.auto_resolve_pending(system, character)
-      resolved_twice = Characters.auto_resolve_pending(system, resolved_once)
+      {:ok, resolved_once} = Characters.auto_resolve_pending(system, character)
+      {:ok, resolved_twice} = Characters.auto_resolve_pending(system, resolved_once)
       assert resolved_once == resolved_twice
     end
 
@@ -57,7 +57,7 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
       system: system,
       character: character
     } do
-      resolved_character = Characters.auto_resolve_pending(system, character)
+      {:ok, resolved_character} = Characters.auto_resolve_pending(system, character)
 
       resolved_character.decisions
       |> Enum.filter(fn d -> match?({"character_progression", _}, d.scope) end)
@@ -84,7 +84,7 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
       {:ok, %{slots: slots, errors: []}} =
         Characters.compute_pending_choice_slots(system, character)
 
-      character =
+      {:ok, character} =
         Characters.auto_resolve_pending(system, %{character | pending_choice_slots: slots})
 
       # Award XP to level 2 to generate HP pending choices
@@ -107,7 +107,7 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
       system: system,
       character: character
     } do
-      {resolved, _resolutions} = Characters.random_resolve_all(system, character)
+      {:ok, resolved, _resolutions} = Characters.random_resolve_all(system, character)
 
       all_effects = Characters.active_effects(system, resolved)
 
@@ -134,7 +134,7 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
 
       pending_before = Enum.filter(choices, &(&1.type == :pending))
 
-      {_resolved, resolutions} = Characters.random_resolve_all(system, character)
+      {:ok, _resolved, resolutions} = Characters.random_resolve_all(system, character)
 
       assert length(resolutions) >= length(pending_before)
     end
@@ -143,7 +143,7 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
       system: system,
       character: character
     } do
-      {_resolved, resolutions} = Characters.random_resolve_all(system, character)
+      {:ok, _resolved, resolutions} = Characters.random_resolve_all(system, character)
 
       selection_resolutions = Enum.filter(resolutions, &(&1.selection_id != nil))
 
@@ -157,7 +157,7 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
       system: system,
       character: character
     } do
-      {_resolved, resolutions} = Characters.random_resolve_all(system, character)
+      {:ok, _resolved, resolutions} = Characters.random_resolve_all(system, character)
 
       value_resolutions = Enum.filter(resolutions, &(&1.rolled_value != nil))
 

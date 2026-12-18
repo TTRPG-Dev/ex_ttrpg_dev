@@ -11,6 +11,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
   alias ExTTRPGDev.CLI.ConceptDisplay
   alias ExTTRPGDev.CLI.InstanceSheet
+  alias ExTTRPGDev.CLI.Server.Errors
   alias ExTTRPGDev.RuleSystem.{GrantRules, InventoryRules, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -47,7 +48,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
         display_mode,
         resolved \\ nil
       ) do
-    resolved = resolved || elem(Characters.resolved_state(system, character), 1)
+    resolved = resolved || elem(Errors.unwrap!(Characters.resolved_state(system, character)), 1)
     active = Characters.active_concepts(system, character, resolved)
     resolved_by_concept = Enum.group_by(resolved, fn {{type, id, _field}, _} -> {type, id} end)
     inventory_ids = MapSet.new(character.inventory, &{&1.concept_type, &1.concept_id})
@@ -660,6 +661,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
     rendered =
       system
       |> Characters.valid_sub_choices(scope, choice_def, character)
+      |> Errors.unwrap!()
       |> Enum.map(fn id ->
         fields = system.concept_metadata[{choice_type, id}] || %{"name" => id}
         %{id: id, label: ConceptDisplay.render(template, fields, :default)}

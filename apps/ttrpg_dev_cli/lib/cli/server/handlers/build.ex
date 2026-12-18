@@ -114,7 +114,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
     scope = {scope_type, scope_id}
     choice_def = Characters.fetch_choice_def!(system, scope, choice_id)
     Common.check_has_concept!(system, character, scope)
-    valid = Characters.valid_sub_choices(system, scope, choice_def, character)
+    valid = Errors.unwrap!(Characters.valid_sub_choices(system, scope, choice_def, character))
     Common.validate_concept_selection!(selection, valid)
     decision = %Decision{scope: scope, choice: choice_id, selection: selection}
     updated = %{character | decisions: character.decisions ++ [decision]}
@@ -133,19 +133,22 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
     {:ok, %{items: inv, errors: inventory_errors}} =
       Character.inventory_from_decisions(char.decisions, sys)
 
-    {:ok, %{slots: slots, errors: slot_errors}} =
-      Characters.compute_pending_choice_slots(sys, %{char | inventory: inv})
+    case Characters.compute_pending_choice_slots(sys, %{char | inventory: inv}) do
+      {:ok, %{slots: slots, errors: slot_errors}} ->
+        updated = %{char | inventory: inv, pending_choice_slots: slots}
+        Characters.save_character!(updated)
+        new_state = %{state | pending: Map.delete(state.pending, temp_id)}
 
-    updated = %{char | inventory: inv, pending_choice_slots: slots}
-    Characters.save_character!(updated)
-    new_state = %{state | pending: Map.delete(state.pending, temp_id)}
+        data =
+          Common.character_with_choices_response(sys, updated, updated.metadata.slug, msg)
+          |> Map.put(:inventory_errors, inventory_errors)
+          |> Map.put(:pending_choice_slot_errors, slot_errors)
 
-    data =
-      Common.character_with_choices_response(sys, updated, updated.metadata.slug, msg)
-      |> Map.put(:inventory_errors, inventory_errors)
-      |> Map.put(:pending_choice_slot_errors, slot_errors)
+        {:ok, data, new_state}
 
-    {:ok, data, new_state}
+      {:error, reason} ->
+        {:error, Errors.message(reason)}
+    end
   end
 
   def handle(%{"command" => cmd}, _state),

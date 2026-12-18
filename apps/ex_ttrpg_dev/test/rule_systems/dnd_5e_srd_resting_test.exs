@@ -10,6 +10,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
   alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   @xp %{1 => 0, 2 => 300, 3 => 900, 4 => 2700, 5 => 6500}
 
@@ -45,7 +46,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
   end
 
   defp resource(system, character, id) do
-    system |> Characters.resources(character) |> Map.fetch!(id)
+    system |> resources!(character) |> Map.fetch!(id)
   end
 
   defp current(system, character, id), do: resource(system, character, id).current
@@ -53,7 +54,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
   describe "hit points" do
     test "the maximum is the character's max hit points", %{system: system} do
       fighter = character(system, "fighter")
-      {_effects, values} = Characters.resolved_state(system, fighter)
+      {_effects, values} = Characters.resolved_state!(system, fighter)
 
       assert resource(system, fighter, "hit_points").max ==
                values[{"character_trait", "max_hit_points", "points"}]
@@ -93,7 +94,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
 
   describe "Hit Dice" do
     defp pools(system, character) do
-      resources = Characters.resources(system, character)
+      resources = resources!(system, character)
       Map.new(~w(d6 d8 d10 d12), &{&1, resources["hit_dice_" <> &1].max})
     end
 
@@ -169,7 +170,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDResting do
       # Constitution 2 (1 + the human's 1) is a -4 modifier, and the
       # wizard has 2 hit points: down to 1, so any heal fits.
       frail = character(system, "wizard", score: 1)
-      {_effects, values} = Characters.resolved_state(system, frail)
+      {_effects, values} = Characters.resolved_state!(system, frail)
       assert values[{"ability", "constitution", "modifier"}] == -4
 
       max = current(system, frail, "hit_points")

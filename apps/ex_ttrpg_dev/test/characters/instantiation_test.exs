@@ -10,7 +10,7 @@ defmodule ExTTRPGDev.Characters.InstantiationTest do
   end
 
   defp resolved(system, character) do
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
     resolved
   end
 

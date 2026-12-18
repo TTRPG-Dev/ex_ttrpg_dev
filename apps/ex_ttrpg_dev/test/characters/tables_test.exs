@@ -122,7 +122,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
 
       assert MapSet.member?(Characters.active_concepts(system, character), {"feat", "lucky"})
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       assert resolved[{"ability", "strength", "total"}] == 11
     end
 
@@ -160,7 +160,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
                  :roll
                )
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
       refute Enum.any?(choices, &(&1[:scope_type] == "feat"))
     end
@@ -186,7 +186,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
       assert Characters.resolve_table_choice(system, character, scope, "bond", :roll) ==
                {:error, {:choice_already_made, "bond"}}
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
       refute Enum.any?(choices, &(&1[:scope_type] == "feat"))
     end
@@ -232,7 +232,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
   test "a table choice has no concept options", %{system: system} do
     choice_def = Characters.fetch_choice_def!(system, @acolyte, "bond")
     assert Characters.sub_choice_options(system, choice_def) == []
-    assert Characters.valid_sub_choices(system, @acolyte, choice_def, acolyte()) == []
+    assert Characters.valid_sub_choices(system, @acolyte, choice_def, acolyte()) == {:ok, []}
   end
 
   test "a pending table sub-choice names its table", %{system: system} do
@@ -245,7 +245,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
         }
       ])
 
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
     {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
     assert %{
@@ -301,15 +301,19 @@ defmodule ExTTRPGDevTest.Characters.RandomTables do
       metadata: %Metadata{slug: "test", rule_system: "tables_test"}
     }
 
-    {updated, resolutions} = Characters.random_resolve_all(system, character)
+    {:ok, updated, resolutions} = Characters.random_resolve_all(system, character)
 
     assert %Decision{scope: {"feat", "storied"}, choice: "bond", selection: nil, text: text} =
              Enum.find(updated.decisions, &(&1.scope == {"feat", "storied"}))
 
     assert [%{name: "bond", concept_type: nil, selection_id: nil, text: ^text}] = resolutions
 
-    assert Characters.auto_resolve_pending(system, character).decisions
-           |> Enum.any?(&(&1.scope == {"feat", "storied"} and is_binary(&1.text)))
+    {:ok, auto_resolved} = Characters.auto_resolve_pending(system, character)
+
+    assert Enum.any?(
+             auto_resolved.decisions,
+             &(&1.scope == {"feat", "storied"} and is_binary(&1.text))
+           )
   end
 
   test "random_resolve_all/2 leaves a table choice it can't roll pending", %{system: system} do
@@ -329,7 +333,7 @@ defmodule ExTTRPGDevTest.Characters.RandomTables do
       metadata: %Metadata{slug: "test", rule_system: "tables_test"}
     }
 
-    assert Characters.random_resolve_all(system, character) == {character, []}
-    assert Characters.auto_resolve_pending(system, character) == character
+    assert Characters.random_resolve_all(system, character) == {:ok, character, []}
+    assert Characters.auto_resolve_pending(system, character) == {:ok, character}
   end
 end

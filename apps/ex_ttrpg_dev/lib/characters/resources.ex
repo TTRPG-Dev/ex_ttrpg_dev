@@ -88,7 +88,11 @@ defmodule ExTTRPGDev.Characters.Resources do
   See `ExTTRPGDev.Characters.resources/2` for documentation.
   """
   def resources(%LoadedSystem{} = system, %Character{} = character) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+         do: {:ok, resolved_resources(system, resolved)}
+  end
+
+  defp resolved_resources(system, resolved) do
     fields = Vocabulary.resource_fields()
 
     for {{@resource_type, id}, meta} <- system.concept_metadata, into: %{} do

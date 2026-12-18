@@ -7,6 +7,7 @@ defmodule ExTTRPGDevTest.Characters.KeptResourcesApplied do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDevTest.AppliedFixture, as: Fixture
   alias ExTTRPGDevTest.ClassLevelsFixture
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
 
   # Hit points: 13, 6 with one level of exhaustion, 0 with two; 3 fewer
   # while frightened.
@@ -49,7 +50,7 @@ defmodule ExTTRPGDevTest.Characters.KeptResourcesApplied do
     {:ok, system: ClassLevelsFixture.build_system!(data)}
   end
 
-  defp hit_points(system, character), do: Characters.resources(system, character)["hit_points"]
+  defp hit_points(system, character), do: resources!(system, character)["hit_points"]
 
   defp damaged(system, n) do
     {:ok, character} = Characters.spend(system, Fixture.character(), "hit_points", n)
@@ -99,7 +100,7 @@ defmodule ExTTRPGDevTest.Characters.KeptResourcesApplied do
   test "a resource that doesn't keep current moves with the max", %{system: system} do
     character = exhausted(system, Fixture.character())
 
-    assert Characters.resources(system, restored(system, character))["hit_points_extra"] ==
+    assert resources!(system, restored(system, character))["hit_points_extra"] ==
              %{current: 13, max: 13}
   end
 
@@ -116,7 +117,7 @@ defmodule ExTTRPGDevTest.Characters.KeptResourcesApplied do
     {:ok, character} = Characters.spend(system, Fixture.character(), "hit_points", 13)
 
     assert applied(character) == ["poisoned"]
-    assert Characters.resources(system, character)["focus"] == %{current: 0, max: 0}
+    assert resources!(system, character)["focus"] == %{current: 0, max: 0}
     assert character.resource_usage["focus"] == %{used: 0, temporary: 0, counted_max: 0}
   end
 

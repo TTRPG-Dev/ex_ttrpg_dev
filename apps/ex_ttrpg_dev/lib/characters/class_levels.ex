@@ -27,16 +27,18 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
   def class_levels(%LoadedSystem{} = system, %Character{} = character) do
     case class_type(system) do
       nil -> {:error, :class_levels_not_enabled}
-      class_type -> {:ok, resolved_class_levels(system, character, class_type)}
+      class_type -> resolved_class_levels(system, character, class_type)
     end
   end
 
   defp resolved_class_levels(system, character, class_type) do
-    {_effects, resolved} = Effects.resolved_state(system, character)
     level_field = Vocabulary.class_level_field()
 
-    for {{^class_type, id, ^level_field}, level} <- resolved, level > 0, into: %{} do
-      {id, trunc(level)}
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character) do
+      {:ok,
+       for {{^class_type, id, ^level_field}, level} <- resolved, level > 0, into: %{} do
+         {id, trunc(level)}
+       end}
     end
   end
 
@@ -47,16 +49,14 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
   """
   def level_up(%LoadedSystem{} = system, %Character{} = character, opts \\ []) do
     with {:ok, xp_needed, next_level} <- Leveling.xp_to_next_level(system, character),
-         {:ok, level_classes} <- record_level(system, character, next_level, opts[:class]) do
-      xp_effect = %Effect{target: Leveling.xp_effect_target(system), value: xp_needed}
-
-      updated = %{
-        character
-        | effects: character.effects ++ [xp_effect],
-          level_classes: level_classes
-      }
-
-      {:ok, %{slots: slots}} = Progression.compute_pending_choice_slots(system, updated)
+         {:ok, level_classes} <- record_level(system, character, next_level, opts[:class]),
+         xp_effect = %Effect{target: Leveling.xp_effect_target(system), value: xp_needed},
+         updated = %{
+           character
+           | effects: character.effects ++ [xp_effect],
+             level_classes: level_classes
+         },
+         {:ok, %{slots: slots}} <- Progression.compute_pending_choice_slots(system, updated) do
       {:ok, %{updated | pending_choice_slots: slots}}
     end
   end
@@ -129,13 +129,13 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
         {:error, {:not_multiclassable, class_id}}
 
       true ->
-        {_effects, resolved} = Effects.resolved_state(system, character)
-
-        Enum.find_value([class_id | held], :ok, fn id ->
-          check_prerequisite(system, id, resolved)
-        end)
+        with {:ok, resolved} <- Effects.resolved_nodes(system, character),
+             do: check_prerequisites(system, [class_id | held], resolved)
     end
   end
+
+  defp check_prerequisites(system, class_ids, resolved),
+    do: Enum.find_value(class_ids, :ok, &check_prerequisite(system, &1, resolved))
 
   # nil when met (or undeclared), so it can drive Enum.find_value/3.
   defp check_prerequisite(system, class_id, resolved) do

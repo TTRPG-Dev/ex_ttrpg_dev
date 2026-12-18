@@ -85,17 +85,18 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   Returns `{:ok, character, inventory_errors}` (see
   `ExTTRPGDev.CLI.Server.Common.record_decision/3`), or `{:error, reason}`
   when `type` isn't a building choice of the system, the character already
-  made it, the character was instantiated, or `selection` isn't offered.
+  made it, the character was instantiated, `selection` isn't offered, or the
+  character can't be evaluated (`{:evaluation_failed, reason}`).
   """
   def answer_building_choice(%LoadedSystem{} = system, %Character{} = character, type, selection) do
-    with :ok <- check_missing(system, character, type),
-         :ok <- check_offered(system, type, selection) do
-      decision = %Decision{scope: nil, choice: type, selection: selection}
-      {updated, inventory_errors} = Common.record_decision(system, character, decision)
+    decision = %Decision{scope: nil, choice: type, selection: selection}
 
-      # A slot whose expression fails is left out; the same expression
-      # failing is reported in the response's pending_choice_errors.
-      {:ok, %{slots: slots}} = Characters.compute_pending_choice_slots(system, updated)
+    # A slot whose expression fails is left out; the same expression
+    # failing is reported in the response's pending_choice_errors.
+    with :ok <- check_missing(system, character, type),
+         :ok <- check_offered(system, type, selection),
+         {updated, inventory_errors} = Common.record_decision(system, character, decision),
+         {:ok, %{slots: slots}} <- Characters.compute_pending_choice_slots(system, updated) do
       {:ok, %{updated | pending_choice_slots: slots}, inventory_errors}
     end
   end
@@ -165,18 +166,19 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   concept that raises what a progression requires, and a progression can
   pick a concept with required choices of its own.
 
-  Returns `{character, resolutions}` in the order they were made.
+  Returns `{:ok, character, resolutions}`, with resolutions in the order
+  they were made, or the library's `{:error, {:evaluation_failed, reason}}`.
   """
   def random_resolve_all(%LoadedSystem{} = system, %Character{} = character),
     do: random_resolve_all(system, character, [])
 
   defp random_resolve_all(system, character, acc) do
-    {character, library} = Characters.random_resolve_all(system, character)
-    {character, required} = random_resolve(system, character)
-
-    case library ++ required do
-      [] -> {character, acc}
-      resolutions -> random_resolve_all(system, character, acc ++ resolutions)
+    with {:ok, character, library} <- Characters.random_resolve_all(system, character),
+         {:ok, character, required} <- random_resolve(system, character) do
+      case library ++ required do
+        [] -> {:ok, character, acc}
+        resolutions -> random_resolve_all(system, character, acc ++ resolutions)
+      end
     end
   end
 
@@ -184,8 +186,15 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
   Answers each unanswered required choice at random: a table choice is
   rolled, a concept choice picks one of its options (adding the item, for
   a choice that grants one). Repeats until none is left, since an answer
-  can make a concept with its own required choices active. Returns `{character, resolutions}`, with resolutions
-  shaped like `ExTTRPGDev.Characters.random_resolve_all/2`'s.
+  can make a concept with its own required choices active.
+
+  Returns `{:ok, character, resolutions}`, with resolutions shaped like
+  `ExTTRPGDev.Characters.random_resolve_all/2`'s, or
+  `{:error, {:evaluation_failed, reason}}` when answering a missing
+  building choice leaves a character that can't be evaluated. Listing what's
+  pending also evaluates the character, for gated sub-choice options. That
+  raises with the protocol message (`Errors.unwrap!/1`), like rendering
+  the character does.
   """
   def random_resolve(%LoadedSystem{} = system, %Character{} = character),
     do: random_resolve(system, character, [], %{})
@@ -198,10 +207,14 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
 
     case pending do
       [] ->
-        {character, Enum.reverse(acc)}
+        {:ok, character, Enum.reverse(acc)}
 
       [choice | _] ->
+        # Before {updated, resolution}, which an error tuple also matches.
         case answer(system, character, choice) do
+          {:error, reason} ->
+            {:error, reason}
+
           {updated, resolution} ->
             random_resolve(system, updated, [resolution | acc], skipped)
 
@@ -231,12 +244,16 @@ defmodule ExTTRPGDev.CLI.RequiredChoices do
     %{id: selection} = Enum.random(choice.options)
 
     # The selection is one of the options, so only the inventory errors
-    # answer_building_choice passes on are left, and they don't stop the
-    # resolution (see the sub-choice clause below).
-    {:ok, updated, _inventory_errors} =
-      answer_building_choice(system, character, choice.id, selection)
+    # answer_building_choice passes on, which don't stop the resolution (see
+    # the sub-choice clause below), and a character the answer leaves
+    # unevaluable, which does, are left.
+    case answer_building_choice(system, character, choice.id, selection) do
+      {:ok, updated, _inventory_errors} ->
+        {updated, resolution(choice, choice.id, selection, nil)}
 
-    {updated, resolution(choice, choice.id, selection, nil)}
+      {:error, reason} ->
+        {:error, reason}
+    end
   end
 
   defp answer(system, character, choice) do

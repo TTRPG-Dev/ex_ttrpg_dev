@@ -51,7 +51,8 @@ defmodule ExTTRPGDev.Characters.Preparation do
       %{preparation: prep, activation_field: activation_field} ->
         with {:ok, class_key, mode} <- prep_class_and_mode(system, character, prep),
              :ok <- require_prepared_mode_for_activate(mode, prep.activation_mode),
-             ctx = prep_context(system, character, class_key, %{type_id: type_id, prep: prep}),
+             {:ok, ctx} <-
+               prep_context(system, character, class_key, %{type_id: type_id, prep: prep}),
              {:ok, cap} <- ctx.cap,
              {:ok, pool_config} <- ctx.pool_config,
              item_ids = Enum.uniq(item_ids),
@@ -116,9 +117,11 @@ defmodule ExTTRPGDev.Characters.Preparation do
         {:ok, %{mode: nil}}
 
       {:ok, class_key, mode} ->
-        ctx = prep_context(system, character, class_key, %{type_id: type_id, prep: prep})
         opts = %{prep: prep, af: af, type_id: type_id, mode: mode}
-        {:ok, build_prep_state_map(system, character, ctx, opts)}
+
+        with {:ok, ctx} <-
+               prep_context(system, character, class_key, %{type_id: type_id, prep: prep}),
+             do: {:ok, build_prep_state_map(system, character, ctx, opts)}
     end
   end
 
@@ -135,10 +138,17 @@ defmodule ExTTRPGDev.Characters.Preparation do
   # write path (activate) derive — resolved cap, max prepared level, pool
   # config, and the eligible pool. Fallible steps (cap, pool_config) are
   # kept as tagged results so activate can pattern-match errors strictly
-  # while preparation_state degrades tolerantly.
-  defp prep_context(system, character, {class_type, class_id} = class_key, opts) do
-    %{type_id: type_id, prep: prep} = opts
-    {_effects, resolved} = Effects.resolved_state(system, character)
+  # while preparation_state degrades tolerantly. `{:ok, context}`, or
+  # `{:error, {:evaluation_failed, reason}}`.
+  defp prep_context(system, character, class_key, opts) do
+    with {:ok, resolved} <- Effects.resolved_nodes(system, character) do
+      opts = Map.put(opts, :resolved, resolved)
+      {:ok, resolved_prep_context(system, character, class_key, opts)}
+    end
+  end
+
+  defp resolved_prep_context(system, character, {class_type, class_id} = class_key, opts) do
+    %{type_id: type_id, prep: prep, resolved: resolved} = opts
     max_level = trunc(resolved[prep.max_level_node] || 0)
     pool_name = get_in(system.concept_metadata, [class_key, prep.pool_field])
     pool_config = fetch_pool_config(prep, pool_name)

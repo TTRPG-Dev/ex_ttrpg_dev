@@ -509,6 +509,10 @@ As a heuristic: if no realistic second rule system would ever need a different v
 ## Conventions
 
 - Functions return `{:ok, result}` / `{:error, reason}`; bang variants raise.
+- Evaluate a character with `Characters.resolved_state/2` (or the library's
+  `Effects.resolved_nodes/2`) and pass `{:evaluation_failed, reason}` up.
+  `resolved_state!/2` is only for bang functions; in the engine, unwrap with
+  `Errors.unwrap!/1` below the rescue boundary instead.
 - Tests use `async: true` and include doctests where appropriate.
 - Commits are small and atomic; messages explain *why*, not just what. Exceptions for large sweeping changes (lint rule changes, package updates, etc.).
 - Each commit should represent a single concern. Cleanup (typo fixes), abstraction (deduplicating logic), refactoring (reworking a function/module/system architecture), bug fixes, and feature additions must not be intermixed. If a feature requires cleanup, then a refactor, then the addition itself — those are three separate commits.

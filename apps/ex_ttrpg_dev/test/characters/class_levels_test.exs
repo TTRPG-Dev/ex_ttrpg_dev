@@ -18,7 +18,7 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
     do: %{system | module: %{system.module | class_concept_type: nil}}
 
   defp resolved(system, character) do
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Characters.resolved_state!(system, character)
     resolved
   end
 
@@ -240,7 +240,7 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
 
   describe "sub-choices of additional classes" do
     defp class_choices(system, character, class_id) do
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
       Enum.filter(choices, &(Map.get(&1, :scope_id) == class_id))
     end
@@ -339,11 +339,19 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
                choice_def,
                wizard_fighter()
              ) ==
-               ["athletics"]
+               {:ok, ["athletics"]}
+    end
+
+    test "need a character that can be evaluated", %{system: system} do
+      choice_def = Characters.fetch_choice_def!(system, {"class", "fighter"}, "skill_1")
+      character = %{wizard_fighter() | generated_values: %{}}
+
+      assert {:error, {:evaluation_failed, {:missing_generated_value, _}}} =
+               Characters.valid_sub_choices(system, {"class", "fighter"}, choice_def, character)
     end
 
     test "are never resolved at random with a gated-out option", %{system: system} do
-      {character, _resolutions} = Characters.random_resolve_all(system, wizard_fighter())
+      {:ok, character, _resolutions} = Characters.random_resolve_all(system, wizard_fighter())
 
       assert %{selection: "athletics"} =
                Enum.find(character.decisions, &(&1.scope == {"class", "fighter"}))
@@ -362,7 +370,7 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
 
       system = Fixture.build_system!(data)
       character = wizard_fighter()
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
 
       assert {:ok, %{choices: choices, errors: errors}} =
                Characters.pending_choices(system, character, resolved)
@@ -390,7 +398,7 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
 
   describe "per-level hit point rolls" do
     defp hp_roll(system, character) do
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
       Enum.find_value(choices, &(&1.id == "hp_per_level" && &1.roll))
     end

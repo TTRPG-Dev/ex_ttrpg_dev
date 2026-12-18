@@ -48,12 +48,12 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDConditions do
   defp kinds(result), do: Enum.map(result.modifiers, & &1.kind)
 
   defp speed(system, conditions) do
-    {_effects, values} = Characters.resolved_state(system, character(system, conditions))
+    {_effects, values} = Characters.resolved_state!(system, character(system, conditions))
     Map.fetch!(values, {"character_trait", "speed", "amount"})
   end
 
   defp limit(system, conditions, field) do
-    {_effects, values} = Characters.resolved_state(system, character(system, conditions))
+    {_effects, values} = Characters.resolved_state!(system, character(system, conditions))
     Map.fetch!(values, {"character_trait", "condition_limits", field})
   end
 
@@ -160,7 +160,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDConditions do
     grappled = character(system, ["grappled"])
     {:ok, freed} = Characters.remove_concept(system, grappled, "condition", "grappled")
 
-    {_effects, values} = Characters.resolved_state(system, freed)
+    {_effects, values} = Characters.resolved_state!(system, freed)
     assert values[{"character_trait", "speed", "amount"}] == 30
   end
 end

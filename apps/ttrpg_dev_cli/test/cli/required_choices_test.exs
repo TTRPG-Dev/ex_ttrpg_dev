@@ -6,6 +6,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
   alias ExTTRPGDev.CLI.RequiredChoices
   alias ExTTRPGDev.CLI.Test.TablesSystem
   alias ExTTRPGDev.RuleSystem.RuleModule.CharacterChoice
+  alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
 
   describe "random_resolve/2" do
@@ -18,7 +19,8 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
         | concept_metadata: Map.delete(system.concept_metadata, {"table", "bond"})
       }
 
-      {character, resolutions} = RequiredChoices.random_resolve(system, TablesSystem.acolyte())
+      {:ok, character, resolutions} =
+        RequiredChoices.random_resolve(system, TablesSystem.acolyte())
 
       assert Enum.map(resolutions, & &1.name) == ["boon"]
 
@@ -52,12 +54,12 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
     test "answers choices one resolver's answers make pending for the other" do
       system = system_with_a_boon_unlocked_pick()
 
-      {character, resolutions} =
+      {:ok, character, resolutions} =
         RequiredChoices.random_resolve_all(system, TablesSystem.acolyte())
 
       assert "Boon Feat" in Enum.map(resolutions, & &1.name)
 
-      {_effects, resolved} = Characters.resolved_state(system, character)
+      {_effects, resolved} = Characters.resolved_state!(system, character)
       assert {:ok, %{choices: []}} = Characters.pending_choices(system, character, resolved)
       assert RequiredChoices.pending(system, character) == []
     end
@@ -131,7 +133,7 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
     test "makes a missing building choice, then the required choices it brings" do
       system = TablesSystem.system!()
 
-      {character, resolutions} =
+      {:ok, character, resolutions} =
         RequiredChoices.random_resolve_all(system, TablesSystem.without_background())
 
       assert [%{name: "Background", concept_type: "background", selection_id: "acolyte"} | rest] =
@@ -140,6 +142,25 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
       assert Enum.map(rest, & &1.name) |> Enum.sort() == ["bond", "boon"]
       assert %{scope: nil, choice: "background", selection: "acolyte"} = hd(character.decisions)
       assert RequiredChoices.pending(system, character) == []
+    end
+
+    test "stops at a building choice whose answer leaves the character unevaluable" do
+      # The acolyte, the only background, brings a contribution that fails
+      # to evaluate (`item.` is only read for inventory items). A level node
+      # makes answering the background evaluate the character (to recompute
+      # its pending choice slots), before the library's resolution would.
+      broken = %Effect{
+        source: {"background", "acolyte"},
+        target: {"ability", "strength", "total"},
+        value: "item.charges"
+      }
+
+      system = TablesSystem.system!()
+      system = %{system | effects: system.effects ++ [broken]}
+      system = put_in(system.module.level_node, "ability('strength').total")
+
+      assert {:error, {:evaluation_failed, _reason}} =
+               RequiredChoices.random_resolve_all(system, TablesSystem.without_background())
     end
   end
 

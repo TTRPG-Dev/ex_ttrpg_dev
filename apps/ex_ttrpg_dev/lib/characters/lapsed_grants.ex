@@ -27,7 +27,7 @@ defmodule ExTTRPGDev.Characters.LapsedGrants do
     grant_only = Effects.grant_only_concepts(system, character)
 
     with true <- Enum.any?(character.decisions, &MapSet.member?(grant_only, &1.scope)),
-         {:ok, {_effects, resolved}} <- Effects.resolve(system, character) do
+         {:ok, {_effects, resolved}} <- Effects.resolved_state(system, character) do
       lapsed =
         MapSet.difference(grant_only, Effects.granted_concepts(system, character, resolved))
 

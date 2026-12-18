@@ -23,26 +23,27 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     system = RuleSystems.load_system!(slug)
     character = Characters.random_character!(system)
 
-    {:ok, %{slots: slots, errors: slot_errors}} =
-      Characters.compute_pending_choice_slots(system, character)
+    with {:ok, %{slots: slots, errors: slot_errors}} <-
+           Characters.compute_pending_choice_slots(system, character),
+         {:ok, character} <-
+           Characters.auto_resolve_pending(system, %{character | pending_choice_slots: slots}) do
+      temp_id = Integer.to_string(state.next_id)
 
-    character =
-      Characters.auto_resolve_pending(system, %{character | pending_choice_slots: slots})
+      new_state = %{
+        state
+        | pending: Map.put(state.pending, temp_id, character),
+          next_id: state.next_id + 1
+      }
 
-    temp_id = Integer.to_string(state.next_id)
+      data =
+        Serializer.serialize_character(system, character, nil, Common.parse_display_mode(msg))
+        |> Map.put(:temp_id, temp_id)
+        |> Map.put(:pending_choice_slot_errors, slot_errors)
 
-    new_state = %{
-      state
-      | pending: Map.put(state.pending, temp_id, character),
-        next_id: state.next_id + 1
-    }
-
-    data =
-      Serializer.serialize_character(system, character, nil, Common.parse_display_mode(msg))
-      |> Map.put(:temp_id, temp_id)
-      |> Map.put(:pending_choice_slot_errors, slot_errors)
-
-    {:ok, data, new_state}
+      {:ok, data, new_state}
+    else
+      {:error, reason} -> {:error, Errors.message(reason)}
+    end
   end
 
   def handle(
@@ -156,7 +157,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)
 
-    {_effects, resolved} = Characters.resolved_state(system, character)
+    {_effects, resolved} = Errors.unwrap!(Characters.resolved_state(system, character))
 
     {:ok, %{choices: choices, errors: errors}} =
       Characters.pending_choices(system, character, resolved)
@@ -251,7 +252,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     scope = {scope_type, scope_id}
     choice_def = Characters.fetch_choice_def!(system, scope, choice_id)
     Common.check_has_concept!(system, character, scope)
-    valid = Characters.valid_sub_choices(system, scope, choice_def, character)
+    valid = Errors.unwrap!(Characters.valid_sub_choices(system, scope, choice_def, character))
     Common.validate_concept_selection!(selection, valid)
 
     decision = %Decision{scope: scope, choice: choice_id, selection: selection}
@@ -303,20 +304,21 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)
 
-    {:ok, %{slots: slots, errors: slot_errors}} =
-      Characters.compute_pending_choice_slots(system, character)
+    with {:ok, %{slots: slots, errors: slot_errors}} <-
+           Characters.compute_pending_choice_slots(system, character),
+         character = %{character | pending_choice_slots: slots},
+         {:ok, updated, resolutions} <- RequiredChoices.random_resolve_all(system, character) do
+      Characters.save_character!(updated, true)
 
-    character = %{character | pending_choice_slots: slots}
+      data =
+        Serializer.serialize_character(system, updated, slug, Common.parse_display_mode(msg))
+        |> Map.put(:resolutions, Serializer.serialize_resolutions(resolutions, system))
+        |> Map.put(:pending_choice_slot_errors, slot_errors)
 
-    {updated, resolutions} = RequiredChoices.random_resolve_all(system, character)
-    Characters.save_character!(updated, true)
-
-    data =
-      Serializer.serialize_character(system, updated, slug, Common.parse_display_mode(msg))
-      |> Map.put(:resolutions, Serializer.serialize_resolutions(resolutions, system))
-      |> Map.put(:pending_choice_slot_errors, slot_errors)
-
-    {:ok, data, state}
+      {:ok, data, state}
+    else
+      {:error, reason} -> {:error, Errors.message(reason)}
+    end
   end
 
   def handle(%{"command" => "characters.delete", "character" => slug}, state) do
