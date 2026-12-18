@@ -210,26 +210,14 @@ error.
 ### Grants (level-gated features)
 
 A concept's `grants` make other concepts active while it is active and
-each grant's `when` holds (no `when`: always). Grants nest, and a granted
-concept's choices are pending once it's granted.
+each grant's `when` holds. Format, the `granted` node and what fails the
+load: `RuleSystem.GrantRules`.
 
-```toml
-[class.barbarian]
-grants = [{type = "class_feature", id = "rage", when = "class('barbarian').level >= 1"}]
-```
-
-The loader adds a `granted` accumulator to every granted concept, fed 1
-per holding grant at evaluation (`GrantRules`, `Characters.Effects`).
-What the granted concept brings (contributes, its answers' contributions
-and concepts, its own grants) is gated on that node (`Effect.gate`), so
-`active_concepts/2` evaluates the character when grants are possible
-(`active_concepts/3` takes `resolved`). The static graph gets edges from
-every granted node to all a grant could bring, any option of its choices
-included, so a `when` reading something the granted concept changes is a
-cycle. Every mutating `Characters` function ends with
-`LapsedGrants.prune/2` (the shared change step, below), deleting answers
-under grants that stopped holding. Grants can't come from or go to reserved or inventory types, nor
-grant a class or appliable concept; item grants are deferred.
+What a granted concept brings is gated on its `granted` node
+(`Effect.gate`), so `active_concepts/2` evaluates the character when grants
+are possible (`active_concepts/3` takes `resolved`). Answers under a grant
+that stopped holding are deleted by the shared change step
+(`LapsedGrants.prune/2`, below). Item grants are deferred (#316).
 
 ### Applied concepts (conditions, states)
 

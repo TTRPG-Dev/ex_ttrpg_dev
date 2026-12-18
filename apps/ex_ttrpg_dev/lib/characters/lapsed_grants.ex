@@ -1,7 +1,7 @@
 defmodule ExTTRPGDev.Characters.LapsedGrants do
   @moduledoc """
   Deletes the answers under concepts a character had through a grant that
-  no longer holds (see "Grants" in `ExTTRPGDev.RuleSystem.Loader`): the
+  no longer holds (see "Grants" in `ExTTRPGDev.RuleSystem.GrantRules`): the
   granted concept's own choices, and those of the concepts its choices
   selected. Each `ExTTRPGDev.Characters` function that changes a
   character ends with `prune/2` (through `Characters.Change`'s shared

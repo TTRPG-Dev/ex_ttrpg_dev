@@ -631,7 +631,7 @@ defmodule ExTTRPGDev.Characters do
   applied to the character (see `apply_concept/5`).
 
   A concept an active concept grants (its `grants`; see "Grants" in
-  `ExTTRPGDev.RuleSystem.Loader`) is active while the grant's `when`
+  `ExTTRPGDev.RuleSystem.GrantRules`) is active while the grant's `when`
   holds, and so are the concepts its decided sub-choices select. Telling
   whether it holds takes evaluating the character, which this does
   when the character could have a granted concept; with its resolved
