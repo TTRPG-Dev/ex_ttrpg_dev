@@ -9,7 +9,8 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
   loads and evaluates.
   """
 
-  alias ExTTRPGDev.RuleSystem.{InstanceRules, TableRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{InstanceRules, Selections, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.Selections.Selection
 
   @key Vocabulary.pc_available_key()
 
@@ -34,9 +35,14 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
   """
   @spec validate(map(), [String.t()]) :: :ok | {:error, {:invalid_pc_available, String.t()}}
   def validate(concept_metadata, building_types) do
+    choices =
+      concept_metadata
+      |> Selections.all([])
+      |> Enum.filter(&(&1.route in [:choice, :inventory_choice]))
+
     with :ok <- check_values(concept_metadata),
-         :ok <- check_roots(concept_metadata, building_types) do
-      check_choices(concept_metadata)
+         :ok <- check_roots(concept_metadata, choices, building_types) do
+      check_choices(concept_metadata, choices)
     end
   end
 
@@ -52,9 +58,9 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
     end)
   end
 
-  defp check_roots(concept_metadata, building_types) do
+  defp check_roots(concept_metadata, choices, building_types) do
     Enum.find_value(building_types, :ok, fn type_id ->
-      roots = root_ids(concept_metadata, type_id)
+      roots = root_ids(concept_metadata, choices, type_id)
 
       if roots != [] and not Enum.any?(roots, &available?(concept_metadata, type_id, &1)) do
         error(
@@ -65,60 +71,42 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
     end)
   end
 
-  defp check_choices(concept_metadata) do
-    concept_metadata
-    |> Enum.sort()
-    |> Enum.filter(fn {_key, meta} ->
-      available?(meta) and not InstanceRules.instantiable?(meta)
-    end)
-    |> Enum.find_value(:ok, fn {{type_id, id}, meta} ->
-      meta
-      |> Map.get("choices", %{})
-      |> Enum.sort()
-      |> Enum.find_value(&check_choice(concept_metadata, "#{type_id}('#{id}')", &1))
+  # Choices on a concept that isn't offered, or that is instantiable (a
+  # creature), aren't checked: only creatures reach them.
+  defp check_choices(concept_metadata, choices) do
+    Enum.find_value(choices, :ok, fn %Selection{from: from} = choice ->
+      meta = concept_metadata[from]
+
+      if available?(meta) and not InstanceRules.instantiable?(meta),
+        do: check_choice(concept_metadata, choice)
     end)
   end
 
-  defp check_choice(concept_metadata, path, {choice_id, choice_def}) when is_map(choice_def) do
-    type = choice_def["type"]
-
-    options =
-      if TableRules.table_choice?(choice_def),
-        do: [],
-        else: option_ids(concept_metadata, choice_def)
+  defp check_choice(concept_metadata, %Selection{path: path, type: type} = choice) do
+    options = for {_type, id} <- Selections.concepts(choice, concept_metadata), do: id
 
     if options != [] and not Enum.any?(options, &available?(concept_metadata, type, &1)) do
       error(
-        "#{path}.choices.#{choice_id}: every option sets #{@key} = false " <>
+        "#{path}: every option sets #{@key} = false " <>
           "(#{options |> Enum.sort() |> Enum.join(", ")}), so the choice can't be answered"
       )
     end
   end
 
-  defp check_choice(_concept_metadata, _path, _choice), do: nil
-
-  # Root concepts and choice options as ExTTRPGDev.Characters lists them
-  # (root_concept_ids/2, sub_choice_options/2), before this key filters
-  # them. Listed here rather than called, so the rule system doesn't depend
-  # on the character layer (as Graph does for option gates).
-  defp root_ids(concept_metadata, type_id) do
+  # Root concepts as ExTTRPGDev.Characters lists them (root_concept_ids/2):
+  # those no choice of the type lists among its declared options, before
+  # this key filters them. Listed here rather than called, so the rule
+  # system doesn't depend on the character layer (as Graph does for option
+  # gates).
+  defp root_ids(concept_metadata, choices, type_id) do
     sub_ids =
-      for {_key, meta} <- concept_metadata,
-          {_id, %{"type" => ^type_id} = choice_def} <- Map.get(meta, "choices", %{}),
-          id <- choice_def["options"] || [],
+      for %Selection{type: ^type_id, options: options} when is_list(options) <- choices,
+          id <- options,
           into: MapSet.new(),
           do: id
 
     for {{^type_id, id}, _meta} <- concept_metadata, not MapSet.member?(sub_ids, id), do: id
   end
-
-  defp option_ids(_concept_metadata, %{"options" => options}) when is_list(options), do: options
-
-  defp option_ids(concept_metadata, %{"type" => type}) do
-    for {{^type, id}, _meta} <- concept_metadata, do: id
-  end
-
-  defp option_ids(_concept_metadata, _choice_def), do: []
 
   defp error(message), do: {:error, {:invalid_pc_available, message}}
 

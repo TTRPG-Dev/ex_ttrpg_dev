@@ -522,6 +522,11 @@ As a heuristic: if no realistic second rule system would ever need a different v
   operation returns the changed character, or a `%Change{}` when kept
   resources must see it from another `before` or with `full`/`run_hooks`.
   Never call `KeptResources` or `LapsedGrants` from an operation.
+- A load rule about where a concept can come from (a route that may or
+  may not select it: choices, inventory choices, table entries, creatures,
+  building choices, progressions, grants) filters
+  `RuleSystem.Selections.all/2`, never a new walk over concepts' `choices`.
+  A route the list lacks is added to `Selections`, so every check sees it.
 - Evaluate a character with `Characters.resolved_state/2` (or the library's
   `Effects.resolved_nodes/2`) and pass `{:evaluation_failed, reason}` up.
   `resolved_state!/2` is only for bang functions; in the engine, unwrap with

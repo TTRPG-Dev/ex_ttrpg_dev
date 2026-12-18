@@ -51,10 +51,15 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   """
 
   alias ExTTRPGDev.RuleSystem.Expression
-  alias ExTTRPGDev.RuleSystem.InstanceRules
+  alias ExTTRPGDev.RuleSystem.Selections
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
-  @table_type Vocabulary.table_type()
+  # The routes that make a selected concept active, which a requires_field
+  # concept may not be selected by (validate_required_field_selections/2).
+  # Inventory choices select items, a progression's picks aren't active,
+  # and grants can't go to inventory types (GrantRules). A table choice
+  # selects through its table's entries, checked as entries.
+  @activating_routes [:choice, :table_entry, :creature, :creature_decision, :building_choice]
 
   defmodule FieldSchema do
     @moduledoc """
@@ -295,17 +300,14 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   end
 
   defp find_required_selection(concept_metadata, building_types, required) do
-    building =
-      for type <- building_types,
-          do: {"the character_choice of #{type}", ids_of(concept_metadata, type, nil)}
-
     problem =
       concept_metadata
-      |> Enum.sort()
-      |> Enum.flat_map(fn entry -> active_selections(concept_metadata, entry) end)
-      |> Enum.concat(Enum.sort(building))
-      |> Enum.find_value(fn {path, concepts} ->
-        Enum.find_value(concepts, &required_selection_error(path, &1, required[&1]))
+      |> Selections.all(building_types)
+      |> Enum.filter(&(&1.route in @activating_routes))
+      |> Enum.find_value(fn selection ->
+        selection
+        |> Selections.concepts(concept_metadata)
+        |> Enum.find_value(&required_selection_error(selection.path, &1, required[&1]))
       end)
 
     if problem, do: {:error, {:invalid_requires_field, problem}}, else: :ok
@@ -318,43 +320,6 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
       "item of it has #{field} true; select it into the inventory (a choice with " <>
       "grants_to = \"inventory\") instead"
   end
-
-  # The concepts a concept's metadata makes active, with where: its
-  # non-inventory choices' options, its table entries, and, for an
-  # instantiable concept, itself and its decisions.
-  defp active_selections(concept_metadata, {{type_id, id}, meta}) do
-    path = "#{type_id}('#{id}')"
-
-    choices =
-      for {choice_id, %{"type" => type} = choice} <- Enum.sort(Map.get(meta, "choices", %{})),
-          is_binary(type),
-          choice["grants_to"] != "inventory",
-          do: {"#{path}.choices.#{choice_id}", ids_of(concept_metadata, type, choice["options"])}
-
-    choices ++ own_active_selections({type_id, id}, path, meta)
-  end
-
-  defp own_active_selections({@table_type, _id}, path, %{"entries" => entries})
-       when is_list(entries),
-       do: [{path <> ".entries", for(%{"type" => t, "id" => i} <- entries, do: {t, i})}]
-
-  defp own_active_selections(concept, path, meta) do
-    if InstanceRules.instantiable?(meta) do
-      decided =
-        for %{"choice" => choice, "selection" => selection} <- Map.get(meta, "decisions", []),
-            do: {choice, selection}
-
-      [{path <> " (instantiable)", [concept]}, {path <> ".decisions", decided}]
-    else
-      []
-    end
-  end
-
-  defp ids_of(_concept_metadata, type, options) when is_list(options),
-    do: for(id <- options, do: {type, id})
-
-  defp ids_of(concept_metadata, type, _options),
-    do: for({{^type, _id} = concept, _meta} <- Enum.sort(concept_metadata), do: concept)
 
   @doc """
   Checks every concept's `starting_equipment`: no entry's `fields` may set

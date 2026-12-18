@@ -9,15 +9,26 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
   and assume metadata the loader has validated.
   """
 
-  alias ExTTRPGDev.RuleSystem.{Effect, InstanceRules, TimeRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{Effect, Selections, TimeRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.Selections.Selection
 
   @levels_key Vocabulary.levels_key()
   @ends_on_key Vocabulary.ends_on_key()
   @reduced_on_key Vocabulary.reduced_on_key()
   @lasts_key Vocabulary.lasts_key()
   @event_type Vocabulary.event_type()
-  @progression_type Vocabulary.progression_type()
-  @table_type Vocabulary.table_type()
+  # The routes validate_not_selected/2 refuses for an appliable concept. A
+  # table choice selects through its table's entries, checked as entries;
+  # a building choice of an appliable type is refused by the loader, and a
+  # grant of one by GrantRules.
+  @selecting_routes [
+    :choice,
+    :inventory_choice,
+    :progression,
+    :table_entry,
+    :creature,
+    :creature_decision
+  ]
 
   @doc """
   The system's appliable concept types, from its module (a
@@ -327,7 +338,8 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
   @doc """
   Checks that nothing selects a concept of an appliable type other than
   applying it: a choice, a progression, a table entry, or an instantiable
-  concept (its own type, or a root decision in its `decisions`).
+  concept (its own type, or a root decision in its `decisions`), as
+  `ExTTRPGDev.RuleSystem.Selections` lists them.
 
   A selected concept is active through the selecting decision, but its
   `level` and `applied` nodes read the applied list, so they'd report it
@@ -338,55 +350,15 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
   def validate_not_selected(_concept_metadata, []), do: :ok
 
   def validate_not_selected(concept_metadata, appliable_types) do
-    appliable? = &(&1 in appliable_types)
-
     concept_metadata
-    |> Enum.sort()
-    |> Enum.flat_map(fn {key, meta} -> selections(key, meta) end)
-    |> Enum.find_value(:ok, fn {path, type} ->
-      if appliable?.(type) do
+    |> Selections.all([])
+    |> Enum.find_value(:ok, fn %Selection{route: route, path: path, type: type} ->
+      if route in @selecting_routes and type in appliable_types do
         {:error,
          {:appliable_concept_selected,
           "#{path} selects a #{inspect(type)} concept, which can only be applied to a " <>
             "character (it's one of the system's appliable_concept_types)"}}
       end
     end)
-  end
-
-  # Every concept type a concept's metadata selects from, with where.
-  defp selections({type_id, id} = key, meta) do
-    path = "#{type_id}('#{id}')"
-
-    choices =
-      for {choice_id, %{"type" => type}} <- Enum.sort(Map.get(meta, "choices", %{})),
-          type != @table_type,
-          is_binary(type),
-          do: {"#{path}.choices.#{choice_id}", type}
-
-    choices ++ own_selections(key, path, meta)
-  end
-
-  defp own_selections({@progression_type, _id}, path, %{"type" => type}) when is_binary(type),
-    do: [{path, type}]
-
-  defp own_selections({@table_type, _id}, path, %{"entries" => entries}) when is_list(entries),
-    do: for(%{"type" => type} <- entries, is_binary(type), do: {path <> ".entries", type})
-
-  defp own_selections({type_id, _id}, path, meta) do
-    if InstanceRules.instantiable?(meta) do
-      decided =
-        for {choice, _selection} <- safe_decisions(meta), do: {path <> ".decisions", choice}
-
-      [{path <> " (instantiable)", type_id} | decided]
-    else
-      []
-    end
-  end
-
-  # InstanceRules.validate/2 reports malformed decisions; skip them here.
-  defp safe_decisions(meta) do
-    for %{"choice" => choice, "selection" => selection} <- Map.get(meta, "decisions", []),
-        is_binary(choice),
-        do: {choice, selection}
   end
 end
