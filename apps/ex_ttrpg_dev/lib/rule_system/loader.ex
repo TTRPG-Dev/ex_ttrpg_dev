@@ -24,8 +24,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   A system is a `module.toml` plus concept files under `concepts/**/*.toml`.
   Each concept is a table keyed by its type and ID. A field that's a table
-  with a `type` (or, for an accumulator, a `base`) is a node of the DAG
-  (see `ExTTRPGDev.RuleSystem.Node`); every other key is the concept's
+  with a `type` or a `formula` is a node of the DAG (see
+  `ExTTRPGDev.RuleSystem.Node`), unless it's one of the structural keys a
+  reserved type reads as a table; every other key is the concept's
   metadata, read as the sections below describe.
 
   ```toml
