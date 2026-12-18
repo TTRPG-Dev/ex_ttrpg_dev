@@ -12,6 +12,7 @@ defmodule ExTTRPGDev.Characters.Resolution do
 
   alias DiceLib.Basic, as: Dice
   alias ExTTRPGDev.Characters.Character
+  alias ExTTRPGDev.Characters.Choices
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Progression
@@ -104,17 +105,23 @@ defmodule ExTTRPGDev.Characters.Resolution do
     end
   end
 
+  # Answered as Characters.resolve_choice/5 answers it, so a grants_to
+  # inventory choice adds its item. A choice it refuses is left pending.
   defp resolve_sub_choice(system, entry, character) do
+    scope = {entry.scope_type, entry.scope_id}
     selection = Enum.random(entry.options)
+    decision = %Decision{scope: scope, choice: entry.id, selection: selection}
 
-    decision = %Decision{
-      scope: {entry.scope_type, entry.scope_id},
-      choice: entry.id,
-      selection: selection
-    }
+    case Choices.resolve_choice(system, character, decision) do
+      {:ok, updated, _inventory_errors} ->
+        {updated, sub_choice_resolution(system, entry, selection)}
 
-    updated = %{character | decisions: character.decisions ++ [decision]}
+      {:error, _reason} ->
+        :skip
+    end
+  end
 
+  defp sub_choice_resolution(system, entry, selection) do
     concept_type =
       get_in(system.concept_metadata, [
         {entry.scope_type, entry.scope_id},
@@ -123,7 +130,7 @@ defmodule ExTTRPGDev.Characters.Resolution do
         "type"
       ])
 
-    resolution = %{
+    %{
       name: entry.name,
       concept_type: concept_type,
       selection_id: selection,
@@ -131,8 +138,6 @@ defmodule ExTTRPGDev.Characters.Resolution do
       method: nil,
       earned_at_level: Map.get(entry, :earned_at_level)
     }
-
-    {updated, resolution}
   end
 
   defp resolve_table_choice(system, entry, character) do
