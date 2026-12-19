@@ -110,6 +110,20 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
                ~s|roll "saving_throw" reads saving_throw('death').save_dice, which isn't defined|
     end
 
+    # The roll is checked before the action that makes it (#347), so a
+    # broken roll is reported as itself, not as the action's target.
+    test "a broken made roll is reported as the roll's error" do
+      {:ok, data} =
+        DeathSavesFixture.load_with(
+          "concepts/saving_throws.toml",
+          ~s|target_type = "saving_throw"\n|,
+          ""
+        )
+
+      assert {:error, {:invalid_roll, message}} = Graph.build(data)
+      assert message =~ ~s|roll "saving_throw" needs a target_type|
+    end
+
     test "a made roll needs id and target, and nothing else" do
       assert action_error(@roll, ~s|roll = {id = "saving_throw"}|) =~ "needs id and target"
 

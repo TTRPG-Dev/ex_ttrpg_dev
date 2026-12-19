@@ -29,10 +29,9 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     (`ResourceRules.validate/3` for an event's `takes` and an action's
     `lasts`, `AppliedRules.validate_durations/2` for `lasts`), so a broken
     unit is reported as itself rather than as an undeclared unit (#277).
-  - `ResourceRules.validate/3` reads the roll a rolled outcome action
-    makes, so it should run after `RollRules.validate/3`. Today it runs
-    before, and a broken roll is reported as an error in the action
-    (#347).
+  - `RollRules.validate/3` runs before `ResourceRules.validate/3`, which
+    reads the roll a rolled outcome action makes, so a broken roll is
+    reported as itself rather than as an error in the action (#347).
   - Within `validate_inventory_rules`,
     `InventoryRules.validate_required_fields/2` runs before
     `InventoryRules.validate_required_field_selections/2`, so a malformed
@@ -46,11 +45,11 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   Order-free: `validate_inventory_rules`' other checks,
   `AppliedRules.validate_not_selected/2` and
   `AppliedRules.validate_contributions/2`, `TableRules.validate/1`,
-  `GrantRules.validate/4`, `RollRules.validate/3` itself,
-  `InstanceRules.validate/3` and `PcAvailability.validate/2` (the
-  selection checks read through `Selections`, which skips malformed
-  choices, entries and decisions), and the graph steps `add_effect_edges`
-  and `add_grant_edges` (each skips a value that isn't a formula string).
+  `GrantRules.validate/4`, `InstanceRules.validate/3` and
+  `PcAvailability.validate/2` (the selection checks read through
+  `Selections`, which skips malformed choices, entries and decisions), and
+  the graph steps `add_effect_edges` and `add_grant_edges` (each skips a
+  value that isn't a formula string).
 
   A new check that reads something another check validates goes after it,
   and says so here.
@@ -112,8 +111,10 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
          # Before the checks that read units, so a broken unit is reported as
          # itself rather than as an undeclared unit named by `lasts` or `takes`.
          :ok <- TimeRules.validate(concept_metadata),
-         # After TimeRules (takes, lasts). Should follow RollRules, whose rolls
-         # a rolled action reads (#347).
+         # Before ResourceRules, so a broken roll is reported as itself rather
+         # than as an error in the rolled action that makes it.
+         :ok <- RollRules.validate(concept_metadata, nodes, item_fields(loader_data)),
+         # After TimeRules (takes, lasts) and RollRules (a rolled action's roll).
          :ok <-
            ResourceRules.validate(
              nodes,
@@ -141,7 +142,6 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
          :ok <- TableRules.validate(concept_metadata),
          :ok <-
            GrantRules.validate(concept_metadata, nodes, effects, grant_restrictions(loader_data)),
-         :ok <- RollRules.validate(concept_metadata, nodes, item_fields(loader_data)),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
          # After FormulaRules.
