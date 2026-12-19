@@ -46,11 +46,43 @@ default = false
 # Cantrips enter spell inventory already activated and never count toward the cap.
 # Leveled spells enter inactivated; activation is manual (or auto for bard).
 [[inventory_type.spell.add_on_progression]]
-progression   = "cantrips"
+progression   = "bard_cantrips"
 auto_activate = true
 
 [[inventory_type.spell.add_on_progression]]
-progression = "spells_known"
+progression   = "cleric_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "druid_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "sorcerer_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "warlock_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "wizard_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression = "bard_spells"
+
+[[inventory_type.spell.add_on_progression]]
+progression = "ranger_spells"
+
+[[inventory_type.spell.add_on_progression]]
+progression = "sorcerer_spells"
+
+[[inventory_type.spell.add_on_progression]]
+progression = "warlock_spells"
+
+[[inventory_type.spell.add_on_progression]]
+progression = "wizard_spells"
 
 [inventory_type.spell.preparation]
 mode_field      = "preparation_mode"
@@ -74,9 +106,9 @@ class_value = "all"
 class_filter_field = "classes"
 management         = "add_remove"
 
-# spellbook pool: eligible spells are the character's spells_known decisions already in
+# spellbook pool: eligible spells are the character's wizard_spells decisions already in
 # inventory. Items stay; only the `prepared` field is toggled (toggle_field).
 [inventory_type.spell.preparation.pool.spellbook]
 scope_type = "character_progression"
-scope_id   = "spells_known"
+scope_id   = "wizard_spells"
 management = "toggle_field"

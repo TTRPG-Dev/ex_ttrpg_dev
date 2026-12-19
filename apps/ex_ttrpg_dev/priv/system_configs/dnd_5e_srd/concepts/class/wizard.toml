@@ -86,14 +86,6 @@ value = "ability('intelligence').modifier"
 # casters use each class's spell_save_dc / spell_attack_bonus.
 when = "character_trait('spellcasting_classes').sources == 1"
 
-[[class.wizard.contributes]]
-target = "character_trait('spells_known').count"
-value = "class('wizard').spells_known_count"
-
-[[class.wizard.contributes]]
-target = "character_trait('cantrips_known').count"
-value = "class('wizard').cantrips_known_count"
-
 [class.wizard.spells_known_count]
 type = "mapping"
 input = "class('wizard').level"

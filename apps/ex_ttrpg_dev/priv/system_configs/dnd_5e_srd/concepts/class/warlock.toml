@@ -110,14 +110,6 @@ value = "class('warlock').pact_slot_count"
 target = "character_trait('pact_magic').slot_level"
 value = "class('warlock').pact_slot_level"
 
-[[class.warlock.contributes]]
-target = "character_trait('cantrips_known').count"
-value = "class('warlock').cantrips_known_count"
-
-[[class.warlock.contributes]]
-target = "character_trait('spells_known').count"
-value = "class('warlock').spells_known_count"
-
 [class.warlock.pact_slot_count]
 type = "mapping"
 input = "class('warlock').level"

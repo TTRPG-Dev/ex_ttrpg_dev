@@ -138,10 +138,6 @@ value = "ability('wisdom').modifier"
 # casters use each class's spell_save_dc / spell_attack_bonus.
 when = "character_trait('spellcasting_classes').sources == 1"
 
-[[class.ranger.contributes]]
-target = "character_trait('spells_known').count"
-value = "class('ranger').spells_known_count"
-
 [class.ranger.spells_known_count]
 type = "mapping"
 input = "class('ranger').level"

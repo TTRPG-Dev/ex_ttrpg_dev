@@ -37,13 +37,18 @@ defmodule ExTTRPGDevTest.Characters.ResolveProgressionChoice do
   end
 
   test "resolving a valid selection records the decision and adds to inventory", ctx do
-    [cantrip | _] = pending_options(ctx.system, ctx.character, "cantrips")
+    [cantrip | _] = pending_options(ctx.system, ctx.character, "wizard_cantrips")
 
     assert {:ok, updated} =
-             Characters.resolve_progression_choice(ctx.system, ctx.character, "cantrips", cantrip)
+             Characters.resolve_progression_choice(
+               ctx.system,
+               ctx.character,
+               "wizard_cantrips",
+               cantrip
+             )
 
     assert %Decision{
-             scope: {"character_progression", "cantrips"},
+             scope: {"character_progression", "wizard_cantrips"},
              choice: "choice_1",
              selection: ^cantrip
            } = List.last(updated.decisions)
@@ -52,13 +57,18 @@ defmodule ExTTRPGDevTest.Characters.ResolveProgressionChoice do
   end
 
   test "an already-selected concept is no longer a valid option", ctx do
-    [cantrip | _] = pending_options(ctx.system, ctx.character, "cantrips")
+    [cantrip | _] = pending_options(ctx.system, ctx.character, "wizard_cantrips")
 
     {:ok, updated} =
-      Characters.resolve_progression_choice(ctx.system, ctx.character, "cantrips", cantrip)
+      Characters.resolve_progression_choice(ctx.system, ctx.character, "wizard_cantrips", cantrip)
 
     assert {:error, {:invalid_selection, ^cantrip}} =
-             Characters.resolve_progression_choice(ctx.system, updated, "cantrips", cantrip)
+             Characters.resolve_progression_choice(
+               ctx.system,
+               updated,
+               "wizard_cantrips",
+               cantrip
+             )
   end
 
   test "a selection outside the valid options is rejected", ctx do
@@ -67,7 +77,7 @@ defmodule ExTTRPGDevTest.Characters.ResolveProgressionChoice do
              Characters.resolve_progression_choice(
                ctx.system,
                ctx.character,
-               "cantrips",
+               "wizard_cantrips",
                "fireball"
              )
   end
@@ -90,16 +100,16 @@ defmodule ExTTRPGDevTest.Characters.ResolveProgressionChoice do
 
   test "consumes the pending choice slot for the resolved progression", ctx do
     slots_before =
-      Enum.count(ctx.character.pending_choice_slots, &(&1.progression_id == "spells_known"))
+      Enum.count(ctx.character.pending_choice_slots, &(&1.progression_id == "wizard_spells"))
 
     assert slots_before > 0
 
-    [spell | _] = pending_options(ctx.system, ctx.character, "spells_known")
+    [spell | _] = pending_options(ctx.system, ctx.character, "wizard_spells")
 
     {:ok, updated} =
-      Characters.resolve_progression_choice(ctx.system, ctx.character, "spells_known", spell)
+      Characters.resolve_progression_choice(ctx.system, ctx.character, "wizard_spells", spell)
 
-    assert Enum.count(updated.pending_choice_slots, &(&1.progression_id == "spells_known")) ==
+    assert Enum.count(updated.pending_choice_slots, &(&1.progression_id == "wizard_spells")) ==
              slots_before - 1
   end
 

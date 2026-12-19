@@ -54,7 +54,7 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.level_up", "character": "thorin-stoneback", "class": "wizard"}
       {"command": "characters.choices", "character": "thorin-stoneback"}
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "progression": "hp_per_level", "value": 7, "selection": "rolled"}
-      {"command": "characters.resolve_choice", "character": "thorin-stoneback", "progression": "cantrips", "selection": "fire_bolt"}
+      {"command": "characters.resolve_choice", "character": "thorin-stoneback", "progression": "wizard_cantrips", "selection": "fire_bolt"}
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "scope_type": "feat", "scope_id": "ability_score_improvement", "choice": "asi_point_1", "selection": "strength"}
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "scope_type": "background", "scope_id": "acolyte", "choice": "bond", "answer": "roll"}
       {"command": "characters.random_resolve", "character": "thorin-stoneback"}
