@@ -2,7 +2,9 @@ defmodule ExTTRPGDev.Characters.Inventory do
   @moduledoc """
   Adding items to a character's inventory and setting their fields, held
   to the activation caps (`max_active`) of the system's inventory rules
-  (see "Activation caps" in `ExTTRPGDev.RuleSystem.InventoryRules`).
+  (see "Activation caps" in `ExTTRPGDev.RuleSystem.InventoryRules`) and
+  to their concepts' activation requirements (see
+  `ExTTRPGDev.RuleSystem.ActivationRules`).
 
   An item's contributions can move a resource's max (an item's field
   turning its effects on or off through `requires_field`, or the item
@@ -14,6 +16,7 @@ defmodule ExTTRPGDev.Characters.Inventory do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.ActivationRequirements
   alias ExTTRPGDev.Characters.Change
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
@@ -30,8 +33,10 @@ defmodule ExTTRPGDev.Characters.Inventory do
   """
   def add_item(%LoadedSystem{} = system, %Character{} = character, {type_id, concept_id}, fields) do
     with {:ok, item} <- InventoryItem.new(type_id, concept_id, system.inventory_rules, fields),
-         capped = capped(system, item, true_fields(system, item)),
-         :ok <- check_caps(system, character, character.inventory, capped) do
+         true_fields = true_fields(system, item),
+         capped = capped(system, item, true_fields),
+         :ok <- check_caps(system, character, character.inventory, capped),
+         :ok <- check_requirements(system, character, item, true_fields) do
       {:ok,
        %Change{
          before: character,
@@ -48,9 +53,11 @@ defmodule ExTTRPGDev.Characters.Inventory do
   def set_item_field(%LoadedSystem{} = system, %Character{} = character, index, {field, value}) do
     with {:ok, item} <- fetch_item(character, index),
          {:ok, updated} <- InventoryItem.set_field(item, field, value, system.inventory_rules),
-         capped = capped(system, updated, newly_true(system, item, field)),
+         newly_true = newly_true(system, item, field),
+         capped = capped(system, updated, newly_true),
          others = List.delete_at(character.inventory, index),
-         :ok <- check_caps(system, character, others, capped) do
+         :ok <- check_caps(system, character, others, capped),
+         :ok <- check_requirements(system, character, updated, newly_true) do
       {:ok,
        %Change{
          before: character,
@@ -116,6 +123,18 @@ defmodule ExTTRPGDev.Characters.Inventory do
       {:error, reason} ->
         {:error, {:invalid_cap, field, reason}}
     end
+  end
+
+  # The activation requirements of `fields` that `item` has true, checked
+  # after the caps: an attempt a cap rules out is never made, so it can't
+  # fail a requirement.
+  defp check_requirements(system, character, %InventoryItem{} = item, fields) do
+    activations =
+      for field <- fields,
+          true?(system, item, field),
+          do: {{item.concept_type, item.concept_id}, field}
+
+    ActivationRequirements.check(system, character, activations)
   end
 
   defp active_count(system, items, {type_id, field}),

@@ -14,6 +14,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
   implementation.
   """
 
+  alias ExTTRPGDev.Characters.ActivationRequirements
   alias ExTTRPGDev.Characters.Change
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
@@ -58,6 +59,12 @@ defmodule ExTTRPGDev.Characters.Preparation do
              item_ids = Enum.uniq(item_ids),
              :ok <- validate_eligible_items(item_ids, ctx.eligible),
              :ok <- validate_cap_limit(item_ids, cap),
+             :ok <-
+               ActivationRequirements.check(
+                 system,
+                 character,
+                 newly_activated(system, character, {type_id, activation_field}, item_ids)
+               ),
              {:ok, changed} <-
                apply_activation(
                  character,
@@ -311,6 +318,18 @@ defmodule ExTTRPGDev.Characters.Preparation do
       type == type_id and meta[level_field] in 1..max_level and MapSet.member?(spellbook_ids, id)
     end)
     |> Enum.map(fn {{_type, id}, _} -> id end)
+  end
+
+  # The items of `item_ids` that preparing makes active: those the
+  # character doesn't already have active, as `{concept, field}`.
+  defp newly_activated(system, character, {type_id, field}, item_ids) do
+    active =
+      for %InventoryItem{concept_type: ^type_id} = item <- character.inventory,
+          InventoryItem.fields(item, system.inventory_rules)[field] == true,
+          into: MapSet.new(),
+          do: item.concept_id
+
+    for id <- item_ids, id not in active, do: {{type_id, id}, field}
   end
 
   defp validate_eligible_items(item_ids, eligible) do
