@@ -4,15 +4,16 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
   declare (both below). How a roll is made, and what it reports, is
   `ExTTRPGDev.Characters.roll!/5`.
 
-  `validate/2` runs when the graph is built, so a crit range that can't be
-  read off the roll's dice, a modifier naming a roll the system doesn't
+  `validate/3` runs when the graph is built, so a roll without a target
+  type, a crit range that can't be read off the roll's dice, a modifier naming a roll the system doesn't
   define, or a gate reading a node that doesn't exist fails the load
   instead of a roll at the table. The readers assume validated metadata.
 
   ## Keys on `"roll"` concepts
 
-  - `"target_type"` *(string: concept type ID)* — the concept type this roll
-    definition targets.
+  - `"target_type"` *(string: concept type ID, required)* — the concept type
+    this roll definition targets. It must be a type the system has concepts
+    of; otherwise the load fails with `{:error, {:invalid_roll, message}}`.
   - `"dice"` *(string)* — fixed dice notation (e.g. `"d8"`, `"2d6+1"`); see
     `ExTTRPGDev.RuleSystem.Dice`. Exclusive with `"dice_field"`.
   - `"dice_field"` *(string: field name)* — the field on the target concept
@@ -133,7 +134,7 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
   def dice_kinds, do: @dice_kinds
 
   @doc """
-  Checks every roll's `crit_range`, then every concept's `roll_modifiers`
+  Checks every roll's `target_type` and `crit_range`, then every concept's `roll_modifiers`
   against the system's rolls, concepts and nodes.
 
   `item_fields` maps each inventory type to its schema's field names: a gate
@@ -148,21 +149,42 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
   def validate(concept_metadata, nodes, item_fields \\ %{}) do
     sorted = Enum.sort(concept_metadata)
 
-    with :ok <- Enum.find_value(sorted, :ok, &check_roll/1) do
+    types = MapSet.new(concept_metadata, fn {{type, _id}, _meta} -> type end)
+
+    with :ok <- Enum.find_value(sorted, :ok, &check_roll(&1, types)) do
       Enum.find_value(sorted, :ok, &check_modifiers(&1, concept_metadata, {nodes, item_fields}))
     end
   end
 
   # -- rolls ------------------------------------------------------------------
 
-  defp check_roll({{@roll_type, id}, %{@crit_range_key => range} = meta}) do
-    case crit_range_problem(range, meta) do
+  defp check_roll({{@roll_type, id}, meta}, types) do
+    case target_type_problem(meta, types) || crit_range_key_problem(meta) do
       nil -> nil
-      message -> {:error, {:invalid_roll, "roll #{inspect(id)} #{@crit_range_key} #{message}"}}
+      message -> {:error, {:invalid_roll, "roll #{inspect(id)} #{message}"}}
     end
   end
 
-  defp check_roll(_entry), do: nil
+  defp check_roll(_entry, _types), do: nil
+
+  # A roll is made for a concept of its target type, and rolled actions and
+  # modifiers look the target type's concepts up, so a roll whose type has
+  # none can never be made.
+  defp target_type_problem(%{"target_type" => type}, types) do
+    unless MapSet.member?(types, type),
+      do: "target_type must be a concept type the system has concepts of, got: #{inspect(type)}"
+  end
+
+  defp target_type_problem(_meta, _types), do: "needs a target_type"
+
+  defp crit_range_key_problem(%{@crit_range_key => range} = meta) do
+    case crit_range_problem(range, meta) do
+      nil -> nil
+      message -> "#{@crit_range_key} #{message}"
+    end
+  end
+
+  defp crit_range_key_problem(_meta), do: nil
 
   # A critical is read off one die's natural face, so the roll must be one
   # fixed die: with `dice_field` the dice aren't known until the roll.
