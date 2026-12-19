@@ -29,6 +29,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     (`ResourceRules.validate/3` for an event's `takes` and an action's
     `lasts`, `AppliedRules.validate_durations/2` for `lasts`), so a broken
     unit is reported as itself rather than as an undeclared unit (#277).
+    `ActivationRules.validate/4` (an `on_refused`'s `lasts`) runs after it
+    for the same reason.
   - `RollRules.validate/3` runs before `ResourceRules.validate/3`, which
     reads the roll a rolled outcome action makes, so a broken roll is
     reported as itself rather than as an error in the action (#347).
@@ -39,7 +41,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     error that quotes it.
   - Before any of these, the loader has checked each appliable concept's
     `levels` (`AppliedRules.check_levels/3`), which
-    `ResourceRules.validate/3` reads for an action's `applies`, and the
+    `ResourceRules.validate/3` reads for an action's `applies` (and
+    `ActivationRules.validate/4` for an `on_refused`'s), and the
     module's `level_node`, which `add_class_level_edges` reads.
 
   Order-free: `validate_inventory_rules`' other checks,
@@ -55,6 +58,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   and says so here.
   """
 
+  alias ExTTRPGDev.RuleSystem.ActivationRules
   alias ExTTRPGDev.RuleSystem.AppliedRules
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
@@ -121,6 +125,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
              concept_metadata,
              AppliedRules.appliable_types(loader_data)
            ),
+         # After TimeRules: an on_refused's lasts reads units by name.
+         :ok <- validate_activation(loader_data, nodes),
          # After validate_choice_options: enumerates each concept's choices.
          :ok <- ResourceRules.validate_contributions(effects, concept_metadata),
          :ok <-
@@ -579,6 +585,15 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
            ),
          do: InventoryRules.validate_starting_equipment(rules, metadata)
   end
+
+  defp validate_activation(loader_data, nodes),
+    do:
+      ActivationRules.validate(
+        Map.get(loader_data, :inventory_rules) || %InventoryRules{},
+        loader_data.concept_metadata,
+        nodes,
+        AppliedRules.appliable_types(loader_data)
+      )
 
   # Each inventory type's item field names, for gates reading item.<field>.
   defp item_fields(%{inventory_rules: %InventoryRules{types: types}}),

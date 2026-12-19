@@ -41,6 +41,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @lasts_key "lasts"
   @pc_available_key "pc_available"
   @requires_field_key "requires_field"
+  @activation_key "activation"
   @crit_range_key "crit_range"
   @roll_modifiers_key "roll_modifiers"
   @all_rolls "*"
@@ -66,6 +67,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     max temporary keeps depletes_on recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
     crit_range roll_modifiers on_depleted on_replenished outcomes grants requires_field
+    activation
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -268,6 +270,14 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   modifiers to apply (`requires_field = "attuned"`).
   """
   def requires_field_key, do: @requires_field_key
+
+  @doc """
+  The metadata key, on a concept of an inventory type, holding what a
+  character must meet to set each of the type's boolean item fields true
+  (`[equipment.naveket.activation.attuned]`; see
+  `ExTTRPGDev.RuleSystem.ActivationRules`).
+  """
+  def activation_key, do: @activation_key
 
   @doc """
   The structural metadata keys that mean something only on a concept of

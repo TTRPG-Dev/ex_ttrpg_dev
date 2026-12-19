@@ -159,13 +159,18 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"requires_field"` *(string, optional)* — one of the type's boolean item
     fields its effects need true; see "Required fields" in
     `ExTTRPGDev.RuleSystem.InventoryRules`.
+  - `"activation"` *(table of item field → table, optional)* — what a
+    character must meet to set one of the type's boolean item fields true,
+    and what a refused attempt does; see
+    `ExTTRPGDev.RuleSystem.ActivationRules`.
 
   ### Keys on concepts with starting inventory
 
   - `"starting_equipment"` *(list of `%{"type" => type_id, "id" => concept_id,
     "fields" => map}`, optional)* — inventory items granted when this concept is
     selected at root scope (nil-scoped decision). `"fields"` is optional, and
-    may not set a field with a `max_active` cap to true (the load fails).
+    may not set a field with a `max_active` cap, or one the item's concept
+    gates with `activation`, to true (the load fails).
 
   ### Keys on concepts with choices
 

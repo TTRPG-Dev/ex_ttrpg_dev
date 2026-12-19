@@ -1,0 +1,42 @@
+# A minimal system with activation prerequisites (#285): Naveket, a sword
+# only a neutral character may wield or attune, which gives a non-neutral
+# character trying to attune it a level of exhaustion; and a spell only a
+# neutral character may prepare.
+[module]
+name = "Activation Test System"
+slug = "activation_test"
+version = "0.0.1"
+appliable_concept_types = ["condition"]
+custom_metadata_keys = ["preparation_mode", "preparation_pool", "classes"]
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "character_trait"
+name = "Character Trait"
+
+[[concept_type]]
+id = "alignment"
+name = "Alignment"
+
+[[concept_type]]
+id = "background"
+name = "Background"
+
+[[concept_type]]
+id = "equipment"
+name = "Equipment"
+
+[[concept_type]]
+id = "spell"
+name = "Spell"
+
+[[concept_type]]
+id = "condition"
+name = "Condition"
