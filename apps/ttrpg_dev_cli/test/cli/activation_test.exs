@@ -7,6 +7,7 @@ defmodule ExTTRPGDev.CLI.ActivationTest do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.CLI.Server
   alias ExTTRPGDev.CLI.Test.ActivationSystem
+  alias ExTTRPGDev.Globals
   alias ExTTRPGDev.RuleSystems
 
   @initial_state %{pending: %{}, next_id: 1}
@@ -107,7 +108,7 @@ defmodule ExTTRPGDev.CLI.ActivationTest do
       )
     end
 
-    defp refused(level) do
+    defp refused(level_before, level) do
       %{
         concept_type: "equipment",
         concept_id: "naveket",
@@ -117,6 +118,7 @@ defmodule ExTTRPGDev.CLI.ActivationTest do
           concept_type: "condition",
           concept_id: "exhaustion",
           name: "Exhaustion",
+          level_before: level_before,
           level: level
         }
       }
@@ -128,13 +130,13 @@ defmodule ExTTRPGDev.CLI.ActivationTest do
       assert %{status: "ok", data: %{refused: refused, inventory: [item]}} =
                set(@lawful, 0, "attuned", true)
 
-      assert refused == refused(1)
+      assert refused == refused(nil, 1)
       assert item.fields["attuned"] == false
       assert exhaustion(@lawful) == 1
       assert [%{"attuned" => false}] = fields(@lawful)
 
       assert %{status: "ok", data: %{refused: refused}} = set(@lawful, 0, "attuned", true)
-      assert refused == refused(2)
+      assert refused == refused(1, 2)
       assert exhaustion(@lawful) == 2
     end
 
@@ -142,7 +144,7 @@ defmodule ExTTRPGDev.CLI.ActivationTest do
       assert %{status: "ok", data: %{refused: refused, inventory: []}} =
                add(@lawful, "naveket", %{"attuned" => true})
 
-      assert refused == refused(1)
+      assert refused == refused(nil, 1)
       assert fields(@lawful) == []
       assert exhaustion(@lawful) == 1
     end
@@ -170,6 +172,62 @@ defmodule ExTTRPGDev.CLI.ActivationTest do
              }
 
       assert Characters.load_character!(@lawful) == character
+    end
+  end
+
+  describe "a refusal whose consequence removes levels" do
+    # A charm whose refused wearer loses a level of exhaustion, written
+    # into the installed copy of the fixture.
+    setup do
+      File.write!(
+        Path.join([
+          Globals.local_system_configs_path(),
+          ActivationSystem.slug(),
+          "concepts/core.toml"
+        ]),
+        """
+
+        [equipment.respite_charm]
+        name = "Respite Charm"
+
+        [equipment.respite_charm.activation.equipped]
+        requires = "character_trait('alignment').neutral == 1"
+        on_refused = {applies = {type = "condition", id = "exhaustion", add_levels = -1}}
+        """,
+        [:append]
+      )
+
+      :ok
+    end
+
+    defp exhausted(level) do
+      character = Characters.load_character!(@lawful)
+      system = RuleSystems.load_system_for!(character)
+
+      {:ok, character} =
+        Characters.apply_concept(system, character, "condition", "exhaustion", level: level)
+
+      Characters.save_character!(character, true)
+    end
+
+    defp consequence_of_equipping do
+      assert add(@lawful, "respite_charm").status == "ok"
+
+      assert %{status: "ok", data: %{refused: %{consequence: consequence}}} =
+               set(@lawful, 0, "equipped", true)
+
+      Map.take(consequence, [:level_before, :level])
+    end
+
+    test "reports the level lowered" do
+      exhausted(2)
+      assert consequence_of_equipping() == %{level_before: 2, level: 1}
+    end
+
+    test "reports the concept ended" do
+      exhausted(1)
+      assert consequence_of_equipping() == %{level_before: 1, level: nil}
+      assert Characters.load_character!(@lawful).applied_concepts == []
     end
   end
 end

@@ -329,11 +329,16 @@ pub(crate) struct Refusal {
     pub(crate) consequence: RefusalConsequence,
 }
 
-/// The concept the refusal applied to the character.
+/// The concept the refusal applied to the character. It may also lower
+/// the concept's level, or end it.
 #[derive(Deserialize)]
 pub(crate) struct RefusalConsequence {
     pub(crate) name: String,
-    /// The concept's level after it; `None` for a concept without levels.
+    /// The concept's level before it; `None` when the character didn't
+    /// have it, and for a concept without levels.
+    pub(crate) level_before: Option<u64>,
+    /// The concept's level after it; `None` when it ended, and for a
+    /// concept without levels.
     pub(crate) level: Option<u64>,
 }
 
@@ -1767,16 +1772,19 @@ mod tests {
     fn deserialize_inventory_response_with_refusal() {
         let json = r#"{"inventory":[],"refused":{
             "concept_type":"equipment","concept_id":"naveket","name":"Naveket","field":"attuned",
-            "consequence":{"concept_type":"condition","concept_id":"exhaustion","name":"Exhaustion","level":2}}}"#;
+            "consequence":{"concept_type":"condition","concept_id":"exhaustion","name":"Exhaustion","level_before":1,"level":2}}}"#;
         let r: InventoryResponse = serde_json::from_str(json).unwrap();
         let refused = r.refused.unwrap();
         let read = (
             refused.name.as_str(),
             refused.field.as_str(),
             refused.consequence.name.as_str(),
-            refused.consequence.level,
+            (refused.consequence.level_before, refused.consequence.level),
         );
-        assert_eq!(read, ("Naveket", "attuned", "Exhaustion", Some(2)));
+        assert_eq!(
+            read,
+            ("Naveket", "attuned", "Exhaustion", (Some(1), Some(2)))
+        );
     }
 
     #[test]

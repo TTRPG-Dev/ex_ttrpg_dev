@@ -286,11 +286,17 @@ fn modifier_lines(r: &ConceptRollResult) -> Vec<String> {
 }
 
 /// An item's refusal to be activated, and what the attempt cost: the
-/// concept applied, with its level after it when it has levels.
+/// concept applied (with its level after it when it has levels), or, for
+/// a consequence that takes levels away, lowered or ended.
 pub(crate) fn format_refusal(r: &Refusal) -> String {
-    let consequence = match r.consequence.level {
-        Some(level) => format!("{} applied (now level {level}).", r.consequence.name),
-        None => format!("{} applied.", r.consequence.name),
+    let name = &r.consequence.name;
+    let consequence = match (r.consequence.level_before, r.consequence.level) {
+        (None, None) => format!("{name} applied."),
+        (Some(_), None) => format!("{name} removed."),
+        (Some(before), Some(after)) if after < before => {
+            format!("{name} reduced to level {after}.")
+        }
+        (_, Some(after)) => format!("{name} applied (now level {after})."),
     };
     format!(
         "{} refuses: the character doesn't meet its requirement to set {}.\n{consequence}\n",
@@ -567,12 +573,15 @@ mod tests {
     use super::*;
     use crate::protocol::*;
 
-    fn refusal(level: Option<u64>) -> Refusal {
+    /// Naveket's refusal, costing Exhaustion with the given level before
+    /// and after.
+    fn refusal((level_before, level): (Option<u64>, Option<u64>)) -> Refusal {
         Refusal {
             name: "Naveket".to_string(),
             field: "attuned".to_string(),
             consequence: RefusalConsequence {
                 name: "Exhaustion".to_string(),
+                level_before,
                 level,
             },
         }
@@ -580,15 +589,33 @@ mod tests {
 
     #[test]
     fn refusal_names_the_item_field_and_consequence() {
+        let levels: [(Option<u64>, Option<u64>); 5] = [
+            (None, Some(1)),
+            (Some(1), Some(2)),
+            (None, None),
+            (Some(2), Some(1)),
+            (Some(1), None),
+        ];
+        let formatted: Vec<String> = levels
+            .into_iter()
+            .map(|levels| format_refusal(&refusal(levels)))
+            .collect();
+        assert!(formatted[0].starts_with(
+            "Naveket refuses: the character doesn't meet its requirement to set attuned.\n"
+        ));
+        let consequences: Vec<&str> = formatted
+            .iter()
+            .filter_map(|text| text.lines().nth(1))
+            .collect();
         assert_eq!(
-            format_refusal(&refusal(Some(2))),
-            "Naveket refuses: the character doesn't meet its requirement to set attuned.\n\
-             Exhaustion applied (now level 2).\n"
-        );
-        assert_eq!(
-            format_refusal(&refusal(None)),
-            "Naveket refuses: the character doesn't meet its requirement to set attuned.\n\
-             Exhaustion applied.\n"
+            consequences,
+            [
+                "Exhaustion applied (now level 1).",
+                "Exhaustion applied (now level 2).",
+                "Exhaustion applied.",
+                "Exhaustion reduced to level 1.",
+                "Exhaustion removed.",
+            ]
         );
     }
 

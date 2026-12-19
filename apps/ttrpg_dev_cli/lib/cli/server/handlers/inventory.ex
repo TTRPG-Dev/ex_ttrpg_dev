@@ -35,7 +35,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
 
     system
     |> Characters.add_item(character, type, id, custom_fields)
-    |> reply({system, type}, "cannot add item: ", state)
+    |> reply({system, type, character}, "cannot add item: ", state)
   end
 
   def handle(
@@ -53,7 +53,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
 
     system
     |> Characters.set_item_field(character, index, field, value)
-    |> reply({system, item_type(character, index)}, "cannot set field: ", state)
+    |> reply({system, item_type(character, index), character}, "cannot set field: ", state)
   end
 
   def handle(%{"command" => "characters.spells", "character" => slug}, state) do
@@ -102,7 +102,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
       {type_id, _config} ->
         system
         |> Characters.activate(character, type_id, item_ids)
-        |> reply({system, type_id}, "", state)
+        |> reply({system, type_id, character}, "", state)
     end
   end
 
@@ -110,7 +110,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
 
   # What adding, setting or activating returned, as the handler's reply
-  # (`prefix` leads an error message). A refused activation that applied
+  # (`prefix` leads an error message), in the context of the system, the
+  # type of the item and the character before the change. A refused activation that applied
   # its `on_refused` consequence changed the character, so it's saved and
   # is ok, with the refusal under `refused`. One whose consequence didn't
   # apply changed nothing, so it's an error, like a refusal without one:
@@ -120,19 +121,19 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     {:ok, %{inventory: Serializer.serialize_inventory(updated.inventory)}, state}
   end
 
-  defp reply({:refused, updated, reason, :applied}, {system, type_id}, _prefix, state) do
+  defp reply({:refused, updated, reason, :applied}, {system, type_id, before}, _prefix, state) do
     Characters.save_character!(updated, true)
 
     {:ok,
      %{
        inventory: Serializer.serialize_inventory(updated.inventory),
-       refused: refusal(system, updated, type_id, reason)
+       refused: refusal(system, {before, updated}, type_id, reason)
      }, state}
   end
 
   defp reply(
          {:refused, _character, reason, {:not_applied, why}},
-         {system, type_id},
+         {system, type_id, _before},
          prefix,
          _state
        ) do
@@ -146,10 +147,13 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     do: {:error, prefix <> Errors.message(reason)}
 
   # The refused item and the consequence applied, for the client to tell
-  # the player ("Naveket refuses: ... You gain a level of Exhaustion").
-  # `level` is the consequence's level after it, `nil` for a concept
-  # without levels.
-  defp refusal(system, character, type_id, {:requirement_not_met, id, _field} = reason) do
+  # the player ("Naveket refuses: ... Exhaustion applied (now level 2)").
+  # A consequence may lower a concept's level or end it (a negative
+  # `add_levels`, a lower `level`), so its level is given before and after
+  # (`level_before`, `level`), `nil` where the character has no entry.
+  # Both are `nil` for a concept without levels, which a consequence can
+  # only apply: removing levels from one fails the load.
+  defp refusal(system, {before, updated}, type_id, {:requirement_not_met, id, _field} = reason) do
     {{{consequence_type, consequence_id} = consequence, _opts}, field} =
       on_refused(system, type_id, reason)
 
@@ -162,7 +166,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
         concept_type: consequence_type,
         concept_id: consequence_id,
         name: name(system, consequence),
-        level: level(system, character, consequence)
+        level_before: level(system, before, consequence),
+        level: level(system, updated, consequence)
       }
     }
   end

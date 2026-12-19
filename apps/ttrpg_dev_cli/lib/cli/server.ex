@@ -111,10 +111,13 @@ defmodule ExTTRPGDev.CLI.Server do
 
       {"status": "ok", "data": {"inventory": [...], "refused": {
         "concept_type": "equipment", "concept_id": "naveket", "name": "Naveket", "field": "attuned",
-        "consequence": {"concept_type": "condition", "concept_id": "exhaustion", "name": "Exhaustion", "level": 1}}}}
+        "consequence": {"concept_type": "condition", "concept_id": "exhaustion", "name": "Exhaustion",
+                        "level_before": null, "level": 1}}}}
 
-  `level` is the consequence's level after it (`null` for a concept
-  without levels). Any other refusal, including one whose consequence had
+  `level_before` and `level` are the consequence's level before and after
+  it, `null` where the character didn't or doesn't have it: a consequence
+  can also lower a level or end the concept. Both are `null` for a concept
+  without levels. Any other refusal, including one whose consequence had
   no effect, is an error that saved nothing.
 
   `characters.instantiate` builds a character from a concept with
