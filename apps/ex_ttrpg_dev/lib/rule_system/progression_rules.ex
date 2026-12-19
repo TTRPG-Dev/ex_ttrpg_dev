@@ -21,7 +21,8 @@ defmodule ExTTRPGDev.RuleSystem.ProgressionRules do
   option. `value` is compared as written: it needn't name a concept.
 
   The load fails with `{:invalid_progression, message}` when the value
-  isn't a table of exactly a string `field` and a string `value`.
+  isn't a table of exactly a string `field` and a string `value`, or when
+  the progression's `filter` isn't a table.
 
   ## source
 
@@ -47,7 +48,8 @@ defmodule ExTTRPGDev.RuleSystem.ProgressionRules do
   @source_key Vocabulary.progression_source_key()
 
   @doc """
-  Checks every progression's `filter.field_includes` and `source`. Returns
+  Checks every progression's `filter` (a table) with its `field_includes`,
+  and its `source`. Returns
   `:ok` or `{:error, {:invalid_progression, message}}`.
   """
   @spec validate(map()) :: :ok | {:error, {:invalid_progression, String.t()}}
@@ -56,10 +58,20 @@ defmodule ExTTRPGDev.RuleSystem.ProgressionRules do
     |> Enum.filter(fn {{type, _id}, _meta} -> type == @progression_type end)
     |> Enum.sort()
     |> Enum.find_value(:ok, fn {{_type, id}, meta} ->
-      check_field_includes(id, get_in(meta, ["filter", @field_includes_key])) ||
+      check_filter(id, meta["filter"]) ||
         check_source(id, meta[@source_key], concept_metadata)
     end)
   end
+
+  # A filter that isn't a table can't be read for field_includes (and
+  # would crash computing the progression's options).
+  defp check_filter(_id, nil), do: nil
+
+  defp check_filter(id, filter) when is_map(filter),
+    do: check_field_includes(id, filter[@field_includes_key])
+
+  defp check_filter(id, other),
+    do: error("#{@progression_type}.#{id}.filter must be a table, got: #{inspect(other)}")
 
   defp check_field_includes(_id, nil), do: nil
 

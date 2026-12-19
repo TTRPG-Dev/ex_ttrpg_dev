@@ -39,6 +39,17 @@ defmodule ExTTRPGDev.RuleSystem.ProgressionRulesTest do
     end
   end
 
+  for bad <- ["wizard", ["level"], 0] do
+    test "a filter of #{inspect(bad)} fails the load instead of crashing it" do
+      assert {:error, {:invalid_progression, message}} =
+               ProgressionRules.validate(progression(unquote(bad)))
+
+      assert message ==
+               "character_progression.wizard_spells.filter must be a table, got: " <>
+                 inspect(unquote(bad))
+    end
+  end
+
   describe "source" do
     defp with_source(source) do
       %{
