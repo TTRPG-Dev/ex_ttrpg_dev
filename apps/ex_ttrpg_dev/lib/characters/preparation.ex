@@ -61,26 +61,20 @@ defmodule ExTTRPGDev.Characters.Preparation do
              item_ids = Enum.uniq(item_ids),
              :ok <- validate_eligible_items(item_ids, ctx.eligible),
              :ok <- validate_cap_limit(item_ids, cap),
-             {:ok, changed} <-
-               apply_activation(
-                 character,
-                 type_id,
-                 item_ids,
-                 system.inventory_rules,
-                 activation_field,
-                 pool_config,
-                 ctx.eligible
-               ),
+             activation = %{
+               type_id: type_id,
+               item_ids: item_ids,
+               inv_rules: system.inventory_rules,
+               field: activation_field,
+               pool_config: pool_config,
+               eligible: ctx.eligible
+             },
+             {:ok, changed} <- apply_activation(character, activation),
              :ok <-
                ActivationRequirements.check(
                  system,
                  character,
-                 newly_activated(
-                   system,
-                   {character, changed},
-                   {type_id, activation_field},
-                   pool_config.management
-                 )
+                 newly_activated(system, {character, changed}, activation)
                ) do
           {:ok, %Change{before: character, after: changed}}
         end
@@ -342,7 +336,8 @@ defmodule ExTTRPGDev.Characters.Preparation do
   # active item before. A toggle_field pool flips held items in place
   # (every copy of a concept, and none the character doesn't hold), so an
   # item is new when its field goes from false to true.
-  defp newly_activated(system, {before, changed}, {type_id, field}, :add_remove) do
+  defp newly_activated(system, {before, changed}, %{pool_config: %{management: :add_remove}} = a) do
+    %{type_id: type_id, field: field} = a
     active? = &(&1.concept_type == type_id and active?(system, &1, field))
 
     already =
@@ -354,11 +349,15 @@ defmodule ExTTRPGDev.Characters.Preparation do
         do: {{type_id, item.concept_id}, field}
   end
 
-  defp newly_activated(system, {before, changed}, {_type_id, field}, :toggle_field) do
+  defp newly_activated(
+         system,
+         {before, changed},
+         %{pool_config: %{management: :toggle_field}} = a
+       ) do
     for {was, now} <- Enum.zip(before.inventory, changed.inventory),
-        not active?(system, was, field),
-        active?(system, now, field),
-        do: {{now.concept_type, now.concept_id}, field}
+        not active?(system, was, a.field),
+        active?(system, now, a.field),
+        do: {{now.concept_type, now.concept_id}, a.field}
   end
 
   defp active?(system, %InventoryItem{} = item, field),
@@ -376,18 +375,11 @@ defmodule ExTTRPGDev.Characters.Preparation do
       else: {:error, {:exceeds_cap, length(item_ids), cap}}
   end
 
-  defp apply_activation(
-         character,
-         type_id,
-         item_ids,
-         inv_rules,
-         activation_field,
-         %{
-           management: :add_remove
-         },
-         eligible
-       ) do
-    eligible_set = MapSet.new(eligible)
+  # `activation`: the type, the item ids to prepare, the inventory rules,
+  # the activation field, the pool's config and the eligible pool.
+  defp apply_activation(character, %{pool_config: %{management: :add_remove}} = activation) do
+    %{type_id: type_id, item_ids: item_ids, inv_rules: inv_rules, field: field} = activation
+    eligible_set = MapSet.new(activation.eligible)
 
     other_items =
       Enum.reject(character.inventory, fn item ->
@@ -396,7 +388,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
 
     result =
       Enum.reduce_while(item_ids, {:ok, []}, fn id, {:ok, acc} ->
-        case InventoryItem.new(type_id, id, inv_rules, %{activation_field => true}) do
+        case InventoryItem.new(type_id, id, inv_rules, %{field => true}) do
           {:ok, item} -> {:cont, {:ok, [item | acc]}}
           error -> {:halt, error}
         end
@@ -408,31 +400,17 @@ defmodule ExTTRPGDev.Characters.Preparation do
     end
   end
 
-  defp apply_activation(
-         character,
-         type_id,
-         item_ids,
-         _inv_rules,
-         activation_field,
-         %{
-           management: :toggle_field
-         },
-         eligible
-       ) do
-    prepared_set = MapSet.new(item_ids)
-    eligible_set = MapSet.new(eligible)
+  defp apply_activation(character, %{pool_config: %{management: :toggle_field}} = activation) do
+    %{type_id: type_id, field: field} = activation
+    prepared_set = MapSet.new(activation.item_ids)
+    eligible_set = MapSet.new(activation.eligible)
 
     updated_inventory =
       Enum.map(character.inventory, fn item ->
         if item.concept_type == type_id and MapSet.member?(eligible_set, item.concept_id) do
           %{
             item
-            | fields:
-                Map.put(
-                  item.fields,
-                  activation_field,
-                  MapSet.member?(prepared_set, item.concept_id)
-                )
+            | fields: Map.put(item.fields, field, MapSet.member?(prepared_set, item.concept_id))
           }
         else
           item
