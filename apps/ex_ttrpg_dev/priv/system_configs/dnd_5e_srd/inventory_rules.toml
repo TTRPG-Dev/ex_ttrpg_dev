@@ -44,7 +44,9 @@ type    = "boolean"
 default = false
 
 # Cantrips enter spell inventory already activated and never count toward the cap.
-# Leveled spells enter inactivated; activation is manual (or auto for bard).
+# A class that knows its spells rather than preparing them (bard, ranger, sorcerer,
+# warlock) has every spell it learns ready, so its spells enter activated too. The
+# wizard's enter inactivated: it prepares from its spellbook.
 [[inventory_type.spell.add_on_progression]]
 progression   = "bard_cantrips"
 auto_activate = true
@@ -70,16 +72,20 @@ progression   = "wizard_cantrips"
 auto_activate = true
 
 [[inventory_type.spell.add_on_progression]]
-progression = "bard_spells"
+progression   = "bard_spells"
+auto_activate = true
 
 [[inventory_type.spell.add_on_progression]]
-progression = "ranger_spells"
+progression   = "ranger_spells"
+auto_activate = true
 
 [[inventory_type.spell.add_on_progression]]
-progression = "sorcerer_spells"
+progression   = "sorcerer_spells"
+auto_activate = true
 
 [[inventory_type.spell.add_on_progression]]
-progression = "warlock_spells"
+progression   = "warlock_spells"
+auto_activate = true
 
 [[inventory_type.spell.add_on_progression]]
 progression = "wizard_spells"
@@ -95,10 +101,6 @@ max_level_node = ["character_trait", "max_spell_level", "level"]
 
 [inventory_type.spell.preparation.always_prepared]
 metadata_key = "always_prepared"
-
-[inventory_type.spell.preparation.auto_activate_when]
-class_field = "preparation_mode"
-class_value = "all"
 
 # class_spells pool: eligible spells come from all spells whose `classes` list includes the
 # character's class. Items are added on prepare and removed on un-prepare (add_remove).
