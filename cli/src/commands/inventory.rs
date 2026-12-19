@@ -61,6 +61,6 @@ pub(crate) fn handle_inventory(tokens: &[&str], engine: &mut Engine) -> CmdResul
 
 fn call_inventory(req: &Request<'_>, engine: &mut Engine) -> CmdResult {
     let r = call_or_report::<InventoryResponse>(engine, req)?;
-    display::print_inventory(&r.inventory);
+    display::print_inventory_response(&r);
     Ok(())
 }

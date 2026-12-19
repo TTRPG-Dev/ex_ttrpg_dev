@@ -123,6 +123,14 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:invalid_cap, field, value}),
     do: "the system's cap on #{field} items isn't a whole number: #{inspect(value)}"
 
+  def message({:requirement_not_met, concept_id, field}),
+    do: "the character doesn't meet the requirement to set #{field} on #{concept_id}"
+
+  def message({:invalid_requirement, concept_id, field, reason}),
+    do:
+      "the system's requirement to set #{field} on #{concept_id} didn't evaluate " <>
+        "to true or false: #{inspect(reason)}"
+
   # --- random tables ---
 
   def message({:unknown_table, id}), do: "unknown table: #{inspect(id)}"

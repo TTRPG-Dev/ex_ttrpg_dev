@@ -732,7 +732,7 @@ fn handle_activate(verb: &str, slug: &str, items: &[&str], engine: &mut Engine) 
         items,
     };
     let r = call_or_report::<InventoryResponse>(engine, &req)?;
-    display::print_inventory(&r.inventory);
+    display::print_inventory_response(&r);
     Ok(())
 }
 

@@ -5,8 +5,9 @@
 use crate::protocol::{
     CharacterData, CharacterListCategory, CharacterSummary, ChoiceEntry, ClassLevelEntry,
     ConceptDetail, ConceptFields, ConceptRollResult, ConceptsList, ContributeEntry, ExtraDice,
-    InstanceSection, InventoryItemData, LinkedCharacterEntry, ModifierValue, PendingChoice,
-    PreparationStateResponse, RequiredChoice, RollMode, RollModifier, SelectedConcept, SystemInfo,
+    InstanceSection, InventoryItemData, InventoryResponse, LinkedCharacterEntry, ModifierValue,
+    PendingChoice, PreparationStateResponse, Refusal, RequiredChoice, RollMode, RollModifier,
+    SelectedConcept, SystemInfo,
 };
 
 /// One of the character's choices. A concept attributed but not applied
@@ -284,6 +285,25 @@ fn modifier_lines(r: &ConceptRollResult) -> Vec<String> {
     lines
 }
 
+/// An item's refusal to be activated, and what the attempt cost: the
+/// concept applied (with its level after it when it has levels), or, for
+/// a consequence that takes levels away, lowered or ended.
+pub(crate) fn format_refusal(r: &Refusal) -> String {
+    let name = &r.consequence.name;
+    let consequence = match (r.consequence.level_before, r.consequence.level) {
+        (None, None) => format!("{name} applied."),
+        (Some(_), None) => format!("{name} removed."),
+        (Some(before), Some(after)) if after < before => {
+            format!("{name} reduced to level {after}.")
+        }
+        (_, Some(after)) => format!("{name} applied (now level {after})."),
+    };
+    format!(
+        "{} refuses: the character doesn't meet its requirement to set {}.\n{consequence}\n",
+        r.name, r.field
+    )
+}
+
 /// A roll's result: the total and dice, then how roll modifiers changed
 /// it (advantage's dropped roll, rerolls, a critical, the modifiers
 /// applied) and the situational ones left to the player.
@@ -302,6 +322,15 @@ pub(crate) fn format_roll(r: &ConceptRollResult) -> String {
         .chain(modifier_lines(r).into_iter().map(|l| format!("  {l}")))
         .map(|l| l + "\n")
         .collect()
+}
+
+/// A changed inventory, after the refusal that changed the character
+/// instead of the item, if there was one.
+pub(crate) fn print_inventory_response(r: &InventoryResponse) {
+    if let Some(refused) = &r.refused {
+        print!("{}", format_refusal(refused));
+    }
+    print_inventory(&r.inventory);
 }
 
 pub(crate) fn print_inventory(inventory: &[InventoryItemData]) {
@@ -543,6 +572,52 @@ pub(crate) fn page_output(content: &str) {
 mod tests {
     use super::*;
     use crate::protocol::*;
+
+    /// Naveket's refusal, costing Exhaustion with the given level before
+    /// and after.
+    fn refusal((level_before, level): (Option<u64>, Option<u64>)) -> Refusal {
+        Refusal {
+            name: "Naveket".to_string(),
+            field: "attuned".to_string(),
+            consequence: RefusalConsequence {
+                name: "Exhaustion".to_string(),
+                level_before,
+                level,
+            },
+        }
+    }
+
+    #[test]
+    fn refusal_names_the_item_field_and_consequence() {
+        let levels: [(Option<u64>, Option<u64>); 5] = [
+            (None, Some(1)),
+            (Some(1), Some(2)),
+            (None, None),
+            (Some(2), Some(1)),
+            (Some(1), None),
+        ];
+        let formatted: Vec<String> = levels
+            .into_iter()
+            .map(|levels| format_refusal(&refusal(levels)))
+            .collect();
+        assert!(formatted[0].starts_with(
+            "Naveket refuses: the character doesn't meet its requirement to set attuned.\n"
+        ));
+        let consequences: Vec<&str> = formatted
+            .iter()
+            .filter_map(|text| text.lines().nth(1))
+            .collect();
+        assert_eq!(
+            consequences,
+            [
+                "Exhaustion applied (now level 1).",
+                "Exhaustion applied (now level 2).",
+                "Exhaustion applied.",
+                "Exhaustion reduced to level 1.",
+                "Exhaustion removed.",
+            ]
+        );
+    }
 
     fn minimal_character(name: &str) -> CharacterData {
         CharacterData {
