@@ -263,6 +263,12 @@ As a heuristic: if no realistic second rule system would ever need a different v
   `resolved_state!/2` is only for bang functions; in the engine, unwrap with
   `Errors.unwrap!/1` below the rescue boundary instead.
 - Tests use `async: true` and include doctests where appropriate.
+- CLAUDE.md is orientation, not documentation. The content format and API
+  live once in moduledocs (HexDocs); a feature section here says what the
+  feature is, where it's documented, and only what a reader of one module
+  would miss (the one place a check happens, "checked when set, never
+  again", deferred issues). No key lists, TOML examples or result shapes.
+  A new rules module goes in the "TOML Concept Format" list.
 - Commits are small and atomic; messages explain *why*, not just what. Exceptions for large sweeping changes (lint rule changes, package updates, etc.).
 - Each commit should represent a single concern. Cleanup (typo fixes), abstraction (deduplicating logic), refactoring (reworking a function/module/system architecture), bug fixes, and feature additions must not be intermixed. If a feature requires cleanup, then a refactor, then the addition itself — those are three separate commits.
 - When working on a task, plan the commit sequence upfront. If you notice unrelated cleanup or duplication mid-task, defer it to a follow-up commit rather than mixing it into the current change. Use `git add -p` when needed to stage only the relevant hunks.
