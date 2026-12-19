@@ -100,9 +100,8 @@ An inventory concept's `activation.<field>` gates setting that field true
 (`requires`, optional `on_refused`). `Characters.ActivationRequirements` is
 the one check; every operation that turns a field true calls it, and paths
 that can't (defaults, `add_on_progression`, `starting_equipment`) fail the
-load instead. Checked when set, never again; a DM override is #287. Format,
-checks and results:
-`RuleSystem.ActivationRules`.
+load instead. Checked when set, never again; a DM override is #287.
+Format, checks and results: `RuleSystem.ActivationRules`.
 
 ### Rolls and roll modifiers
 
