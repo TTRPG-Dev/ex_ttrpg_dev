@@ -96,6 +96,22 @@ true). Format and checks: "Activation caps" and "Required fields" in
 used by effects and roll modifiers alike. Read item fields through
 `InventoryItem.fields/2`, which fills in schema defaults a saved item lacks.
 
+### Activation prerequisites (inventory)
+
+A concept of an inventory type may gate setting one of its type's boolean
+item fields true: `activation.<field>.requires` (a formula over the
+character's nodes) and an optional `on_refused = {applies = {...}}` (a
+resource action's `applies` form). `add_item/5`, `set_item_field/5` and
+`activate/4` check it through `Characters.ActivationRequirements` for
+fields they turn true only: setting false, or re-setting true, is never
+gated, and like caps it's checked when set, never again. A refusal with
+`on_refused` applies the consequence and returns `{:refused, character,
+reason, :applied | {:not_applied, why}}`; without it, `{:error,
+{:requirement_not_met, id, field}}`. Paths that set fields true unchecked
+(defaults, `add_on_progression`, `starting_equipment`) fail the load
+instead. Format and checks: `RuleSystem.ActivationRules`. A DM override of
+`requires` is #287.
+
 ### Rolls and roll modifiers
 
 `Characters.roll!(system, character, roll_id, concept_id)` makes one of the
