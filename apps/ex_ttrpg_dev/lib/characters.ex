@@ -654,6 +654,9 @@ defmodule ExTTRPGDev.Characters do
   2. The `auto_activate_when` class condition (e.g. Bard `preparation_mode: "all"`)
   3. Default: `false`
 
+  The item's `source` is the progression's `source`, when it declares one
+  (see `ExTTRPGDev.RuleSystem.ProgressionRules`).
+
   Resources whose max the new item moves are handled as in `add_item/5`.
 
   Returns `{:ok, updated_character}` or `{:error, reason}`.

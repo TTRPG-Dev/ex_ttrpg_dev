@@ -21,6 +21,8 @@ defmodule ExTTRPGDev.Characters.Preparation do
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.InventoryItem
   alias ExTTRPGDev.RuleSystem.InventoryRules
+  alias ExTTRPGDev.RuleSystem.ProgressionRules
+  alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -112,6 +114,8 @@ defmodule ExTTRPGDev.Characters.Preparation do
 
         case InventoryItem.new(type_id, concept_id, system.inventory_rules, initial_fields) do
           {:ok, item} ->
+            item = %{item | source: progression_source(system, progression_id)}
+
             {:ok,
              %Change{
                before: character,
@@ -122,6 +126,12 @@ defmodule ExTTRPGDev.Characters.Preparation do
             error
         end
     end
+  end
+
+  defp progression_source(system, progression_id) do
+    system.concept_metadata
+    |> Map.get({Vocabulary.progression_type(), progression_id}, %{})
+    |> ProgressionRules.source()
   end
 
   defp do_preparation_state(system, character, type_id, %{preparation: prep, activation_field: af}) do

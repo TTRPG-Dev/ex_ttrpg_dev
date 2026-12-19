@@ -38,4 +38,36 @@ defmodule ExTTRPGDev.RuleSystem.ProgressionRulesTest do
       end
     end
   end
+
+  describe "source" do
+    defp with_source(source) do
+      %{
+        {"character_progression", "wizard_spells"} => %{"type" => "spell", "source" => source},
+        {"class", "wizard"} => %{"name" => "Wizard"}
+      }
+    end
+
+    test "a type_id.concept_id naming a defined concept is valid" do
+      assert :ok = ProgressionRules.validate(with_source("class.wizard"))
+    end
+
+    test "naming an undefined concept fails the load" do
+      assert {:error, {:invalid_progression, message}} =
+               ProgressionRules.validate(with_source("class.artificer"))
+
+      assert message ==
+               "character_progression.wizard_spells.source names class('artificer'), " <>
+                 "which isn't defined"
+    end
+
+    for bad <- ["wizard", "class.", ".wizard", 5] do
+      test "#{inspect(bad)} fails the load" do
+        assert {:error, {:invalid_progression, message}} =
+                 ProgressionRules.validate(with_source(unquote(bad)))
+
+        assert message =~
+                 ~s|character_progression.wizard_spells.source must be a "type_id.concept_id" string|
+      end
+    end
+  end
 end

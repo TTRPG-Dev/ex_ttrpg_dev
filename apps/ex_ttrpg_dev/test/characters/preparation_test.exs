@@ -297,6 +297,38 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
                Characters.add_to_typed_inventory(system, character, "spells_known", "fire_bolt")
     end
 
+    test "records the progression's source on the item" do
+      meta = %{
+        {"character_progression", "spells_known"} => %{
+          "type" => "spell",
+          "source" => "class.wizard"
+        }
+      }
+
+      {:ok, character} =
+        Characters.add_to_typed_inventory(
+          spell_system(meta),
+          minimal_character([]),
+          "spells_known",
+          "magic_missile"
+        )
+
+      assert [%InventoryItem{concept_id: "magic_missile", source: {"class", "wizard"}}] =
+               character.inventory
+    end
+
+    test "an item from a progression without a source has none" do
+      {:ok, character} =
+        Characters.add_to_typed_inventory(
+          spell_system(),
+          minimal_character([]),
+          "cantrips",
+          "fire_bolt"
+        )
+
+      assert [%InventoryItem{source: nil}] = character.inventory
+    end
+
     test "determines initial activation from progression config and class condition" do
       meta = %{{"class", "bard"} => %{"preparation_mode" => "all"}}
       bard_char = minimal_character([%Decision{scope: nil, choice: "class", selection: "bard"}])

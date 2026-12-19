@@ -22,29 +22,46 @@ defmodule ExTTRPGDev.RuleSystem.ProgressionRules do
 
   The load fails with `{:invalid_progression, message}` when the value
   isn't a table of exactly a string `field` and a string `value`.
+
+  ## source
+
+  `"source"` *(string `"type_id.concept_id"`, optional)* — the concept a
+  selection progression picks for: a class's own spell progression names
+  the class (`source = "class.wizard"`), so a spell learned through it is
+  that class's, and uses that class's spellcasting ability, even if it's
+  on another class's list too.
+
+  An inventory item a progression adds (`add_on_progression`) records it
+  as its `source` (see `ExTTRPGDev.Characters.InventoryItem`). Decisions
+  record nothing: a progression decision's scope names its progression,
+  which names its source.
+
+  The load fails with `{:invalid_progression, message}` when the value
+  isn't a `"type_id.concept_id"` string naming a defined concept.
   """
 
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
   @progression_type Vocabulary.progression_type()
   @field_includes_key "field_includes"
+  @source_key Vocabulary.progression_source_key()
 
   @doc """
-  Checks every progression's `filter.field_includes`. Returns `:ok` or
-  `{:error, {:invalid_progression, message}}`.
+  Checks every progression's `filter.field_includes` and `source`. Returns
+  `:ok` or `{:error, {:invalid_progression, message}}`.
   """
   @spec validate(map()) :: :ok | {:error, {:invalid_progression, String.t()}}
   def validate(concept_metadata) do
     concept_metadata
     |> Enum.filter(fn {{type, _id}, _meta} -> type == @progression_type end)
     |> Enum.sort()
-    |> Enum.find_value(:ok, fn {{_type, id}, meta} -> check_progression(id, meta) end)
+    |> Enum.find_value(:ok, fn {{_type, id}, meta} ->
+      check_field_includes(id, get_in(meta, ["filter", @field_includes_key])) ||
+        check_source(id, meta[@source_key], concept_metadata)
+    end)
   end
 
-  defp check_progression(id, %{"filter" => %{@field_includes_key => value}}),
-    do: check_field_includes(id, value)
-
-  defp check_progression(_id, _meta), do: nil
+  defp check_field_includes(_id, nil), do: nil
 
   defp check_field_includes(_id, %{"field" => field, "value" => value} = table)
        when is_binary(field) and is_binary(value) and map_size(table) == 2,
@@ -57,7 +74,57 @@ defmodule ExTTRPGDev.RuleSystem.ProgressionRules do
     )
   end
 
+  defp check_source(_id, nil, _concept_metadata), do: nil
+
+  defp check_source(id, value, concept_metadata) do
+    case parse_source(value) do
+      {:ok, key} when is_map_key(concept_metadata, key) ->
+        nil
+
+      {:ok, {type, concept_id}} ->
+        error(
+          "#{@progression_type}.#{id}.#{@source_key} names #{type}('#{concept_id}'), " <>
+            "which isn't defined"
+        )
+
+      :error ->
+        error(
+          "#{@progression_type}.#{id}.#{@source_key} must be a \"type_id.concept_id\" " <>
+            "string, got: #{inspect(value)}"
+        )
+    end
+  end
+
+  defp parse_source(value) when is_binary(value) do
+    case String.split(value, ".", parts: 2) do
+      [type, id] when type != "" and id != "" -> {:ok, {type, id}}
+      _ -> :error
+    end
+  end
+
+  defp parse_source(_value), do: :error
+
   defp error(message), do: {:error, {:invalid_progression, message}}
+
+  @doc """
+  The `{type_id, concept_id}` a progression's metadata names as its
+  `source`, or `nil` when it names none.
+
+  ## Examples
+
+      iex> ExTTRPGDev.RuleSystem.ProgressionRules.source(%{"source" => "class.wizard"})
+      {"class", "wizard"}
+      iex> ExTTRPGDev.RuleSystem.ProgressionRules.source(%{"type" => "spell"})
+      nil
+
+  """
+  @spec source(map()) :: {String.t(), String.t()} | nil
+  def source(meta) do
+    case parse_source(meta[@source_key]) do
+      {:ok, key} -> key
+      :error -> nil
+    end
+  end
 
   @doc """
   Whether a concept with metadata `meta` passes a progression filter's

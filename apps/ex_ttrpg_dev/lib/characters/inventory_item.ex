@@ -6,6 +6,13 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
   as defined by the rule system's `inventory_rules.toml`. Field values are
   validated against the per-type schema when creating or updating items.
 
+  `source` is the `{type_id, concept_id}` the item was picked for, when
+  the route that added it records one: a selection progression with a
+  `source` (see `ExTTRPGDev.RuleSystem.ProgressionRules`) records it on
+  each item it adds, so a spell learned as a wizard is the wizard's.
+  `nil` when the route records none (items added directly, starting
+  equipment, choices that grant items, a preparation's added items).
+
   `unknown_fields` holds the saved item's JSON keys this version of the
   library doesn't know, kept so they're written back on save (see
   `ExTTRPGDev.Characters.UnknownFields`). `fields` is free-form, so it's
@@ -19,7 +26,7 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
 
   @requires_field_key Vocabulary.requires_field_key()
 
-  defstruct [:concept_type, :concept_id, :fields, unknown_fields: %{}]
+  defstruct [:concept_type, :concept_id, :fields, source: nil, unknown_fields: %{}]
 
   @doc """
   Creates a new `InventoryItem`, merging defaults with any provided fields and
