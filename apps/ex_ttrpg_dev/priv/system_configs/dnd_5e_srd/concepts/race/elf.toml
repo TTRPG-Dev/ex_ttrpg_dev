@@ -55,6 +55,22 @@ options = [
 target = "ability('intelligence').total_score"
 value = 1
 
+# Cantrip: one cantrip of the high elf's choice from the wizard spell
+# list, cast with Intelligence. It's the high elf's (its source), so it
+# uses these, not any class's.
+[race.high_elf.choices.cantrip]
+name = "Cantrip"
+required = true
+type = "spell"
+grants_to = "inventory"
+filter = { level = 0, field_includes = { field = "classes", value = "wizard" } }
+
+[race.high_elf.spell_save_dc]
+formula = "8 + character_trait('proficiency_bonus').bonus + ability('intelligence').modifier"
+
+[race.high_elf.spell_attack_bonus]
+formula = "character_trait('proficiency_bonus').bonus + ability('intelligence').modifier"
+
 # Fey Ancestry (magic can't put you to sleep: not a roll).
 [[race.elf.roll_modifiers]]
 roll = "saving_throw"
