@@ -33,3 +33,10 @@ max_level_node  = ["character_trait", "max_spell_level", "level"]
 [inventory_type.spell.preparation.pool.class_spells]
 class_filter_field = "classes"
 management         = "add_remove"
+
+# Prepares spells the character holds, chosen into the hermit's spellbook,
+# by flipping each held copy's field in place.
+[inventory_type.spell.preparation.pool.spellbook]
+scope_type = "background"
+scope_id   = "hermit"
+management = "toggle_field"

@@ -517,10 +517,13 @@ defmodule ExTTRPGDev.Characters do
   removed depending on the pool's management strategy. Resources whose max
   that moves are handled as in `add_item/5`.
 
-  An item it newly activates (one the character doesn't already have
-  active) must meet its concept's activation requirement for the
-  activation field (see `add_item/5`), checked in `item_ids` order; the
-  first that doesn't refuses the whole call (applying its `on_refused`
+  Each item it newly activates must meet its concept's activation
+  requirement for the activation field (see `add_item/5`): an item the
+  preparation adds, of a concept the character had none active of, or a
+  held item whose field it turns from false to true (every copy, for a
+  pool that toggles held items; one it doesn't hold isn't touched, so
+  isn't checked). They're checked in inventory order, and the first that
+  doesn't meet it refuses the whole call (applying its `on_refused`
   consequence, if it has one, as `add_item/5` does).
 
   Returns `{:ok, updated_character}`, `{:refused, character, reason,

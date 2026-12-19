@@ -59,12 +59,6 @@ defmodule ExTTRPGDev.Characters.Preparation do
              item_ids = Enum.uniq(item_ids),
              :ok <- validate_eligible_items(item_ids, ctx.eligible),
              :ok <- validate_cap_limit(item_ids, cap),
-             :ok <-
-               ActivationRequirements.check(
-                 system,
-                 character,
-                 newly_activated(system, character, {type_id, activation_field}, item_ids)
-               ),
              {:ok, changed} <-
                apply_activation(
                  character,
@@ -74,6 +68,17 @@ defmodule ExTTRPGDev.Characters.Preparation do
                  activation_field,
                  pool_config,
                  ctx.eligible
+               ),
+             :ok <-
+               ActivationRequirements.check(
+                 system,
+                 character,
+                 newly_activated(
+                   system,
+                   {character, changed},
+                   {type_id, activation_field},
+                   pool_config.management
+                 )
                ) do
           {:ok, %Change{before: character, after: changed}}
         end
@@ -320,17 +325,34 @@ defmodule ExTTRPGDev.Characters.Preparation do
     |> Enum.map(fn {{_type, id}, _} -> id end)
   end
 
-  # The items of `item_ids` that preparing makes active: those the
-  # character doesn't already have active, as `{concept, field}`.
-  defp newly_activated(system, character, {type_id, field}, item_ids) do
-    active =
-      for %InventoryItem{concept_type: ^type_id} = item <- character.inventory,
-          InventoryItem.fields(item, system.inventory_rules)[field] == true,
-          into: MapSet.new(),
-          do: item.concept_id
+  # The items preparing makes active, as `{concept, field}`, read from
+  # what apply_activation/7 changed (`before` to `changed`) so the check
+  # sees exactly what preparing does. An add_remove pool rebuilds the
+  # type's eligible items, so an item is new when its concept had no
+  # active item before. A toggle_field pool flips held items in place
+  # (every copy of a concept, and none the character doesn't hold), so an
+  # item is new when its field goes from false to true.
+  defp newly_activated(system, {before, changed}, {type_id, field}, :add_remove) do
+    active? = &(&1.concept_type == type_id and active?(system, &1, field))
 
-    for id <- item_ids, id not in active, do: {{type_id, id}, field}
+    already =
+      for item <- before.inventory, active?.(item), into: MapSet.new(), do: item.concept_id
+
+    for item <- changed.inventory,
+        active?.(item),
+        item.concept_id not in already,
+        do: {{type_id, item.concept_id}, field}
   end
+
+  defp newly_activated(system, {before, changed}, {_type_id, field}, :toggle_field) do
+    for {was, now} <- Enum.zip(before.inventory, changed.inventory),
+        not active?(system, was, field),
+        active?(system, now, field),
+        do: {{now.concept_type, now.concept_id}, field}
+  end
+
+  defp active?(system, %InventoryItem{} = item, field),
+    do: InventoryItem.fields(item, system.inventory_rules)[field] == true
 
   defp validate_eligible_items(item_ids, eligible) do
     eligible_set = MapSet.new(eligible)

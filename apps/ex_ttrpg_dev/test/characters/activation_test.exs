@@ -142,6 +142,60 @@ defmodule ExTTRPGDev.Characters.ActivationTest do
     end
   end
 
+  describe "activate/4 with a pool that flips held items (toggle_field)" do
+    # A hermit whose spellbook holds sanctuary, holding `items`.
+    defp hermit(alignment, items) do
+      character = holding(alignment, items)
+
+      decisions =
+        Enum.map(character.decisions, fn
+          %Decision{choice: "background"} = d -> %{d | selection: "hermit"}
+          d -> d
+        end)
+
+      spellbook = %Decision{
+        scope: {"background", "hermit"},
+        choice: "spellbook",
+        selection: "sanctuary"
+      }
+
+      %{character | decisions: decisions ++ [spellbook]}
+    end
+
+    test "gates a held spell it prepares", %{system: system} do
+      character = hermit("lawful_good", [item(system, "spell", "sanctuary")])
+
+      assert Characters.activate(system, character, "spell", ["sanctuary"]) ==
+               {:error, {:requirement_not_met, "sanctuary", "prepared"}}
+
+      assert {:ok, %{inventory: [%{fields: %{"prepared" => true}}]}} =
+               Characters.activate(
+                 system,
+                 hermit("true_neutral", [item(system, "spell", "sanctuary")]),
+                 "spell",
+                 ["sanctuary"]
+               )
+    end
+
+    test "doesn't gate a spell it doesn't hold, which preparing leaves alone", %{system: system} do
+      character = hermit("lawful_good", [])
+
+      assert {:ok, %{inventory: []}} =
+               Characters.activate(system, character, "spell", ["sanctuary"])
+    end
+
+    test "gates a second copy it switches on beside one already prepared", %{system: system} do
+      character =
+        hermit("lawful_good", [
+          item(system, "spell", "sanctuary", %{"prepared" => true}),
+          item(system, "spell", "sanctuary")
+        ])
+
+      assert Characters.activate(system, character, "spell", ["sanctuary"]) ==
+               {:error, {:requirement_not_met, "sanctuary", "prepared"}}
+    end
+  end
+
   describe "on_refused" do
     # Naveket's attunement gives a refused character a level of exhaustion.
     defp refused, do: {:requirement_not_met, "naveket", "attuned"}

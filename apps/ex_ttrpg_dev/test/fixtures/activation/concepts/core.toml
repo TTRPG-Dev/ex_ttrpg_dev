@@ -36,6 +36,12 @@ preparation_mode = "prepared"
 preparation_pool = "class_spells"
 preparation_cap.formula = "2"
 
+[background.hermit]
+name = "Hermit"
+preparation_mode = "prepared"
+preparation_pool = "spellbook"
+preparation_cap.formula = "2"
+
 [condition.exhaustion]
 name = "Exhaustion"
 levels = 6
