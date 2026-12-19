@@ -37,15 +37,9 @@ pub(crate) fn handle_characters(
         ["build", system] => handle_characters_build(system, engine),
         ["show", rest @ ..] => handle_characters_show(rest, display_mode, engine),
         [verb @ ("link" | "unlink"), rest @ ..] => links::handle(verb, rest, engine),
-        ["roll", slug, roll_id, concept_id, flags @ ..] => handle_characters_roll(
-            slug,
-            ConceptRollArgs {
-                roll_id,
-                concept_id,
-                critical: parse_roll_flags(flags)?,
-            },
-            engine,
-        ),
+        ["roll", slug, roll_id, concept_id, flags @ ..] => {
+            handle_characters_roll(slug, roll_args(roll_id, concept_id, flags)?, engine)
+        }
         ["award", slug, award_id] => {
             handle_characters_award_no_value(slug, award_id, display_mode, engine)
         }
@@ -425,13 +419,31 @@ fn handle_characters_show(
     Ok(())
 }
 
-/// `characters roll`'s flags: only `--critical`.
-fn parse_roll_flags(flags: &[&str]) -> Result<bool, Failed> {
+/// `characters roll <slug> <roll> <concept> [flags]`'s arguments.
+fn roll_args<'a>(
+    roll_id: &'a str,
+    concept_id: &'a str,
+    flags: &[&'a str],
+) -> Result<ConceptRollArgs<'a>, Failed> {
+    let (critical, source) = parse_roll_flags(flags)?;
+    Ok(ConceptRollArgs {
+        roll_id,
+        concept_id,
+        critical,
+        source,
+    })
+}
+
+/// `characters roll`'s flags, in either order: `--critical`, and
+/// `--source <id>` for a spell held from more than one source.
+fn parse_roll_flags<'a>(flags: &[&'a str]) -> Result<(bool, Option<&'a str>), Failed> {
     match flags {
-        [] => Ok(false),
-        ["--critical"] => Ok(true),
+        [] => Ok((false, None)),
+        ["--critical"] => Ok((true, None)),
+        ["--source", id] => Ok((false, Some(id))),
+        ["--critical", "--source", id] | ["--source", id, "--critical"] => Ok((true, Some(id))),
         _ => Err(fail(
-            "Expected `characters roll <slug> <roll> <concept> [--critical]`.",
+            "Expected `characters roll <slug> <roll> <concept> [--critical] [--source <id>]`.",
         )),
     }
 }
@@ -442,6 +454,7 @@ fn handle_characters_roll(slug: &str, args: ConceptRollArgs<'_>, engine: &mut En
         roll: args.roll_id,
         concept: args.concept_id,
         critical: args.critical.then_some(true),
+        source: args.source,
     };
     let result = call_or_report::<ConceptRollResult>(engine, &req)?;
     print!("{}", display::format_roll(&result));
@@ -807,9 +820,24 @@ mod tests {
     }
 
     #[test]
-    fn roll_flags_take_only_critical() {
-        assert!(!parse_roll_flags(&[]).unwrap());
-        assert!(parse_roll_flags(&["--critical"]).unwrap());
+    fn roll_flags_take_a_source_in_either_order() {
+        assert_eq!(
+            parse_roll_flags(&["--source", "bard"]).unwrap(),
+            (false, Some("bard"))
+        );
+        for flags in [
+            ["--critical", "--source", "bard"],
+            ["--source", "bard", "--critical"],
+        ] {
+            assert_eq!(parse_roll_flags(&flags).unwrap(), (true, Some("bard")));
+        }
+        assert!(parse_roll_flags(&["--source"]).is_err());
+    }
+
+    #[test]
+    fn roll_flags_take_critical() {
+        assert_eq!(parse_roll_flags(&[]).unwrap(), (false, None));
+        assert_eq!(parse_roll_flags(&["--critical"]).unwrap(), (true, None));
         assert!(parse_roll_flags(&["--crit"]).is_err());
         assert!(parse_roll_flags(&["--critical", "extra"]).is_err());
     }

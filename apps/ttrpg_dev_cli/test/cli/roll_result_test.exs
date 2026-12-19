@@ -16,6 +16,7 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
         roll_id: "saving_throw",
         type_id: "saving_throw",
         concept_id: "wisdom",
+        source: nil,
         dice: "1d20",
         rolls: [14],
         rolls_by_term: [%{dice: "1d20", rolls: [14]}],
@@ -41,6 +42,7 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
       assert data == %{
                concept_name: "Wisdom",
                roll_name: "Saving Throw",
+               source: nil,
                dice: "1d20",
                rolls: [14],
                parts: [%{dice: "1d20", type: nil, rolls: [14], total: 14}],
@@ -240,5 +242,12 @@ defmodule ExTTRPGDev.CLI.RollResultTest do
 
       assert message =~ "decides its own critical"
     end
+  end
+
+  test "serialize/2 names the source a spell attack read its bonus from", %{system: system} do
+    assert %{source: nil} = RollResult.serialize(system, result(%{}))
+
+    assert %{source: %{type: "class", id: "wizard", name: "Wizard"}} =
+             RollResult.serialize(system, result(%{source: {"class", "wizard"}}))
   end
 end

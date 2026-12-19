@@ -105,9 +105,11 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "equip", "items": [0]}
 
   `characters.spells` replies with `classes`, one entry per class the
-  character prepares through (`class`, `name`, `preparation_mode`, `cap`,
-  `eligible_items`, `prepared_items`, `always_active`); a multiclassed
-  caster has one per spellcasting class. `characters.activate` takes
+  character prepares through, and `other_sources`, one per other concept
+  it holds spells from (a high elf's cantrip), each with its spell save
+  DC and attack bonus (see `ExTTRPGDev.CLI.SpellsSheet`).
+  `characters.roll` takes `source` for a spell attack on a spell held
+  from more than one source. `characters.activate` takes
   `class` to name the one to prepare through, needed when more than one
   of them prepares.
 

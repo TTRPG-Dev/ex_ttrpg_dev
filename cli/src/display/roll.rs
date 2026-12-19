@@ -132,8 +132,13 @@ fn modifier_lines(r: &ConceptRollResult) -> Vec<String> {
 /// applied) and the situational ones left to the player.
 pub(crate) fn format_roll(r: &ConceptRollResult) -> String {
     let extra: String = r.extra_dice.iter().map(describe_extra_dice).collect();
+    let source = r
+        .source
+        .as_ref()
+        .map(|s| format!(", as {}", s.name))
+        .unwrap_or_default();
     let header = format!(
-        "{} ({}): {} ({}, bonus: {}{extra})",
+        "{} ({}{source}): {} ({}, bonus: {}{extra})",
         r.concept_name,
         r.roll_name,
         r.total,
@@ -156,6 +161,7 @@ mod tests {
         ConceptRollResult {
             concept_name: "Wisdom".to_string(),
             roll_name: "Saving Throw".to_string(),
+            source: None,
             dice: "1d20".to_string(),
             rolls: vec![14],
             parts: vec![],
@@ -195,6 +201,20 @@ mod tests {
         assert_eq!(
             format_roll(&r),
             "Wisdom (Saving Throw): 13 (1d20: 14, bonus: -1)\n"
+        );
+    }
+
+    #[test]
+    fn format_roll_names_a_spell_attacks_source() {
+        let mut r = roll_result();
+        r.concept_name = "Charm Person".to_string();
+        r.roll_name = "Spell Attack".to_string();
+        r.source = Some(RollSource {
+            name: "Bard".to_string(),
+        });
+        assert_eq!(
+            format_roll(&r),
+            "Charm Person (Spell Attack, as Bard): 16 (1d20: 14, bonus: +2)\n"
         );
     }
 

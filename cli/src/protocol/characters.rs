@@ -175,11 +175,26 @@ pub(crate) struct SaveResult {
 }
 
 /// `characters.spells`: one entry per class the character prepares
-/// through (a multiclassed caster has one per spellcasting class).
+/// through (a multiclassed caster has one per spellcasting class), and
+/// one per other source it holds spells from (a high elf's cantrip).
 #[derive(Deserialize)]
 pub(crate) struct PreparationStateResponse {
     #[serde(default)]
     pub(crate) classes: Vec<ClassPreparation>,
+    #[serde(default)]
+    pub(crate) other_sources: Vec<OtherSpellSource>,
+}
+
+/// Spells held from a source that isn't a preparing class, such as a race.
+#[derive(Deserialize)]
+pub(crate) struct OtherSpellSource {
+    #[serde(rename = "type")]
+    pub(crate) source_type: String,
+    pub(crate) name: String,
+    #[serde(default)]
+    pub(crate) items: Vec<String>,
+    pub(crate) spell_save_dc: Option<i64>,
+    pub(crate) spell_attack_bonus: Option<i64>,
 }
 
 /// One class's preparation: its own mode, cap, pool and prepared spells.
@@ -195,6 +210,8 @@ pub(crate) struct ClassPreparation {
     pub(crate) prepared_items: Vec<String>,
     #[serde(default)]
     pub(crate) always_active: Vec<String>,
+    pub(crate) spell_save_dc: Option<i64>,
+    pub(crate) spell_attack_bonus: Option<i64>,
 }
 
 #[cfg(test)]
@@ -335,6 +352,21 @@ mod tests {
         assert_eq!(bard.name, "Bard");
         assert!(bard.cap.is_none());
         assert!(bard.eligible_items.is_empty());
+    }
+
+    #[test]
+    fn deserialize_preparation_state_other_sources() {
+        let json = r#"{"classes": [], "other_sources": [
+            {"type": "race", "id": "high_elf", "name": "High Elf", "items": ["light"],
+             "spell_save_dc": 13, "spell_attack_bonus": 5}
+        ]}"#;
+        let r: PreparationStateResponse = serde_json::from_str(json).unwrap();
+        let [high_elf] = r.other_sources.as_slice() else {
+            panic!("expected one other source")
+        };
+        assert_eq!(high_elf.source_type, "race");
+        assert_eq!(high_elf.items, vec!["light"]);
+        assert_eq!(high_elf.spell_save_dc, Some(13));
     }
 
     #[test]

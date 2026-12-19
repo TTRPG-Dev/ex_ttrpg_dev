@@ -5,6 +5,8 @@ defmodule ExTTRPGDev.CLI.RollResult do
 
   - `concept_name`, `roll_name` — the rolled concept's and the roll's
     names (their IDs when they have none).
+  - `source` — `%{type, id, name}` of the source a spell attack read its
+    bonus from (the class the spell was learned through), or `nil`.
   - `dice`, `rolls`, `bonus`, `total` — as the library gives them: `rolls`
     are the kept dice as they count, after rerolls and minimums.
   - `parts` — the dice by part, `%{dice, type, rolls, total}` each: a
@@ -35,6 +37,7 @@ defmodule ExTTRPGDev.CLI.RollResult do
     %{
       concept_name: name(system, {result.type_id, result.concept_id}),
       roll_name: name(system, {Vocabulary.roll_type(), result.roll_id}),
+      source: source(system, result.source),
       dice: result.dice,
       rolls: result.rolls,
       parts: Enum.map(result.parts, &Map.take(&1, [:dice, :type, :rolls, :total])),
@@ -50,6 +53,9 @@ defmodule ExTTRPGDev.CLI.RollResult do
         Enum.map(result.extra_dice, &with_source(system, &1, [:kind, :dice, :rolls, :total]))
     }
   end
+
+  defp source(_system, nil), do: nil
+  defp source(system, {type, id} = key), do: %{type: type, id: id, name: name(system, key)}
 
   defp modifier(system, modifier), do: with_source(system, modifier, [:kind, :value, :situation])
 

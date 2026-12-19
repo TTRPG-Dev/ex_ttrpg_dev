@@ -19,6 +19,10 @@ pub(crate) struct DiceResult {
 pub(crate) struct ConceptRollResult {
     pub(crate) concept_name: String,
     pub(crate) roll_name: String,
+    /// The source a spell attack read its bonus from (the class the spell
+    /// was learned through). Absent from an engine older than #222.
+    #[serde(default)]
+    pub(crate) source: Option<RollSource>,
     pub(crate) dice: String,
     /// The kept dice as they count, after rerolls and minimums.
     pub(crate) rolls: Vec<i64>,
@@ -42,6 +46,12 @@ pub(crate) struct ConceptRollResult {
     /// them, `rolls` doesn't. Absent from an engine older than #300.
     #[serde(default)]
     pub(crate) extra_dice: Vec<ExtraDice>,
+}
+
+/// Where a roll read its bonus from: a spell's source.
+#[derive(Deserialize)]
+pub(crate) struct RollSource {
+    pub(crate) name: String,
 }
 
 /// One part of a roll's dice, such as a weapon's 1d8 slashing.

@@ -9,6 +9,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
   alias ExTTRPGDev.Characters.AppliedConcept
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Errors
+  alias ExTTRPGDev.CLI.SpellsSheet
   alias ExTTRPGDev.RuleSystem.ActivationRules
   alias ExTTRPGDev.RuleSystem.AppliedRules
   alias ExTTRPGDev.RuleSystem.InventoryRules
@@ -63,17 +64,11 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     # Only the first preparation type is returned. Returning multiple types
     # would require a protocol change on both this handler and the Rust
     # PreparationStateResponse struct. dnd_5e_srd has one preparation type
-    # ("spell"), so this is sufficient for now.
-    # One entry per class the character prepares through (a multiclassed
-    # caster has several), `[]` for none.
+    # ("spell"), so this is sufficient for now. See CLI.SpellsSheet.
     result =
       case InventoryRules.preparation_types(system.inventory_rules) do
-        [] ->
-          {:ok, %{classes: []}}
-
-        [{type_id, _} | _] ->
-          with {:ok, states} <- Characters.preparation_state(system, character, type_id),
-               do: {:ok, %{classes: Enum.map(states, &format_prep_response(system, &1))}}
+        [] -> {:ok, %{classes: [], other_sources: []}}
+        [{type_id, _} | _] -> SpellsSheet.build(system, character, type_id)
       end
 
     case result do
@@ -203,24 +198,4 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
   end
 
   defp item_type(_character, _index), do: nil
-
-  defp format_prep_response(system, %{
-         concept: {_type, id} = concept,
-         mode: mode,
-         cap: cap,
-         eligible: eligible,
-         always_prepared: always,
-         prepared: prepared
-       }) do
-    base = %{
-      class: id,
-      name: name(system, concept),
-      preparation_mode: mode,
-      eligible_items: eligible,
-      prepared_items: prepared,
-      always_active: always
-    }
-
-    if cap, do: Map.put(base, :cap, cap), else: base
-  end
 end
