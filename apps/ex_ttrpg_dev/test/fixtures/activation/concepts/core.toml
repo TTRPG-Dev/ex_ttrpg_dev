@@ -1,0 +1,78 @@
+[rolling_method.flat]
+dice = "3d6"
+default = true
+
+[ability.strength]
+name = "Strength"
+score.type = "generated"
+modifier.formula = "floor((ability('strength').score - 10) / 2)"
+
+[character_trait.attack_bonus]
+name = "Attack Bonus"
+bonus.type = "accumulator"
+bonus.base = "0"
+
+[character_trait.max_spell_level]
+name = "Max Spell Level"
+level.formula = "1"
+
+# Alignment as nodes: each alignment contributes to the axes it sits on,
+# so a formula can read it.
+[character_trait.alignment]
+name = "Alignment"
+neutral.type = "accumulator"
+neutral.base = "0"
+
+[alignment.true_neutral]
+name = "True Neutral"
+contributes = [{target = "character_trait('alignment').neutral", value = 1}]
+
+[alignment.lawful_good]
+name = "Lawful Good"
+
+[background.acolyte]
+name = "Acolyte"
+preparation_mode = "prepared"
+preparation_pool = "class_spells"
+preparation_cap.formula = "2"
+
+[background.hermit]
+name = "Hermit"
+preparation_mode = "prepared"
+preparation_pool = "spellbook"
+preparation_cap.formula = "2"
+
+[condition.exhaustion]
+name = "Exhaustion"
+levels = 6
+
+# Naveket is a sword that can only be wielded by a neutral character, and
+# requires attunement. A non-neutral character attempting to attune the
+# weapon auto-fails and receives 1 level of exhaustion.
+[equipment.naveket]
+name = "Naveket"
+requires_field = "attuned"
+contributes = [{target = "character_trait('attack_bonus').bonus", value = 2}]
+
+[equipment.naveket.activation.equipped]
+requires = "character_trait('alignment').neutral == 1"
+
+[equipment.naveket.activation.attuned]
+requires = "character_trait('alignment').neutral == 1"
+on_refused = {applies = {type = "condition", id = "exhaustion", add_levels = 1}}
+
+[equipment.dagger]
+name = "Dagger"
+
+[spell.sanctuary]
+name = "Sanctuary"
+level = 1
+classes = ["acolyte"]
+
+[spell.sanctuary.activation.prepared]
+requires = "character_trait('alignment').neutral == 1"
+
+[spell.bless]
+name = "Bless"
+level = 1
+classes = ["acolyte"]

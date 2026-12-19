@@ -517,8 +517,20 @@ defmodule ExTTRPGDev.Characters do
   removed depending on the pool's management strategy. Resources whose max
   that moves are handled as in `add_item/5`.
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`, which is
-  `{:evaluation_failed, reason}` when the character can't be evaluated.
+  Each item it newly activates must meet its concept's activation
+  requirement for the activation field (see `add_item/5`): an item the
+  preparation adds, of a concept the character had none active of, or a
+  held item whose field it turns from false to true (every copy, for a
+  pool that toggles held items; one it doesn't hold isn't touched, so
+  isn't checked). They're checked in inventory order, and the first that
+  doesn't meet it refuses the whole call (applying its `on_refused`
+  consequence, if it has one, as `add_item/5` does).
+
+  Returns `{:ok, updated_character}`, `{:refused, character, reason,
+  consequence}` (see `add_item/5`), or `{:error, reason}`, which is
+  `{:evaluation_failed, reason}` when the character can't be evaluated,
+  or `{:requirement_not_met, concept_id, field}` and
+  `{:invalid_requirement, concept_id, field, reason}` as for `add_item/5`.
   """
   def activate(system, character, type_id, item_ids),
     do:
@@ -535,15 +547,40 @@ defmodule ExTTRPGDev.Characters do
   have room: fewer of the character's items of the type with it true than
   the cap, evaluated against the character.
 
+  A field the new item has true must also meet the item's concept's
+  activation requirement for it (`activation.<field>.requires`; see
+  `ExTTRPGDev.RuleSystem.ActivationRules`), evaluated against the
+  character before the change. It's checked after the caps: an attempt a
+  cap rules out isn't made. It's checked when a field becomes true, never
+  again, so an item already active stays active if the character stops
+  meeting it.
+
+  A refused attempt whose requirement declares `on_refused` still
+  happened: the consequence is applied, as a resource action's `applies`
+  is (see `perform/4`), and nothing else changes. The call returns
+  `{:refused, character, reason, consequence}`: `character` with the
+  consequence applied, `reason` as the error would be, and `consequence`
+  `:applied`, or `{:not_applied, why}` with `character` unchanged when it
+  couldn't be (`why` is `apply_concept/5`'s error, or a resource hook's)
+  or changed nothing (`:no_change`, e.g. a level added to a concept at its
+  last). Without `on_refused`, a refusal is an `{:error, reason}` that
+  changes nothing.
+
   A resource whose max the item moves is handled as when a concept is
   applied (see `apply_concept/5`): a kept one records the clamp, and runs
   its `on_depleted` hooks when the change takes it to 0.
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`:
+  Returns `{:ok, updated_character}`, `{:refused, character, reason,
+  consequence}` (see the requirement above), or `{:error, reason}`:
 
   - `{:cap_reached, field, cap}` — `field` is already true on `cap` items
   - `{:invalid_cap, field, value}` — the cap evaluated to something other
     than a whole number, or failed to evaluate (`value` is the reason)
+  - `{:requirement_not_met, concept_id, field}` — the character doesn't
+    meet the requirement for setting `field` true on the item, which
+    declares no `on_refused` (with one, the call returns `{:refused, ...}`)
+  - `{:invalid_requirement, concept_id, field, reason}` — the requirement
+    failed to evaluate, or gave neither a boolean nor a number
   - `{:evaluation_failed, reason}` — the character can't be evaluated, to
     check a cap, or can't be once changed (`reason` is the evaluator's). A
     character that can't be evaluated may still be changed into one that
@@ -555,6 +592,11 @@ defmodule ExTTRPGDev.Characters do
 
   ```elixir
   {:ok, character} = Characters.add_item(system, character, "equipment", "cloak_of_protection", %{"attuned" => true})
+
+  # Naveket only accepts a neutral wielder, and costs anyone else who
+  # tries to attune it a level of exhaustion; nothing is added
+  {:refused, character, {:requirement_not_met, "naveket", "attuned"}, :applied} =
+    Characters.add_item(system, lawful_good, "equipment", "naveket", %{"attuned" => true})
   ```
   """
   def add_item(system, character, type_id, concept_id, fields \\ %{}),
@@ -568,16 +610,22 @@ defmodule ExTTRPGDev.Characters do
   position in `character.inventory`) to `value`.
 
   Setting a capped boolean field to true (see `add_item/5`) needs room
-  among the character's other items of the type. Setting it to false,
-  or to true on an item that already has it true, always succeeds: the
-  cap is checked when a field is set, never again, so items over a cap
-  that has since dropped stay as they are. Resources whose max the change
+  among the character's other items of the type, and setting a field
+  true must meet the item's concept's activation requirement for it, if
+  it has one (see `add_item/5`). Setting it to false, or to true on an
+  item that already has it true, is never refused by either: both are
+  checked when a field is set, never again, so items over a cap that has
+  since dropped stay as they are. Resources whose max the change
   moves are handled as in `add_item/5`.
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`:
+  Returns `{:ok, updated_character}`, `{:refused, character, reason,
+  consequence}` (a refused requirement with `on_refused`; see
+  `add_item/5`), or `{:error, reason}`:
 
   - `{:no_inventory_item, index}` — no item at `index`
   - `{:cap_reached, field, cap}`, `{:invalid_cap, field, value}`,
+    `{:requirement_not_met, concept_id, field}`,
+    `{:invalid_requirement, concept_id, field, reason}`,
     `{:evaluation_failed, reason}` — see `add_item/5`
   - `{:unknown_field, field}` and the field validation errors of
     `ExTTRPGDev.Characters.InventoryItem.set_field/4`

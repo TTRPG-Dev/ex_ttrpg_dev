@@ -52,6 +52,12 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   [equipment.cloak_of_protection]
   requires_field = "attuned"
   ```
+
+  ## Activation prerequisites
+
+  A concept of an inventory type may also say what a character must meet
+  to set one of these fields true on an item of it, and what a refused
+  attempt does (`activation`): see `ExTTRPGDev.RuleSystem.ActivationRules`.
   """
 
   alias ExTTRPGDev.RuleSystem.Expression
