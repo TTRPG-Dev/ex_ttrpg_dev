@@ -232,16 +232,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   """
   @spec validate(map(), map(), [String.t()]) :: :ok | {:error, term()}
   def validate(nodes, concept_metadata, appliable_types \\ []) do
-    ids = &ids_of_type(concept_metadata, &1)
-
-    known = %{
-      events: ids.(@event_type),
-      resources: ids.(@resource_type),
-      nodes: nodes,
-      concepts: concept_metadata,
-      appliable_types: appliable_types,
-      units: TimeRules.units(concept_metadata)
-    }
+    known = known(nodes, concept_metadata, appliable_types)
 
     concept_error =
       concept_metadata
@@ -257,6 +248,23 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
       nil -> warn_unrounded_division(concept_metadata)
       error -> error
     end
+  end
+
+  @doc false
+  # What the checks of this module (and of the keys other modules borrow,
+  # such as check_applies/3) read the system through: its events,
+  # resources, nodes, concepts, appliable concept types and time units.
+  def known(nodes, concept_metadata, appliable_types) do
+    ids = &ids_of_type(concept_metadata, &1)
+
+    %{
+      events: ids.(@event_type),
+      resources: ids.(@resource_type),
+      nodes: nodes,
+      concepts: concept_metadata,
+      appliable_types: appliable_types,
+      units: TimeRules.units(concept_metadata)
+    }
   end
 
   # Maxes and amounts must resolve to whole numbers, and `/` is fractional
