@@ -520,9 +520,11 @@ defmodule ExTTRPGDev.Characters do
   An item it newly activates (one the character doesn't already have
   active) must meet its concept's activation requirement for the
   activation field (see `add_item/5`), checked in `item_ids` order; the
-  first that doesn't refuses the whole call.
+  first that doesn't refuses the whole call (applying its `on_refused`
+  consequence, if it has one, as `add_item/5` does).
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`, which is
+  Returns `{:ok, updated_character}`, `{:refused, character, reason,
+  consequence}` (see `add_item/5`), or `{:error, reason}`, which is
   `{:evaluation_failed, reason}` when the character can't be evaluated,
   or `{:requirement_not_met, concept_id, field}` and
   `{:invalid_requirement, concept_id, field, reason}` as for `add_item/5`.
@@ -550,17 +552,30 @@ defmodule ExTTRPGDev.Characters do
   again, so an item already active stays active if the character stops
   meeting it.
 
+  A refused attempt whose requirement declares `on_refused` still
+  happened: the consequence is applied, as a resource action's `applies`
+  is (see `perform/4`), and nothing else changes. The call returns
+  `{:refused, character, reason, consequence}`: `character` with the
+  consequence applied, `reason` as the error would be, and `consequence`
+  `:applied`, or `{:not_applied, why}` with `character` unchanged when it
+  couldn't be (`why` is `apply_concept/5`'s error, or a resource hook's)
+  or changed nothing (`:no_change`, e.g. a level added to a concept at its
+  last). Without `on_refused`, a refusal is an `{:error, reason}` that
+  changes nothing.
+
   A resource whose max the item moves is handled as when a concept is
   applied (see `apply_concept/5`): a kept one records the clamp, and runs
   its `on_depleted` hooks when the change takes it to 0.
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`:
+  Returns `{:ok, updated_character}`, `{:refused, character, reason,
+  consequence}` (see the requirement above), or `{:error, reason}`:
 
   - `{:cap_reached, field, cap}` — `field` is already true on `cap` items
   - `{:invalid_cap, field, value}` — the cap evaluated to something other
     than a whole number, or failed to evaluate (`value` is the reason)
   - `{:requirement_not_met, concept_id, field}` — the character doesn't
-    meet the requirement for setting `field` true on the item
+    meet the requirement for setting `field` true on the item, which
+    declares no `on_refused` (with one, the call returns `{:refused, ...}`)
   - `{:invalid_requirement, concept_id, field, reason}` — the requirement
     failed to evaluate, or gave neither a boolean nor a number
   - `{:evaluation_failed, reason}` — the character can't be evaluated, to
@@ -574,6 +589,11 @@ defmodule ExTTRPGDev.Characters do
 
   ```elixir
   {:ok, character} = Characters.add_item(system, character, "equipment", "cloak_of_protection", %{"attuned" => true})
+
+  # Naveket only accepts a neutral wielder, and costs anyone else who
+  # tries to attune it a level of exhaustion; nothing is added
+  {:refused, character, {:requirement_not_met, "naveket", "attuned"}, :applied} =
+    Characters.add_item(system, lawful_good, "equipment", "naveket", %{"attuned" => true})
   ```
   """
   def add_item(system, character, type_id, concept_id, fields \\ %{}),
@@ -595,7 +615,9 @@ defmodule ExTTRPGDev.Characters do
   since dropped stay as they are. Resources whose max the change
   moves are handled as in `add_item/5`.
 
-  Returns `{:ok, updated_character}` or `{:error, reason}`:
+  Returns `{:ok, updated_character}`, `{:refused, character, reason,
+  consequence}` (a refused requirement with `on_refused`; see
+  `add_item/5`), or `{:error, reason}`:
 
   - `{:no_inventory_item, index}` — no item at `index`
   - `{:cap_reached, field, cap}`, `{:invalid_cap, field, value}`,

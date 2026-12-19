@@ -5,7 +5,7 @@ defmodule ExTTRPGDev.Characters.ActivationTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{Decision, Effects, InventoryItem}
+  alias ExTTRPGDev.Characters.{AppliedConcept, Decision, Effects, InventoryItem}
   alias ExTTRPGDevTest.ActivationFixture
 
   setup_all do
@@ -139,6 +139,88 @@ defmodule ExTTRPGDev.Characters.ActivationTest do
                Characters.activate(system, character, "spell", ["sanctuary", "bless"])
 
       assert Enum.map(character.inventory, & &1.concept_id) == ["sanctuary", "bless"]
+    end
+  end
+
+  describe "on_refused" do
+    # Naveket's attunement gives a refused character a level of exhaustion.
+    defp refused, do: {:requirement_not_met, "naveket", "attuned"}
+
+    defp exhaustion(character),
+      do: Enum.find_value(character.applied_concepts, &(&1.id == "exhaustion" && &1.level))
+
+    test "applies the consequence, leaving the field as it was", %{system: system} do
+      character = holding("lawful_good", [item(system, "equipment", "naveket")])
+      reason = refused()
+
+      assert {:refused, character, ^reason, :applied} =
+               Characters.set_item_field(system, character, 0, "attuned", true)
+
+      assert exhaustion(character) == 1
+      assert [%{fields: %{"attuned" => false}}] = character.inventory
+
+      # Each attempt is one: a second costs another level.
+      assert {:refused, character, ^reason, :applied} =
+               Characters.set_item_field(system, character, 0, "attuned", true)
+
+      assert exhaustion(character) == 2
+    end
+
+    test "reports a consequence that changes nothing as not applied", %{system: system} do
+      {:ok, character} =
+        Characters.apply_concept(
+          system,
+          holding("lawful_good", [item(system, "equipment", "naveket")]),
+          "condition",
+          "exhaustion",
+          level: 6
+        )
+
+      assert Characters.set_item_field(system, character, 0, "attuned", true) ==
+               {:refused, character, refused(), {:not_applied, :no_change}}
+
+      # Saved before #259, without durations: the default, so the same.
+      saved = %AppliedConcept{type: "condition", id: "exhaustion", level: 6, durations: nil}
+      character = %{character | applied_concepts: [saved]}
+
+      assert Characters.set_item_field(system, character, 0, "attuned", true) ==
+               {:refused, character, refused(), {:not_applied, :no_change}}
+    end
+
+    test "reports one that can't be applied, still refusing", %{system: system} do
+      # A system changed under the caller: the load checks the consequence.
+      system = put_in(system.module.appliable_concept_types, [])
+      character = holding("lawful_good", [item(system, "equipment", "naveket")])
+
+      assert Characters.set_item_field(system, character, 0, "attuned", true) ==
+               {:refused, character, refused(), {:not_applied, {:not_appliable, "condition"}}}
+    end
+
+    test "add_item/5 adds nothing, but the attempt still costs", %{system: system} do
+      assert {:refused, character, {:requirement_not_met, "naveket", "attuned"}, :applied} =
+               Characters.add_item(
+                 system,
+                 holding("lawful_good", []),
+                 "equipment",
+                 "naveket",
+                 %{"attuned" => true}
+               )
+
+      assert character.inventory == []
+      assert exhaustion(character) == 1
+    end
+
+    test "a neutral character attunes it, and its effects apply", %{system: system} do
+      character = holding("true_neutral", [item(system, "equipment", "naveket")])
+      bonus = {"character_trait", "attack_bonus", "bonus"}
+
+      {:ok, resolved} = Effects.resolved_nodes(system, character)
+      assert resolved[bonus] == 0
+
+      assert {:ok, character} = Characters.set_item_field(system, character, 0, "attuned", true)
+      assert character.applied_concepts == []
+      {:ok, resolved} = Effects.resolved_nodes(system, character)
+      assert resolved[bonus] == 2
     end
   end
 end

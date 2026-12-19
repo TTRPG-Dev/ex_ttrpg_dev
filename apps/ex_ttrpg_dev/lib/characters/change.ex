@@ -19,6 +19,13 @@ defmodule ExTTRPGDev.Characters.Change do
   # event's, after its usage changes) or with `full` or `run_hooks` set,
   # and `{:ok, character}` otherwise, which finish/3 takes as changed from
   # the character the operation was given.
+  #
+  # An operation refusing a change can still change the character: a
+  # refused activation applies its `on_refused` consequence
+  # (Characters.ActivationRequirements). It returns
+  # `{:refused, changed, reason, consequence}`, finished the same way;
+  # when the follow-up steps fail, the consequence didn't happen, so the
+  # character comes back unchanged with `{:not_applied, error}`.
 
   alias ExTTRPGDev.Characters.{Character, KeptResources, LapsedGrants}
 
@@ -48,6 +55,16 @@ defmodule ExTTRPGDev.Characters.Change do
     with {:ok, character} <- finish({:ok, changed}, system, before),
          do: {:ok, character, extra}
   end
+
+  def finish({:refused, changed, reason, :applied}, system, before) do
+    case finish({:ok, changed}, system, before) do
+      {:ok, character} -> {:refused, character, reason, :applied}
+      {:error, error} -> {:refused, before, reason, {:not_applied, error}}
+    end
+  end
+
+  def finish({:refused, _character, _reason, {:not_applied, _why}} = refused, _system, _before),
+    do: refused
 
   def finish(error, _system, _before), do: error
 
