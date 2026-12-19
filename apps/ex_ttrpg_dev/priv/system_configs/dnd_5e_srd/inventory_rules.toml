@@ -96,8 +96,8 @@ activation_mode = "prepared"
 pool_field      = "preparation_pool"
 cap_field      = "preparation_cap"
 level_field    = "level"
-# Tuple-as-list: [type_id, concept_id, field_name] for the max-spell-level resolved node.
-max_level_node = ["character_trait", "max_spell_level", "level"]
+# The preparing class's own highest spell level (class('wizard').max_spell_level).
+max_level_field = "max_spell_level"
 
 [inventory_type.spell.preparation.always_prepared]
 metadata_key = "always_prepared"

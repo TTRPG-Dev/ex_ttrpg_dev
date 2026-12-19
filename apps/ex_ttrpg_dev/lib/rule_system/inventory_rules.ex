@@ -53,6 +53,25 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   requires_field = "attuned"
   ```
 
+  ## Preparation per preparing concept
+
+  A type's `preparation` reads the concept the character prepares
+  through: a chosen concept (a class, in the SRD) whose metadata has the
+  preparation's `mode_field`. `cap_field` and `max_level_field` name
+  fields of that concept: how many items it may prepare
+  (`class('wizard').preparation_cap`) and the highest item level it may
+  prepare (`class('wizard').max_spell_level`), compared with each item
+  concept's `level_field`. Without `max_level_field`, or when the concept
+  lacks that node, nothing above level 0 is eligible.
+
+  ```toml
+  [inventory_type.spell.preparation]
+  mode_field      = "preparation_mode"
+  cap_field       = "preparation_cap"
+  level_field     = "level"
+  max_level_field = "max_spell_level"
+  ```
+
   ## Activation prerequisites
 
   A concept of an inventory type may also say what a character must meet
@@ -107,7 +126,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
       :pool_field,
       :cap_field,
       :level_field,
-      :max_level_node,
+      :max_level_field,
       :always_prepared_metadata_key,
       :auto_activate_when_field,
       :auto_activate_when_value,
@@ -452,12 +471,6 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
     always = prep_map["always_prepared"] || %{}
     auto_when = prep_map["auto_activate_when"] || %{}
 
-    max_level_node =
-      case prep_map["max_level_node"] do
-        [type_id, concept_id, field] -> {type_id, concept_id, field}
-        _ -> nil
-      end
-
     with {:ok, pools} <- parse_pools(Map.get(prep_map, "pool", %{})) do
       {:ok,
        %PreparationConfig{
@@ -466,7 +479,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
          pool_field: prep_map["pool_field"],
          cap_field: prep_map["cap_field"],
          level_field: prep_map["level_field"],
-         max_level_node: max_level_node,
+         max_level_field: prep_map["max_level_field"],
          always_prepared_metadata_key: always["metadata_key"],
          auto_activate_when_field: auto_when["class_field"],
          auto_activate_when_value: auto_when["class_value"],

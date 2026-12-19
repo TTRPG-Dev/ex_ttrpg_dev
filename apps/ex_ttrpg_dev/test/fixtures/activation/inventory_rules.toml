@@ -28,7 +28,7 @@ activation_mode = "prepared"
 pool_field      = "preparation_pool"
 cap_field       = "preparation_cap"
 level_field     = "level"
-max_level_node  = ["character_trait", "max_spell_level", "level"]
+max_level_field = "max_spell_level"
 
 [inventory_type.spell.preparation.pool.class_spells]
 class_filter_field = "classes"

@@ -38,7 +38,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
               "pool_field" => "preparation_pool",
               "cap_field" => "preparation_cap",
               "level_field" => "level",
-              "max_level_node" => ["character_trait", "max_spell_level", "level"],
+              "max_level_field" => "max_spell_level",
               "always_prepared" => %{"metadata_key" => "always_prepared"},
               "auto_activate_when" => %{
                 "class_field" => "preparation_mode",
@@ -134,7 +134,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
     test "toggle_field: sets prepared true for listed items and false for others" do
       nodes = %{
         {"class", "wizard", "preparation_cap"} => %Node{type: :accumulator, base: "3"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "wizard", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -189,7 +189,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
     test "toggle_field: preserves cantrips (outside eligible pool) when preparing leveled spells" do
       nodes = %{
         {"class", "wizard", "preparation_cap"} => %Node{type: :accumulator, base: "3"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "wizard", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -240,7 +240,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
     test "add_remove: preserves cantrips when preparing leveled spells" do
       nodes = %{
         {"class", "cleric", "preparation_cap"} => %Node{type: :accumulator, base: "4"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "cleric", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -377,7 +377,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
     test "returns full preparation state for a character with a prepared-mode class" do
       nodes = %{
         {"class", "wizard", "preparation_cap"} => %Node{type: :accumulator, base: "3"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "wizard", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -416,7 +416,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
     test "always_prepared spells from subclass appear and are filtered by max spell level" do
       nodes = %{
         {"class", "cleric", "preparation_cap"} => %Node{type: :accumulator, base: "4"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "1"}
+        {"class", "cleric", "max_spell_level"} => %Node{type: :accumulator, base: "1"}
       }
 
       concept_metadata = %{
@@ -444,14 +444,15 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
 
       assert {:ok, state} = Characters.preparation_state(system, character, "spell")
       assert state.mode == "prepared"
-      # bless and cure_wounds are within max_spell_level 1; hold_person (level 2) is filtered out
+
+      # bless and cure_wounds are within the cleric's max_spell_level 1; hold_person (level 2) is filtered out
       assert Enum.sort(state.always_prepared) == ["bless", "cure_wounds"]
     end
 
     test "always_prepared accumulates from all active concepts, not just subclass" do
       nodes = %{
         {"class", "cleric", "preparation_cap"} => %Node{type: :accumulator, base: "4"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "cleric", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{

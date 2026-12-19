@@ -263,15 +263,6 @@ slot_count.base = "0"
 slot_level.type = "accumulator"
 slot_level.base = "0"
 
-# The highest spell level any of the character's classes can prepare.
-# Learning is capped per class (see character_progression/spells.toml);
-# preparing per class is a follow-up to #222.
-[character_trait.max_spell_level]
-name = "Max Spell Level"
-hidden = true
-level.type = "accumulator"
-level.base = "max(class('bard').max_spell_level, max(class('cleric').max_spell_level, max(class('druid').max_spell_level, max(class('paladin').max_spell_level, max(class('ranger').max_spell_level, max(class('sorcerer').max_spell_level, max(class('wizard').max_spell_level, class('warlock').pact_slot_level)))))))"
-
 [character_trait.asi_count]
 name = "ASI/Feat Slots"
 hidden = true

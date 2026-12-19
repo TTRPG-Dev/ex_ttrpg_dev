@@ -36,13 +36,10 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
     preparation_mode = "prepared"
     preparation_pool = "class_spells"
     preparation_cap.formula = "2"
+    max_spell_level.formula = "1"
     """)
 
     File.write!(Path.join(dir, "concepts/spells.toml"), """
-    [character_trait.max_spell_level]
-    name = "Max Spell Level"
-    level.formula = "1"
-
     [spell.aid]
     name = "Aid"
     level = 1
@@ -76,7 +73,7 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
     pool_field      = "preparation_pool"
     cap_field       = "preparation_cap"
     level_field     = "level"
-    max_level_node  = ["character_trait", "max_spell_level", "level"]
+    max_level_field = "max_spell_level"
 
     [inventory_type.spell.preparation.pool.class_spells]
     class_filter_field = "classes"
