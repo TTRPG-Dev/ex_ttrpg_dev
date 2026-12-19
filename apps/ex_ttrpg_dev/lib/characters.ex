@@ -1453,9 +1453,9 @@ defmodule ExTTRPGDev.Characters do
   the character's resolved node values.
 
   Filters by the progression's `type`, its `filter.level`/`min_level`/
-  `max_level_node`, its `filter.active_in`, and each candidate concept's own
-  `requires` and `pc_available` (a concept with `pc_available = false` is
-  never an option).
+  `max_level_node`, its `filter.active_in` and `filter.field_includes`, and
+  each candidate concept's own `requires` and `pc_available` (a concept with
+  `pc_available = false` is never an option).
   """
   defdelegate concept_options(meta, concept_metadata, active, resolved), to: Progression
 

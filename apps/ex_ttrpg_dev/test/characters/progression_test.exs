@@ -327,6 +327,29 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       assert entry.options == ["cure_wounds"]
     end
 
+    test "field_includes offers only concepts listing that value, whatever is active" do
+      progression = %{
+        "name" => "Wizard Cantrip",
+        "required_count" => "1",
+        "type" => "spell",
+        "filter" => %{
+          "level" => 0,
+          "field_includes" => %{"field" => "classes", "value" => "wizard"}
+        }
+      }
+
+      system = spell_system(%{"wizard_cantrips" => progression}, @spell_meta)
+
+      decisions = [
+        %Decision{scope: nil, choice: "class", selection: "cleric"},
+        %Decision{scope: nil, choice: "class", selection: "wizard"}
+      ]
+
+      [entry] = pending_choices!(system, minimal_character(decisions), %{})
+
+      assert entry.options == ["fire_bolt", "mage_hand"]
+    end
+
     test "selection progression with malformed required_count reports a structured error and no pending choice" do
       progression = Map.put(@cantrip_progression, "required_count", "1 +")
       system = spell_system(%{"cantrips" => progression}, @spell_meta)
