@@ -103,6 +103,20 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "prepare", "items": ["bless", "cure_wounds"]}
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "equip", "items": [0]}
 
+  `characters.inventory.add`, `.set` and `characters.activate` hold an
+  item to its concept's activation requirement (`activation.<field>`; see
+  `ExTTRPGDev.RuleSystem.ActivationRules`). A refusal that cost the
+  character its `on_refused` consequence is saved, and the reply is ok,
+  with the refusal next to the inventory:
+
+      {"status": "ok", "data": {"inventory": [...], "refused": {
+        "concept_type": "equipment", "concept_id": "naveket", "name": "Naveket", "field": "attuned",
+        "consequence": {"concept_type": "condition", "concept_id": "exhaustion", "name": "Exhaustion", "level": 1}}}}
+
+  `level` is the consequence's level after it (`null` for a concept
+  without levels). Any other refusal, including one whose consequence had
+  no effect, is an error that saved nothing.
+
   `characters.instantiate` builds a character from a concept with
   `fixed_values` (a creature) instead of rolling one, optionally renamed.
   Like `characters.gen`, it returns a `temp_id` for `characters.save`.

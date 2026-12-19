@@ -6,8 +6,11 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
   """
 
   alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.AppliedConcept
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Errors
+  alias ExTTRPGDev.RuleSystem.ActivationRules
+  alias ExTTRPGDev.RuleSystem.AppliedRules
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystems
 
@@ -30,14 +33,9 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     system = RuleSystems.load_system_for!(character)
     custom_fields = Map.get(cmd, "fields", %{})
 
-    case Characters.add_item(system, character, type, id, custom_fields) do
-      {:ok, updated} ->
-        Characters.save_character!(updated, true)
-        {:ok, %{inventory: Serializer.serialize_inventory(updated.inventory)}, state}
-
-      {:error, reason} ->
-        {:error, "cannot add item: " <> Errors.message(reason)}
-    end
+    system
+    |> Characters.add_item(character, type, id, custom_fields)
+    |> reply({system, type}, "cannot add item: ", state)
   end
 
   def handle(
@@ -53,14 +51,9 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     character = Characters.load_character!(slug)
     system = RuleSystems.load_system_for!(character)
 
-    case Characters.set_item_field(system, character, index, field, value) do
-      {:ok, updated} ->
-        Characters.save_character!(updated, true)
-        {:ok, %{inventory: Serializer.serialize_inventory(updated.inventory)}, state}
-
-      {:error, reason} ->
-        {:error, "cannot set field: " <> Errors.message(reason)}
-    end
+    system
+    |> Characters.set_item_field(character, index, field, value)
+    |> reply({system, item_type(character, index)}, "cannot set field: ", state)
   end
 
   def handle(%{"command" => "characters.spells", "character" => slug}, state) do
@@ -107,19 +100,105 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
         {:error, "unknown activate verb: #{inspect(verb)}"}
 
       {type_id, _config} ->
-        case Characters.activate(system, character, type_id, item_ids) do
-          {:ok, updated} ->
-            Characters.save_character!(updated, true)
-            {:ok, %{inventory: Serializer.serialize_inventory(updated.inventory)}, state}
-
-          {:error, reason} ->
-            {:error, Errors.message(reason)}
-        end
+        system
+        |> Characters.activate(character, type_id, item_ids)
+        |> reply({system, type_id}, "", state)
     end
   end
 
   def handle(%{"command" => cmd}, _state),
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
+
+  # What adding, setting or activating returned, as the handler's reply
+  # (`prefix` leads an error message). A refused activation that applied
+  # its `on_refused` consequence changed the character, so it's saved and
+  # is ok, with the refusal under `refused`. One whose consequence didn't
+  # apply changed nothing, so it's an error, like a refusal without one:
+  # an error reply means nothing was saved.
+  defp reply({:ok, updated}, _context, _prefix, state) do
+    Characters.save_character!(updated, true)
+    {:ok, %{inventory: Serializer.serialize_inventory(updated.inventory)}, state}
+  end
+
+  defp reply({:refused, updated, reason, :applied}, {system, type_id}, _prefix, state) do
+    Characters.save_character!(updated, true)
+
+    {:ok,
+     %{
+       inventory: Serializer.serialize_inventory(updated.inventory),
+       refused: refusal(system, updated, type_id, reason)
+     }, state}
+  end
+
+  defp reply(
+         {:refused, _character, reason, {:not_applied, why}},
+         {system, type_id},
+         prefix,
+         _state
+       ) do
+    {{consequence, _opts}, _field} = on_refused(system, type_id, reason)
+
+    {:error,
+     prefix <> Errors.message(reason) <> "; " <> name(system, consequence) <> not_applied(why)}
+  end
+
+  defp reply({:error, reason}, _context, prefix, _state),
+    do: {:error, prefix <> Errors.message(reason)}
+
+  # The refused item and the consequence applied, for the client to tell
+  # the player ("Naveket refuses: ... You gain a level of Exhaustion").
+  # `level` is the consequence's level after it, `nil` for a concept
+  # without levels.
+  defp refusal(system, character, type_id, {:requirement_not_met, id, _field} = reason) do
+    {{{consequence_type, consequence_id} = consequence, _opts}, field} =
+      on_refused(system, type_id, reason)
+
+    %{
+      concept_type: type_id,
+      concept_id: id,
+      name: name(system, {type_id, id}),
+      field: field,
+      consequence: %{
+        concept_type: consequence_type,
+        concept_id: consequence_id,
+        name: name(system, consequence),
+        level: level(system, character, consequence)
+      }
+    }
+  end
+
+  defp on_refused(system, type_id, {:requirement_not_met, id, field}) do
+    %{on_refused: on_refused} =
+      ActivationRules.requirement(system.concept_metadata, {type_id, id}, field)
+
+    {on_refused, field}
+  end
+
+  defp level(system, character, {type_id, id} = key) do
+    if AppliedRules.levels(system.concept_metadata[key]) do
+      Enum.find_value(character.applied_concepts, fn
+        %AppliedConcept{type: ^type_id, id: ^id, level: level} -> level
+        _ -> nil
+      end)
+    end
+  end
+
+  defp name(system, {_type_id, id} = key),
+    do: get_in(system.concept_metadata, [key, "name"]) || id
+
+  defp not_applied(:no_change), do: " had no further effect"
+  defp not_applied(why), do: " didn't apply: " <> Errors.message(why)
+
+  # The type of the item at `index`, which only a refusal reads: an index
+  # with no item is refused by the library first.
+  defp item_type(character, index) when is_integer(index) and index >= 0 do
+    case Enum.at(character.inventory, index) do
+      %{concept_type: type_id} -> type_id
+      nil -> nil
+    end
+  end
+
+  defp item_type(_character, _index), do: nil
 
   defp format_prep_response(%{
          mode: mode,

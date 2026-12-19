@@ -98,4 +98,78 @@ defmodule ExTTRPGDev.CLI.ActivationTest do
     refute Map.has_key?(data, :refused)
     assert [%{"attuned" => true}] = fields(@neutral)
   end
+
+  describe "a refusal whose consequence applies" do
+    defp exhaustion(slug) do
+      Enum.find_value(
+        Characters.load_character!(slug).applied_concepts,
+        &(&1.id == "exhaustion" && &1.level)
+      )
+    end
+
+    defp refused(level) do
+      %{
+        concept_type: "equipment",
+        concept_id: "naveket",
+        name: "Naveket",
+        field: "attuned",
+        consequence: %{
+          concept_type: "condition",
+          concept_id: "exhaustion",
+          name: "Exhaustion",
+          level: level
+        }
+      }
+    end
+
+    test "set is ok, reports the refusal and saves the consequence" do
+      assert add(@lawful, "naveket").status == "ok"
+
+      assert %{status: "ok", data: %{refused: refused, inventory: [item]}} =
+               set(@lawful, 0, "attuned", true)
+
+      assert refused == refused(1)
+      assert item.fields["attuned"] == false
+      assert exhaustion(@lawful) == 1
+      assert [%{"attuned" => false}] = fields(@lawful)
+
+      assert %{status: "ok", data: %{refused: refused}} = set(@lawful, 0, "attuned", true)
+      assert refused == refused(2)
+      assert exhaustion(@lawful) == 2
+    end
+
+    test "add is ok, adding nothing but saving the consequence" do
+      assert %{status: "ok", data: %{refused: refused, inventory: []}} =
+               add(@lawful, "naveket", %{"attuned" => true})
+
+      assert refused == refused(1)
+      assert fields(@lawful) == []
+      assert exhaustion(@lawful) == 1
+    end
+
+    test "one with no further effect is an error that says so, saving nothing" do
+      assert add(@lawful, "naveket").status == "ok"
+      character = Characters.load_character!(@lawful)
+
+      {:ok, character} =
+        Characters.apply_concept(
+          RuleSystems.load_system_for!(character),
+          character,
+          "condition",
+          "exhaustion",
+          level: 6
+        )
+
+      Characters.save_character!(character, true)
+
+      assert set(@lawful, 0, "attuned", true) == %{
+               status: "error",
+               message:
+                 "cannot set field: the character doesn't meet the requirement " <>
+                   "to set attuned on naveket; Exhaustion had no further effect"
+             }
+
+      assert Characters.load_character!(@lawful) == character
+    end
+  end
 end
