@@ -1,0 +1,508 @@
+//! A character's sheet, the list of saved characters, its pending choices
+//! and its spells.
+
+use crate::protocol::{
+    CharacterData, CharacterListCategory, CharacterSummary, ChoiceEntry, ClassLevelEntry,
+    InstanceSection, LinkedCharacterEntry, PendingChoice, PreparationStateResponse,
+    SelectedConcept,
+};
+
+/// One of the character's choices. A concept attributed but not applied
+/// (a drow's race, whose mechanics its stat block already includes) is
+/// marked as identity only.
+fn format_choice(choice: &ChoiceEntry) -> String {
+    let marker = if choice.attributed {
+        " (identity only)"
+    } else {
+        ""
+    };
+    format!("{}: {}{}\n", choice.type_name, choice.value, marker)
+}
+
+pub(crate) fn format_character(c: &CharacterData) -> String {
+    use std::fmt::Write;
+    let mut out = format_header(c);
+    writeln!(out, "System: {}", c.rule_system).unwrap();
+    if let Some(instance) = &c.instance {
+        out.push_str(&format_instance_details(instance));
+    }
+    if !c.class_levels.is_empty() {
+        writeln!(out, "Levels: {}", format_class_levels(&c.class_levels)).unwrap();
+    }
+    for choice in &c.choices {
+        out.push_str(&format_choice(choice));
+    }
+    out.push_str(&format_character_lists(&c.character_lists));
+    out.push_str(&format_selected_concepts(&c.selected_concepts));
+    out.push_str(&format_linked_characters(&c.linked_characters));
+    if let Some(instance) = &c.instance {
+        out.push_str(&format_instance_sections(instance));
+    }
+    for ct in &c.concept_types {
+        writeln!(out, "\n{}s:", ct.name).unwrap();
+        for concept in &ct.concepts {
+            let fields: Vec<String> = concept
+                .fields
+                .iter()
+                .map(|f| format!("{}: {}", f.name, f.value))
+                .collect();
+            writeln!(out, "  {}: {}", concept.name, fields.join("  ")).unwrap();
+        }
+    }
+    writeln!(out).unwrap();
+    out
+}
+
+/// The sheet's title line, "── Name (slug) ──", and for a linked
+/// character's sheet, whose it is: "Linked to Elora (elora) as wild_shape".
+fn format_header(c: &CharacterData) -> String {
+    use std::fmt::Write;
+    let mut out = match &c.slug {
+        Some(slug) => format!("\n── {} ({}) ──\n", c.name, slug),
+        None => format!("\n── {} ──\n", c.name),
+    };
+    if let Some(from) = &c.linked_from {
+        writeln!(
+            out,
+            "Linked to {} ({}) as {}",
+            from.name, from.character, from.label
+        )
+        .unwrap();
+    }
+    out
+}
+
+/// "Linked characters:", then each link: "  familiar: Biscuit (Mastiff)",
+/// naming the concept only when the linked character was renamed.
+fn format_linked_characters(links: &[LinkedCharacterEntry]) -> String {
+    use std::fmt::Write;
+    if links.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("Linked characters:\n");
+    for link in links {
+        match &link.instance_of {
+            Some(concept) if *concept != link.name => {
+                writeln!(out, "  {}: {} ({concept})", link.label, link.name).unwrap()
+            }
+            _ => writeln!(out, "  {}: {}", link.label, link.name).unwrap(),
+        }
+    }
+    out
+}
+
+/// "Creature: Wolf", then each of the concept's details, indented under it.
+fn format_instance_details(instance: &InstanceSection) -> String {
+    use std::fmt::Write;
+    let mut out = format!("{}: {}\n", instance.concept_type_name, instance.name);
+    for detail in &instance.details {
+        writeln!(out, "  {}: {}", detail.label, detail.value).unwrap();
+    }
+    out
+}
+
+/// Each section of named entries (traits, actions), stat-block style:
+/// "  Bite. Melee Weapon Attack: ...".
+fn format_instance_sections(instance: &InstanceSection) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for section in &instance.sections {
+        writeln!(out, "\n{}:", section.label).unwrap();
+        for item in &section.items {
+            if item.description.is_empty() {
+                writeln!(out, "  {}", item.name).unwrap();
+            } else {
+                writeln!(out, "  {}. {}", item.name, item.description).unwrap();
+            }
+        }
+    }
+    out
+}
+
+/// "Wizard 2 / Rogue 1": each class with its level, in the engine's order.
+fn format_class_levels(levels: &[ClassLevelEntry]) -> String {
+    levels
+        .iter()
+        .map(|l| format!("{} {}", l.name, l.level))
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
+
+pub(crate) fn print_character(c: &CharacterData) {
+    print!("{}", format_character(c));
+}
+
+pub(crate) fn format_character_lists(lists: &[CharacterListCategory]) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for list in lists {
+        if !list.items.is_empty() {
+            writeln!(out, "{}: {}", list.label, list.items.join(", ")).unwrap();
+        }
+    }
+    out
+}
+
+pub(crate) fn format_selected_concepts(concepts: &[SelectedConcept]) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let mut last_progression: Option<&str> = None;
+    for concept in concepts {
+        if last_progression != Some(concept.progression.as_str()) {
+            writeln!(out, "{}:", concept.progression).unwrap();
+            last_progression = Some(&concept.progression);
+        }
+        writeln!(out, "  {}", concept.label).unwrap();
+    }
+    out
+}
+
+pub(crate) fn print_characters_list(characters: &[CharacterSummary], empty_msg: &str) {
+    if characters.is_empty() {
+        println!("{empty_msg}");
+    } else {
+        for c in characters {
+            println!("  - {}: {} [{}]", c.slug, c.name, c.rule_system);
+        }
+    }
+}
+
+pub(crate) fn print_spells(r: &PreparationStateResponse) {
+    match r.preparation_mode.as_deref() {
+        None | Some("") => {
+            println!("No spellcasting class found for this character.");
+        }
+        Some("all") => {
+            println!(
+                "All {} spell(s) prepared (no manual preparation needed).",
+                r.prepared_items.len()
+            );
+            if !r.always_active.is_empty() {
+                println!("Always prepared: {}", r.always_active.join(", "));
+            }
+            if !r.prepared_items.is_empty() {
+                println!("Prepared: {}", r.prepared_items.join(", "));
+            }
+        }
+        Some("prepared") => {
+            let prepared = r.prepared_items.len();
+            let cap_str = r.cap.map_or_else(|| "?".to_string(), |c| c.to_string());
+            println!("Prepared spells: {prepared}/{cap_str}");
+            if !r.always_active.is_empty() {
+                println!("Always prepared: {}", r.always_active.join(", "));
+            }
+            if !r.prepared_items.is_empty() {
+                println!("Prepared: {}", r.prepared_items.join(", "));
+            } else {
+                println!("Prepared: (none)");
+            }
+            println!("Eligible pool: {} spell(s)", r.eligible_items.len());
+        }
+        Some(mode) => {
+            println!("Preparation mode: {mode}");
+        }
+    }
+}
+
+pub(crate) fn print_pending_choices(choices: &[PendingChoice]) {
+    println!("\nPending choices:");
+    for c in choices {
+        let roll_info = c
+            .roll
+            .as_deref()
+            .map(|r| format!(" ({})", r))
+            .unwrap_or_default();
+        match c.choice_type.as_str() {
+            "pending" => {
+                let count = c.count.unwrap_or(1);
+                let level_info = c
+                    .earned_at_level
+                    .map(|l| format!(" [level {}]", l))
+                    .unwrap_or_default();
+                println!(
+                    "  • {} — {} remaining{}{}",
+                    c.name, count, roll_info, level_info
+                );
+            }
+            _ => println!("  • {}{} (available)", c.name, roll_info),
+        }
+    }
+    println!("  Use `characters resolve_choice <slug>` to resolve.");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::*;
+
+    fn minimal_character(name: &str) -> CharacterData {
+        CharacterData {
+            temp_id: None,
+            slug: None,
+            name: name.to_string(),
+            rule_system: "test_system".to_string(),
+            instance: None,
+            linked_characters: vec![],
+            linked_from: None,
+            class_levels: vec![],
+            choices: vec![],
+            character_lists: vec![],
+            concept_types: vec![],
+            selected_concepts: vec![],
+            pending_choices: vec![],
+            awarded_xp: None,
+            table_result: None,
+        }
+    }
+
+    fn list(label: &str, items: &[&str]) -> CharacterListCategory {
+        CharacterListCategory {
+            label: label.to_string(),
+            items: items.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    fn wolf() -> InstanceSection {
+        InstanceSection {
+            concept_type_name: "Creature".to_string(),
+            name: "Wolf".to_string(),
+            details: vec![InstanceDetail {
+                label: "Size".to_string(),
+                value: "Medium".to_string(),
+            }],
+            sections: vec![InstanceEntries {
+                label: "Actions".to_string(),
+                items: vec![
+                    NamedEntry {
+                        name: "Bite".to_string(),
+                        description: "Melee Weapon Attack: +4 to hit.".to_string(),
+                    },
+                    NamedEntry {
+                        name: "Multiattack".to_string(),
+                        description: String::new(),
+                    },
+                ],
+            }],
+        }
+    }
+
+    #[test]
+    fn an_instantiated_character_shows_its_concept_details_and_sections() {
+        let mut c = minimal_character("Grey Fang");
+        c.instance = Some(wolf());
+        let out = format_character(&c);
+
+        assert!(out.contains("System: test_system\nCreature: Wolf\n  Size: Medium\n"));
+        assert!(
+            out.contains("\nActions:\n  Bite. Melee Weapon Attack: +4 to hit.\n  Multiattack\n")
+        );
+    }
+
+    #[test]
+    fn a_sheet_lists_links_naming_the_concept_of_a_renamed_one() {
+        let link = |label: &str, name: &str, concept: Option<&str>| LinkedCharacterEntry {
+            label: label.to_string(),
+            name: name.to_string(),
+            instance_of: concept.map(str::to_string),
+        };
+        let mut c = minimal_character("Elora");
+        c.linked_characters = vec![
+            link("familiar", "Biscuit", Some("Mastiff")),
+            link("wild_shape", "Wolf", Some("Wolf")),
+            link("ward", "Pip", None),
+        ];
+        let out = format_character(&c);
+        assert!(out.contains(
+            "Linked characters:\n  familiar: Biscuit (Mastiff)\n  wild_shape: Wolf\n  ward: Pip\n"
+        ));
+    }
+
+    #[test]
+    fn a_linked_characters_sheet_says_whose_it_is() {
+        let mut c = minimal_character("Wolf");
+        c.linked_from = Some(LinkedFrom {
+            character: "elora".to_string(),
+            name: "Elora".to_string(),
+            label: "wild_shape".to_string(),
+        });
+        assert!(
+            format_character(&c).contains("── Wolf ──\nLinked to Elora (elora) as wild_shape\n")
+        );
+    }
+
+    #[test]
+    fn a_character_built_the_usual_way_has_no_instance_lines() {
+        let out = format_character(&minimal_character("Thorin"));
+        assert!(!out.contains("Creature"));
+    }
+
+    #[test]
+    fn format_character_lists_empty_returns_empty_string() {
+        assert_eq!(format_character_lists(&[]), "");
+    }
+
+    #[test]
+    fn format_character_lists_single_entry() {
+        let out = format_character_lists(&[list("Skills", &["Acrobatics", "Stealth"])]);
+        assert!(out.contains("Skills: Acrobatics, Stealth"));
+        assert!(!out.contains("Languages"));
+    }
+
+    #[test]
+    fn format_character_lists_multiple_entries() {
+        let out = format_character_lists(&[
+            list("Skills", &["Stealth"]),
+            list("Languages", &["Common", "Elvish"]),
+        ]);
+        assert!(out.contains("Skills: Stealth"));
+        assert!(out.contains("Languages: Common, Elvish"));
+        assert!(!out.contains("Weapons"));
+    }
+
+    #[test]
+    fn format_character_lists_damage_resistances() {
+        let out = format_character_lists(&[list("Damage Resistances", &["Poison", "Fire"])]);
+        assert!(out.contains("Damage Resistances: Poison, Fire"));
+        assert!(!out.contains("Languages"));
+    }
+
+    #[test]
+    fn format_character_without_slug() {
+        let out = format_character(&minimal_character("Aria"));
+        assert!(out.contains("── Aria ──"));
+        assert!(out.contains("System: test_system"));
+    }
+
+    #[test]
+    fn format_character_shows_class_levels() {
+        let level = |name: &str, level| ClassLevelEntry {
+            id: name.to_lowercase(),
+            name: name.to_string(),
+            level,
+        };
+        let c = CharacterData {
+            class_levels: vec![level("Wizard", 2), level("Rogue", 1)],
+            ..minimal_character("Aria")
+        };
+        assert!(format_character(&c).contains("Levels: Wizard 2 / Rogue 1"));
+    }
+
+    #[test]
+    fn format_character_omits_levels_without_class_levels() {
+        assert!(!format_character(&minimal_character("Aria")).contains("Levels:"));
+    }
+
+    #[test]
+    fn format_character_with_slug() {
+        let c = CharacterData {
+            slug: Some("aria-1".to_string()),
+            ..minimal_character("Aria")
+        };
+        assert!(format_character(&c).contains("── Aria (aria-1) ──"));
+    }
+
+    #[test]
+    fn format_character_includes_choices() {
+        let c = CharacterData {
+            choices: vec![ChoiceEntry {
+                type_name: "Race".to_string(),
+                value: "Elf".to_string(),
+                attributed: false,
+            }],
+            ..minimal_character("Aria")
+        };
+        let out = format_character(&c);
+        assert!(out.contains("Race: Elf\n"));
+        assert!(!out.contains("identity only"));
+    }
+
+    #[test]
+    fn format_character_marks_attributed_choices_identity_only() {
+        let c = CharacterData {
+            choices: vec![ChoiceEntry {
+                type_name: "Race".to_string(),
+                value: "Elf".to_string(),
+                attributed: true,
+            }],
+            ..minimal_character("Drow")
+        };
+        assert!(format_character(&c).contains("Race: Elf (identity only)\n"));
+    }
+
+    #[test]
+    fn format_character_includes_concept_types_and_fields() {
+        let c = CharacterData {
+            concept_types: vec![ConceptTypeValues {
+                name: "Ability".to_string(),
+                concepts: vec![ConceptValues {
+                    name: "Strength".to_string(),
+                    fields: vec![FieldValue {
+                        name: "score".to_string(),
+                        value: "16".to_string(),
+                    }],
+                }],
+            }],
+            ..minimal_character("Aria")
+        };
+        let out = format_character(&c);
+        assert!(out.contains("Strength"));
+        assert!(out.contains("score: 16"));
+    }
+
+    fn selected(progression: &str, id: &str, label: &str) -> SelectedConcept {
+        SelectedConcept {
+            progression: progression.to_string(),
+            id: id.to_string(),
+            label: label.to_string(),
+        }
+    }
+
+    #[test]
+    fn format_selected_concepts_empty() {
+        assert_eq!(format_selected_concepts(&[]), "");
+    }
+
+    #[test]
+    fn format_selected_concepts_groups_by_progression() {
+        let concepts = vec![
+            selected(
+                "Spells Known",
+                "fire_bolt",
+                "Fire Bolt: Level 0, evocation (VS)",
+            ),
+            selected(
+                "Spells Known",
+                "magic_missile",
+                "Magic Missile: Level 1, evocation (S)",
+            ),
+        ];
+        let out = format_selected_concepts(&concepts);
+        assert!(out.contains("Spells Known:"));
+        assert!(out.contains("  Fire Bolt: Level 0, evocation (VS)"));
+        assert!(out.contains("  Magic Missile: Level 1, evocation (S)"));
+    }
+
+    #[test]
+    fn format_selected_concepts_multiple_progressions() {
+        let concepts = vec![
+            selected("Spells Known", "fire_bolt", "Fire Bolt"),
+            selected("Blessings", "second_wind", "Second Wind"),
+        ];
+        let out = format_selected_concepts(&concepts);
+        assert!(out.contains("Spells Known:"));
+        assert!(out.contains("  Fire Bolt"));
+        assert!(out.contains("Blessings:"));
+        assert!(out.contains("  Second Wind"));
+    }
+
+    #[test]
+    fn format_character_includes_character_lists() {
+        let c = CharacterData {
+            character_lists: vec![list("Skills", &["Stealth"]), list("Languages", &["Common"])],
+            ..minimal_character("Aria")
+        };
+        let out = format_character(&c);
+        assert!(out.contains("Skills: Stealth"));
+        assert!(out.contains("Languages: Common"));
+    }
+}
