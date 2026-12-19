@@ -15,9 +15,10 @@ defmodule ExTTRPGDev.Characters.Preparers do
     source (added directly, or saved before items recorded one) is every
     preparing concept's, as it was when only one could prepare;
   - a concept (for its always-prepared items) that is the preparing
-    concept, or was chosen under it (its subclass: a decision scoped to
-    it). A concept chosen under neither, such as a race, is every
-    preparing concept's.
+    concept, or leads back to it: chosen under it (its subclass), chosen
+    under one of those (a choice the subclass offers), or granted by one of
+    those. A concept that leads back to no preparing concept, such as a
+    race, is every preparing concept's.
 
   Used by `ExTTRPGDev.Characters.Preparation`.
   """
@@ -26,6 +27,7 @@ defmodule ExTTRPGDev.Characters.Preparers do
   alias ExTTRPGDev.Characters.ClassLevels
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.InventoryItem
+  alias ExTTRPGDev.RuleSystem.GrantRules
   alias ExTTRPGDev.RuleSystem.InventoryRules.PreparationConfig
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -114,32 +116,60 @@ defmodule ExTTRPGDev.Characters.Preparers do
   def owns_item?(key, %InventoryItem{source: source}), do: source in [nil, key]
 
   @doc """
-  The concepts chosen under a preparing concept (a decision scoped to one
-  of `preparers`, such as a subclass), each mapped to the preparing
-  concept it was chosen under. A chosen concept's type is its choice's.
+  Each concept's parent, for finding which preparing concept owns it: the
+  concept it was chosen under (a decision scoped to that concept, such as
+  a subclass under its class, or a choice under the subclass), or else an
+  `active` concept that grants it. A chosen concept's type is its
+  choice's.
   """
-  @spec chosen_under(LoadedSystem.t(), Character.t(), [key()]) :: %{key() => key()}
-  def chosen_under(%LoadedSystem{} = system, %Character{} = character, preparers) do
-    for %Decision{scope: scope, choice: choice, selection: id} <- character.decisions,
-        scope in preparers,
-        id != nil,
-        type = get_in(system.concept_metadata, [scope, "choices", choice, "type"]),
-        is_binary(type),
-        into: %{},
-        do: {{type, id}, scope}
+  @spec parents(LoadedSystem.t(), Character.t(), Enumerable.t()) :: %{key() => key()}
+  def parents(%LoadedSystem{} = system, %Character{} = character, active) do
+    chosen =
+      for %Decision{scope: {_, _} = scope, choice: choice, selection: id} <- character.decisions,
+          id != nil,
+          type = get_in(system.concept_metadata, [scope, "choices", choice, "type"]),
+          is_binary(type),
+          into: %{},
+          do: {{type, id}, scope}
+
+    granted =
+      for granter <- active,
+          %{type: type, id: id} <-
+            GrantRules.grants(Map.get(system.concept_metadata, granter, %{})),
+          into: %{},
+          do: {{type, id}, granter}
+
+    Map.merge(granted, chosen)
   end
 
   @doc """
   Of the `active` concepts, those the preparing concept `key` owns: itself,
-  those chosen under it, and those chosen under no preparing concept.
-  `preparers` are all the character's preparing concepts, and
-  `chosen_under` is `chosen_under/3` of them.
+  and those whose parents (see `parents/3`) lead back to it. A concept
+  whose parents lead to no preparing concept is every preparing concept's.
+  `preparers` are all the character's preparing concepts.
   """
   @spec owned_concepts(%{key() => key()}, key(), [key()], Enumerable.t()) :: [key()]
-  def owned_concepts(chosen_under, key, preparers, active) do
-    Enum.filter(active, fn concept ->
-      owner = if concept in preparers, do: concept, else: Map.get(chosen_under, concept)
-      owner in [nil, key]
-    end)
+  def owned_concepts(parents, key, preparers, active) do
+    Enum.filter(active, &(owner(&1, parents, preparers, []) in [nil, key]))
+  end
+
+  # The preparing concept `concept` leads back to through its parents, or
+  # `nil`. `seen`, the concepts already followed (a short chain, so a
+  # list), stops a cycle of parents (a concept chosen under one it grants)
+  # from looping.
+  defp owner(concept, parents, preparers, seen) do
+    cond do
+      concept in preparers ->
+        concept
+
+      concept in seen ->
+        nil
+
+      Map.has_key?(parents, concept) ->
+        owner(parents[concept], parents, preparers, [concept | seen])
+
+      true ->
+        nil
+    end
   end
 end

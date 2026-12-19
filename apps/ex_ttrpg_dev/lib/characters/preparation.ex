@@ -142,14 +142,16 @@ defmodule ExTTRPGDev.Characters.Preparation do
 
       preparers ->
         with {:ok, resolved} <- Effects.resolved_nodes(system, character) do
+          active = Effects.active_concepts(system, character, resolved)
+
           shared = %{
             prep: prep,
             af: af,
             type_id: type_id,
             resolved: resolved,
             preparers: preparers,
-            chosen_under: Preparers.chosen_under(system, character, preparers),
-            active: Effects.active_concepts(system, character, resolved)
+            parents: Preparers.parents(system, character, active),
+            active: active
           }
 
           {:ok, Enum.map(preparers, &preparer_state(system, character, &1, shared))}
@@ -217,7 +219,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
         {:error, _} -> nil
       end
 
-    owned = Preparers.owned_concepts(shared.chosen_under, key, shared.preparers, shared.active)
+    owned = Preparers.owned_concepts(shared.parents, key, shared.preparers, shared.active)
 
     always =
       prep_always_prepared(system, owned, %{

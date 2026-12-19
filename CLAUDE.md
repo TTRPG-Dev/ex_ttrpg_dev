@@ -110,7 +110,9 @@ preparation's `mode_field`, so a Cleric/Wizard prepares each class's
 spells with that class's cap, pool and `max_level_field`.
 `Characters.Preparers` is the one place deciding which concepts prepare
 and what each owns: items by `source` (an item without one is every
-class's), always-prepared concepts by being chosen under the class.
+class's), always-prepared concepts by leading back to the class through
+what they were chosen under or granted by (a race leads to none, so it's
+every class's).
 `activate/5` takes `class:` when more than one class prepares.
 
 ### Rolls and roll modifiers
