@@ -5,8 +5,9 @@
 use crate::protocol::{
     CharacterData, CharacterListCategory, CharacterSummary, ChoiceEntry, ClassLevelEntry,
     ConceptDetail, ConceptFields, ConceptRollResult, ConceptsList, ContributeEntry, ExtraDice,
-    InstanceSection, InventoryItemData, LinkedCharacterEntry, ModifierValue, PendingChoice,
-    PreparationStateResponse, RequiredChoice, RollMode, RollModifier, SelectedConcept, SystemInfo,
+    InstanceSection, InventoryItemData, InventoryResponse, LinkedCharacterEntry, ModifierValue,
+    PendingChoice, PreparationStateResponse, Refusal, RequiredChoice, RollMode, RollModifier,
+    SelectedConcept, SystemInfo,
 };
 
 /// One of the character's choices. A concept attributed but not applied
@@ -284,6 +285,19 @@ fn modifier_lines(r: &ConceptRollResult) -> Vec<String> {
     lines
 }
 
+/// An item's refusal to be activated, and what the attempt cost: the
+/// concept applied, with its level after it when it has levels.
+pub(crate) fn format_refusal(r: &Refusal) -> String {
+    let consequence = match r.consequence.level {
+        Some(level) => format!("{} applied (now level {level}).", r.consequence.name),
+        None => format!("{} applied.", r.consequence.name),
+    };
+    format!(
+        "{} refuses: the character doesn't meet its requirement to set {}.\n{consequence}\n",
+        r.name, r.field
+    )
+}
+
 /// A roll's result: the total and dice, then how roll modifiers changed
 /// it (advantage's dropped roll, rerolls, a critical, the modifiers
 /// applied) and the situational ones left to the player.
@@ -302,6 +316,15 @@ pub(crate) fn format_roll(r: &ConceptRollResult) -> String {
         .chain(modifier_lines(r).into_iter().map(|l| format!("  {l}")))
         .map(|l| l + "\n")
         .collect()
+}
+
+/// A changed inventory, after the refusal that changed the character
+/// instead of the item, if there was one.
+pub(crate) fn print_inventory_response(r: &InventoryResponse) {
+    if let Some(refused) = &r.refused {
+        print!("{}", format_refusal(refused));
+    }
+    print_inventory(&r.inventory);
 }
 
 pub(crate) fn print_inventory(inventory: &[InventoryItemData]) {
@@ -543,6 +566,31 @@ pub(crate) fn page_output(content: &str) {
 mod tests {
     use super::*;
     use crate::protocol::*;
+
+    fn refusal(level: Option<u64>) -> Refusal {
+        Refusal {
+            name: "Naveket".to_string(),
+            field: "attuned".to_string(),
+            consequence: RefusalConsequence {
+                name: "Exhaustion".to_string(),
+                level,
+            },
+        }
+    }
+
+    #[test]
+    fn refusal_names_the_item_field_and_consequence() {
+        assert_eq!(
+            format_refusal(&refusal(Some(2))),
+            "Naveket refuses: the character doesn't meet its requirement to set attuned.\n\
+             Exhaustion applied (now level 2).\n"
+        );
+        assert_eq!(
+            format_refusal(&refusal(None)),
+            "Naveket refuses: the character doesn't meet its requirement to set attuned.\n\
+             Exhaustion applied.\n"
+        );
+    }
 
     fn minimal_character(name: &str) -> CharacterData {
         CharacterData {
