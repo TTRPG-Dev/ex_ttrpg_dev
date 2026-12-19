@@ -64,8 +64,8 @@ documented in the library's moduledocs, which HexDocs publishes: concept
 files and the keys without a rules module of their own in
 `RuleSystem.Loader`, each feature's keys in its rules module
 (`RollRules`, `ResourceRules`, `GrantRules`, `AppliedRules`, `TimeRules`,
-`TableRules`, `InstanceRules`, `InventoryRules`, `PcAvailability`,
-`WildcardContributions`). Edit the format there, not here.
+`TableRules`, `InstanceRules`, `InventoryRules`, `ActivationRules`,
+`PcAvailability`, `WildcardContributions`). Edit the format there, not here.
 
 `hidden = true` (read by the CLI) keeps a concept off the character sheet,
 for intermediate nodes such as `full_caster_slots`.
@@ -86,7 +86,7 @@ binding, for any variable name. Format: "Keys on concepts with choices" in
 `RuleSystem.Loader`. Checked when a choice is answered, never again; SRD
 duplicate-proficiency replacement is #262.
 
-### Activation caps and required fields (inventory)
+### Activation caps, required fields and prerequisites (inventory)
 
 A boolean item field may declare `max_active` (at most that many items with
 it true, checked when set, never again), and an inventory concept
@@ -96,21 +96,13 @@ true). Format and checks: "Activation caps" and "Required fields" in
 used by effects and roll modifiers alike. Read item fields through
 `InventoryItem.fields/2`, which fills in schema defaults a saved item lacks.
 
-### Activation prerequisites (inventory)
-
-A concept of an inventory type may gate setting one of its type's boolean
-item fields true: `activation.<field>.requires` (a formula over the
-character's nodes) and an optional `on_refused = {applies = {...}}` (a
-resource action's `applies` form). `add_item/5`, `set_item_field/5` and
-`activate/4` check it through `Characters.ActivationRequirements` for
-fields they turn true only: setting false, or re-setting true, is never
-gated, and like caps it's checked when set, never again. A refusal with
-`on_refused` applies the consequence and returns `{:refused, character,
-reason, :applied | {:not_applied, why}}`; without it, `{:error,
-{:requirement_not_met, id, field}}`. Paths that set fields true unchecked
-(defaults, `add_on_progression`, `starting_equipment`) fail the load
-instead. Format and checks: `RuleSystem.ActivationRules`. A DM override of
-`requires` is #287.
+An inventory concept's `activation.<field>` gates setting that field true
+(`requires`, optional `on_refused`). `Characters.ActivationRequirements` is
+the one check; every operation that turns a field true calls it, and paths
+that can't (defaults, `add_on_progression`, `starting_equipment`) fail the
+load instead. Checked when set, never again; a DM override is #287. Format,
+checks and results:
+`RuleSystem.ActivationRules`.
 
 ### Rolls and roll modifiers
 
