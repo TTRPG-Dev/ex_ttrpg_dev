@@ -65,7 +65,7 @@ files and the keys without a rules module of their own in
 `RuleSystem.Loader`, each feature's keys in its rules module
 (`RollRules`, `ResourceRules`, `GrantRules`, `AppliedRules`, `TimeRules`,
 `TableRules`, `InstanceRules`, `InventoryRules`, `ActivationRules`,
-`PcAvailability`, `WildcardContributions`, `ProgressionRules`). Edit the format there, not here.
+`PcAvailability`, `WildcardContributions`, `ProgressionRules`, `OptionFilter`). Edit the format there, not here.
 
 `hidden = true` (read by the CLI) keeps a concept off the character sheet,
 for intermediate nodes such as `full_caster_slots`.

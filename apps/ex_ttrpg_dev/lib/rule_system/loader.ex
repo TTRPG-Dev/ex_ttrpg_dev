@@ -136,7 +136,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       concept of `type`.
     - `"field_includes"` *(`%{"field" => string, "value" => string}`)* —
       restricts options to concepts whose `field` metadata list includes
-      `value`; see `ExTTRPGDev.RuleSystem.ProgressionRules`.
+      `value`; see `ExTTRPGDev.RuleSystem.OptionFilter`.
 
   ### Keys on `"roll"` concepts
 
