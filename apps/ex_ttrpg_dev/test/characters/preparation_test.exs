@@ -369,8 +369,8 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
                Characters.preparation_state(spell_system(), minimal_character([]), "weapon")
     end
 
-    test "returns mode nil when character has no class with preparation config" do
-      assert {:ok, %{mode: nil}} =
+    test "returns no states when character has no class with preparation config" do
+      assert {:ok, []} =
                Characters.preparation_state(spell_system(), minimal_character([]), "spell")
     end
 
@@ -409,7 +409,8 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
 
       character = %{minimal_character(decisions) | inventory: inventory}
 
-      assert {:ok, %{mode: "prepared", cap: 3, prepared: ["fire_bolt"]}} =
+      assert {:ok,
+              [%{concept: {"class", "wizard"}, mode: "prepared", cap: 3, prepared: ["fire_bolt"]}]} =
                Characters.preparation_state(system, character, "spell")
     end
 
@@ -442,7 +443,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
 
       character = minimal_character(decisions)
 
-      assert {:ok, state} = Characters.preparation_state(system, character, "spell")
+      assert {:ok, [state]} = Characters.preparation_state(system, character, "spell")
       assert state.mode == "prepared"
 
       # bless and cure_wounds are within the cleric's max_spell_level 1; hold_person (level 2) is filtered out
@@ -483,7 +484,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
 
       character = minimal_character(decisions)
 
-      assert {:ok, state} = Characters.preparation_state(system, character, "spell")
+      assert {:ok, [state]} = Characters.preparation_state(system, character, "spell")
       assert Enum.sort(state.always_prepared) == ["bless", "guiding_bolt"]
     end
   end

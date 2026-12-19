@@ -117,7 +117,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
     @moduledoc """
     Config for preparation-managed inventory types (e.g. spell inventory).
 
-    Drives `Characters.activate/4`: eligible-pool computation, cap enforcement,
+    Drives `Characters.activate/5`: eligible-pool computation, cap enforcement,
     always-prepared resolution, and auto-activation for all-known classes.
     """
     defstruct [

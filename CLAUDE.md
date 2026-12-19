@@ -103,6 +103,16 @@ that can't (defaults, `add_on_progression`, `starting_equipment`) fail the
 load instead. Checked when set, never again; a DM override is #287.
 Format, checks and results: `RuleSystem.ActivationRules`.
 
+### Preparation per class
+
+A character prepares through each chosen concept (or later class) with the
+preparation's `mode_field`, so a Cleric/Wizard prepares each class's
+spells with that class's cap, pool and `max_level_field`.
+`Characters.Preparers` is the one place deciding which concepts prepare
+and what each owns: items by `source` (an item without one is every
+class's), always-prepared concepts by being chosen under the class.
+`activate/5` takes `class:` when more than one class prepares.
+
 ### Rolls and roll modifiers
 
 `Characters.roll!(system, character, roll_id, concept_id)` makes one of the

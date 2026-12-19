@@ -20,6 +20,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.InventoryItem
+  alias ExTTRPGDev.Characters.Preparers
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.ProgressionRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
@@ -41,9 +42,13 @@ defmodule ExTTRPGDev.Characters.Preparation do
   @doc """
   Activates or prepares items of the given inventory type for a character.
 
-  See `ExTTRPGDev.Characters.activate/4` for documentation.
+  See `ExTTRPGDev.Characters.activate/5` for documentation. `request`
+  holds the item ids to prepare (`items`) and the `class` to prepare
+  through, `nil` when the caller named none.
   """
-  def activate(%LoadedSystem{} = system, %Character{} = character, type_id, item_ids) do
+  def activate(%LoadedSystem{} = system, %Character{} = character, type_id, request) do
+    %{items: item_ids, class: class} = request
+
     case InventoryRules.type_config(system.inventory_rules, type_id) do
       nil ->
         {:error, {:unknown_inventory_type, type_id}}
@@ -52,8 +57,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
         {:error, {:not_a_preparation_type, type_id}}
 
       %{preparation: prep, activation_field: activation_field} ->
-        with {:ok, class_key, mode} <- prep_class_and_mode(system, character, prep),
-             :ok <- require_prepared_mode_for_activate(mode, prep.activation_mode),
+        with {:ok, class_key, _mode} <- Preparers.choose(system, character, prep, class),
              {:ok, ctx} <-
                prep_context(system, character, class_key, %{type_id: type_id, prep: prep}),
              {:ok, cap} <- ctx.cap,
@@ -67,7 +71,8 @@ defmodule ExTTRPGDev.Characters.Preparation do
                inv_rules: system.inventory_rules,
                field: activation_field,
                pool_config: pool_config,
-               eligible: ctx.eligible
+               eligible: ctx.eligible,
+               owner: class_key
              },
              {:ok, changed} <- apply_activation(character, activation),
              :ok <-
@@ -128,27 +133,39 @@ defmodule ExTTRPGDev.Characters.Preparation do
     |> ProgressionRules.source()
   end
 
+  # One state per preparing concept, each read against the character's
+  # nodes resolved once.
   defp do_preparation_state(system, character, type_id, %{preparation: prep, activation_field: af}) do
-    case prep_class_and_mode(system, character, prep) do
-      {:error, :no_preparation_class} ->
-        {:ok, %{mode: nil}}
+    case Preparers.all(system, character, prep) do
+      [] ->
+        {:ok, []}
 
-      {:ok, class_key, mode} ->
-        opts = %{prep: prep, af: af, type_id: type_id, mode: mode}
+      preparers ->
+        with {:ok, resolved} <- Effects.resolved_nodes(system, character) do
+          shared = %{
+            prep: prep,
+            af: af,
+            type_id: type_id,
+            resolved: resolved,
+            preparers: preparers,
+            chosen_under: Preparers.chosen_under(system, character, preparers),
+            active: Effects.active_concepts(system, character, resolved)
+          }
 
-        with {:ok, ctx} <-
-               prep_context(system, character, class_key, %{type_id: type_id, prep: prep}),
-             do: {:ok, build_prep_state_map(system, character, ctx, opts)}
+          {:ok, Enum.map(preparers, &preparer_state(system, character, &1, shared))}
+        end
     end
   end
 
-  # Stage 1 of the shared preparation pipeline: the active class and its
-  # preparation mode. Cheap — no DAG evaluation — so activate can reject a
-  # wrong mode before any evaluation happens.
-  defp prep_class_and_mode(system, character, prep) do
-    with {:ok, class_key} <- find_prep_class_for_activate(character, system, prep) do
-      {:ok, class_key, get_in(system.concept_metadata, [class_key, prep.mode_field])}
-    end
+  defp preparer_state(system, character, key, shared) do
+    ctx =
+      resolved_prep_context(system, character, key, %{
+        type_id: shared.type_id,
+        prep: shared.prep,
+        resolved: shared.resolved
+      })
+
+    build_prep_state_map(system, character, {key, ctx}, shared)
   end
 
   # Stage 2: everything else both the read path (preparation_state) and the
@@ -191,8 +208,8 @@ defmodule ExTTRPGDev.Characters.Preparation do
     }
   end
 
-  defp build_prep_state_map(system, character, ctx, opts) do
-    %{prep: prep, af: af, type_id: type_id, mode: mode} = opts
+  defp build_prep_state_map(system, character, {key, ctx}, shared) do
+    %{prep: prep, af: af, type_id: type_id} = shared
 
     cap =
       case ctx.cap do
@@ -200,8 +217,10 @@ defmodule ExTTRPGDev.Characters.Preparation do
         {:error, _} -> nil
       end
 
+    owned = Preparers.owned_concepts(shared.chosen_under, key, shared.preparers, shared.active)
+
     always =
-      prep_always_prepared(system, character, %{
+      prep_always_prepared(system, owned, %{
         prep: prep,
         max_level: ctx.max_level,
         type_id: type_id
@@ -210,13 +229,14 @@ defmodule ExTTRPGDev.Characters.Preparation do
     prepared =
       character.inventory
       |> Enum.filter(
-        &(&1.concept_type == type_id and
+        &(&1.concept_type == type_id and Preparers.owns_item?(key, &1) and
             InventoryItem.fields(&1, system.inventory_rules)[af] == true)
       )
       |> Enum.map(& &1.concept_id)
 
     %{
-      mode: mode,
+      concept: key,
+      mode: get_in(system.concept_metadata, [key, prep.mode_field]),
       cap: cap,
       eligible: ctx.eligible,
       always_prepared: always,
@@ -224,15 +244,16 @@ defmodule ExTTRPGDev.Characters.Preparation do
     }
   end
 
-  defp prep_always_prepared(system, character, ctx) do
+  # The always-prepared items of the concepts the preparing concept owns
+  # (`owned`), up to its max level.
+  defp prep_always_prepared(system, owned, ctx) do
     %{prep: prep, max_level: max_level, type_id: type_id} = ctx
 
     with key when not is_nil(key) <- prep.always_prepared_metadata_key,
          true <- max_level > 0 do
       level_ctx = %{type_id: type_id, level_field: prep.level_field, max_level: max_level}
-      active = Effects.active_concepts(system, character)
 
-      active
+      owned
       |> Enum.flat_map(fn {concept_type, concept_id} ->
         meta = Map.get(system.concept_metadata, {concept_type, concept_id}, %{})
         Map.get(meta, key, [])
@@ -250,31 +271,7 @@ defmodule ExTTRPGDev.Characters.Preparation do
     end)
   end
 
-  # --- activate/4 helpers ---
-
-  defp find_prep_class_for_activate(character, system, prep) do
-    result =
-      Enum.find_value(system.module.character_building_choices, fn %{concept_type: type_id} ->
-        find_prep_concept(character.decisions, system.concept_metadata, type_id, prep.mode_field)
-      end)
-
-    if result, do: {:ok, result}, else: {:error, :no_preparation_class}
-  end
-
-  defp find_prep_concept(decisions, concept_metadata, type_id, mode_field) do
-    Enum.find_value(decisions, fn
-      # A concept attributed but not applied isn't the character's caster.
-      %Decision{scope: nil, choice: ^type_id, selection: concept_id, apply: true} ->
-        meta = Map.get(concept_metadata, {type_id, concept_id}, %{})
-        if Map.has_key?(meta, mode_field), do: {type_id, concept_id}, else: nil
-
-      _ ->
-        nil
-    end)
-  end
-
-  defp require_prepared_mode_for_activate(mode, mode), do: :ok
-  defp require_prepared_mode_for_activate(mode, _), do: {:error, {:mode_not_prepared, mode}}
+  # --- activate/5 helpers ---
 
   defp resolve_activation_cap(resolved, class_type, class_id, prep) do
     case Map.fetch(resolved, {class_type, class_id, prep.cap_field}) do
@@ -338,7 +335,10 @@ defmodule ExTTRPGDev.Characters.Preparation do
   # item is new when its field goes from false to true.
   defp newly_activated(system, {before, changed}, %{pool_config: %{management: :add_remove}} = a) do
     %{type_id: type_id, field: field} = a
-    active? = &(&1.concept_type == type_id and active?(system, &1, field))
+
+    active? =
+      &(&1.concept_type == type_id and Preparers.owns_item?(a.owner, &1) and
+          active?(system, &1, field))
 
     already =
       for item <- before.inventory, active?.(item), into: MapSet.new(), do: item.concept_id
@@ -376,20 +376,18 @@ defmodule ExTTRPGDev.Characters.Preparation do
   end
 
   # `activation`: the type, the item ids to prepare, the inventory rules,
-  # the activation field, the pool's config and the eligible pool.
+  # the activation field, the pool's config, the eligible pool and the
+  # preparing concept (`owner`). An add_remove pool's items are created
+  # with the owner as their source.
   defp apply_activation(character, %{pool_config: %{management: :add_remove}} = activation) do
     %{type_id: type_id, item_ids: item_ids, inv_rules: inv_rules, field: field} = activation
-    eligible_set = MapSet.new(activation.eligible)
 
-    other_items =
-      Enum.reject(character.inventory, fn item ->
-        item.concept_type == type_id and MapSet.member?(eligible_set, item.concept_id)
-      end)
+    other_items = Enum.reject(character.inventory, &prepared_here?(&1, activation))
 
     result =
       Enum.reduce_while(item_ids, {:ok, []}, fn id, {:ok, acc} ->
         case InventoryItem.new(type_id, id, inv_rules, %{field => true}) do
-          {:ok, item} -> {:cont, {:ok, [item | acc]}}
+          {:ok, item} -> {:cont, {:ok, [%{item | source: activation.owner} | acc]}}
           error -> {:halt, error}
         end
       end)
@@ -401,13 +399,12 @@ defmodule ExTTRPGDev.Characters.Preparation do
   end
 
   defp apply_activation(character, %{pool_config: %{management: :toggle_field}} = activation) do
-    %{type_id: type_id, field: field} = activation
+    %{field: field} = activation
     prepared_set = MapSet.new(activation.item_ids)
-    eligible_set = MapSet.new(activation.eligible)
 
     updated_inventory =
       Enum.map(character.inventory, fn item ->
-        if item.concept_type == type_id and MapSet.member?(eligible_set, item.concept_id) do
+        if prepared_here?(item, activation) do
           %{
             item
             | fields: Map.put(item.fields, field, MapSet.member?(prepared_set, item.concept_id))
@@ -418,6 +415,14 @@ defmodule ExTTRPGDev.Characters.Preparation do
       end)
 
     {:ok, %{character | inventory: updated_inventory}}
+  end
+
+  # Whether preparing replaces or flips `item`: an item of the type, of an
+  # eligible concept, that the preparing concept owns. Another class's
+  # copy of the same concept is left alone.
+  defp prepared_here?(item, activation) do
+    item.concept_type == activation.type_id and item.concept_id in activation.eligible and
+      Preparers.owns_item?(activation.owner, item)
   end
 
   # --- add_to_typed_inventory/4 helpers ---

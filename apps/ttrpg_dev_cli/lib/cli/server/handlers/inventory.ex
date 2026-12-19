@@ -71,8 +71,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
 
         [{type_id, _} | _] ->
           case Characters.preparation_state(system, character, type_id) do
-            {:ok, %{mode: nil}} -> {:ok, %{preparation_mode: nil}}
-            {:ok, s} -> {:ok, format_prep_response(s)}
+            {:ok, []} -> {:ok, %{preparation_mode: nil}}
+            {:ok, [s | _]} -> {:ok, format_prep_response(s)}
             error -> error
           end
       end
@@ -206,6 +206,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
   defp item_type(_character, _index), do: nil
 
   defp format_prep_response(%{
+         concept: _concept,
          mode: mode,
          cap: cap,
          eligible: eligible,
