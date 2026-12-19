@@ -184,6 +184,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       tables" below).
     - `"options"` *(list of strings, optional)* — explicit allowed concept IDs. If
       absent, all concepts of `type` satisfying the filter are eligible.
+    - `"filter"` *(table, optional)* — narrows the options to concepts whose
+      own metadata passes it (`level`, `field_includes`); see "On choices"
+      in `ExTTRPGDev.RuleSystem.OptionFilter`.
     - `"grants_to"` *(`"inventory"`, optional)* — if present, the selection creates
       an inventory item instead of a decision record.
     - `"name"` *(string, optional)* — display name for the choice prompt; falls

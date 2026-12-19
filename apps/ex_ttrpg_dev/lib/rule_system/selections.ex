@@ -33,12 +33,14 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
   - `options` — the concept ids it can select: a list, or `:any` for every
     concept of `type` (a choice without `options`, a building choice, a
     progression). `concepts/2` expands it.
+  - `filter` — a choice's `filter` (see `ExTTRPGDev.RuleSystem.OptionFilter`),
+    which `concepts/2` applies to its options, or `nil`.
 
   The metadata needn't be validated: malformed choices, entries and
   decisions are left out, for their own checks to report.
   """
 
-  alias ExTTRPGDev.RuleSystem.{GrantRules, InstanceRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{GrantRules, InstanceRules, OptionFilter, Vocabulary}
 
   @table_type Vocabulary.table_type()
   @progression_type Vocabulary.progression_type()
@@ -49,7 +51,7 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
     `ExTTRPGDev.RuleSystem.Selections` for each field.
     """
     @enforce_keys [:route, :from, :path, :type, :options]
-    defstruct [:route, :from, :path, :type, :options]
+    defstruct [:route, :from, :path, :type, :options, filter: nil]
 
     @type route ::
             :choice
@@ -67,7 +69,8 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
             from: {String.t(), String.t()} | nil,
             path: String.t(),
             type: String.t(),
-            options: [term()] | :any
+            options: [term()] | :any,
+            filter: map() | nil
           }
   end
 
@@ -110,17 +113,23 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
   @doc """
   The concepts, as `{type_id, concept_id}`, a selection can select: its
   options, every concept of its type for `:any`, and for a table choice
-  the table's concept entries.
+  the table's concept entries. A choice's `filter` narrows them.
   """
   @spec concepts(Selection.t(), map()) :: [{String.t(), term()}]
   def concepts(%Selection{route: :table_choice, options: [table_id]}, concept_metadata),
     do: table_entries(concept_metadata[{@table_type, table_id}])
 
-  def concepts(%Selection{type: type, options: :any}, concept_metadata),
-    do: for({{^type, id}, _meta} <- Enum.sort(concept_metadata), do: {type, id})
+  def concepts(%Selection{type: type, filter: filter} = selection, concept_metadata) do
+    selection
+    |> option_ids(concept_metadata)
+    |> OptionFilter.filter_ids(type, concept_metadata, filter)
+    |> Enum.map(&{type, &1})
+  end
 
-  def concepts(%Selection{type: type, options: options}, _concept_metadata),
-    do: for(id <- options, do: {type, id})
+  defp option_ids(%Selection{type: type, options: :any}, concept_metadata),
+    do: for({{^type, id}, _meta} <- Enum.sort(concept_metadata), do: id)
+
+  defp option_ids(%Selection{options: options}, _concept_metadata), do: options
 
   @doc """
   The concepts concept `key`'s choices could make active: its choices'
@@ -184,12 +193,17 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
       from: key,
       path: path,
       type: type,
-      options: declared_options(choice)
+      options: declared_options(choice),
+      filter: choice_filter(choice)
     }
 
   defp declared_options(%{"options" => options}) when is_list(options), do: options
 
   defp declared_options(_choice), do: :any
+
+  # A malformed filter is left for its own check to report.
+  defp choice_filter(%{"filter" => filter}) when is_map(filter), do: filter
+  defp choice_filter(_choice), do: nil
 
   defp own({@progression_type, _id} = key, path, %{"type" => type}) when is_binary(type),
     do: [%Selection{route: :progression, from: key, path: path, type: type, options: :any}]

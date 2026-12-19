@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.Characters.SubChoices do
 
   alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.OptionFilter
   alias ExTTRPGDev.RuleSystem.PcAvailability
   alias ExTTRPGDev.RuleSystem.TableRules
   alias ExTTRPGDev.RuleSystem.Vocabulary
@@ -31,7 +32,10 @@ defmodule ExTTRPGDev.Characters.SubChoices do
   def options(concept_metadata, choice_def) do
     if TableRules.table_choice?(choice_def),
       do: [],
-      else: declared_or_all_options(concept_metadata, choice_def)
+      else:
+        concept_metadata
+        |> declared_or_all_options(choice_def)
+        |> OptionFilter.filter_ids(choice_def["type"], concept_metadata, choice_def["filter"])
   end
 
   @doc """

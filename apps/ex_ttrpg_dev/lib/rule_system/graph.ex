@@ -68,6 +68,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
+  alias ExTTRPGDev.RuleSystem.OptionFilter
   alias ExTTRPGDev.RuleSystem.PcAvailability
   alias ExTTRPGDev.RuleSystem.ProgressionRules
   alias ExTTRPGDev.RuleSystem.ResourceRules
@@ -490,11 +491,20 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
         {:error,
          {:undefined_choice_option,
           "#{type_id}('#{concept_id}').choices.#{choice_id} option \"#{missing}\" not found in type \"#{choice_type}\""}}
+      else
+        check_choice_filter("#{type_id}('#{concept_id}').choices.#{choice_id}", choice_def)
       end
     else
       {:error,
        {:undefined_choice_type,
         "#{type_id}('#{concept_id}').choices.#{choice_id} references undefined type \"#{choice_type}\""}}
+    end
+  end
+
+  defp check_choice_filter(path, choice_def) do
+    case OptionFilter.check_choice_filter(path <> ".filter", choice_def["filter"]) do
+      nil -> nil
+      message -> {:error, {:invalid_choice_filter, message}}
     end
   end
 
