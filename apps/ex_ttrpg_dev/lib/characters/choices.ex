@@ -96,14 +96,10 @@ defmodule ExTTRPGDev.Characters.Choices do
   # selected (a feat picked twice through a progression asks its choices
   # twice), as pending_choices/3 counts it and table answers check it.
   defp check_answers_left(system, character, scope, choice_id) do
-    allowed =
-      character.decisions
-      |> Progression.progression_selection_counts(system.concept_metadata)
-      |> Map.get(scope, 1)
-
-    made = Enum.count(character.decisions, &(&1.scope == scope and &1.choice == choice_id))
-
-    if made < allowed, do: :ok, else: {:error, {:choice_already_made, choice_id}}
+    if Progression.answers_left(character.decisions, system.concept_metadata, scope, choice_id) >
+         0,
+       do: :ok,
+       else: {:error, {:choice_already_made, choice_id}}
   end
 
   defp check_valid(selection, valid) do

@@ -278,13 +278,35 @@ defmodule ExTTRPGDev.Characters.Progression do
   end
 
   defp pending_sub_choices(%{decisions: decisions, concept_metadata: concept_metadata} = context) do
+    # Each picked concept once: its entries count its picks (answers_left/4).
     decisions
     |> progression_selection_counts(concept_metadata)
-    |> Enum.flat_map(fn {{type, id}, selected_count} ->
+    |> Map.keys()
+    |> Enum.flat_map(fn {type, id} ->
       (get_in(concept_metadata, [{type, id}, "choices"]) || %{})
-      |> Enum.map(&pending_choice_entry(&1, context, {type, id}, selected_count))
+      |> Enum.map(&pending_choice_entry(&1, context, {type, id}))
     end)
     |> merge_entries()
+  end
+
+  @doc """
+  How many more answers sub-choice `choice_id` of concept `scope` takes,
+  given the character's `decisions`: one per time the concept was
+  selected (more than once only through a progression; see
+  `progression_selection_counts/2`), minus the answers already made, never
+  below 0. The one count pending choices, table answers and
+  `ExTTRPGDev.Characters.resolve_choice/5` all go by.
+  """
+  @spec answers_left([Decision.t()], map(), {String.t(), String.t()}, String.t()) ::
+          non_neg_integer()
+  def answers_left(decisions, concept_metadata, scope, choice_id) do
+    allowed =
+      decisions
+      |> progression_selection_counts(concept_metadata)
+      |> Map.get(scope, 1)
+
+    made = Enum.count(decisions, &(&1.scope == scope and &1.choice == choice_id))
+    max(0, allowed - made)
   end
 
   @doc """
@@ -322,10 +344,14 @@ defmodule ExTTRPGDev.Characters.Progression do
   # A class taken after the first makes only the sub-choices its multiclass
   # table lists under `choices` (e.g. one skill instead of a first class's
   # two), each once. Choices granting inventory are starting equipment,
-  # which a multiclassed class doesn't get.
+  # which a multiclassed class doesn't get. A class also picked through a
+  # progression makes its choices there, once per pick.
   defp pending_additional_class_choices(system, character, context) do
+    picked = progression_selection_counts(character.decisions, system.concept_metadata)
+
     system
     |> ClassLevels.additional_classes(character)
+    |> Enum.reject(&Map.has_key?(picked, &1))
     |> Enum.flat_map(fn {type, id} ->
       meta = Map.get(system.concept_metadata, {type, id}, %{})
       allowed = get_in(meta, [Vocabulary.multiclass_key(), "choices"]) || []
@@ -335,22 +361,27 @@ defmodule ExTTRPGDev.Characters.Progression do
       |> Enum.filter(fn {choice_id, choice_def} ->
         choice_id in allowed and choice_def["grants_to"] != "inventory"
       end)
-      |> Enum.map(&pending_choice_entry(&1, context, {type, id}, 1))
+      |> Enum.map(&pending_choice_entry(&1, context, {type, id}))
     end)
     |> merge_entries()
   end
 
   # An applied concept's choices, made once per application. Inventory
-  # grants are left out: applying a state grants no items.
+  # grants are left out: applying a state grants no items. A concept also
+  # picked through a progression makes its choices there (the load refuses
+  # selecting an appliable concept that way, so this is only for symmetry).
   defp pending_applied_choices(system, character, context) do
+    picked = progression_selection_counts(character.decisions, system.concept_metadata)
+
     system
     |> AppliedConcepts.active_keys(character)
+    |> Enum.reject(&Map.has_key?(picked, &1))
     |> Enum.flat_map(fn key ->
       system.concept_metadata
       |> Map.get(key, %{})
       |> Map.get("choices", %{})
       |> Enum.reject(fn {_choice_id, choice_def} -> choice_def["grants_to"] == "inventory" end)
-      |> Enum.map(&pending_choice_entry(&1, context, key, 1))
+      |> Enum.map(&pending_choice_entry(&1, context, key))
     end)
     |> merge_entries()
   end
@@ -371,7 +402,7 @@ defmodule ExTTRPGDev.Characters.Progression do
       context.concept_metadata
       |> Map.get(key, %{})
       |> Map.get("choices", %{})
-      |> Enum.map(&pending_choice_entry(&1, context, key, 1))
+      |> Enum.map(&pending_choice_entry(&1, context, key))
     end)
     |> merge_entries()
   end
@@ -394,7 +425,7 @@ defmodule ExTTRPGDev.Characters.Progression do
       |> Map.get(key, %{})
       |> Map.get("choices", %{})
       |> Enum.reject(fn {_choice_id, choice_def} -> choice_def["grants_to"] == "inventory" end)
-      |> Enum.map(&pending_choice_entry(&1, context, key, 1))
+      |> Enum.map(&pending_choice_entry(&1, context, key))
     end)
     |> merge_entries()
   end
@@ -406,11 +437,8 @@ defmodule ExTTRPGDev.Characters.Progression do
 
   # Returns `{entries, errors}`: no entry once the choice is fully made,
   # and the gate errors met listing its options otherwise.
-  defp pending_choice_entry({choice_id, choice_def}, context, {type, id} = scope, selected_count) do
-    resolved_count =
-      Enum.count(context.decisions, &(&1.scope == scope and &1.choice == choice_id))
-
-    pending_count = max(0, selected_count - resolved_count)
+  defp pending_choice_entry({choice_id, choice_def}, context, {type, id} = scope) do
+    pending_count = answers_left(context.decisions, context.concept_metadata, scope, choice_id)
 
     if pending_count > 0 do
       # The same rule valid_sub_choices/4 applies when the choice is
