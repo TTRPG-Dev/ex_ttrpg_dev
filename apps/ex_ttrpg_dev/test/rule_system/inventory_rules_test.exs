@@ -297,6 +297,20 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
            } = prep.pools["spellbook"]
   end
 
+  test "from_map/1 refuses a preparation naming the replaced max_level_node" do
+    map =
+      update_in(
+        preparation_map(),
+        ["inventory_type", "spell", "preparation"],
+        &(&1
+          |> Map.delete("max_level_field")
+          |> Map.put("max_level_node", ["character_trait", "max_spell_level", "level"]))
+      )
+
+    assert {:error, {:invalid_preparation, message}} = InventoryRules.from_map(map)
+    assert message =~ "preparation.max_level_node is no longer read"
+  end
+
   test "from_map/1 returns error for unknown pool management strategy" do
     map = %{
       "inventory_type" => %{

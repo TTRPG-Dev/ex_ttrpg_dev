@@ -62,7 +62,9 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   (`class('wizard').preparation_cap`) and the highest item level it may
   prepare (`class('wizard').max_spell_level`), compared with each item
   concept's `level_field`. Without `max_level_field`, or when the concept
-  lacks that node, nothing above level 0 is eligible.
+  lacks that node, nothing above level 0 is eligible. A preparation still
+  naming `max_level_node`, which this replaced, fails the load with
+  `{:invalid_preparation, message}`.
 
   ```toml
   [inventory_type.spell.preparation]
@@ -468,6 +470,16 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   end
 
   defp parse_preparation(nil), do: {:ok, nil}
+
+  # `max_level_node` was replaced by the preparing concept's
+  # `max_level_field` (#222). Ignoring it would load a system whose casters
+  # can prepare nothing, so it fails the load instead.
+  defp parse_preparation(%{"max_level_node" => _}) do
+    {:error,
+     {:invalid_preparation,
+      "preparation.max_level_node is no longer read: name the preparing concept's " <>
+        "field with max_level_field (e.g. max_level_field = \"max_spell_level\")"}}
+  end
 
   defp parse_preparation(prep_map) do
     always = prep_map["always_prepared"] || %{}
