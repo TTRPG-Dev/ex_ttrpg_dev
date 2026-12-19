@@ -86,6 +86,7 @@ defmodule ExTTRPGDev.Characters.Character do
               concept_type: String.t() | nil,
               concept_id: String.t() | nil,
               fields: %{optional(String.t()) => term()} | nil,
+              source: {String.t(), String.t()} | nil,
               unknown_fields: UnknownFields.t()
             }
           ],
@@ -116,7 +117,7 @@ defmodule ExTTRPGDev.Characters.Character do
                 level_classes resource_usage applied_concepts linked_characters metadata)
   @metadata_json_keys ~w(slug rule_system rule_system_version)
   @effect_json_keys ~w(target value)
-  @inventory_item_json_keys ~w(concept_type concept_id fields)
+  @inventory_item_json_keys ~w(concept_type concept_id fields source)
   @pending_choice_slot_json_keys ~w(progression_id earned_at_level max_level_cap)
   @resource_usage_json_keys ~w(used temporary counted_max)
 
@@ -202,6 +203,7 @@ defmodule ExTTRPGDev.Characters.Character do
             "concept_id" => item.concept_id,
             "fields" => item.fields
           }
+          |> put_item_source(item.source)
           |> UnknownFields.put(item.unknown_fields, @inventory_item_json_keys)
         end),
       "decisions" => Enum.map(char.decisions, &Decision.to_json_map/1),
@@ -370,6 +372,7 @@ defmodule ExTTRPGDev.Characters.Character do
           concept_type: item["concept_type"],
           concept_id: item["concept_id"],
           fields: item["fields"] || %{},
+          source: decode_item_source(item["source"]),
           unknown_fields: UnknownFields.take(item, @inventory_item_json_keys)
         }
       end)
@@ -463,6 +466,24 @@ defmodule ExTTRPGDev.Characters.Character do
 
   defp put_counted_max(json, %{counted_max: counted}), do: Map.put(json, "counted_max", counted)
   defp put_counted_max(json, _entry), do: json
+
+  # An item's source is written as a decision's scope is ("type:id"), and
+  # only when it has one, so other items keep their shape.
+  defp put_item_source(json, nil), do: json
+  defp put_item_source(json, {type, id}), do: Map.put(json, "source", "#{type}:#{id}")
+
+  defp decode_item_source(nil), do: nil
+
+  defp decode_item_source(source) do
+    case is_binary(source) and String.split(source, ":", parts: 2) do
+      [type, id] ->
+        {type, id}
+
+      _ ->
+        raise ArgumentError,
+              ~s|inventory item source must be a "type:id" string, got: #{inspect(source)}|
+    end
+  end
 
   # Usage counts whole units spent, so a negative or fractional count
   # (a hand-edited file) is malformed data, not something to clamp: a

@@ -65,7 +65,7 @@ files and the keys without a rules module of their own in
 `RuleSystem.Loader`, each feature's keys in its rules module
 (`RollRules`, `ResourceRules`, `GrantRules`, `AppliedRules`, `TimeRules`,
 `TableRules`, `InstanceRules`, `InventoryRules`, `ActivationRules`,
-`PcAvailability`, `WildcardContributions`). Edit the format there, not here.
+`PcAvailability`, `WildcardContributions`, `ProgressionRules`). Edit the format there, not here.
 
 `hidden = true` (read by the CLI) keeps a concept off the character sheet,
 for intermediate nodes such as `full_caster_slots`.
@@ -102,6 +102,18 @@ the one check; every operation that turns a field true calls it, and paths
 that can't (defaults, `add_on_progression`, `starting_equipment`) fail the
 load instead. Checked when set, never again; a DM override is #287.
 Format, checks and results: `RuleSystem.ActivationRules`.
+
+### Preparation per class
+
+A character prepares through each chosen concept (or later class) with the
+preparation's `mode_field`, so a Cleric/Wizard prepares each class's
+spells with that class's cap, pool and `max_level_field`.
+`Characters.Preparers` is the one place deciding which concepts prepare
+and what each owns: items by `source` (an item without one is every
+class's), always-prepared concepts by leading back to the class through
+what they were chosen under or granted by (a race leads to none, so it's
+every class's).
+`activate/5` takes `class:` when more than one class prepares.
 
 ### Rolls and roll modifiers
 

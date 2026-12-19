@@ -395,7 +395,10 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + the death saving throw's modifier = 374
     # + the blessed condition (level, applied) = 376
     # + 36 weapon damage_bonus accumulators (every weapon but the net) = 412
-    assert map_size(system.nodes) == 412
+    # - the cantrips_known and spells_known accumulators, replaced by
+    #   per-class spell progressions (#222) = 410
+    # - the max_spell_level accumulator, now each class's own (#222) = 409
+    assert map_size(system.nodes) == 409
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end

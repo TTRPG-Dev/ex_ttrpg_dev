@@ -4,6 +4,8 @@ defmodule ExTTRPGDev.RuleSystems.LoadedSystem do
 
   Produced by `ExTTRPGDev.RuleSystems.load_system!/1`.
   """
+  @type t :: %__MODULE__{}
+
   defstruct [
     :module,
     :graph,

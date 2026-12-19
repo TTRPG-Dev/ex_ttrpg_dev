@@ -64,17 +64,16 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
     # would require a protocol change on both this handler and the Rust
     # PreparationStateResponse struct. dnd_5e_srd has one preparation type
     # ("spell"), so this is sufficient for now.
+    # One entry per class the character prepares through (a multiclassed
+    # caster has several), `[]` for none.
     result =
       case InventoryRules.preparation_types(system.inventory_rules) do
         [] ->
-          {:ok, %{preparation_mode: nil}}
+          {:ok, %{classes: []}}
 
         [{type_id, _} | _] ->
-          case Characters.preparation_state(system, character, type_id) do
-            {:ok, %{mode: nil}} -> {:ok, %{preparation_mode: nil}}
-            {:ok, s} -> {:ok, format_prep_response(s)}
-            error -> error
-          end
+          with {:ok, states} <- Characters.preparation_state(system, character, type_id),
+               do: {:ok, %{classes: Enum.map(states, &format_prep_response(system, &1))}}
       end
 
     case result do
@@ -89,7 +88,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
           "character" => slug,
           "verb" => verb,
           "items" => item_ids
-        },
+        } = cmd,
         state
       ) do
     character = Characters.load_character!(slug)
@@ -101,7 +100,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
 
       {type_id, _config} ->
         system
-        |> Characters.activate(character, type_id, item_ids)
+        |> Characters.activate(character, type_id, item_ids, class: cmd["class"])
         |> reply({system, type_id, character}, "", state)
     end
   end
@@ -205,7 +204,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
 
   defp item_type(_character, _index), do: nil
 
-  defp format_prep_response(%{
+  defp format_prep_response(system, %{
+         concept: {_type, id} = concept,
          mode: mode,
          cap: cap,
          eligible: eligible,
@@ -213,6 +213,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Inventory do
          prepared: prepared
        }) do
     base = %{
+      class: id,
+      name: name(system, concept),
       preparation_mode: mode,
       eligible_items: eligible,
       prepared_items: prepared,

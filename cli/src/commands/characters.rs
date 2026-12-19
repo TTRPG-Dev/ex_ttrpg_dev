@@ -78,8 +78,9 @@ pub(crate) fn handle_characters(
         ["resolve_choice", rest @ ..] => dispatch_resolve_choice(rest, display_mode, engine),
         ["inventory", rest @ ..] => handle_inventory(rest, engine),
         ["spells", slug] => handle_characters_spells(slug, engine),
-        ["prepare", slug, items @ ..] if !items.is_empty() => {
-            handle_activate("prepare", slug, items, engine)
+        ["prepare", slug, rest @ ..] => {
+            let (class, items) = parse_prepare_args(rest)?;
+            handle_prepare(slug, &items, class, engine)
         }
         [] | ["--help"] => print_characters_usage(),
         [unknown, ..] => Err(fail(format!(
@@ -725,11 +726,40 @@ fn handle_characters_spells(slug: &str, engine: &mut Engine) -> CmdResult {
     Ok(())
 }
 
-fn handle_activate(verb: &str, slug: &str, items: &[&str], engine: &mut Engine) -> CmdResult {
+/// `characters prepare <slug> [--class <id>] <spell_id>...`: the class to
+/// prepare through (wherever `--class` appears) and the spells.
+fn parse_prepare_args<'a>(args: &[&'a str]) -> Result<(Option<&'a str>, Vec<&'a str>), Failed> {
+    let flags: Vec<usize> = (0..args.len()).filter(|&i| args[i] == "--class").collect();
+    let (class, items): (Option<&str>, Vec<&str>) = match flags.as_slice() {
+        [] => (None, args.to_vec()),
+        [at] => {
+            let id = args
+                .get(at + 1)
+                .ok_or_else(|| fail("`--class` needs a class id."))?;
+            let rest = args[..*at].iter().chain(&args[at + 2..]).copied().collect();
+            (Some(id), rest)
+        }
+        _ => return Err(fail("`--class` given more than once.")),
+    };
+    if items.is_empty() {
+        return Err(fail(
+            "Expected at least one spell. Try `characters prepare --help`.",
+        ));
+    }
+    Ok((class, items))
+}
+
+fn handle_prepare(
+    slug: &str,
+    items: &[&str],
+    class: Option<&str>,
+    engine: &mut Engine,
+) -> CmdResult {
     let req = Request::CharactersActivate {
         character: slug,
-        verb,
+        verb: "prepare",
         items,
+        class,
     };
     let r = call_or_report::<InventoryResponse>(engine, &req)?;
     display::print_inventory_response(&r);
@@ -740,8 +770,41 @@ fn handle_activate(verb: &str, slug: &str, items: &[&str], engine: &mut Engine) 
 mod tests {
     use super::{
         ChoiceResolution, GenArgs, PendingChoice, build_resolve_choice_request, parse_gen_args,
-        parse_instantiate_args, parse_roll_flags, selection_index,
+        parse_instantiate_args, parse_prepare_args, parse_roll_flags, selection_index,
     };
+
+    #[test]
+    fn prepare_args_take_an_optional_class_anywhere() {
+        let cases: [(&[&str], Option<&str>, &[&str]); 3] = [
+            (&["bless", "shield"], None, &["bless", "shield"]),
+            (
+                &["--class", "wizard", "shield"],
+                Some("wizard"),
+                &["shield"],
+            ),
+            (
+                &["shield", "--class", "wizard"],
+                Some("wizard"),
+                &["shield"],
+            ),
+        ];
+        for (args, class, items) in cases {
+            assert_eq!(parse_prepare_args(args).unwrap(), (class, items.to_vec()));
+        }
+    }
+
+    #[test]
+    fn prepare_args_need_a_spell_and_one_class_id() {
+        let bad: [&[&str]; 4] = [
+            &[],
+            &["--class", "wizard"],
+            &["shield", "--class"],
+            &["--class", "a", "--class", "b", "shield"],
+        ];
+        for args in bad {
+            assert!(parse_prepare_args(args).is_err(), "{args:?}");
+        }
+    }
 
     #[test]
     fn roll_flags_take_only_critical() {

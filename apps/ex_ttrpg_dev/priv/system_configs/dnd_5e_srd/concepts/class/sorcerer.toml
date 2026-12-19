@@ -89,14 +89,6 @@ value = "ability('charisma').modifier"
 # casters use each class's spell_save_dc / spell_attack_bonus.
 when = "character_trait('spellcasting_classes').sources == 1"
 
-[[class.sorcerer.contributes]]
-target = "character_trait('cantrips_known').count"
-value = "class('sorcerer').cantrips_known_count"
-
-[[class.sorcerer.contributes]]
-target = "character_trait('spells_known').count"
-value = "class('sorcerer').spells_known_count"
-
 [class.sorcerer.cantrips_known_count]
 type = "mapping"
 input = "class('sorcerer').level"

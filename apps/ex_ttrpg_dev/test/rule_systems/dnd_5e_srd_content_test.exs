@@ -680,9 +680,10 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
       assert modifier.(multiclass(system, "fighter", ~w(wizard), scores: scores)) == 2
     end
 
-    test "max spell level is the highest any class allows", %{system: system} do
+    test "each class prepares up to its own spell level", %{system: system} do
       values = multiclass(system, "cleric", ~w(wizard wizard wizard))
-      assert node(values, "character_trait", "max_spell_level", "level") == 2
+      assert node(values, "class", "cleric", "max_spell_level") == 1
+      assert node(values, "class", "wizard", "max_spell_level") == 2
     end
   end
 

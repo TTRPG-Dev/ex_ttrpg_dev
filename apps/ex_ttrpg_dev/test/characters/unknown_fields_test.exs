@@ -166,6 +166,14 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
       UnknownFieldsFixture.json_map("misu")
       |> Map.merge(%{
         "level_classes" => ["fighter"],
+        "inventory" => [
+          %{
+            "concept_type" => "item",
+            "concept_id" => "rope",
+            "fields" => %{},
+            "source" => "background:soldier"
+          }
+        ],
         "decisions" => [
           %{
             "scope" => "background:soldier",

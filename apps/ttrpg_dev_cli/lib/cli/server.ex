@@ -54,7 +54,7 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.level_up", "character": "thorin-stoneback", "class": "wizard"}
       {"command": "characters.choices", "character": "thorin-stoneback"}
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "progression": "hp_per_level", "value": 7, "selection": "rolled"}
-      {"command": "characters.resolve_choice", "character": "thorin-stoneback", "progression": "cantrips", "selection": "fire_bolt"}
+      {"command": "characters.resolve_choice", "character": "thorin-stoneback", "progression": "wizard_cantrips", "selection": "fire_bolt"}
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "scope_type": "feat", "scope_id": "ability_score_improvement", "choice": "asi_point_1", "selection": "strength"}
       {"command": "characters.resolve_choice", "character": "thorin-stoneback", "scope_type": "background", "scope_id": "acolyte", "choice": "bond", "answer": "roll"}
       {"command": "characters.random_resolve", "character": "thorin-stoneback"}
@@ -101,7 +101,15 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.inventory.set", "character": "thorin-stoneback", "index": 0, "field": "equipped", "value": true}
       {"command": "characters.spells", "character": "thorin-stoneback"}
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "prepare", "items": ["bless", "cure_wounds"]}
+      {"command": "characters.activate", "character": "thorin-stoneback", "verb": "prepare", "items": ["shield"], "class": "wizard"}
       {"command": "characters.activate", "character": "thorin-stoneback", "verb": "equip", "items": [0]}
+
+  `characters.spells` replies with `classes`, one entry per class the
+  character prepares through (`class`, `name`, `preparation_mode`, `cap`,
+  `eligible_items`, `prepared_items`, `always_active`); a multiclassed
+  caster has one per spellcasting class. `characters.activate` takes
+  `class` to name the one to prepare through, needed when more than one
+  of them prepares.
 
   `characters.inventory.add`, `.set` and `characters.activate` hold an
   item to its concept's activation requirement (`activation.<field>`; see

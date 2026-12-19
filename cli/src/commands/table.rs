@@ -194,8 +194,8 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
     },
     CommandSpec {
         path: "characters prepare",
-        usage: "characters prepare <slug> <spell_id> [spell_id ...]",
-        summary: "Prepare one or more spells for a character",
+        usage: "characters prepare <slug> [--class <id>] <spell_id> [spell_id ...]",
+        summary: "Prepare spells for a character (--class when several classes prepare)",
         completion: Completion::Slug,
     },
     CommandSpec {

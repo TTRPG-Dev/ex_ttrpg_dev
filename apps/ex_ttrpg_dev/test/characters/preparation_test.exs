@@ -38,7 +38,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
               "pool_field" => "preparation_pool",
               "cap_field" => "preparation_cap",
               "level_field" => "level",
-              "max_level_node" => ["character_trait", "max_spell_level", "level"],
+              "max_level_field" => "max_spell_level",
               "always_prepared" => %{"metadata_key" => "always_prepared"},
               "auto_activate_when" => %{
                 "class_field" => "preparation_mode",
@@ -134,7 +134,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
     test "toggle_field: sets prepared true for listed items and false for others" do
       nodes = %{
         {"class", "wizard", "preparation_cap"} => %Node{type: :accumulator, base: "3"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "wizard", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -189,7 +189,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
     test "toggle_field: preserves cantrips (outside eligible pool) when preparing leveled spells" do
       nodes = %{
         {"class", "wizard", "preparation_cap"} => %Node{type: :accumulator, base: "3"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "wizard", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -240,7 +240,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
     test "add_remove: preserves cantrips when preparing leveled spells" do
       nodes = %{
         {"class", "cleric", "preparation_cap"} => %Node{type: :accumulator, base: "4"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "cleric", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -297,6 +297,38 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
                Characters.add_to_typed_inventory(system, character, "spells_known", "fire_bolt")
     end
 
+    test "records the progression's source on the item" do
+      meta = %{
+        {"character_progression", "spells_known"} => %{
+          "type" => "spell",
+          "source" => "class.wizard"
+        }
+      }
+
+      {:ok, character} =
+        Characters.add_to_typed_inventory(
+          spell_system(meta),
+          minimal_character([]),
+          "spells_known",
+          "magic_missile"
+        )
+
+      assert [%InventoryItem{concept_id: "magic_missile", source: {"class", "wizard"}}] =
+               character.inventory
+    end
+
+    test "an item from a progression without a source has none" do
+      {:ok, character} =
+        Characters.add_to_typed_inventory(
+          spell_system(),
+          minimal_character([]),
+          "cantrips",
+          "fire_bolt"
+        )
+
+      assert [%InventoryItem{source: nil}] = character.inventory
+    end
+
     test "determines initial activation from progression config and class condition" do
       meta = %{{"class", "bard"} => %{"preparation_mode" => "all"}}
       bard_char = minimal_character([%Decision{scope: nil, choice: "class", selection: "bard"}])
@@ -337,15 +369,15 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
                Characters.preparation_state(spell_system(), minimal_character([]), "weapon")
     end
 
-    test "returns mode nil when character has no class with preparation config" do
-      assert {:ok, %{mode: nil}} =
+    test "returns no states when character has no class with preparation config" do
+      assert {:ok, []} =
                Characters.preparation_state(spell_system(), minimal_character([]), "spell")
     end
 
     test "returns full preparation state for a character with a prepared-mode class" do
       nodes = %{
         {"class", "wizard", "preparation_cap"} => %Node{type: :accumulator, base: "3"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "wizard", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -377,14 +409,15 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
 
       character = %{minimal_character(decisions) | inventory: inventory}
 
-      assert {:ok, %{mode: "prepared", cap: 3, prepared: ["fire_bolt"]}} =
+      assert {:ok,
+              [%{concept: {"class", "wizard"}, mode: "prepared", cap: 3, prepared: ["fire_bolt"]}]} =
                Characters.preparation_state(system, character, "spell")
     end
 
     test "always_prepared spells from subclass appear and are filtered by max spell level" do
       nodes = %{
         {"class", "cleric", "preparation_cap"} => %Node{type: :accumulator, base: "4"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "1"}
+        {"class", "cleric", "max_spell_level"} => %Node{type: :accumulator, base: "1"}
       }
 
       concept_metadata = %{
@@ -410,16 +443,17 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
 
       character = minimal_character(decisions)
 
-      assert {:ok, state} = Characters.preparation_state(system, character, "spell")
+      assert {:ok, [state]} = Characters.preparation_state(system, character, "spell")
       assert state.mode == "prepared"
-      # bless and cure_wounds are within max_spell_level 1; hold_person (level 2) is filtered out
+
+      # bless and cure_wounds are within the cleric's max_spell_level 1; hold_person (level 2) is filtered out
       assert Enum.sort(state.always_prepared) == ["bless", "cure_wounds"]
     end
 
     test "always_prepared accumulates from all active concepts, not just subclass" do
       nodes = %{
         {"class", "cleric", "preparation_cap"} => %Node{type: :accumulator, base: "4"},
-        {"character_trait", "max_spell_level", "level"} => %Node{type: :accumulator, base: "2"}
+        {"class", "cleric", "max_spell_level"} => %Node{type: :accumulator, base: "2"}
       }
 
       concept_metadata = %{
@@ -450,7 +484,7 @@ defmodule ExTTRPGDevTest.Characters.Preparation do
 
       character = minimal_character(decisions)
 
-      assert {:ok, state} = Characters.preparation_state(system, character, "spell")
+      assert {:ok, [state]} = Characters.preparation_state(system, character, "spell")
       assert Enum.sort(state.always_prepared) == ["bless", "guiding_bolt"]
     end
   end

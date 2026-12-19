@@ -48,7 +48,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   Order-free: `validate_inventory_rules`' other checks,
   `AppliedRules.validate_not_selected/2` and
   `AppliedRules.validate_contributions/2`, `TableRules.validate/1`,
-  `GrantRules.validate/4`, `InstanceRules.validate/3` and
+  `GrantRules.validate/4`, `InstanceRules.validate/3`,
+  `ProgressionRules.validate/1` and
   `PcAvailability.validate/2` (the selection checks read through
   `Selections`, which skips malformed choices, entries and decisions), and
   the graph steps `add_effect_edges` and `add_grant_edges` (each skips a
@@ -68,6 +69,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
   alias ExTTRPGDev.RuleSystem.PcAvailability
+  alias ExTTRPGDev.RuleSystem.ProgressionRules
   alias ExTTRPGDev.RuleSystem.ResourceRules
   alias ExTTRPGDev.RuleSystem.RollRules
   alias ExTTRPGDev.RuleSystem.RuleModule
@@ -150,6 +152,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
            GrantRules.validate(concept_metadata, nodes, effects, grant_restrictions(loader_data)),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
          :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
+         :ok <- ProgressionRules.validate(concept_metadata),
          # After FormulaRules.
          {:ok, graph} <- add_node_edges(graph, nodes),
          {:ok, graph} <- add_effect_edges(graph, nodes, effects),

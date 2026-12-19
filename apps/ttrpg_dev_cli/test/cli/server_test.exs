@@ -40,7 +40,7 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       data = run(%{"command" => "systems.show", "system" => "dnd_5e_srd"}).data
       assert data.name == "Dungeons and Dragons 5th Edition SRD"
       assert data.slug == "dnd_5e_srd"
-      assert data.version == "2.14.0"
+      assert data.version == "3.0.0"
     end
 
     test "systems.show returns concept list when concept_type given" do
@@ -1377,8 +1377,8 @@ defmodule ExTTRPGDev.CLI.ServerTest do
 
     test "resolving a cantrip adds the spell to inventory with prepared: true",
          %{slug: slug, pending_choices: pending_choices} do
-      cantrip = Enum.find(pending_choices, &(&1[:id] == "cantrips"))
-      assert cantrip != nil, "expected cantrips pending choice for Wizard"
+      cantrip = Enum.find(pending_choices, &(&1[:id] == "wizard_cantrips"))
+      assert cantrip != nil, "expected wizard_cantrips pending choice for Wizard"
 
       spell_id = hd(cantrip[:options])[:id]
 
@@ -1386,7 +1386,7 @@ defmodule ExTTRPGDev.CLI.ServerTest do
         run(%{
           "command" => "characters.resolve_choice",
           "character" => slug,
-          "progression" => "cantrips",
+          "progression" => "wizard_cantrips",
           "selection" => spell_id
         })
 
@@ -1398,18 +1398,18 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       assert item[:fields]["prepared"] == true
     end
 
-    test "resolving a spells_known choice adds the spell to inventory with prepared: false",
+    test "resolving a wizard_spells choice adds the spell to inventory with prepared: false",
          %{slug: slug, pending_choices: pending_choices} do
-      spells_known = Enum.find(pending_choices, &(&1[:id] == "spells_known"))
-      assert spells_known != nil, "expected spells_known pending choice for Wizard"
+      wizard_spells = Enum.find(pending_choices, &(&1[:id] == "wizard_spells"))
+      assert wizard_spells != nil, "expected wizard_spells pending choice for Wizard"
 
-      spell_id = hd(spells_known[:options])[:id]
+      spell_id = hd(wizard_spells[:options])[:id]
 
       resp =
         run(%{
           "command" => "characters.resolve_choice",
           "character" => slug,
-          "progression" => "spells_known",
+          "progression" => "wizard_spells",
           "selection" => spell_id
         })
 
@@ -1417,7 +1417,7 @@ defmodule ExTTRPGDev.CLI.ServerTest do
 
       inventory = run(%{"command" => "characters.inventory", "character" => slug}).data.inventory
       item = Enum.find(inventory, &(&1[:concept_id] == spell_id))
-      assert item != nil, "expected #{spell_id} in inventory after resolving spells_known"
+      assert item != nil, "expected #{spell_id} in inventory after resolving wizard_spells"
       assert item[:fields]["prepared"] == false
     end
   end

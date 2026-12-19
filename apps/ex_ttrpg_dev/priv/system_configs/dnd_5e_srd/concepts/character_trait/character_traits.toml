@@ -263,26 +263,6 @@ slot_count.base = "0"
 slot_level.type = "accumulator"
 slot_level.base = "0"
 
-[character_trait.cantrips_known]
-name = "Cantrips Known"
-hidden = true
-count.type = "accumulator"
-count.base = "0"
-
-[character_trait.spells_known]
-name = "Spells Known"
-hidden = true
-count.type = "accumulator"
-count.base = "0"
-
-# The highest spell level any of the character's classes can learn or
-# prepare. Per-class spell lists (#222) would cap each class by its own.
-[character_trait.max_spell_level]
-name = "Max Spell Level"
-hidden = true
-level.type = "accumulator"
-level.base = "max(class('bard').max_spell_level, max(class('cleric').max_spell_level, max(class('druid').max_spell_level, max(class('paladin').max_spell_level, max(class('ranger').max_spell_level, max(class('sorcerer').max_spell_level, max(class('wizard').max_spell_level, class('warlock').pact_slot_level)))))))"
-
 [character_trait.asi_count]
 name = "ASI/Feat Slots"
 hidden = true

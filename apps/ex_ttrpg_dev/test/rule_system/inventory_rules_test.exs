@@ -219,7 +219,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
             "pool_field" => "preparation_pool",
             "cap_field" => "preparation_cap",
             "level_field" => "level",
-            "max_level_node" => ["character_trait", "max_spell_level", "level"]
+            "max_level_field" => "max_spell_level"
           }
         }
       }
@@ -242,7 +242,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
             "pool_field" => "preparation_pool",
             "cap_field" => "preparation_cap",
             "level_field" => "level",
-            "max_level_node" => ["character_trait", "max_spell_level", "level"],
+            "max_level_field" => "max_spell_level",
             "always_prepared" => %{"metadata_key" => "always_prepared"},
             "auto_activate_when" => %{"class_field" => "preparation_mode", "class_value" => "all"},
             "pool" => %{
@@ -270,7 +270,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
              mode_field: "preparation_mode",
              activation_mode: "prepared",
              cap_field: "preparation_cap",
-             max_level_node: {"character_trait", "max_spell_level", "level"}
+             max_level_field: "max_spell_level"
            } = prep
   end
 
@@ -297,6 +297,20 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
            } = prep.pools["spellbook"]
   end
 
+  test "from_map/1 refuses a preparation naming the replaced max_level_node" do
+    map =
+      update_in(
+        preparation_map(),
+        ["inventory_type", "spell", "preparation"],
+        &(&1
+          |> Map.delete("max_level_field")
+          |> Map.put("max_level_node", ["character_trait", "max_spell_level", "level"]))
+      )
+
+    assert {:error, {:invalid_preparation, message}} = InventoryRules.from_map(map)
+    assert message =~ "preparation.max_level_node is no longer read"
+  end
+
   test "from_map/1 returns error for unknown pool management strategy" do
     map = %{
       "inventory_type" => %{
@@ -308,7 +322,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRulesTest do
             "pool_field" => "preparation_pool",
             "cap_field" => "preparation_cap",
             "level_field" => "level",
-            "max_level_node" => ["character_trait", "max_spell_level", "level"],
+            "max_level_field" => "max_spell_level",
             "pool" => %{
               "bad_pool" => %{"management" => "some_unknown_strategy"}
             }

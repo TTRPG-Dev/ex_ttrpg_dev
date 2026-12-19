@@ -44,13 +44,51 @@ type    = "boolean"
 default = false
 
 # Cantrips enter spell inventory already activated and never count toward the cap.
-# Leveled spells enter inactivated; activation is manual (or auto for bard).
+# A class that knows its spells rather than preparing them (bard, ranger, sorcerer,
+# warlock) has every spell it learns ready, so its spells enter activated too. The
+# wizard's enter inactivated: it prepares from its spellbook.
 [[inventory_type.spell.add_on_progression]]
-progression   = "cantrips"
+progression   = "bard_cantrips"
 auto_activate = true
 
 [[inventory_type.spell.add_on_progression]]
-progression = "spells_known"
+progression   = "cleric_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "druid_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "sorcerer_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "warlock_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "wizard_cantrips"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "bard_spells"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "ranger_spells"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "sorcerer_spells"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression   = "warlock_spells"
+auto_activate = true
+
+[[inventory_type.spell.add_on_progression]]
+progression = "wizard_spells"
 
 [inventory_type.spell.preparation]
 mode_field      = "preparation_mode"
@@ -58,15 +96,11 @@ activation_mode = "prepared"
 pool_field      = "preparation_pool"
 cap_field      = "preparation_cap"
 level_field    = "level"
-# Tuple-as-list: [type_id, concept_id, field_name] for the max-spell-level resolved node.
-max_level_node = ["character_trait", "max_spell_level", "level"]
+# The preparing class's own highest spell level (class('wizard').max_spell_level).
+max_level_field = "max_spell_level"
 
 [inventory_type.spell.preparation.always_prepared]
 metadata_key = "always_prepared"
-
-[inventory_type.spell.preparation.auto_activate_when]
-class_field = "preparation_mode"
-class_value = "all"
 
 # class_spells pool: eligible spells come from all spells whose `classes` list includes the
 # character's class. Items are added on prepare and removed on un-prepare (add_remove).
@@ -74,9 +108,9 @@ class_value = "all"
 class_filter_field = "classes"
 management         = "add_remove"
 
-# spellbook pool: eligible spells are the character's spells_known decisions already in
+# spellbook pool: eligible spells are the character's wizard_spells decisions already in
 # inventory. Items stay; only the `prepared` field is toggled (toggle_field).
 [inventory_type.spell.preparation.pool.spellbook]
 scope_type = "character_progression"
-scope_id   = "spells_known"
+scope_id   = "wizard_spells"
 management = "toggle_field"

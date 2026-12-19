@@ -12,10 +12,6 @@ name = "Attack Bonus"
 bonus.type = "accumulator"
 bonus.base = "0"
 
-[character_trait.max_spell_level]
-name = "Max Spell Level"
-level.formula = "1"
-
 # Alignment as nodes: each alignment contributes to the axes it sits on,
 # so a formula can read it.
 [character_trait.alignment]
@@ -35,12 +31,14 @@ name = "Acolyte"
 preparation_mode = "prepared"
 preparation_pool = "class_spells"
 preparation_cap.formula = "2"
+max_spell_level.formula = "1"
 
 [background.hermit]
 name = "Hermit"
 preparation_mode = "prepared"
 preparation_pool = "spellbook"
 preparation_cap.formula = "2"
+max_spell_level.formula = "1"
 
 [condition.exhaustion]
 name = "Exhaustion"

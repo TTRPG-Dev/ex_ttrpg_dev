@@ -134,6 +134,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     - `"active_in"` *(`%{"field" => string, "type" => string}`)* — restricts
       options to concepts whose `field` metadata list includes at least one active
       concept of `type`.
+    - `"field_includes"` *(`%{"field" => string, "value" => string}`)* —
+      restricts options to concepts whose `field` metadata list includes
+      `value`; see `ExTTRPGDev.RuleSystem.ProgressionRules`.
 
   ### Keys on `"roll"` concepts
 

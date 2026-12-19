@@ -498,13 +498,19 @@ defmodule ExTTRPGDev.Characters do
     do: Advancement.sub_choice_options(system, choice_def)
 
   @doc """
-  Returns the current preparation state for the given inventory type.
+  Returns the current preparation state for the given inventory type, one
+  per concept the character prepares through: each of its spellcasting
+  classes, in the SRD. See `ExTTRPGDev.Characters.Preparers` for which
+  items and concepts each class owns.
 
-  Computes mode, cap, eligible pool, always-prepared items, and currently
-  prepared items for the character's class. Returns `{:ok, %{mode: nil}}`
-  when no class with preparation config is active for this character, and
-  `{:error, {:evaluation_failed, reason}}` when the character can't be
-  evaluated.
+  Each state is a map: the preparing `concept` (`{type_id, concept_id}`),
+  its `mode`, `cap`, `eligible` pool, `always_prepared` items, currently
+  `prepared` items. Each class has its own, up to its own max level
+  (`max_level_field`).
+
+  Returns `{:ok, states}`, `[]` for a character that prepares through
+  nothing. A character that cannot be evaluated gives
+  `{:error, {:evaluation_failed, reason}}`.
   """
   defdelegate preparation_state(system, character, type_id), to: Preparation
 
@@ -512,10 +518,18 @@ defmodule ExTTRPGDev.Characters do
   Activates or prepares items of the given inventory type for a character.
 
   For preparation-managed types (e.g. spell): validates `item_ids` against the
-  eligible pool and preparation cap, then updates the character's inventory to
-  reflect the new prepared state. Items not in `item_ids` are deactivated or
-  removed depending on the pool's management strategy. Resources whose max
-  that moves are handled as in `add_item/5`.
+  eligible pool and preparation cap of the concept it prepares through, then
+  updates the character's inventory to reflect the new prepared state. Items
+  of that concept's not in `item_ids` are deactivated or removed depending
+  on the pool's management strategy; another class's items, even of the
+  same concept, are left alone. Items a pool adds record the class as their
+  `source`. Resources whose max that moves are handled as in `add_item/5`.
+
+  `opts`:
+
+  - `:class` — the id of the concept to prepare through (a class, in the
+    SRD). It may be left out only when exactly one of the character's
+    preparing concepts has the preparation's activation mode.
 
   Each item it newly activates must meet its concept's activation
   requirement for the activation field (see `add_item/5`): an item the
@@ -531,11 +545,15 @@ defmodule ExTTRPGDev.Characters do
   `{:evaluation_failed, reason}` when the character can't be evaluated,
   or `{:requirement_not_met, concept_id, field}` and
   `{:invalid_requirement, concept_id, field, reason}` as for `add_item/5`.
+  Choosing the concept to prepare through fails with `:no_preparation_class`,
+  `{:not_a_preparation_class, id}`, `{:mode_not_prepared, mode}` or
+  `{:preparation_class_required, ids}` (see
+  `ExTTRPGDev.Characters.Preparers.choose/4`).
   """
-  def activate(system, character, type_id, item_ids),
+  def activate(system, character, type_id, item_ids, opts \\ []),
     do:
       system
-      |> Preparation.activate(character, type_id, item_ids)
+      |> Preparation.activate(character, type_id, %{items: item_ids, class: opts[:class]})
       |> Change.finish(system, character)
 
   @doc """
@@ -653,6 +671,9 @@ defmodule ExTTRPGDev.Characters do
   1. Per-progression `auto_activate` flag (e.g. cantrips — always `true`)
   2. The `auto_activate_when` class condition (e.g. Bard `preparation_mode: "all"`)
   3. Default: `false`
+
+  The item's `source` is the progression's `source`, when it declares one
+  (see `ExTTRPGDev.RuleSystem.ProgressionRules`).
 
   Resources whose max the new item moves are handled as in `add_item/5`.
 
@@ -1453,9 +1474,9 @@ defmodule ExTTRPGDev.Characters do
   the character's resolved node values.
 
   Filters by the progression's `type`, its `filter.level`/`min_level`/
-  `max_level_node`, its `filter.active_in`, and each candidate concept's own
-  `requires` and `pc_available` (a concept with `pc_available = false` is
-  never an option).
+  `max_level_node`, its `filter.active_in` and `filter.field_includes`, and
+  each candidate concept's own `requires` and `pc_available` (a concept with
+  `pc_available = false` is never an option).
   """
   defdelegate concept_options(meta, concept_metadata, active, resolved), to: Progression
 

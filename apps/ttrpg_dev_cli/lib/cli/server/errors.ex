@@ -90,6 +90,12 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message(:no_preparation_class),
     do: "no class with preparation_mode found for this character"
 
+  def message({:not_a_preparation_class, id}),
+    do: "#{inspect(id)} is not a class this character prepares through"
+
+  def message({:preparation_class_required, ids}),
+    do: "name the class to prepare for: #{Enum.join(ids, ", ")}"
+
   def message(:no_preparation_cap), do: "class has no preparation cap"
 
   def message({:unknown_inventory_type, type_id}),

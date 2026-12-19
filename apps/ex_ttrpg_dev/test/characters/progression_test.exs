@@ -327,6 +327,29 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       assert entry.options == ["cure_wounds"]
     end
 
+    test "field_includes offers only concepts listing that value, whatever is active" do
+      progression = %{
+        "name" => "Wizard Cantrip",
+        "required_count" => "1",
+        "type" => "spell",
+        "filter" => %{
+          "level" => 0,
+          "field_includes" => %{"field" => "classes", "value" => "wizard"}
+        }
+      }
+
+      system = spell_system(%{"wizard_cantrips" => progression}, @spell_meta)
+
+      decisions = [
+        %Decision{scope: nil, choice: "class", selection: "cleric"},
+        %Decision{scope: nil, choice: "class", selection: "wizard"}
+      ]
+
+      [entry] = pending_choices!(system, minimal_character(decisions), %{})
+
+      assert entry.options == ["fire_bolt", "mage_hand"]
+    end
+
     test "selection progression with malformed required_count reports a structured error and no pending choice" do
       progression = Map.put(@cantrip_progression, "required_count", "1 +")
       system = spell_system(%{"cantrips" => progression}, @spell_meta)
@@ -448,30 +471,30 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       [first, second | _] =
         system
         |> pending_choice_slots!(character)
-        |> Enum.filter(&(&1.progression_id == "spells_known"))
+        |> Enum.filter(&(&1.progression_id == "sorcerer_spells"))
 
       loaded = Map.put(first, :unknown_fields, %{"future_key" => 1})
       character = %{character | pending_choice_slots: [loaded, second]}
 
-      spells_known =
+      sorcerer_spells =
         system
         |> pending_choice_slots!(character)
-        |> Enum.filter(&(&1.progression_id == "spells_known"))
+        |> Enum.filter(&(&1.progression_id == "sorcerer_spells"))
 
       # Two identical slots, but only one was loaded with unknown fields.
-      assert Enum.count(spells_known, &Map.has_key?(&1, :unknown_fields)) == 1
-      assert %{"future_key" => 1} in Enum.map(spells_known, &Map.get(&1, :unknown_fields))
+      assert Enum.count(sorcerer_spells, &Map.has_key?(&1, :unknown_fields)) == 1
+      assert %{"future_key" => 1} in Enum.map(sorcerer_spells, &Map.get(&1, :unknown_fields))
     end
 
     test "level 1 character gets slots with cap 1 for initial spell choices",
          %{system: system, character: character} do
       slots = pending_choice_slots!(system, character)
-      spells_known = Enum.filter(slots, &(&1.progression_id == "spells_known"))
+      sorcerer_spells = Enum.filter(slots, &(&1.progression_id == "sorcerer_spells"))
 
       # sorcerer starts with 2 spells known at level 1
-      assert length(spells_known) == 2
-      assert Enum.all?(spells_known, &(&1.earned_at_level == 1))
-      assert Enum.all?(spells_known, &(&1.max_level_cap == 1))
+      assert length(sorcerer_spells) == 2
+      assert Enum.all?(sorcerer_spells, &(&1.earned_at_level == 1))
+      assert Enum.all?(sorcerer_spells, &(&1.max_level_cap == 1))
     end
 
     test "higher-level slots get appropriate caps reflecting spell access at that level",
@@ -481,14 +504,14 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       character = %{character | effects: [xp_effect]}
 
       slots = pending_choice_slots!(system, character)
-      spells_known = Enum.filter(slots, &(&1.progression_id == "spells_known"))
+      sorcerer_spells = Enum.filter(slots, &(&1.progression_id == "sorcerer_spells"))
 
       # At level 5, a sorcerer knows 6 spells total; all 6 slots are pending
-      assert length(spells_known) == 6
+      assert length(sorcerer_spells) == 6
 
       # Each slot's cap should reflect the max spell level available when that slot was earned:
       # levels 1-2 cap at 1, levels 3-4 cap at 2, level 5 caps at 3
-      caps = Enum.map(spells_known, & &1.max_level_cap)
+      caps = Enum.map(sorcerer_spells, & &1.max_level_cap)
       assert caps == [1, 1, 1, 2, 2, 3]
     end
 
@@ -496,17 +519,17 @@ defmodule ExTTRPGDevTest.Characters.Progression do
          %{system: system, character: character} do
       # Pre-make one spell decision
       spell_decision = %Decision{
-        scope: {"character_progression", "spells_known"},
+        scope: {"character_progression", "sorcerer_spells"},
         choice: "choice_1",
         selection: "fire_bolt"
       }
 
       character = %{character | decisions: character.decisions ++ [spell_decision]}
       slots = pending_choice_slots!(system, character)
-      spells_known = Enum.filter(slots, &(&1.progression_id == "spells_known"))
+      sorcerer_spells = Enum.filter(slots, &(&1.progression_id == "sorcerer_spells"))
 
       # 2 total at level 1, minus 1 decided = 1 remaining
-      assert length(spells_known) == 1
+      assert length(sorcerer_spells) == 1
     end
 
     test "returns empty list when no level-capped progressions exist",
@@ -526,7 +549,7 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       concept_metadata =
         Map.update!(
           system.concept_metadata,
-          {"character_progression", "spells_known"},
+          {"character_progression", "sorcerer_spells"},
           &Map.put(&1, "required_count", "1 +")
         )
 
@@ -535,11 +558,11 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       assert {:ok, %{slots: slots, errors: errors}} =
                Characters.compute_pending_choice_slots(system, character)
 
-      refute Enum.any?(slots, &(&1.progression_id == "spells_known"))
+      refute Enum.any?(slots, &(&1.progression_id == "sorcerer_spells"))
 
       assert [
                %{
-                 progression_id: "spells_known",
+                 progression_id: "sorcerer_spells",
                  field: "required_count",
                  reason: {:parse_error, _, _}
                }

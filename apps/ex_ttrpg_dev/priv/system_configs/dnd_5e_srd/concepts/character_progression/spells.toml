@@ -1,20 +1,120 @@
-[character_progression.cantrips]
-name = "Cantrip"
-required_count = "character_trait('cantrips_known').count"
-type = "spell"
+# Each caster class learns from its own spell list, up to its own spell
+# level, so each has its own progressions. A spell learned through one is
+# that class's (`source`), and uses its spellcasting ability, even if it's
+# on another class's list too. Classes that prepare from their whole list
+# (cleric, druid, paladin) learn only their cantrips here, if any.
 
-[character_progression.cantrips.filter]
+[character_progression.bard_cantrips]
+name = "Bard Cantrip"
+required_count = "class('bard').cantrips_known_count"
+type = "spell"
+source = "class.bard"
+
+[character_progression.bard_cantrips.filter]
 level = 0
-active_in.field = "classes"
-active_in.type = "class"
+field_includes = { field = "classes", value = "bard" }
 
-[character_progression.spells_known]
-name = "Spell"
-required_count = "character_trait('spells_known').count"
+[character_progression.cleric_cantrips]
+name = "Cleric Cantrip"
+required_count = "class('cleric').cantrips_known_count"
 type = "spell"
+source = "class.cleric"
 
-[character_progression.spells_known.filter]
+[character_progression.cleric_cantrips.filter]
+level = 0
+field_includes = { field = "classes", value = "cleric" }
+
+[character_progression.druid_cantrips]
+name = "Druid Cantrip"
+required_count = "class('druid').cantrips_known_count"
+type = "spell"
+source = "class.druid"
+
+[character_progression.druid_cantrips.filter]
+level = 0
+field_includes = { field = "classes", value = "druid" }
+
+[character_progression.sorcerer_cantrips]
+name = "Sorcerer Cantrip"
+required_count = "class('sorcerer').cantrips_known_count"
+type = "spell"
+source = "class.sorcerer"
+
+[character_progression.sorcerer_cantrips.filter]
+level = 0
+field_includes = { field = "classes", value = "sorcerer" }
+
+[character_progression.warlock_cantrips]
+name = "Warlock Cantrip"
+required_count = "class('warlock').cantrips_known_count"
+type = "spell"
+source = "class.warlock"
+
+[character_progression.warlock_cantrips.filter]
+level = 0
+field_includes = { field = "classes", value = "warlock" }
+
+[character_progression.wizard_cantrips]
+name = "Wizard Cantrip"
+required_count = "class('wizard').cantrips_known_count"
+type = "spell"
+source = "class.wizard"
+
+[character_progression.wizard_cantrips.filter]
+level = 0
+field_includes = { field = "classes", value = "wizard" }
+
+[character_progression.bard_spells]
+name = "Bard Spell"
+required_count = "class('bard').spells_known_count"
+type = "spell"
+source = "class.bard"
+
+[character_progression.bard_spells.filter]
 min_level = 1
-max_level_node = "character_trait('max_spell_level').level"
-active_in.field = "classes"
-active_in.type = "class"
+max_level_node = "class('bard').max_spell_level"
+field_includes = { field = "classes", value = "bard" }
+
+[character_progression.ranger_spells]
+name = "Ranger Spell"
+required_count = "class('ranger').spells_known_count"
+type = "spell"
+source = "class.ranger"
+
+[character_progression.ranger_spells.filter]
+min_level = 1
+max_level_node = "class('ranger').max_spell_level"
+field_includes = { field = "classes", value = "ranger" }
+
+[character_progression.sorcerer_spells]
+name = "Sorcerer Spell"
+required_count = "class('sorcerer').spells_known_count"
+type = "spell"
+source = "class.sorcerer"
+
+[character_progression.sorcerer_spells.filter]
+min_level = 1
+max_level_node = "class('sorcerer').max_spell_level"
+field_includes = { field = "classes", value = "sorcerer" }
+
+[character_progression.warlock_spells]
+name = "Warlock Spell"
+required_count = "class('warlock').spells_known_count"
+type = "spell"
+source = "class.warlock"
+
+[character_progression.warlock_spells.filter]
+min_level = 1
+max_level_node = "class('warlock').pact_slot_level"
+field_includes = { field = "classes", value = "warlock" }
+
+[character_progression.wizard_spells]
+name = "Wizard Spell"
+required_count = "class('wizard').spells_known_count"
+type = "spell"
+source = "class.wizard"
+
+[character_progression.wizard_spells.filter]
+min_level = 1
+max_level_node = "class('wizard').max_spell_level"
+field_includes = { field = "classes", value = "wizard" }

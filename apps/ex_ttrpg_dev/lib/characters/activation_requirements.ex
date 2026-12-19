@@ -2,7 +2,7 @@ defmodule ExTTRPGDev.Characters.ActivationRequirements do
   @moduledoc false
   # Holds item fields becoming true to their concepts' `requires` (see
   # ExTTRPGDev.RuleSystem.ActivationRules), for every operation that sets
-  # one: Characters.add_item/5, set_item_field/5 and activate/4. Each
+  # one: Characters.add_item/5, set_item_field/5 and activate/5. Each
   # passes only the fields it turns true, never ones already true or
   # turned false, which are never gated.
   #

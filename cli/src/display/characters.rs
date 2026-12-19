@@ -3,8 +3,8 @@
 
 use crate::protocol::{
     CharacterData, CharacterListCategory, CharacterSummary, ChoiceEntry, ClassLevelEntry,
-    InstanceSection, LinkedCharacterEntry, PendingChoice, PreparationStateResponse,
-    SelectedConcept,
+    ClassPreparation, InstanceSection, LinkedCharacterEntry, PendingChoice,
+    PreparationStateResponse, SelectedConcept,
 };
 
 /// One of the character's choices. A concept attributed but not applied
@@ -168,9 +168,22 @@ pub(crate) fn print_characters_list(characters: &[CharacterSummary], empty_msg: 
 }
 
 pub(crate) fn print_spells(r: &PreparationStateResponse) {
+    if r.classes.is_empty() {
+        println!("No spellcasting class found for this character.");
+    }
+    for (i, class) in r.classes.iter().enumerate() {
+        if i > 0 {
+            println!();
+        }
+        println!("{} ({}):", class.name, class.class);
+        print_class_spells(class);
+    }
+}
+
+fn print_class_spells(r: &ClassPreparation) {
     match r.preparation_mode.as_deref() {
         None | Some("") => {
-            println!("No spellcasting class found for this character.");
+            println!("No preparation mode.");
         }
         Some("all") => {
             println!(

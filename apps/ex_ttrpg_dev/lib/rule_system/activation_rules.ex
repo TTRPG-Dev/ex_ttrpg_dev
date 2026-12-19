@@ -31,7 +31,7 @@ defmodule ExTTRPGDev.RuleSystem.ActivationRules do
 
   Whenever a field becomes true on an item: `ExTTRPGDev.Characters.set_item_field/5`,
   `ExTTRPGDev.Characters.add_item/5` (a field given true) and
-  `ExTTRPGDev.Characters.activate/4` (the items a preparation newly
+  `ExTTRPGDev.Characters.activate/5` (the items a preparation newly
   prepares). Setting a field false is never gated, nor is setting it true
   on an item that already has it true.
 

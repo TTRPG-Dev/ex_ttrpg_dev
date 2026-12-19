@@ -54,6 +54,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @contribution_filter_key "filter"
   @grants_key "grants"
   @granted_field "granted"
+  @progression_source_key "source"
 
   # All concept metadata keys read by the library at runtime. Keys not in
   # this set and not otherwise declared trigger a Logger.warning at load
@@ -67,7 +68,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     max temporary keeps depletes_on recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
     crit_range roll_modifiers on_depleted on_replenished outcomes grants requires_field
-    activation
+    activation source
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -88,6 +89,12 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   `feature('rage').granted`).
   """
   def granted_field, do: @granted_field
+
+  @doc """
+  The metadata key on a selection progression naming the concept it picks
+  for (`source = "class.wizard"`), recorded on the inventory items it adds.
+  """
+  def progression_source_key, do: @progression_source_key
 
   @doc "Reserved type ID for die-roll definition concepts."
   def roll_type, do: @roll_type
@@ -293,7 +300,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
       @event_type => ~w(takes),
       @roll_type => [@crit_range_key],
       @table_type => ~w(entries),
-      @time_unit_type => ~w(equals)
+      @time_unit_type => ~w(equals),
+      @progression_type => [@progression_source_key]
     }
   end
 

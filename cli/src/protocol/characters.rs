@@ -174,8 +174,19 @@ pub(crate) struct SaveResult {
     pub(crate) slug: String,
 }
 
+/// `characters.spells`: one entry per class the character prepares
+/// through (a multiclassed caster has one per spellcasting class).
 #[derive(Deserialize)]
 pub(crate) struct PreparationStateResponse {
+    #[serde(default)]
+    pub(crate) classes: Vec<ClassPreparation>,
+}
+
+/// One class's preparation: its own mode, cap, pool and prepared spells.
+#[derive(Deserialize)]
+pub(crate) struct ClassPreparation {
+    pub(crate) class: String,
+    pub(crate) name: String,
     pub(crate) preparation_mode: Option<String>,
     pub(crate) cap: Option<i64>,
     #[serde(default)]
@@ -300,26 +311,35 @@ mod tests {
     }
 
     #[test]
-    fn deserialize_preparation_state_prepared_mode() {
-        let json = r#"{
-            "preparation_mode": "prepared",
-            "cap": 5,
-            "eligible_items": ["bless","cure_wounds","guiding_bolt"],
-            "prepared_items": ["bless","cure_wounds"],
-            "always_active": ["sacred_flame"]
-        }"#;
+    fn deserialize_preparation_state_per_class() {
+        let json = r#"{"classes": [
+            {
+                "class": "cleric",
+                "name": "Cleric",
+                "preparation_mode": "prepared",
+                "cap": 5,
+                "eligible_items": ["bless","cure_wounds","guiding_bolt"],
+                "prepared_items": ["bless","cure_wounds"],
+                "always_active": ["sacred_flame"]
+            },
+            {"class": "bard", "name": "Bard", "preparation_mode": "all"}
+        ]}"#;
         let r: PreparationStateResponse = serde_json::from_str(json).unwrap();
-        assert_eq!(r.preparation_mode.as_deref(), Some("prepared"));
-        assert_eq!(r.prepared_items, vec!["bless", "cure_wounds"]);
-        assert_eq!(r.always_active, vec!["sacred_flame"]);
+        let [cleric, bard] = r.classes.as_slice() else {
+            panic!("expected two classes")
+        };
+        assert_eq!(cleric.class, "cleric");
+        assert_eq!(cleric.preparation_mode.as_deref(), Some("prepared"));
+        assert_eq!(cleric.prepared_items, vec!["bless", "cure_wounds"]);
+        assert_eq!(cleric.always_active, vec!["sacred_flame"]);
+        assert_eq!(bard.name, "Bard");
+        assert!(bard.cap.is_none());
+        assert!(bard.eligible_items.is_empty());
     }
 
     #[test]
     fn deserialize_preparation_state_no_class() {
-        let json = r#"{"preparation_mode": null}"#;
-        let r: PreparationStateResponse = serde_json::from_str(json).unwrap();
-        assert!(r.preparation_mode.is_none());
-        assert!(r.cap.is_none());
-        assert!(r.eligible_items.is_empty());
+        let r: PreparationStateResponse = serde_json::from_str(r#"{"classes": []}"#).unwrap();
+        assert!(r.classes.is_empty());
     }
 }
