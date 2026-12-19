@@ -8,14 +8,12 @@ defmodule ExTTRPGDev.CLI.Serializer do
   """
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
+  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, SubChoices}
   alias ExTTRPGDev.CLI.ConceptDisplay
   alias ExTTRPGDev.CLI.InstanceSheet
   alias ExTTRPGDev.CLI.Server.Errors
-  alias ExTTRPGDev.RuleSystem.{GrantRules, InventoryRules, TableRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{GrantRules, InventoryRules, TableRules}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
-
-  @table_type Vocabulary.table_type()
 
   def serialize_system(%LoadedSystem{module: mod}) do
     %{
@@ -253,26 +251,45 @@ defmodule ExTTRPGDev.CLI.Serializer do
   end
 
   def serialize_concept_sub_choices(concept_type, concept_id, %Character{} = character, system) do
-    scope_key = {concept_type, concept_id}
-    choices = get_in(system.concept_metadata, [scope_key, "choices"]) || %{}
+    scope = {concept_type, concept_id}
+    resolved = builder_nodes(system, character, scope)
+    {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
+    # The builder asks only required choices; pending_choices/3 lists them all.
     choices
-    |> Enum.flat_map(fn {choice_id, choice_def} ->
-      resolved =
-        Enum.count(character.decisions, &(&1.scope == scope_key and &1.choice == choice_id))
-
-      pending_count = if choice_def["required"] == true, do: max(0, 1 - resolved), else: 0
-
-      render_pending_sub_choice_entry(
-        {choice_id, choice_def},
-        scope_key,
-        pending_count,
-        character,
-        system
-      )
-    end)
-    |> Enum.sort_by(& &1.id)
+    |> Enum.filter(&(pending_scope(&1) == scope and required_choice?(system, scope, &1.id)))
+    |> serialize_choices_list(system, :default)
+    |> Enum.map(&Map.drop(&1, [:earned_at_level, :roll]))
   end
+
+  # A character still being built may not evaluate yet: a formula can need
+  # a building choice not made so far (a class-dependent node, before the
+  # class is picked). Only a gated choice's options read the nodes, so the
+  # concept's choices are listed without them unless one of its choices is
+  # gated, which can't be answered without them. That one raises, below
+  # the rescue boundary, as the builder always has.
+  defp builder_nodes(system, character, scope) do
+    case Characters.resolved_state(system, character) do
+      {:ok, {_effects, resolved}} ->
+        resolved
+
+      error ->
+        if gated_choice?(system, scope), do: Errors.unwrap!(error), else: %{}
+    end
+  end
+
+  defp gated_choice?(system, scope) do
+    system.concept_metadata
+    |> get_in([scope, "choices"])
+    |> Kernel.||(%{})
+    |> Enum.any?(fn {_id, choice_def} -> SubChoices.gated?(choice_def) end)
+  end
+
+  defp pending_scope(%{scope_type: type, scope_id: id}), do: {type, id}
+  defp pending_scope(_entry), do: nil
+
+  defp required_choice?(system, scope, choice_id),
+    do: get_in(system.concept_metadata, [scope, "choices", choice_id, "required"]) == true
 
   defp serialize_selected_concepts(
          %LoadedSystem{} = system,
@@ -620,63 +637,5 @@ defmodule ExTTRPGDev.CLI.Serializer do
     Enum.find_value(system.module.concept_types, fn ct ->
       if ct.id == concept_type, do: ct.display_template
     end)
-  end
-
-  defp render_pending_sub_choice_entry(_choice, _scope, 0, _character, _system), do: []
-
-  defp render_pending_sub_choice_entry(
-         {choice_id, %{"type" => @table_type} = choice_def},
-         {concept_type, concept_id},
-         pending_count,
-         _character,
-         system
-       ) do
-    [
-      %{
-        type: "pending",
-        id: choice_id,
-        scope_type: concept_type,
-        scope_id: concept_id,
-        name: choice_def["name"] || choice_id,
-        count: pending_count
-      }
-      |> Map.merge(
-        table_choice_fields(system, choice_def["table"], choice_def["allow_custom_text"] == true)
-      )
-    ]
-  end
-
-  # The options are those resolve_choice and build_resolve_sub accept, so
-  # the builder never offers one they would refuse.
-  defp render_pending_sub_choice_entry(
-         {choice_id, choice_def},
-         {concept_type, concept_id} = scope,
-         pending_count,
-         character,
-         system
-       ) do
-    choice_type = choice_def["type"]
-    template = find_display_template(system, choice_type)
-
-    rendered =
-      system
-      |> Characters.valid_sub_choices(scope, choice_def, character)
-      |> Errors.unwrap!()
-      |> Enum.map(fn id ->
-        fields = system.concept_metadata[{choice_type, id}] || %{"name" => id}
-        %{id: id, label: ConceptDisplay.render(template, fields, :default)}
-      end)
-
-    [
-      %{
-        type: "pending",
-        id: choice_id,
-        scope_type: concept_type,
-        scope_id: concept_id,
-        name: choice_def["name"] || choice_id,
-        count: pending_count,
-        options: rendered
-      }
-    ]
   end
 end

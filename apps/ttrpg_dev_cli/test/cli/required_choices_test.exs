@@ -2,7 +2,6 @@ defmodule ExTTRPGDev.CLI.RequiredChoicesTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.Decision
   alias ExTTRPGDev.CLI.RequiredChoices
   alias ExTTRPGDev.CLI.Test.TablesSystem
   alias ExTTRPGDev.RuleSystem.RuleModule.CharacterChoice
