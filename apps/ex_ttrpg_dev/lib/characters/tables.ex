@@ -85,16 +85,10 @@ defmodule ExTTRPGDev.Characters.Tables do
   # (two picks of the same feat make its choices twice), matching how
   # pending choices are counted.
   defp check_answers_left(system, character, scope, choice_id) do
-    allowed =
-      character.decisions
-      |> Progression.progression_selection_counts(system.concept_metadata)
-      |> Map.get(scope, 1)
-
-    made = Enum.count(character.decisions, &(&1.scope == scope and &1.choice == choice_id))
-
-    if made < allowed,
-      do: :ok,
-      else: {:error, {:choice_already_made, choice_id}}
+    if Progression.answers_left(character.decisions, system.concept_metadata, scope, choice_id) >
+         0,
+       do: :ok,
+       else: {:error, {:choice_already_made, choice_id}}
   end
 
   defp answer(system, choice_def, :roll), do: roll_table(system, choice_def["table"])
