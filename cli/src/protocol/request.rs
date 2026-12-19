@@ -253,6 +253,9 @@ pub(crate) enum Request<'a> {
         character: &'a str,
         verb: &'a str,
         items: &'a [&'a str],
+        /// The class to prepare through; needed when more than one prepares.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        class: Option<&'a str>,
     },
 }
 
@@ -891,13 +894,29 @@ mod tests {
             to_value(&Request::CharactersActivate {
                 character: "thorin-stoneback",
                 verb: "prepare",
-                items: &items
+                items: &items,
+                class: None
             }),
             serde_json::json!({
                 "command": "characters.activate",
                 "character": "thorin-stoneback",
                 "verb": "prepare",
                 "items": ["bless", "cure_wounds"]
+            })
+        );
+        assert_eq!(
+            to_value(&Request::CharactersActivate {
+                character: "thorin-stoneback",
+                verb: "prepare",
+                items: &items,
+                class: Some("cleric")
+            }),
+            serde_json::json!({
+                "command": "characters.activate",
+                "character": "thorin-stoneback",
+                "verb": "prepare",
+                "items": ["bless", "cure_wounds"],
+                "class": "cleric"
             })
         );
     }
