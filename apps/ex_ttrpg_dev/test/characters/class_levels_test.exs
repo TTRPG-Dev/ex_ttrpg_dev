@@ -245,6 +245,31 @@ defmodule ExTTRPGDevTest.Characters.ClassLevels do
       Enum.filter(choices, &(Map.get(&1, :scope_id) == class_id))
     end
 
+    # A class also picked through a progression makes its choices there,
+    # once per pick, and not a second time as an additional class (#345).
+    test "aren't listed again for a class also picked through a progression", %{
+      system: system
+    } do
+      system =
+        put_in(system.concept_metadata[{"character_progression", "class_pick"}], %{
+          "name" => "Class Pick",
+          "type" => "class",
+          "required_count" => "0"
+        })
+
+      pick = %ExTTRPGDev.Characters.Decision{
+        scope: {"character_progression", "class_pick"},
+        choice: "choice_1",
+        selection: "fighter"
+      }
+
+      character =
+        Fixture.character("wizard", xp: xp_for(2), level_classes: ["fighter"], decisions: [pick])
+
+      assert [%{count: 1}] =
+               system |> class_choices(character, "fighter") |> Enum.filter(&(&1.id == "skill_1"))
+    end
+
     test "are pending for the choices the multiclass table lists", %{system: system} do
       character = Fixture.character("wizard", xp: xp_for(2), level_classes: ["fighter"])
 

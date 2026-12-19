@@ -344,10 +344,14 @@ defmodule ExTTRPGDev.Characters.Progression do
   # A class taken after the first makes only the sub-choices its multiclass
   # table lists under `choices` (e.g. one skill instead of a first class's
   # two), each once. Choices granting inventory are starting equipment,
-  # which a multiclassed class doesn't get.
+  # which a multiclassed class doesn't get. A class also picked through a
+  # progression makes its choices there, once per pick.
   defp pending_additional_class_choices(system, character, context) do
+    picked = progression_selection_counts(character.decisions, system.concept_metadata)
+
     system
     |> ClassLevels.additional_classes(character)
+    |> Enum.reject(&Map.has_key?(picked, &1))
     |> Enum.flat_map(fn {type, id} ->
       meta = Map.get(system.concept_metadata, {type, id}, %{})
       allowed = get_in(meta, [Vocabulary.multiclass_key(), "choices"]) || []
@@ -363,10 +367,15 @@ defmodule ExTTRPGDev.Characters.Progression do
   end
 
   # An applied concept's choices, made once per application. Inventory
-  # grants are left out: applying a state grants no items.
+  # grants are left out: applying a state grants no items. A concept also
+  # picked through a progression makes its choices there (the load refuses
+  # selecting an appliable concept that way, so this is only for symmetry).
   defp pending_applied_choices(system, character, context) do
+    picked = progression_selection_counts(character.decisions, system.concept_metadata)
+
     system
     |> AppliedConcepts.active_keys(character)
+    |> Enum.reject(&Map.has_key?(picked, &1))
     |> Enum.flat_map(fn key ->
       system.concept_metadata
       |> Map.get(key, %{})
