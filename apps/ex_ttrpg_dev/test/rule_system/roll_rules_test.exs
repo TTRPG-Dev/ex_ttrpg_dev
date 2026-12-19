@@ -28,6 +28,25 @@ defmodule ExTTRPGDev.RuleSystem.RollRulesTest do
     assert {:ok, _} = Graph.build(data)
   end
 
+  describe "target_type" do
+    test "is required" do
+      assert {:error, {:invalid_roll, message}} =
+               build(add_roll(~s|[roll.extra]\ndice = "1d20"|))
+
+      assert message =~ ~s|roll "extra" needs a target_type|
+    end
+
+    test "must be a concept type the system has concepts of" do
+      for type <- [~s|"spell"|, "3"] do
+        assert {:error, {:invalid_roll, message}} =
+                 build(add_roll(~s|[roll.extra]\ntarget_type = #{type}\ndice = "1d20"|))
+
+        assert message =~
+                 ~s|roll "extra" target_type must be a concept type the system has concepts of, got: #{type}|
+      end
+    end
+  end
+
   describe "crit_range" do
     test "must be a face of the roll's one fixed die" do
       for {toml, expected} <- [
