@@ -120,6 +120,8 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
     Drives `Characters.activate/5`: eligible-pool computation, cap enforcement,
     always-prepared resolution, and auto-activation for all-known classes.
     """
+    @type t :: %__MODULE__{}
+
     defstruct [
       :mode_field,
       :activation_mode,

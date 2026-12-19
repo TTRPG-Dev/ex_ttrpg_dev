@@ -26,6 +26,8 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
 
   @requires_field_key Vocabulary.requires_field_key()
 
+  @type t :: %__MODULE__{}
+
   defstruct [:concept_type, :concept_id, :fields, source: nil, unknown_fields: %{}]
 
   @doc """
