@@ -8,7 +8,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
   """
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
+  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, SubChoices}
   alias ExTTRPGDev.CLI.ConceptDisplay
   alias ExTTRPGDev.CLI.InstanceSheet
   alias ExTTRPGDev.CLI.Server.Errors
@@ -252,7 +252,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
 
   def serialize_concept_sub_choices(concept_type, concept_id, %Character{} = character, system) do
     scope = {concept_type, concept_id}
-    {_effects, resolved} = Errors.unwrap!(Characters.resolved_state(system, character))
+    resolved = builder_nodes(system, character, scope)
     {:ok, %{choices: choices}} = Characters.pending_choices(system, character, resolved)
 
     # The builder asks only required choices; pending_choices/3 lists them all.
@@ -260,6 +260,29 @@ defmodule ExTTRPGDev.CLI.Serializer do
     |> Enum.filter(&(pending_scope(&1) == scope and required_choice?(system, scope, &1.id)))
     |> serialize_choices_list(system, :default)
     |> Enum.map(&Map.drop(&1, [:earned_at_level, :roll]))
+  end
+
+  # A character still being built may not evaluate yet: a formula can need
+  # a building choice not made so far (a class-dependent node, before the
+  # class is picked). Only a gated choice's options read the nodes, so the
+  # concept's choices are listed without them unless one of its choices is
+  # gated, which can't be answered without them. That one raises, below
+  # the rescue boundary, as the builder always has.
+  defp builder_nodes(system, character, scope) do
+    case Characters.resolved_state(system, character) do
+      {:ok, {_effects, resolved}} ->
+        resolved
+
+      error ->
+        if gated_choice?(system, scope), do: Errors.unwrap!(error), else: %{}
+    end
+  end
+
+  defp gated_choice?(system, scope) do
+    system.concept_metadata
+    |> get_in([scope, "choices"])
+    |> Kernel.||(%{})
+    |> Enum.any?(fn {_id, choice_def} -> SubChoices.gated?(choice_def) end)
   end
 
   defp pending_scope(%{scope_type: type, scope_id: id}), do: {type, id}

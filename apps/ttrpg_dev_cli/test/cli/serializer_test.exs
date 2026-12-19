@@ -164,6 +164,31 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
       assert [] = drill_options.(gated.("ability(option).total > 100"))
     end
 
+    # A half-built character may not evaluate yet (here, with no rolled
+    # score). Its concept's choices are still listed, unless one is gated
+    # and so needs the nodes.
+    test "a builder sub-choice list doesn't need the character to evaluate", %{
+      system: system
+    } do
+      unevaluable = %{TablesSystem.acolyte() | generated_values: %{}}
+
+      assert ["bond", "boon"] =
+               "background"
+               |> Serializer.serialize_concept_sub_choices("acolyte", unevaluable, system)
+               |> Enum.map(& &1.id)
+
+      gated =
+        put_in(system.concept_metadata[{"background", "acolyte"}]["choices"]["drill"], %{
+          "type" => "ability",
+          "required" => true,
+          "option_available_when" => "ability(option).total >= 0"
+        })
+
+      assert_raise RuntimeError, ~r/^the character can't be evaluated: /, fn ->
+        Serializer.serialize_concept_sub_choices("background", "acolyte", unevaluable, gated)
+      end
+    end
+
     # pending_choices/3 lists an optional choice too; the builder asks only
     # required ones, in the shape it always has (#344).
     test "a builder sub-choice list leaves out optional choices", %{system: system} do
