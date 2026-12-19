@@ -505,7 +505,10 @@ defmodule ExTTRPGDev.Characters.Character do
   `starting_equipment` on chosen concepts, plus items from equipment-choice
   sub-choices (`grants_to = "inventory"`). A concept attributed to the
   character but not applied (a root decision with `apply: false`, and the
-  concepts its choices reach) grants neither.
+  concepts its choices reach) grants neither. Each item records the
+  concept it came from as its `source`: the concept listing it as
+  starting equipment, or the concept whose choice picked it (a High Elf's
+  cantrip is the High Elf's).
 
   Returns `{:ok, %{items: items, errors: errors}}`. `errors` reports a
   starting-equipment spec that was malformed — missing `"type"`/`"id"`, or
@@ -540,7 +543,7 @@ defmodule ExTTRPGDev.Characters.Character do
         |> Map.get({type, id}, %{})
         |> Map.get("starting_equipment", [])
 
-      {items, errors} = items_from_specs(specs, system.inventory_rules)
+      {items, errors} = items_from_specs(specs, system.inventory_rules, {type, id})
       {items_acc ++ items, errors_acc ++ errors}
     end)
   end
@@ -552,7 +555,7 @@ defmodule ExTTRPGDev.Characters.Character do
           {items_acc, errors_acc}
 
         spec ->
-          {items, errors} = items_from_specs([spec], system.inventory_rules)
+          {items, errors} = items_from_specs([spec], system.inventory_rules, decision.scope)
           {items_acc ++ items, errors_acc ++ errors}
       end
     end)
@@ -575,10 +578,10 @@ defmodule ExTTRPGDev.Characters.Character do
 
   defp equipment_choice_spec(_decision, _system), do: nil
 
-  defp items_from_specs(specs, inventory_rules) do
+  defp items_from_specs(specs, inventory_rules, source) do
     Enum.reduce(specs, {[], []}, fn spec, {items_acc, errors_acc} ->
       case item_from_spec(spec, inventory_rules) do
-        {:ok, item} -> {items_acc ++ [item], errors_acc}
+        {:ok, item} -> {items_acc ++ [%{item | source: source}], errors_acc}
         :skip -> {items_acc, errors_acc}
         {:error, reason} -> {items_acc, errors_acc ++ [%{spec: spec, reason: reason}]}
       end

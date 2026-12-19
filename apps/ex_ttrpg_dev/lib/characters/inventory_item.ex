@@ -7,11 +7,17 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
   validated against the per-type schema when creating or updating items.
 
   `source` is the `{type_id, concept_id}` the item was picked for, when
-  the route that added it records one: a selection progression with a
-  `source` (see `ExTTRPGDev.RuleSystem.ProgressionRules`) records it on
-  each item it adds, so a spell learned as a wizard is the wizard's.
-  `nil` when the route records none (items added directly, starting
-  equipment, choices that grant items, a preparation's added items).
+  the route that added it records one:
+
+  - a selection progression with a `source` (see
+    `ExTTRPGDev.RuleSystem.ProgressionRules`): a spell learned as a wizard
+    is the wizard's;
+  - a choice that grants items: the concept whose choice it is (a High
+    Elf's cantrip is the High Elf's);
+  - starting equipment: the concept that lists it;
+  - a preparation's added items: the class preparing them.
+
+  `nil` for an item added directly (`ExTTRPGDev.Characters.add_item/5`).
 
   `unknown_fields` holds the saved item's JSON keys this version of the
   library doesn't know, kept so they're written back on save (see
