@@ -836,7 +836,8 @@ defmodule ExTTRPGDev.Characters do
   rolls can target one type (an attack and a damage roll on a weapon).
 
   Returns a map with `:roll_id`, `:type_id` (the roll's target type),
-  `:concept_id`, `:dice` (notation of the dice rolled, e.g. `"2d6+1d8+3"`),
+  `:concept_id`, `:source` (the `{type_id, concept_id}` a `bonus_from =
+  "source"` roll read its bonus from, otherwise `nil`), `:dice` (notation of the dice rolled, e.g. `"2d6+1d8+3"`),
   `:rolls` (list of individual die results), `:rolls_by_term` (the same results
   grouped by die size, as `%{dice: "2d6", rolls: [...]}` maps), `:bonus`, and
   `:total` (the dice total, including any modifier or multiplier they carry,
@@ -880,13 +881,22 @@ defmodule ExTTRPGDev.Characters do
     (`1d8` as `2d8`, Sneak Attack's dice too), and the bonus is added once.
     `:critical` reports the option given (`true` or `false`). Only for a
     roll without a `crit_range`, which decides its own.
+  - `source: id` — for a roll reading its bonus from the source of the
+    character's held item of the concept (`bonus_from = "source"`, a spell
+    attack): the id of the source to use, needed when the character holds
+    the concept from more than one (a spell learned as a bard and as a
+    wizard).
 
   Raises if the system has no such roll, if the concept isn't one of the roll's
   target type, if the roll's dice or bonus field cannot be resolved for the
   concept, if a modifier's gate can't be evaluated, or, as `resolved_state!/2`
   does, if the character can't be evaluated. Raises
   `ArgumentError` on a `critical:` that isn't a boolean, or one given for a
-  roll with a crit range.
+  roll with a crit range, and on a `source:` that isn't a string, or one
+  given for a roll that doesn't read a source. A `bonus_from = "source"`
+  roll raises when the character holds no item of the concept with a
+  source, holds it from several and `source:` names none of them, or
+  `source:` names one it doesn't hold it from.
   """
   def roll!(system, character, roll_id, concept_id, opts \\ []),
     do: Rolls.roll!(system, character, {roll_id, concept_id}, opts)

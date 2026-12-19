@@ -43,6 +43,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @requires_field_key "requires_field"
   @activation_key "activation"
   @crit_range_key "crit_range"
+  @bonus_from_key "bonus_from"
+  @bonus_from_source "source"
   @roll_modifiers_key "roll_modifiers"
   @all_rolls "*"
   @target_variable "target"
@@ -68,7 +70,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     max temporary keeps depletes_on recovers_on temporary_expires_on during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
     crit_range roll_modifiers on_depleted on_replenished outcomes grants requires_field
-    activation source
+    activation source bonus_from
   )
 
   @doc "Reserved type ID for award concepts (XP grants, level-ups)."
@@ -111,6 +113,18 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   that is a critical (`crit_range = 20`).
   """
   def crit_range_key, do: @crit_range_key
+
+  @doc """
+  The metadata key on a roll naming where its `bonus_field` is read from
+  (`bonus_from = "source"`; see `ExTTRPGDev.RuleSystem.RollRules`).
+  """
+  def bonus_from_key, do: @bonus_from_key
+
+  @doc """
+  The `bonus_from` value reading a roll's bonus from the source of the
+  character's held item of the target (a spell's class).
+  """
+  def bonus_from_source, do: @bonus_from_source
 
   @doc """
   The metadata key of the list of roll modifiers a concept declares
@@ -298,7 +312,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
            on_replenished),
       @resource_action_type => ~w(during spends restores applies outcomes),
       @event_type => ~w(takes),
-      @roll_type => [@crit_range_key],
+      @roll_type => [@crit_range_key, @bonus_from_key],
       @table_type => ~w(entries),
       @time_unit_type => ~w(equals),
       @progression_type => [@progression_source_key]

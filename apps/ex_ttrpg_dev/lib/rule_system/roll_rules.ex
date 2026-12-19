@@ -28,6 +28,16 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
     Exclusive with `"dice"`.
   - `"bonus_field"` *(string: node field name, optional)* — the field on the target
     concept that holds a numeric roll bonus. Without it the bonus is 0.
+  - `"bonus_from"` *(`"source"`, optional)* — reads `"bonus_field"` from the
+    source of the character's held item of the target instead (see
+    `ExTTRPGDev.Characters.InventoryItem`): a spell attack uses
+    `class('wizard').spell_attack_bonus` for a spell the character learned
+    as a wizard, and `race('high_elf').spell_attack_bonus` for a high elf's
+    cantrip. The roll is made for a held item, so its `"target_type"` must
+    be an inventory type, and it needs a `"bonus_field"`; otherwise the load
+    fails with `{:error, {:invalid_roll, message}}`. Which item, when the
+    character holds the concept from more than one source, is the caller's
+    to say (`source:` in `ExTTRPGDev.Characters.roll!/5`).
   - `"crit_range"` *(integer, optional)* — the lowest natural face of the roll's
     die that is a critical (`20` for a natural 20). Only a roll with fixed
     `"dice"` of one die (`"1d20"`) may have one, from 1 to its sides; otherwise
@@ -90,6 +100,8 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
 
   @roll_type Vocabulary.roll_type()
   @crit_range_key Vocabulary.crit_range_key()
+  @bonus_from_key Vocabulary.bonus_from_key()
+  @bonus_from_source Vocabulary.bonus_from_source()
   @modifiers_key Vocabulary.roll_modifiers_key()
   @all_rolls Vocabulary.all_rolls()
 
@@ -150,22 +162,48 @@ defmodule ExTTRPGDev.RuleSystem.RollRules do
     sorted = Enum.sort(concept_metadata)
 
     types = MapSet.new(concept_metadata, fn {{type, _id}, _meta} -> type end)
+    known = %{types: types, item_types: Map.keys(item_fields)}
 
-    with :ok <- Enum.find_value(sorted, :ok, &check_roll(&1, types)) do
+    with :ok <- Enum.find_value(sorted, :ok, &check_roll(&1, known)) do
       Enum.find_value(sorted, :ok, &check_modifiers(&1, concept_metadata, {nodes, item_fields}))
     end
   end
 
   # -- rolls ------------------------------------------------------------------
 
-  defp check_roll({{@roll_type, id}, meta}, types) do
-    case target_type_problem(meta, types) || crit_range_key_problem(meta) do
+  defp check_roll({{@roll_type, id}, meta}, known) do
+    problem =
+      target_type_problem(meta, known.types) || crit_range_key_problem(meta) ||
+        bonus_from_problem(meta, known.item_types)
+
+    case problem do
       nil -> nil
       message -> {:error, {:invalid_roll, "roll #{inspect(id)} #{message}"}}
     end
   end
 
-  defp check_roll(_entry, _types), do: nil
+  defp check_roll(_entry, _known), do: nil
+
+  # A bonus read from a held item's source needs a field to read and an
+  # item to hold, so a target type that's an inventory type.
+  defp bonus_from_problem(%{@bonus_from_key => @bonus_from_source} = meta, item_types) do
+    cond do
+      not Map.has_key?(meta, "bonus_field") ->
+        "#{@bonus_from_key} needs a bonus_field to read from the source"
+
+      meta["target_type"] not in item_types ->
+        "#{@bonus_from_key} = \"source\" needs an inventory type as its target_type, " <>
+          "got: #{inspect(meta["target_type"])}"
+
+      true ->
+        nil
+    end
+  end
+
+  defp bonus_from_problem(%{@bonus_from_key => other}, _item_types),
+    do: "#{@bonus_from_key} must be \"source\", got: #{inspect(other)}"
+
+  defp bonus_from_problem(_meta, _item_types), do: nil
 
   # A roll is made for a concept of its target type, and rolled actions and
   # modifiers look the target type's concepts up, so a roll whose type has

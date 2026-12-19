@@ -10,6 +10,7 @@ defmodule ExTTRPGDev.Characters.Rolls do
 
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Effects
+  alias ExTTRPGDev.Characters.InventoryItem
   alias ExTTRPGDev.Characters.RollModifiers
   alias ExTTRPGDev.RuleSystem.Dice
   alias ExTTRPGDev.RuleSystem.RollRules
@@ -19,6 +20,8 @@ defmodule ExTTRPGDev.Characters.Rolls do
   # Bound to an attribute for use in pattern-match positions; the name is
   # owned by ExTTRPGDev.RuleSystem.Vocabulary.
   @roll_type Vocabulary.roll_type()
+  @bonus_from_key Vocabulary.bonus_from_key()
+  @bonus_from_source Vocabulary.bonus_from_source()
 
   @doc """
   Makes one of the system's rolls for a concept of the roll's target type.
@@ -43,6 +46,7 @@ defmodule ExTTRPGDev.Characters.Rolls do
     end
 
     check_critical_option!(roll_meta, roll_id, opts)
+    check_source_option!(roll_meta, roll_id, opts)
 
     {_effects, resolved} = Effects.resolved_state!(system, character)
     make(system, {character, resolved}, {roll_id, concept_id}, opts)
@@ -66,6 +70,24 @@ defmodule ExTTRPGDev.Characters.Rolls do
     end
   end
 
+  defp check_source_option!(roll_meta, roll_id, opts) do
+    case {Keyword.fetch(opts, :source), roll_meta[@bonus_from_key]} do
+      {:error, _from} ->
+        :ok
+
+      {{:ok, source}, _from} when not is_binary(source) ->
+        raise ArgumentError, "source: must be a concept id, got: #{inspect(source)}"
+
+      {{:ok, _source}, @bonus_from_source} ->
+        :ok
+
+      {{:ok, _source}, _from} ->
+        raise ArgumentError,
+              "Roll #{inspect(roll_id)} doesn't read its bonus from a source, so source: " <>
+                "means nothing for it"
+    end
+  end
+
   @doc false
   # Makes roll `roll_id` for `concept_id` from the character's resolved
   # nodes, for roll!/5 and for a resource action that makes a roll. The
@@ -73,7 +95,9 @@ defmodule ExTTRPGDev.Characters.Rolls do
   def make(system, {character, resolved}, {roll_id, concept_id}, opts \\ []) do
     roll_meta = Map.fetch!(system.concept_metadata, {@roll_type, roll_id})
     type_id = roll_meta["target_type"]
-    node = &fetch_node!(resolved, {type_id, concept_id, &1}, roll_id)
+    source = bonus_source!(roll_meta, roll_id, {character, {type_id, concept_id}}, opts[:source])
+    {bonus_type, bonus_id} = source || {type_id, concept_id}
+    node = &fetch_node!(resolved, {bonus_type, bonus_id, &1}, roll_id)
     concept = {resolved, {type_id, concept_id}, system.concept_metadata}
 
     parts = roll_parts!(roll_meta, roll_id, concept)
@@ -94,6 +118,7 @@ defmodule ExTTRPGDev.Characters.Rolls do
       roll_id: roll_id,
       type_id: type_id,
       concept_id: concept_id,
+      source: source,
       dice: Enum.map_join(result.parts, "+", & &1.dice),
       bonus: bonus,
       total: result.total + bonus,
@@ -101,6 +126,47 @@ defmodule ExTTRPGDev.Characters.Rolls do
       modifiers: Enum.map(applied, &Map.delete(&1, :situation)),
       situational: situational
     })
+  end
+
+  # The source a `bonus_from = "source"` roll reads its bonus from: that of
+  # the character's held item of the target, the one from `wanted` (a
+  # concept id) when the character holds the concept from more than one
+  # source. `nil` for any other roll, which reads the target's own field.
+  defp bonus_source!(
+         %{@bonus_from_key => @bonus_from_source},
+         roll_id,
+         {character, target},
+         wanted
+       ) do
+    {type_id, concept_id} = target
+
+    sources =
+      for %InventoryItem{concept_type: ^type_id, concept_id: ^concept_id, source: {_, _} = source} <-
+            character.inventory,
+          uniq: true,
+          do: source
+
+    pick_source!(
+      sources,
+      wanted,
+      "Roll #{inspect(roll_id)} reads its bonus from the source of " <>
+        "the character's #{type_id}('#{concept_id}'), but"
+    )
+  end
+
+  defp bonus_source!(_roll_meta, _roll_id, _held, _wanted), do: nil
+
+  defp pick_source!([], _wanted, says), do: raise("#{says} it holds none with a source")
+  defp pick_source!([source], nil, _says), do: source
+
+  defp pick_source!(sources, nil, says) do
+    ids = Enum.map_join(sources, ", ", &elem(&1, 1))
+    raise "#{says} it holds one from each of #{ids}: name one with source:"
+  end
+
+  defp pick_source!(sources, wanted, says) do
+    Enum.find(sources, &match?({_, ^wanted}, &1)) ||
+      raise "#{says} it holds none from #{inspect(wanted)}"
   end
 
   # A roll definition takes its dice either from fixed `dice` notation or
