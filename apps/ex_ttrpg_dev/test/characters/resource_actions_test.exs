@@ -70,6 +70,22 @@ defmodule ExTTRPGDevTest.Characters.ResourceActions do
                Characters.perform(system, character, "second_wind")
     end
 
+    test "a rolled action is unavailable while a resource its outcomes touch has a broken max" do
+      {:ok, data} =
+        DeathSavesFixture.load_with(
+          "concepts/resources.toml",
+          ~s|[resource.death_save_failures]\nname = "Death Save Failures"\nmax = 3|,
+          ~s|[resource.death_save_failures]\nname = "Death Save Failures"\nmax = "3 / 2"|
+        )
+
+      system = ExTTRPGDevTest.ClassLevelsFixture.build_system!(data)
+      down = DeathSavesFixture.character(resource_usage: %{"hit_points" => usage(67)})
+
+      {:ok, actions} = Characters.resource_actions(system, down)
+
+      assert actions["death_save"].available == false
+    end
+
     test "an action is available only while its available_when holds",
          %{death_saves: system} do
       {:ok, standing} = Characters.resource_actions(system, DeathSavesFixture.character())

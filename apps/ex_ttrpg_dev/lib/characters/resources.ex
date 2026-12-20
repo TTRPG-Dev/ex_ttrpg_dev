@@ -136,12 +136,12 @@ defmodule ExTTRPGDev.Characters.Resources do
     end
   end
 
-  # Whether perform/4 could make the exchange: its spend is affordable and
-  # both resources have a max it can count against. Asked of the same
-  # functions perform/4 uses, so the listing and the action can't
-  # disagree (a max that isn't a whole number reads current 0 but refuses
-  # every spend and restore). Nothing is rolled: the restored amount
-  # isn't needed to know whether restoring is possible.
+  # Whether perform/4 could make the action. For an exchange: its spend
+  # is affordable and both resources have a max it can count against.
+  # Asked of the same functions perform/4 uses, so the listing and the
+  # action can't disagree (a max that isn't a whole number reads current
+  # 0 but refuses every spend and restore). Nothing is rolled: the
+  # restored amount isn't needed to know whether restoring is possible.
   defp exchange_possible?(%{kind: :exchange} = action, {system, character, resolved}) do
     {spend_id, amount} = action.spends
     spend = resource_with_meta(system, spend_id)
@@ -154,7 +154,17 @@ defmodule ExTTRPGDev.Characters.Resources do
     end
   end
 
-  defp exchange_possible?(_rolled, _context), do: true
+  # A rolled outcome action spends nothing up front, and an outcome's
+  # spend stops at 0, so only the maxes matter: every resource any outcome
+  # could spend or restore needs one perform/4 can count against. Which
+  # outcome matches isn't known until the roll, so one broken resource
+  # makes the action unavailable even if its outcome is unlikely.
+  defp exchange_possible?(%{kind: :rolled, outcomes: outcomes}, {system, character, resolved}) do
+    outcomes
+    |> Enum.flat_map(&[&1.spend, &1.restore])
+    |> Enum.reject(&is_nil/1)
+    |> Enum.all?(&match?({:ok, _}, restore_possible(system, character, resolved, &1)))
+  end
 
   defp restore_possible(_system, character, _resolved, nil), do: {:ok, character}
 

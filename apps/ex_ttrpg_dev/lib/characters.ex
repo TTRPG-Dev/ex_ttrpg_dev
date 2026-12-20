@@ -931,7 +931,9 @@ defmodule ExTTRPGDev.Characters do
     exchange, the character has enough of the resource it spends
     (temporary pool included) and both resources have a whole-number max
     (see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.ResourceRules`).
-    A rolled outcome action spends nothing.
+    A rolled outcome action spends nothing up front; it needs a
+    whole-number max on every resource any of its outcomes could spend or
+    restore, since which outcome matches isn't known until the roll.
   - `during` — the events it may only be performed in (its `during`), or
     `nil` when it isn't limited. `available` doesn't read it: the library
     can't know which event is under way, so the caller passes it to
