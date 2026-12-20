@@ -169,6 +169,20 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
       assert %{mode: :normal} = Characters.roll!(system, in_plate, "skill_check", "athletics")
     end
 
+    test "raging spends a rage and applies the condition", %{system: system} do
+      barbarian = at_level(system, "barbarian", 1)
+      {:ok, raging, _result} = Characters.perform(system, barbarian, "rage")
+
+      assert current(system, raging, "rages") == 1
+      assert Enum.map(raging.applied_concepts, & &1.id) == ["raging"]
+      assert %{mode: :advantage} = Characters.roll!(system, raging, "saving_throw", "strength")
+
+      {:ok, raging, _result} = Characters.perform(system, raging, "rage")
+
+      assert Characters.perform(system, raging, "rage") ==
+               {:error, {:insufficient_resource, "rages", 0}}
+    end
+
     test "lasts 1 minute", %{system: system} do
       {:ok, later} = Characters.pass_time(system, raging(system), 9, "round")
       assert Enum.map(later.applied_concepts, & &1.id) == ["raging"]

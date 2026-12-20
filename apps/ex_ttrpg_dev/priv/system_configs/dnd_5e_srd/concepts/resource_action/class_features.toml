@@ -8,3 +8,10 @@
 name = "Second Wind"
 spends = {resource = "second_wind", amount = 1}
 restores = {resource = "hit_points", amount = "dice(1, 10) + class('fighter').second_wind_bonus"}
+
+# Rage: "On your turn, you can enter a rage as a bonus action." Spends a
+# rage and applies raging, which lasts its own 1 minute.
+[resource_action.rage]
+name = "Rage"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "raging"}

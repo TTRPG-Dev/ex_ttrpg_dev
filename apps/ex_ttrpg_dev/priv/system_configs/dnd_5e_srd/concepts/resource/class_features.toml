@@ -5,14 +5,15 @@
 # are separate (#279's second part).
 #
 # Spending a use is a plain spend unless using it changes the character
-# itself: Second Wind has an action (resource_action/class_features.toml).
-# The rest act on others or on the moment (Bardic Inspiration on an ally,
-# Channel Divinity's effects, Ki's options), so the caller spends and
-# describes them.
+# itself: Rage and Second Wind have actions (resource_action/
+# class_features.toml). The rest act on others or on the moment (Bardic
+# Inspiration on an ally, Channel Divinity's effects, Ki's options), so
+# the caller spends and describes them.
 
 # "Once you have raged the number of times shown for your barbarian level
 # in the Rages column of the Barbarian table, you must finish a long rest
-# before you can rage again." Primal Champion's unlimited rages at 20th
+# before you can rage again." The rage action spends one and applies
+# raging. Primal Champion's unlimited rages at 20th
 # level (class('barbarian').rages_unlimited) aren't a resource: the max
 # stays at 6 there. Gap, #362.
 [resource.rages]
