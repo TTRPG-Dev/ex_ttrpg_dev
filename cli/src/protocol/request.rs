@@ -251,6 +251,49 @@ pub(crate) enum Request<'a> {
     #[serde(rename = "characters.spells")]
     CharactersSpells { character: &'a str },
 
+    #[serde(rename = "characters.resources")]
+    CharactersResources { character: &'a str },
+
+    /// Spends `amount` of a resource; with `clamp`, stops at 0 and reports
+    /// what was left over instead of refusing.
+    #[serde(rename = "characters.resources.spend")]
+    CharactersResourcesSpend {
+        character: &'a str,
+        resource: &'a str,
+        amount: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        clamp: Option<bool>,
+    },
+
+    #[serde(rename = "characters.resources.restore")]
+    CharactersResourcesRestore {
+        character: &'a str,
+        resource: &'a str,
+        amount: i64,
+    },
+
+    /// Sets a resource's temporary pool (temporary hit points).
+    #[serde(rename = "characters.resources.temp")]
+    CharactersResourcesTemp {
+        character: &'a str,
+        resource: &'a str,
+        amount: i64,
+    },
+
+    /// Triggers an event, such as a rest.
+    #[serde(rename = "characters.event")]
+    CharactersEvent { character: &'a str, event: &'a str },
+
+    /// Performs a resource action, `during` naming the event under way for
+    /// an action limited to events.
+    #[serde(rename = "characters.perform")]
+    CharactersPerform {
+        character: &'a str,
+        action: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        during: Option<&'a str>,
+    },
+
     #[serde(rename = "characters.activate")]
     CharactersActivate {
         character: &'a str,
@@ -586,6 +629,56 @@ mod tests {
                 "character": "thorin-stoneback",
                 "roll": "skill_check",
                 "concept": "acrobatics"
+            })
+        );
+    }
+
+    #[test]
+    fn serializes_a_resources_request() {
+        assert_eq!(
+            to_value(&Request::CharactersResources { character: "aria" }),
+            serde_json::json!({"command": "characters.resources", "character": "aria"})
+        );
+    }
+
+    #[test]
+    fn serializes_table_play_requests() {
+        assert_eq!(
+            to_value(&Request::CharactersResourcesSpend {
+                character: "aria",
+                resource: "hit_points",
+                amount: 44,
+                clamp: Some(true)
+            }),
+            serde_json::json!({
+                "command": "characters.resources.spend",
+                "character": "aria",
+                "resource": "hit_points",
+                "amount": 44,
+                "clamp": true
+            })
+        );
+        assert_eq!(
+            to_value(&Request::CharactersPerform {
+                character: "aria",
+                action: "death_save",
+                during: None
+            }),
+            serde_json::json!({
+                "command": "characters.perform",
+                "character": "aria",
+                "action": "death_save"
+            })
+        );
+        assert_eq!(
+            to_value(&Request::CharactersEvent {
+                character: "aria",
+                event: "short_rest"
+            }),
+            serde_json::json!({
+                "command": "characters.event",
+                "character": "aria",
+                "event": "short_rest"
             })
         );
     }

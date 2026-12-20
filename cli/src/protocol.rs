@@ -11,6 +11,7 @@ mod characters;
 mod choices;
 mod inventory;
 mod request;
+mod resources;
 mod roll;
 mod systems;
 
@@ -18,5 +19,6 @@ pub(crate) use characters::*;
 pub(crate) use choices::*;
 pub(crate) use inventory::*;
 pub(crate) use request::*;
+pub(crate) use resources::*;
 pub(crate) use roll::*;
 pub(crate) use systems::*;

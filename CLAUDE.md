@@ -146,12 +146,22 @@ Format: `RuleSystem.ResourceRules` (resources, events, actions, `keeps`,
 `depletes_on`, whole-number amounts), `RuleSystem.ResourceHookRules`
 (`on_depleted` / `on_replenished`) and `RuleSystem.RolledActionRules` (rolled
 outcome actions such as death saves). At the table: `Characters.resources/2`,
-`spend/5`, `restore/4`, `set_temporary/4`, `trigger_event/3`, `perform/4`.
+`resource_actions/2`, `spend/5`, `restore/4`, `set_temporary/4`,
+`trigger_event/3`, `perform/4`.
 
 Gotchas: `/` is fractional division, so a `max` or amount needs
 `floor`/`ceil`, or it fails at the table, not the load. Hooks that could
 trigger each other in a cycle fail the load, so there's no runtime cycle
 error.
+
+Over the engine protocol (#359), `Handlers.Table` serves the table-play
+commands (protocol in the `CLI.Server` moduledoc). Every change replies
+with what it did, found by comparing the character before and after
+(`CLI.TableChanges`), so hooks' and rests' side effects are reported
+without the library returning change lists. The sheet and listings leave
+out hidden resources, resources the character has none of (max 0), and
+exchange actions on those (`CLI.ResourcesSheet`). Applied concepts and
+time over the protocol are #359's second part.
 
 ### Grants (level-gated features)
 

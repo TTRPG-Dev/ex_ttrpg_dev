@@ -130,6 +130,31 @@ defmodule ExTTRPGDev.CLI.Server do
   without levels. Any other refusal, including one whose consequence had
   no effect, is an error that saved nothing.
 
+  ### Table play
+
+      {"command": "characters.resources", "character": "thorin-stoneback"}
+      {"command": "characters.resources.spend", "character": "thorin-stoneback", "resource": "hit_points", "amount": 12}
+      {"command": "characters.resources.spend", "character": "thorin-stoneback", "resource": "hit_points", "amount": 44, "clamp": true}
+      {"command": "characters.resources.restore", "character": "thorin-stoneback", "resource": "hit_points", "amount": 7}
+      {"command": "characters.resources.temp", "character": "thorin-stoneback", "resource": "hit_points", "amount": 5}
+      {"command": "characters.event", "character": "thorin-stoneback", "event": "short_rest"}
+      {"command": "characters.perform", "character": "thorin-stoneback", "action": "spend_hit_die_d10", "during": "short_rest"}
+      {"command": "characters.perform", "character": "thorin-stoneback", "action": "death_save"}
+
+  `characters.resources` replies with `resources` (those the character
+  has, as on the sheet) and `actions`, each with whether it can be
+  performed now and the events it's limited to (see
+  `ExTTRPGDev.CLI.ResourcesSheet`).
+
+  The others change the character, save it and reply with `changes`
+  (see `ExTTRPGDev.CLI.TableChanges`) and `actions` as they now stand.
+  A spend adds `overflow`, what was left over past 0 with `"clamp"` and
+  `null` without it. `characters.event` adds `event` (`id`, `name`).
+  `characters.perform` adds `result`: `kind` `"exchange"` with `rolled`
+  and `restored`, or `kind` `"rolled"` with `roll`, `total`, `outcome`
+  (the 1-based outcome matched, or `null`) and `roll_result` (a made
+  roll, as `characters.roll` replies, or `null`).
+
   `characters.instantiate` builds a character from a concept with
   `fixed_values` (a creature) instead of rolling one, optionally renamed.
   Like `characters.gen`, it returns a `temp_id` for `characters.save`.
@@ -182,7 +207,13 @@ defmodule ExTTRPGDev.CLI.Server do
     "characters.inventory.add" => Handlers.Inventory,
     "characters.inventory.set" => Handlers.Inventory,
     "characters.spells" => Handlers.Inventory,
-    "characters.activate" => Handlers.Inventory
+    "characters.activate" => Handlers.Inventory,
+    "characters.resources" => Handlers.Table,
+    "characters.resources.spend" => Handlers.Table,
+    "characters.resources.restore" => Handlers.Table,
+    "characters.resources.temp" => Handlers.Table,
+    "characters.event" => Handlers.Table,
+    "characters.perform" => Handlers.Table
   }
 
   def run do
