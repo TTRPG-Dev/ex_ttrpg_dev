@@ -11,8 +11,9 @@ defmodule ExTTRPGDev.CLI.Serializer do
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, SubChoices}
   alias ExTTRPGDev.CLI.ConceptDisplay
   alias ExTTRPGDev.CLI.InstanceSheet
+  alias ExTTRPGDev.CLI.ResourcesSheet
   alias ExTTRPGDev.CLI.Server.Errors
-  alias ExTTRPGDev.RuleSystem.{GrantRules, InventoryRules, TableRules}
+  alias ExTTRPGDev.RuleSystem.{GrantRules, InventoryRules, TableRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   def serialize_system(%LoadedSystem{module: mod}) do
@@ -68,6 +69,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
         ),
       concept_types:
         serialize_concept_type_values(system, resolved_by_concept, inventory_ids, active),
+      resources: ResourcesSheet.resources(system, character, resolved),
       selected_concepts: serialize_selected_concepts(system, character, display_mode)
     }
   end
@@ -546,10 +548,13 @@ defmodule ExTTRPGDev.CLI.Serializer do
       active: active
     }
 
-    Enum.flat_map(
-      system.module.concept_types,
-      &serialize_concept_type(&1, resolved_by_concept, ctx)
-    )
+    # Resources have a section of their own (`resources`), with current
+    # and max rather than their raw nodes (`used`, `temporary`).
+    resource_type = Vocabulary.resource_type()
+
+    system.module.concept_types
+    |> Enum.reject(&(&1.id == resource_type))
+    |> Enum.flat_map(&serialize_concept_type(&1, resolved_by_concept, ctx))
   end
 
   defp serialize_concept_type(concept_type, resolved_by_concept, ctx) do

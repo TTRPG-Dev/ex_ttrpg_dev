@@ -130,6 +130,15 @@ defmodule ExTTRPGDev.CLI.Server do
   without levels. Any other refusal, including one whose consequence had
   no effect, is an error that saved nothing.
 
+  ### Table play
+
+      {"command": "characters.resources", "character": "thorin-stoneback"}
+
+  `characters.resources` replies with `resources` (those the character
+  has, as on the sheet) and `actions`, each with whether it can be
+  performed now and the events it's limited to (see
+  `ExTTRPGDev.CLI.ResourcesSheet`).
+
   `characters.instantiate` builds a character from a concept with
   `fixed_values` (a creature) instead of rolling one, optionally renamed.
   Like `characters.gen`, it returns a `temp_id` for `characters.save`.
@@ -182,7 +191,8 @@ defmodule ExTTRPGDev.CLI.Server do
     "characters.inventory.add" => Handlers.Inventory,
     "characters.inventory.set" => Handlers.Inventory,
     "characters.spells" => Handlers.Inventory,
-    "characters.activate" => Handlers.Inventory
+    "characters.activate" => Handlers.Inventory,
+    "characters.resources" => Handlers.Table
   }
 
   def run do

@@ -1,0 +1,115 @@
+defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
+  # The sheet's resources section and the `characters.resources` listing
+  # (#359).
+  use ExUnit.Case, async: false
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{Character, Decision}
+  alias ExTTRPGDev.CLI.Server
+  alias ExTTRPGDev.RuleSystems
+
+  @initial_state %{pending: %{}, next_id: 1}
+  @slug "resources-sheet-human-fighter"
+
+  defp run(cmd), do: cmd |> Server.handle_command(@initial_state) |> elem(0)
+
+  # A first-level human fighter with every ability at 14: 12 hit points
+  # (10 + Con +2) and one d10 Hit Die.
+  setup do
+    system = RuleSystems.load_system!("dnd_5e_srd")
+
+    decisions = [
+      %Decision{scope: nil, choice: "class", selection: "fighter"},
+      %Decision{scope: nil, choice: "race", selection: "human"},
+      %Decision{scope: nil, choice: "background", selection: "acolyte"}
+    ]
+
+    character = Character.gen_character!(system, decisions)
+
+    character = %{
+      character
+      | generated_values: Map.new(character.generated_values, &{elem(&1, 0), 14}),
+        resource_usage: %{"hit_points" => %{used: 5, temporary: 3}},
+        metadata: %{character.metadata | slug: @slug}
+    }
+
+    Characters.save_character!(character, true)
+    on_exit(fn -> Characters.delete_character(@slug) end)
+    :ok
+  end
+
+  describe "the sheet" do
+    test "lists the resources the character has, with current, max and temporary" do
+      %{status: "ok", data: sheet} = run(%{"command" => "characters.show", "character" => @slug})
+
+      assert sheet.resources == [
+               %{
+                 id: "death_save_failures",
+                 name: "Death Save Failures",
+                 current: 3,
+                 max: 3,
+                 temporary: nil
+               },
+               %{
+                 id: "death_save_successes",
+                 name: "Death Save Successes",
+                 current: 3,
+                 max: 3,
+                 temporary: nil
+               },
+               %{id: "hit_dice_d10", name: "Hit Dice (d10)", current: 1, max: 1, temporary: nil},
+               %{id: "hit_points", name: "Hit Points", current: 7, max: 12, temporary: 3}
+             ]
+    end
+
+    test "leaves hidden resources and ones with a max of 0 out" do
+      %{status: "ok", data: sheet} = run(%{"command" => "characters.show", "character" => @slug})
+      ids = Enum.map(sheet.resources, & &1.id)
+
+      refute "hit_die_regains" in ids
+      refute "hit_dice_d6" in ids
+      refute "infernal_legacy_darkness" in ids
+    end
+
+    test "no longer lists resources as a concept type of raw nodes" do
+      %{status: "ok", data: sheet} = run(%{"command" => "characters.show", "character" => @slug})
+
+      refute Enum.any?(sheet.concept_types, &(&1.id == "resource"))
+    end
+  end
+
+  describe "characters.resources" do
+    test "lists resources as the sheet does, and every action" do
+      %{status: "ok", data: sheet} = run(%{"command" => "characters.show", "character" => @slug})
+
+      %{status: "ok", data: data} =
+        run(%{"command" => "characters.resources", "character" => @slug})
+
+      assert data.resources == sheet.resources
+
+      by_id = Map.new(data.actions, &{&1.id, &1})
+
+      assert by_id["spend_hit_die_d10"] == %{
+               id: "spend_hit_die_d10",
+               name: "Spend a Hit Die (d10)",
+               available: true,
+               during: [%{id: "short_rest", name: "Short Rest"}]
+             }
+
+      # Nothing to spend from, and not at 0 hit points.
+      assert by_id["spend_hit_die_d6"].available == false
+
+      assert by_id["death_save"] == %{
+               id: "death_save",
+               name: "Death Saving Throw",
+               available: false,
+               during: nil
+             }
+    end
+
+    test "an unknown character is an error" do
+      assert %{status: "error"} =
+               run(%{"command" => "characters.resources", "character" => "no-such-character"})
+    end
+  end
+end
