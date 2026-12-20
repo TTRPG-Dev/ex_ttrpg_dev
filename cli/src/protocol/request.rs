@@ -251,6 +251,9 @@ pub(crate) enum Request<'a> {
     #[serde(rename = "characters.spells")]
     CharactersSpells { character: &'a str },
 
+    #[serde(rename = "characters.resources")]
+    CharactersResources { character: &'a str },
+
     #[serde(rename = "characters.activate")]
     CharactersActivate {
         character: &'a str,
@@ -587,6 +590,14 @@ mod tests {
                 "roll": "skill_check",
                 "concept": "acrobatics"
             })
+        );
+    }
+
+    #[test]
+    fn serializes_a_resources_request() {
+        assert_eq!(
+            to_value(&Request::CharactersResources { character: "aria" }),
+            serde_json::json!({"command": "characters.resources", "character": "aria"})
         );
     }
 

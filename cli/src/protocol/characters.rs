@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use super::{PendingChoice, TableResult};
+use super::{PendingChoice, ResourceEntry, TableResult};
 
 #[derive(Deserialize)]
 pub(crate) struct CopiedCharacter {
@@ -55,6 +55,9 @@ pub(crate) struct CharacterData {
     pub(crate) concept_types: Vec<ConceptTypeValues>,
     #[serde(default)]
     pub(crate) selected_concepts: Vec<SelectedConcept>,
+    /// The resources the character has. Absent from an engine older than #359.
+    #[serde(default)]
+    pub(crate) resources: Vec<ResourceEntry>,
     #[serde(default)]
     pub(crate) pending_choices: Vec<PendingChoice>,
     #[serde(default)]

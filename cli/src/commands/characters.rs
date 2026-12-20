@@ -5,6 +5,7 @@ use super::build::{
 };
 use super::inventory::handle_inventory;
 use super::links;
+use super::resources::handle_resources;
 use super::table::{self, COMMAND_TABLE};
 use super::{
     CharacterAwardArgs, CmdResult, ConceptRollArgs, DisplayMode, Failed, call_or_report, fail,
@@ -72,6 +73,7 @@ pub(crate) fn handle_characters(
         ["resolve_choice", rest @ ..] => dispatch_resolve_choice(rest, display_mode, engine),
         ["inventory", rest @ ..] => handle_inventory(rest, engine),
         ["spells", slug] => handle_characters_spells(slug, engine),
+        ["resources", rest @ ..] => handle_resources(rest, engine),
         ["prepare", slug, rest @ ..] => {
             let (class, items) = parse_prepare_args(rest)?;
             handle_prepare(slug, &items, class, engine)

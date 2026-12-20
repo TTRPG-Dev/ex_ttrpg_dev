@@ -6,6 +6,7 @@
 mod characters;
 mod inventory;
 mod pager;
+mod resources;
 mod roll;
 mod systems;
 
@@ -15,5 +16,6 @@ pub(crate) use characters::{
 };
 pub(crate) use inventory::print_inventory_response;
 pub(crate) use pager::page_output;
+pub(crate) use resources::{format_actions, format_resources};
 pub(crate) use roll::format_roll;
 pub(crate) use systems::{format_concept_detail, print_concepts_list, print_system_info};

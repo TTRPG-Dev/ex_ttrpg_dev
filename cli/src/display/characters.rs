@@ -38,6 +38,7 @@ pub(crate) fn format_character(c: &CharacterData) -> String {
     if let Some(instance) = &c.instance {
         out.push_str(&format_instance_sections(instance));
     }
+    out.push_str(&super::format_resources(&c.resources));
     for ct in &c.concept_types {
         writeln!(out, "\n{}s:", ct.name).unwrap();
         for concept in &ct.concepts {
@@ -300,6 +301,7 @@ mod tests {
             character_lists: vec![],
             concept_types: vec![],
             selected_concepts: vec![],
+            resources: vec![],
             pending_choices: vec![],
             awarded_xp: None,
             table_result: None,
@@ -436,6 +438,21 @@ mod tests {
             ..minimal_character("Aria")
         };
         assert!(format_character(&c).contains("Levels: Wizard 2 / Rogue 1"));
+    }
+
+    #[test]
+    fn format_character_lists_resources() {
+        let c = CharacterData {
+            resources: vec![crate::protocol::ResourceEntry {
+                id: "hit_points".to_string(),
+                name: "Hit Points".to_string(),
+                current: 7,
+                max: 12,
+                temporary: Some(3),
+            }],
+            ..minimal_character("Aria")
+        };
+        assert!(format_character(&c).contains("\nResources:\n  Hit Points: 7/12 (+3 temporary)\n"));
     }
 
     #[test]

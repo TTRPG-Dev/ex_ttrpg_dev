@@ -199,6 +199,12 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
         completion: Completion::Slug,
     },
     CommandSpec {
+        path: "characters resources",
+        usage: "characters resources <slug>",
+        summary: "List a character's resources and the actions it can take",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
         path: "set display succinct",
         usage: "set display succinct",
         summary: "Succinct character sheet output",
@@ -308,6 +314,7 @@ mod tests {
         "characters inventory set",
         "characters spells",
         "characters prepare",
+        "characters resources",
         "set display succinct",
         "set display default",
         "set display verbose",
