@@ -175,12 +175,20 @@ fn change(req: &Request<'_>, engine: &mut Engine) -> CmdResult {
     Ok(())
 }
 
-fn parse_amount(amount: &str) -> Result<u64, Failed> {
-    amount.parse::<u64>().map_err(|_| {
-        fail(format!(
-            "Error: amount must be a whole number, 0 or more, got: {amount}"
-        ))
-    })
+/// A whole number, 0 or more, that fits the `i64` every resource value is
+/// read back as: a larger one would be saved, then break every reply and
+/// sheet that shows it.
+fn parse_amount(amount: &str) -> Result<i64, Failed> {
+    amount
+        .parse::<i64>()
+        .ok()
+        .filter(|n| *n >= 0)
+        .ok_or_else(|| {
+            fail(format!(
+                "Error: amount must be a whole number from 0 to {}, got: {amount}",
+                i64::MAX
+            ))
+        })
 }
 
 fn list(req: &Request<'_>, engine: &mut Engine) -> CmdResult {
@@ -231,6 +239,21 @@ mod tests {
             .map(|a| a.id.as_str())
             .collect();
         assert_eq!(ids, ["spend_hit_die_d8"]);
+    }
+
+    #[test]
+    fn an_amount_is_a_whole_number_that_fits_an_i64() {
+        assert_eq!(parse_amount("0"), Ok(0));
+        assert_eq!(parse_amount("9223372036854775807"), Ok(i64::MAX));
+        for bad in [
+            "-3",
+            "ten",
+            "1.5",
+            "9223372036854775808",
+            "18446744073709551615",
+        ] {
+            assert_eq!(parse_amount(bad), Err(Failed), "{bad} should be refused");
+        }
     }
 
     #[test]

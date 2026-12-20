@@ -260,7 +260,7 @@ pub(crate) enum Request<'a> {
     CharactersResourcesSpend {
         character: &'a str,
         resource: &'a str,
-        amount: u64,
+        amount: i64,
         #[serde(skip_serializing_if = "Option::is_none")]
         clamp: Option<bool>,
     },
@@ -269,7 +269,7 @@ pub(crate) enum Request<'a> {
     CharactersResourcesRestore {
         character: &'a str,
         resource: &'a str,
-        amount: u64,
+        amount: i64,
     },
 
     /// Sets a resource's temporary pool (temporary hit points).
@@ -277,7 +277,7 @@ pub(crate) enum Request<'a> {
     CharactersResourcesTemp {
         character: &'a str,
         resource: &'a str,
-        amount: u64,
+        amount: i64,
     },
 
     /// Triggers an event, such as a rest.
