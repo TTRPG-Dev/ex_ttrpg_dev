@@ -154,6 +154,15 @@ Gotchas: `/` is fractional division, so a `max` or amount needs
 trigger each other in a cycle fail the load, so there's no runtime cycle
 error.
 
+Over the engine protocol (#359), `Handlers.Table` serves the table-play
+commands (protocol in the `CLI.Server` moduledoc). Every change replies
+with what it did, found by comparing the character before and after
+(`CLI.TableChanges`), so hooks' and rests' side effects are reported
+without the library returning change lists. The sheet and listings leave
+out hidden resources, resources the character has none of (max 0), and
+exchange actions on those (`CLI.ResourcesSheet`). Applied concepts and
+time over the protocol are #359's second part.
+
 ### Grants (level-gated features)
 
 A concept's `grants` make other concepts active while it is active and
