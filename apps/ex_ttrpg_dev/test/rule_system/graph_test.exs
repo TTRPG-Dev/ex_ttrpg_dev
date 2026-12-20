@@ -402,7 +402,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + the Tiefling's two, darkness's granted node and the Infernal Legacy
     #   resource (max, used, current) (#316) = 417
     # + 10 class feature resources (max, used, current) (#279) = 447
-    assert map_size(system.nodes) == 447
+    # + the raging condition (level, applied) (#279) = 449
+    assert map_size(system.nodes) == 449
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end

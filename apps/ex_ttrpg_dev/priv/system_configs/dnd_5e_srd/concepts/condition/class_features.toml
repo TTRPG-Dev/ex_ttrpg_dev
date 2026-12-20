@@ -1,0 +1,31 @@
+# States a class feature puts the character in, kept as conditions so they
+# can be applied, last their time and change the character's rolls. Not
+# Appendix A conditions.
+
+# Rage (SRD 5.0, Barbarian, "Rage"). "While raging, you gain the following
+# benefits if you aren't wearing heavy armor: You have advantage on
+# Strength checks and Strength saving throws." Encoded as advantage on
+# Strength saves and on Athletics (the one Strength skill), off in heavy
+# armor; a Strength check without a skill isn't a roll here.
+#
+# Described, not encoded:
+# - Resistance to bludgeoning, piercing and slashing damage. It's also
+#   lost in heavy armor, and `damage_resistances` metadata can't be gated.
+# - The Rage Damage bonus to Strength melee damage rolls: #314.
+# - No casting or concentrating on spells.
+# - Ending early (knocked unconscious, or a turn without attacking or
+#   taking damage, or as a bonus action): the caller removes it.
+[condition.raging]
+name = "Raging"
+lasts = {amount = 1, unit = "minute"}
+description = """
+While raging, you gain the following benefits if you aren't wearing heavy armor:
+You have advantage on Strength checks and Strength saving throws.
+When you make a melee weapon attack using Strength, you gain a bonus to the damage roll (Rage Damage on the Barbarian table).
+You have resistance to bludgeoning, piercing, and slashing damage.
+If you are able to cast spells, you can't cast them or concentrate on them while raging.
+Your rage lasts for 1 minute. It ends early if you are knocked unconscious or if your turn ends and you haven't attacked a hostile creature since your last turn or taken damage since then. You can also end your rage on your turn as a bonus action."""
+roll_modifiers = [
+  {roll = "saving_throw", target = "strength", kind = "advantage", when = "character_trait('armor_worn').heavy == 0"},
+  {roll = "skill_check", target = "athletics", kind = "advantage", when = "character_trait('armor_worn').heavy == 0"},
+]

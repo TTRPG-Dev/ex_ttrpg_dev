@@ -7,7 +7,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{Character, Decision}
+  alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem}
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
   import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
@@ -25,7 +25,8 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
 
   # A human whose first class is `class` with every ability at `score`
   # (default 14, enough for any multiclass prerequisite). `levels` lists
-  # the class that gained each level after the first.
+  # the class that gained each level after the first; `equipped` the
+  # equipment it wears.
   defp character(system, class, opts \\ []) do
     levels = Keyword.get(opts, :levels, [])
 
@@ -46,7 +47,15 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
             value: Enum.at(@xp, length(levels))
           }
         ],
-        level_classes: levels
+        level_classes: levels,
+        inventory:
+          for id <- Keyword.get(opts, :equipped, []) do
+            %InventoryItem{
+              concept_type: "equipment",
+              concept_id: id,
+              fields: %{"equipped" => true}
+            }
+          end
     }
   end
 
@@ -134,6 +143,38 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
     test "a character without a fighter level can't use it", %{system: system} do
       assert Characters.perform(system, at_level(system, "wizard", 3), "second_wind") ==
                {:error, {:insufficient_resource, "second_wind", 0}}
+    end
+  end
+
+  describe "raging" do
+    defp raging(system, opts \\ []) do
+      barbarian = character(system, "barbarian", opts)
+      {:ok, raging} = Characters.apply_concept(system, barbarian, "condition", "raging")
+      raging
+    end
+
+    test "gives advantage on Strength saves and Athletics checks", %{system: system} do
+      raging = raging(system)
+
+      assert %{mode: :advantage} = Characters.roll!(system, raging, "saving_throw", "strength")
+      assert %{mode: :advantage} = Characters.roll!(system, raging, "skill_check", "athletics")
+      assert %{mode: :normal} = Characters.roll!(system, raging, "saving_throw", "dexterity")
+      assert %{mode: :normal} = Characters.roll!(system, raging, "skill_check", "acrobatics")
+    end
+
+    test "gives nothing in heavy armor", %{system: system} do
+      in_plate = raging(system, equipped: ["plate"])
+
+      assert %{mode: :normal} = Characters.roll!(system, in_plate, "saving_throw", "strength")
+      assert %{mode: :normal} = Characters.roll!(system, in_plate, "skill_check", "athletics")
+    end
+
+    test "lasts 1 minute", %{system: system} do
+      {:ok, later} = Characters.pass_time(system, raging(system), 9, "round")
+      assert Enum.map(later.applied_concepts, & &1.id) == ["raging"]
+
+      {:ok, later} = Characters.pass_time(system, later, 1, "round")
+      assert later.applied_concepts == []
     end
   end
 
