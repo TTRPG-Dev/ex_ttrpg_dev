@@ -29,6 +29,7 @@ defmodule ExTTRPGDev.CLI.AppliedSheetTest do
                name: "Frightened",
                type_name: "Condition",
                level: nil,
+               inactive: false,
                durations: [
                  %{
                    ends_on: [%{event: "turn_end", name: "End of Turn", remaining: 3}],
@@ -42,6 +43,7 @@ defmodule ExTTRPGDev.CLI.AppliedSheetTest do
                name: "Exhaustion",
                type_name: "Condition",
                level: 2,
+               inactive: false,
                durations: [%{ends_on: [], time_left: nil}]
              }
            ]
@@ -54,6 +56,27 @@ defmodule ExTTRPGDev.CLI.AppliedSheetTest do
 
     assert AppliedSheet.applied(system, character) == []
     assert TableChanges.between(system, AppliedSystem.soldier(), character).applied == []
+  end
+
+  test "an entry the system no longer declares is listed inactive, and removing it is reported",
+       %{system: system} do
+    dropped = %ExTTRPGDev.Characters.AppliedConcept{
+      type: "condition",
+      id: "dazed",
+      durations: nil
+    }
+
+    character = %{AppliedSystem.soldier() | applied_concepts: [dropped]}
+
+    assert [%{concept_id: "dazed", name: "dazed", inactive: true, level: nil, durations: []}] =
+             AppliedSheet.applied(system, character)
+
+    {:ok, removed} = Characters.remove_concept(system, character, "condition", "dazed")
+
+    assert removed.applied_concepts == []
+
+    assert %{applied: [%{concept_id: "dazed", applied_before: true, applied: false}]} =
+             TableChanges.between(system, character, removed)
   end
 
   test "time left is shown in the largest unit it's a whole number of", %{system: system} do

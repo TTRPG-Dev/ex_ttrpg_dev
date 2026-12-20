@@ -50,8 +50,15 @@ pub(crate) fn lasts_until_removed(durations: &[DurationEntry]) -> bool {
         .all(|d| d.time_left.is_none() && d.ends_on.is_empty())
 }
 
-/// "Exhaustion (level 2): until removed".
+/// "Exhaustion (level 2): until removed", or "Dazed: no longer in the
+/// system" for an entry the system doesn't declare any more.
 fn applied_line(a: &AppliedEntry) -> String {
+    if a.inactive {
+        return format!(
+            "{}: no longer in the system (it has no effect; remove it)",
+            a.name
+        );
+    }
     let level = a.level.map(|l| format!(" (level {l})")).unwrap_or_default();
     format!("{}{level}: {}", a.name, durations_text(&a.durations))
 }
@@ -104,6 +111,7 @@ mod tests {
             type_name: "Condition".to_string(),
             level,
             durations,
+            inactive: false,
         }
     }
 
@@ -127,6 +135,18 @@ mod tests {
         );
         assert_eq!(duration_text(&cursed), "until Long Rest");
         assert_eq!(duration_text(&indefinite), "until removed");
+    }
+
+    #[test]
+    fn an_inactive_entry_says_it_is_no_longer_in_the_system() {
+        let dazed = AppliedEntry {
+            inactive: true,
+            ..applied("dazed", None, vec![])
+        };
+        assert_eq!(
+            applied_line(&dazed),
+            "dazed: no longer in the system (it has no effect; remove it)"
+        );
     }
 
     #[test]

@@ -5,11 +5,15 @@ defmodule ExTTRPGDev.CLI.AppliedSheet do
 
   `applied/2` gives one entry per applied concept, in the order applied
   (see `ExTTRPGDev.Characters.applied/2`), leaving out those with
-  `hidden = true`, as the sheet leaves out every hidden concept:
+  `hidden = true`, as the sheet leaves out every hidden concept. An entry
+  the system no longer declares (or of a type it no longer lists as
+  appliable) is inactive, but still listed with `inactive: true`, no
+  level and no durations, so the player can see it and remove it:
 
   - `concept_type`, `concept_id`, `name`, and `type_name` (the concept
     type's name, "Condition");
   - `level` — the applied level for a concept with `levels`, else `nil`;
+  - `inactive` — `true` for an entry the system no longer declares;
   - `durations` — one per application still running, each
     `%{ends_on, time_left}`: `ends_on` the events it counts down,
     `[%{event, name, remaining}]`, and `time_left` the time it has left,
@@ -32,11 +36,32 @@ defmodule ExTTRPGDev.CLI.AppliedSheet do
   @spec applied(LoadedSystem.t(), Character.t()) :: [map()]
   def applied(%LoadedSystem{} = system, %Character{} = character) do
     units = TimeRules.units(system.concept_metadata)
+    active = Map.new(Characters.applied(system, character), &{AppliedConcept.key(&1), &1})
 
-    system
-    |> Characters.applied(character)
+    character.applied_concepts
+    |> Enum.uniq_by(&AppliedConcept.key/1)
     |> Enum.reject(&hidden?(system, &1))
-    |> Enum.map(&entry(system, units, &1))
+    |> Enum.map(fn applied ->
+      case Map.fetch(active, AppliedConcept.key(applied)) do
+        {:ok, filled} -> entry(system, units, filled)
+        :error -> inactive_entry(system, applied)
+      end
+    end)
+  end
+
+  # An entry the system no longer declares, or of a type it no longer
+  # lists as appliable: inactive, but listed so the player can see it
+  # and remove it.
+  defp inactive_entry(system, %AppliedConcept{type: type, id: id}) do
+    %{
+      concept_type: type,
+      concept_id: id,
+      name: name(system, {type, id}),
+      type_name: type_name(system, type),
+      level: nil,
+      durations: [],
+      inactive: true
+    }
   end
 
   defp hidden?(system, %AppliedConcept{type: type, id: id}),
@@ -51,7 +76,8 @@ defmodule ExTTRPGDev.CLI.AppliedSheet do
       name: meta["name"] || id,
       type_name: type_name(system, type),
       level: if(AppliedRules.levels(meta), do: applied.level),
-      durations: Enum.map(applied.durations, &duration(system, units, &1))
+      durations: Enum.map(applied.durations, &duration(system, units, &1)),
+      inactive: false
     }
   end
 

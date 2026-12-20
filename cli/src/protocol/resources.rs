@@ -100,6 +100,10 @@ pub(crate) struct AppliedEntry {
     pub(crate) type_name: String,
     pub(crate) level: Option<i64>,
     pub(crate) durations: Vec<DurationEntry>,
+    /// The system no longer declares it: it has no effect, and is listed
+    /// so it can be removed.
+    #[serde(default)]
+    pub(crate) inactive: bool,
 }
 
 /// An applied concept (a condition) that was applied, removed, or whose
