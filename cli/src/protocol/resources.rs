@@ -70,8 +70,41 @@ pub(crate) struct ResourceChange {
     pub(crate) max: Option<i64>,
 }
 
+/// An event a duration counts down, and how many more it takes.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct CountdownEntry {
+    pub(crate) name: String,
+    pub(crate) remaining: i64,
+}
+
+/// Time a duration has left, in the largest whole unit.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct TimeLeftEntry {
+    pub(crate) amount: i64,
+    pub(crate) unit_name: String,
+}
+
+/// How long one application of an applied concept has left. With
+/// neither countdowns nor time, it lasts until removed.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct DurationEntry {
+    pub(crate) ends_on: Vec<CountdownEntry>,
+    pub(crate) time_left: Option<TimeLeftEntry>,
+}
+
+/// A concept applied to the character (a condition), with its level
+/// (`None` for a concept without levels) and each running duration.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct AppliedEntry {
+    pub(crate) name: String,
+    pub(crate) type_name: String,
+    pub(crate) level: Option<i64>,
+    pub(crate) durations: Vec<DurationEntry>,
+}
+
 /// An applied concept (a condition) that was applied, removed, or whose
-/// level changed. Levels are `None` for a concept without levels.
+/// level or durations changed. Levels are `None` for a concept without
+/// levels; `durations` are what it has left after the change.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 pub(crate) struct AppliedChange {
     pub(crate) name: String,
@@ -79,6 +112,8 @@ pub(crate) struct AppliedChange {
     pub(crate) applied: bool,
     pub(crate) level_before: Option<i64>,
     pub(crate) level: Option<i64>,
+    #[serde(default)]
+    pub(crate) durations: Vec<DurationEntry>,
 }
 
 /// What a change did to the character, hooks and all.

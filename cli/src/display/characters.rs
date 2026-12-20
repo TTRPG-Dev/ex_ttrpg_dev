@@ -39,6 +39,7 @@ pub(crate) fn format_character(c: &CharacterData) -> String {
         out.push_str(&format_instance_sections(instance));
     }
     out.push_str(&super::format_resources(&c.resources));
+    out.push_str(&super::format_applied(&c.applied));
     for ct in &c.concept_types {
         writeln!(out, "\n{}s:", ct.name).unwrap();
         for concept in &ct.concepts {
@@ -302,6 +303,7 @@ mod tests {
             concept_types: vec![],
             selected_concepts: vec![],
             resources: vec![],
+            applied: vec![],
             pending_choices: vec![],
             awarded_xp: None,
             table_result: None,

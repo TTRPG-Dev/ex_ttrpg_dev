@@ -2,6 +2,7 @@
 
 use std::fmt::Write;
 
+use super::applied::{durations_text, lasts_until_removed};
 use crate::protocol::{
     ActionEntry, ActionResult, AppliedChange, ResourceChange, ResourceEntry, TableChanges,
 };
@@ -86,18 +87,27 @@ fn resource_change_line(r: &ResourceChange) -> String {
     format!("{}: {}", r.name, parts.join("; "))
 }
 
-/// "Unconscious applied", "Poisoned ended", "Exhaustion level 2 → 1".
+/// "Unconscious applied", "Poisoned applied: 1 hour left", "Poisoned
+/// ended", "Exhaustion level 2 → 1", "Frightened: 5 rounds left". How long
+/// it lasts is left out for a concept that lasts until removed, which is
+/// most conditions: saying so on every change would be noise.
 fn applied_change_line(a: &AppliedChange) -> String {
     let level = |level: Option<i64>| level.map(|l| format!(" (level {l})")).unwrap_or_default();
+    let lasts = if lasts_until_removed(&a.durations) {
+        String::new()
+    } else {
+        format!(": {}", durations_text(&a.durations))
+    };
     match (a.applied_before, a.applied) {
-        (false, true) => format!("{} applied{}", a.name, level(a.level)),
+        (false, true) => format!("{} applied{}{lasts}", a.name, level(a.level)),
         (true, false) => format!("{} ended", a.name),
-        _ => format!(
+        _ if a.level_before != a.level => format!(
             "{} level {} → {}",
             a.name,
             a.level_before.unwrap_or(0),
             a.level.unwrap_or(0)
         ),
+        _ => format!("{}{lasts}", a.name),
     }
 }
 
@@ -262,6 +272,7 @@ mod tests {
             applied: now.0,
             level_before: before.1,
             level: now.1,
+            durations: vec![],
         }
     }
 
@@ -314,6 +325,27 @@ mod tests {
         for (change, line) in cases {
             assert_eq!(applied_change_line(&change), line);
         }
+    }
+
+    #[test]
+    fn a_duration_change_shows_what_is_left() {
+        let durations = vec![crate::protocol::DurationEntry {
+            ends_on: vec![],
+            time_left: Some(crate::protocol::TimeLeftEntry {
+                amount: 5,
+                unit_name: "Round".to_string(),
+            }),
+        }];
+        let passed = AppliedChange {
+            durations: durations.clone(),
+            ..applied("Frightened", (true, None), (true, None))
+        };
+        let new = AppliedChange {
+            durations,
+            ..applied("Poisoned", (false, None), (true, None))
+        };
+        assert_eq!(applied_change_line(&passed), "Frightened: 5 rounds left");
+        assert_eq!(applied_change_line(&new), "Poisoned applied: 5 rounds left");
     }
 
     #[test]
