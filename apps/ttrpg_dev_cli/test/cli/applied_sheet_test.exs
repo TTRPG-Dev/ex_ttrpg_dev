@@ -1,10 +1,11 @@
 defmodule ExTTRPGDev.CLI.AppliedSheetTest do
-  # The sheet's applied-concepts section (#359).
+  # The sheet's applied-concepts section, and changes to applied concepts
+  # in table-play reports (#359).
   use ExUnit.Case, async: true
   doctest ExTTRPGDev.CLI.AppliedSheet
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.CLI.AppliedSheet
+  alias ExTTRPGDev.CLI.{AppliedSheet, TableChanges}
   alias ExTTRPGDev.CLI.Test.AppliedSystem
 
   setup_all do
@@ -56,5 +57,36 @@ defmodule ExTTRPGDev.CLI.AppliedSheetTest do
     # 8 hours less 6 seconds is 4799 rounds.
     assert [%{durations: [%{time_left: %{amount: 4799, unit: "round", unit_name: "Round"}}]}] =
              AppliedSheet.applied(system, passed)
+  end
+
+  describe "TableChanges" do
+    test "applying again reports the concept's new duration", %{system: system} do
+      once = apply!(system, AppliedSystem.soldier(), "frightened")
+      twice = apply!(system, once, "frightened", lasts: %{"amount" => 1, "unit" => "hour"})
+
+      assert %{
+               applied: [
+                 %{concept_id: "frightened", applied_before: true, applied: true} = change
+               ]
+             } =
+               TableChanges.between(system, once, twice)
+
+      assert length(change.durations) == 2
+    end
+
+    test "passing time reports what's left, and a duration running out as ended",
+         %{system: system} do
+      character = apply!(system, AppliedSystem.soldier(), "frightened")
+      {:ok, later} = Characters.pass_time(system, character, 5, "round")
+      {:ok, gone} = Characters.pass_time(system, later, 5, "round")
+
+      assert %{
+               applied: [%{applied: true, durations: [%{time_left: %{amount: 5, unit: "round"}}]}]
+             } =
+               TableChanges.between(system, character, later)
+
+      assert %{applied: [%{applied_before: true, applied: false, durations: []}]} =
+               TableChanges.between(system, later, gone)
+    end
   end
 end
