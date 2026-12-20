@@ -1,6 +1,9 @@
-//! Table play: a character's resources and resource actions.
+//! Table play: a character's resources and resource actions, and what a
+//! change to them did.
 
 use serde::Deserialize;
+
+use super::ConceptRollResult;
 
 /// One resource the character has: hit points, Hit Dice, a feature's uses.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -37,4 +40,70 @@ pub(crate) struct ActionEntry {
 pub(crate) struct ResourcesResponse {
     pub(crate) resources: Vec<ResourceEntry>,
     pub(crate) actions: Vec<ActionEntry>,
+}
+
+/// A resource whose current value, temporary pool or max changed.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct ResourceChange {
+    pub(crate) name: String,
+    pub(crate) current_before: Option<i64>,
+    pub(crate) current: i64,
+    pub(crate) temporary_before: Option<i64>,
+    pub(crate) temporary: Option<i64>,
+    pub(crate) max_before: Option<i64>,
+    pub(crate) max: i64,
+}
+
+/// An applied concept (a condition) that was applied, removed, or whose
+/// level changed. Levels are `None` for a concept without levels.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct AppliedChange {
+    pub(crate) name: String,
+    pub(crate) applied_before: bool,
+    pub(crate) applied: bool,
+    pub(crate) level_before: Option<i64>,
+    pub(crate) level: Option<i64>,
+}
+
+/// What a change did to the character, hooks and all.
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+pub(crate) struct TableChanges {
+    pub(crate) resources: Vec<ResourceChange>,
+    pub(crate) applied: Vec<AppliedChange>,
+}
+
+/// What performing an action gave: an exchange's roll and amount
+/// restored, or a rolled outcome action's roll.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub(crate) enum ActionResult {
+    Exchange {
+        rolled: Option<i64>,
+        restored: Option<i64>,
+    },
+    Rolled {
+        roll: i64,
+        total: i64,
+        /// The 1-based outcome matched; `None` when none did.
+        outcome: Option<i64>,
+        /// A made roll (a death save as a saving throw), or `None` for
+        /// plain dice.
+        roll_result: Option<Box<ConceptRollResult>>,
+    },
+}
+
+/// The reply to every command that changes resources: what changed,
+/// plus what the command itself gives.
+#[derive(Deserialize)]
+pub(crate) struct ChangeResponse {
+    pub(crate) changes: TableChanges,
+    /// A spend's amount left over past 0 (with `--clamp`).
+    #[serde(default)]
+    pub(crate) overflow: Option<i64>,
+    /// The event triggered.
+    #[serde(default)]
+    pub(crate) event: Option<EventRef>,
+    /// What performing an action gave.
+    #[serde(default)]
+    pub(crate) result: Option<ActionResult>,
 }

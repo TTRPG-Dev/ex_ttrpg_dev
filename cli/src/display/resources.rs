@@ -2,7 +2,9 @@
 
 use std::fmt::Write;
 
-use crate::protocol::{ActionEntry, ResourceEntry};
+use crate::protocol::{
+    ActionEntry, ActionResult, AppliedChange, ResourceChange, ResourceEntry, TableChanges,
+};
 
 /// "Hit Points: 7/12 (+3 temporary)"; the temporary pool only while it
 /// holds something.
@@ -45,6 +47,96 @@ fn action_line(a: &ActionEntry) -> String {
 /// "\nActions:" and a line per action, or nothing for none.
 pub(crate) fn format_actions(actions: &[ActionEntry]) -> String {
     section("Actions", actions.iter().map(action_line))
+}
+
+/// "Hit Points: 12 → 7; temporary 3 → 0": each of current, temporary pool
+/// and max that changed. A value the resource didn't have before (a
+/// resource new to the system) reads as 0.
+fn resource_change_line(r: &ResourceChange) -> String {
+    let mut parts = Vec::new();
+    let before = |value: Option<i64>| value.unwrap_or(0);
+    if r.current_before != Some(r.current) {
+        parts.push(format!("{} → {}", before(r.current_before), r.current));
+    }
+    if r.temporary_before != r.temporary {
+        let now = r.temporary.unwrap_or(0);
+        parts.push(format!("temporary {} → {now}", before(r.temporary_before)));
+    }
+    if r.max_before != Some(r.max) {
+        parts.push(format!("max {} → {}", before(r.max_before), r.max));
+    }
+    format!("{}: {}", r.name, parts.join("; "))
+}
+
+/// "Unconscious applied", "Poisoned ended", "Exhaustion level 2 → 1".
+fn applied_change_line(a: &AppliedChange) -> String {
+    let level = |level: Option<i64>| level.map(|l| format!(" (level {l})")).unwrap_or_default();
+    match (a.applied_before, a.applied) {
+        (false, true) => format!("{} applied{}", a.name, level(a.level)),
+        (true, false) => format!("{} ended", a.name),
+        _ => format!(
+            "{} level {} → {}",
+            a.name,
+            a.level_before.unwrap_or(0),
+            a.level.unwrap_or(0)
+        ),
+    }
+}
+
+/// A line per resource and applied concept that changed, then what a
+/// clamped spend left over, or "No change." for none of them.
+pub(crate) fn format_changes(changes: &TableChanges, overflow: Option<i64>) -> String {
+    let mut out = String::new();
+    for r in &changes.resources {
+        writeln!(out, "{}", resource_change_line(r)).unwrap();
+    }
+    for a in &changes.applied {
+        writeln!(out, "{}", applied_change_line(a)).unwrap();
+    }
+    if let Some(left) = overflow.filter(|n| *n > 0) {
+        writeln!(out, "{left} left over past 0").unwrap();
+    }
+    if out.is_empty() {
+        out.push_str("No change.\n");
+    }
+    out
+}
+
+/// "Rolled 7, total 9." (just "Rolled 7." when they're the same).
+fn rolled_line(roll: i64, total: i64) -> String {
+    if roll == total {
+        format!("Rolled {roll}.\n")
+    } else {
+        format!("Rolled {roll}, total {total}.\n")
+    }
+}
+
+/// What performing an action rolled, before what it changed. A made roll
+/// (a death save as a saving throw) is shown as `characters roll` shows
+/// it; an exchange without dice shows nothing.
+pub(crate) fn format_action_result(result: &ActionResult) -> String {
+    match result {
+        ActionResult::Exchange {
+            rolled: Some(rolled),
+            restored: Some(restored),
+        } => rolled_line(*rolled, *restored),
+        ActionResult::Exchange { .. } => String::new(),
+        ActionResult::Rolled {
+            roll,
+            total,
+            outcome,
+            roll_result,
+        } => {
+            let mut out = match roll_result {
+                Some(made) => super::format_roll(made),
+                None => rolled_line(*roll, *total),
+            };
+            if outcome.is_none() {
+                out.push_str("No outcome matched.\n");
+            }
+            out
+        }
+    }
 }
 
 #[cfg(test)]
@@ -104,6 +196,111 @@ mod tests {
         assert_eq!(
             out,
             "\nActions:\n  Death Saving Throw (not available now)\n  Spend a Hit Die (d10), during Short Rest\n"
+        );
+    }
+
+    fn hit_points(current: (i64, i64), temporary: (i64, i64)) -> ResourceChange {
+        ResourceChange {
+            name: "Hit Points".to_string(),
+            current_before: Some(current.0),
+            current: current.1,
+            temporary_before: Some(temporary.0),
+            temporary: Some(temporary.1),
+            max_before: Some(12),
+            max: 12,
+        }
+    }
+
+    fn applied(name: &str, before: (bool, Option<i64>), now: (bool, Option<i64>)) -> AppliedChange {
+        AppliedChange {
+            name: name.to_string(),
+            applied_before: before.0,
+            applied: now.0,
+            level_before: before.1,
+            level: now.1,
+        }
+    }
+
+    #[test]
+    fn changes_show_what_moved_and_what_a_hook_did() {
+        let changes = TableChanges {
+            resources: vec![hit_points((7, 0), (3, 0))],
+            applied: vec![applied("Unconscious", (false, None), (true, None))],
+        };
+        assert_eq!(
+            format_changes(&changes, Some(8)),
+            "Hit Points: 7 → 0; temporary 3 → 0\nUnconscious applied\n8 left over past 0\n"
+        );
+    }
+
+    #[test]
+    fn a_change_to_the_temporary_pool_or_max_alone_shows_only_that() {
+        let temp_only = hit_points((12, 12), (0, 5));
+        let lower_max = ResourceChange {
+            max: 6,
+            current: 6,
+            ..hit_points((12, 6), (0, 0))
+        };
+        assert_eq!(
+            resource_change_line(&temp_only),
+            "Hit Points: temporary 0 → 5"
+        );
+        assert_eq!(
+            resource_change_line(&lower_max),
+            "Hit Points: 12 → 6; max 12 → 6"
+        );
+    }
+
+    #[test]
+    fn applied_concepts_show_applied_ended_and_level_changes() {
+        let cases = [
+            (
+                applied("Exhaustion", (false, None), (true, Some(1))),
+                "Exhaustion applied (level 1)",
+            ),
+            (
+                applied("Poisoned", (true, None), (false, None)),
+                "Poisoned ended",
+            ),
+            (
+                applied("Exhaustion", (true, Some(2)), (true, Some(1))),
+                "Exhaustion level 2 → 1",
+            ),
+        ];
+        for (change, line) in cases {
+            assert_eq!(applied_change_line(&change), line);
+        }
+    }
+
+    #[test]
+    fn nothing_changed_says_so_and_zero_overflow_is_not_shown() {
+        assert_eq!(
+            format_changes(&TableChanges::default(), Some(0)),
+            "No change.\n"
+        );
+    }
+
+    #[test]
+    fn an_action_result_shows_its_roll() {
+        let exchange = ActionResult::Exchange {
+            rolled: Some(7),
+            restored: Some(9),
+        };
+        let no_dice = ActionResult::Exchange {
+            rolled: None,
+            restored: None,
+        };
+        let unmatched = ActionResult::Rolled {
+            roll: 4,
+            total: 4,
+            outcome: None,
+            roll_result: None,
+        };
+        assert_eq!(format_action_result(&exchange), "Rolled 7, total 9.\n");
+        assert_eq!(format_action_result(&no_dice), "");
+        assert_eq!(
+            format_action_result(&unmatched),
+            "Rolled 4.\nNo outcome matched.\n"
         );
     }
 }

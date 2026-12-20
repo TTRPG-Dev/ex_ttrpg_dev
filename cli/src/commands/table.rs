@@ -200,8 +200,41 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
     },
     CommandSpec {
         path: "characters resources",
-        usage: "characters resources <slug>",
+        usage: "characters resources <slug>\n\
+                \x20      characters resources spend <slug> <resource> <amount> [--clamp]\n\
+                \x20      characters resources restore <slug> <resource> <amount>\n\
+                \x20      characters resources temp <slug> <resource> <amount>",
         summary: "List a character's resources and the actions it can take",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters resources spend",
+        usage: "characters resources spend <slug> <resource> <amount> [--clamp]",
+        summary: "Spend a resource (--clamp stops at 0 and reports what's left over)",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters resources restore",
+        usage: "characters resources restore <slug> <resource> <amount>",
+        summary: "Restore a resource, never past its max",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters resources temp",
+        usage: "characters resources temp <slug> <resource> <amount>",
+        summary: "Set a resource's temporary pool (temporary hit points)",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters event",
+        usage: "characters event <slug> <event>",
+        summary: "Trigger an event for a character, such as a short or long rest",
+        completion: Completion::Slug,
+    },
+    CommandSpec {
+        path: "characters perform",
+        usage: "characters perform <slug> <action> [--during <event>]",
+        summary: "Perform a resource action (--during names the event under way)",
         completion: Completion::Slug,
     },
     CommandSpec {
@@ -315,6 +348,11 @@ mod tests {
         "characters spells",
         "characters prepare",
         "characters resources",
+        "characters resources spend",
+        "characters resources restore",
+        "characters resources temp",
+        "characters event",
+        "characters perform",
         "set display succinct",
         "set display default",
         "set display verbose",

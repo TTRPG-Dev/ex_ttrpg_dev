@@ -5,7 +5,7 @@ use super::build::{
 };
 use super::inventory::handle_inventory;
 use super::links;
-use super::resources::handle_resources;
+use super::resources::{handle_event, handle_perform, handle_resources};
 use super::table::{self, COMMAND_TABLE};
 use super::{
     CharacterAwardArgs, CmdResult, ConceptRollArgs, DisplayMode, Failed, call_or_report, fail,
@@ -74,6 +74,8 @@ pub(crate) fn handle_characters(
         ["inventory", rest @ ..] => handle_inventory(rest, engine),
         ["spells", slug] => handle_characters_spells(slug, engine),
         ["resources", rest @ ..] => handle_resources(rest, engine),
+        ["event", rest @ ..] => handle_event(rest, engine),
+        ["perform", rest @ ..] => handle_perform(rest, engine),
         ["prepare", slug, rest @ ..] => {
             let (class, items) = parse_prepare_args(rest)?;
             handle_prepare(slug, &items, class, engine)
@@ -91,8 +93,13 @@ pub(crate) fn handle_characters(
 // "characters inventory"'s own usage already lists these as continuation
 // lines; their standalone rows are skipped in the overview below so it
 // doesn't show each of them twice.
-const COVERED_BY_INVENTORY_USAGE: &[&str] =
-    &["characters inventory add", "characters inventory set"];
+const COVERED_BY_INVENTORY_USAGE: &[&str] = &[
+    "characters inventory add",
+    "characters inventory set",
+    "characters resources spend",
+    "characters resources restore",
+    "characters resources temp",
+];
 
 /// Always succeeds; returns a [`CmdResult`] so dispatch can end with it.
 fn print_characters_usage() -> CmdResult {

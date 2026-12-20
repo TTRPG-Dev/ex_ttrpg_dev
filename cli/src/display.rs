@@ -16,6 +16,8 @@ pub(crate) use characters::{
 };
 pub(crate) use inventory::print_inventory_response;
 pub(crate) use pager::page_output;
-pub(crate) use resources::{format_actions, format_resources};
+pub(crate) use resources::{
+    format_action_result, format_actions, format_changes, format_resources,
+};
 pub(crate) use roll::format_roll;
 pub(crate) use systems::{format_concept_detail, print_concepts_list, print_system_info};
