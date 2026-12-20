@@ -90,7 +90,8 @@ fn resource_change_line(r: &ResourceChange) -> String {
 /// "Unconscious applied", "Poisoned applied: 1 hour left", "Poisoned
 /// ended", "Exhaustion level 2 → 1", "Frightened: 5 rounds left". How long
 /// it lasts is left out for a concept that lasts until removed, which is
-/// most conditions: saying so on every change would be noise.
+/// most conditions: saying so on every change would be noise. The
+/// exception is a change to its durations alone, where that's the news.
 fn applied_change_line(a: &AppliedChange) -> String {
     let level = |level: Option<i64>| level.map(|l| format!(" (level {l})")).unwrap_or_default();
     let lasts = if lasts_until_removed(&a.durations) {
@@ -107,6 +108,7 @@ fn applied_change_line(a: &AppliedChange) -> String {
             a.level_before.unwrap_or(0),
             a.level.unwrap_or(0)
         ),
+        _ if lasts.is_empty() => format!("{}: now lasts until removed", a.name),
         _ => format!("{}{lasts}", a.name),
     }
 }
@@ -346,6 +348,17 @@ mod tests {
         };
         assert_eq!(applied_change_line(&passed), "Frightened: 5 rounds left");
         assert_eq!(applied_change_line(&new), "Poisoned applied: 5 rounds left");
+    }
+
+    #[test]
+    fn a_duration_change_to_until_removed_says_so() {
+        // Its timed duration was swapped for, or outlasted by, one that
+        // never ends: still applied, same level, nothing left to count.
+        let now_indefinite = applied("Poisoned", (true, None), (true, None));
+        assert_eq!(
+            applied_change_line(&now_indefinite),
+            "Poisoned: now lasts until removed"
+        );
     }
 
     #[test]
