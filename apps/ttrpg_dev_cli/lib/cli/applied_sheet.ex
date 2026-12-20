@@ -100,7 +100,7 @@ defmodule ExTTRPGDev.CLI.AppliedSheet do
   defp time_left(system, units, %TimeLeft{remaining: remaining, unit: unit}) do
     {amount, unit} =
       case Map.fetch(units, unit) do
-        {:ok, factor} -> largest_whole_unit(units, remaining * factor)
+        {:ok, factor} -> largest_whole_unit(units, remaining * factor, unit)
         :error -> {remaining, unit}
       end
 
@@ -110,6 +110,8 @@ defmodule ExTTRPGDev.CLI.AppliedSheet do
   @doc """
   `base` base units as `{amount, unit}` in the largest of `units` (from
   `ExTTRPGDev.RuleSystem.TimeRules.units/1`) it's a whole number of.
+  Between units of the same length, `prefer` (the unit the time was saved
+  in) wins, then the larger id, so the choice never depends on map order.
 
       iex> units = %{"second" => 1, "round" => 6, "minute" => 60}
       iex> ExTTRPGDev.CLI.AppliedSheet.largest_whole_unit(units, 600)
@@ -118,14 +120,19 @@ defmodule ExTTRPGDev.CLI.AppliedSheet do
       {11, "round"}
       iex> ExTTRPGDev.CLI.AppliedSheet.largest_whole_unit(units, 7)
       {7, "second"}
+      iex> tied = %{"second" => 1, "round" => 6, "turn" => 6}
+      iex> ExTTRPGDev.CLI.AppliedSheet.largest_whole_unit(tied, 60, "round")
+      {10, "round"}
+      iex> ExTTRPGDev.CLI.AppliedSheet.largest_whole_unit(tied, 60, "second")
+      {10, "turn"}
   """
-  @spec largest_whole_unit(%{String.t() => pos_integer()}, pos_integer()) ::
+  @spec largest_whole_unit(%{String.t() => pos_integer()}, pos_integer(), String.t() | nil) ::
           {pos_integer(), String.t()}
-  def largest_whole_unit(units, base) do
+  def largest_whole_unit(units, base, prefer \\ nil) do
     {unit, factor} =
       units
       |> Enum.filter(fn {_unit, factor} -> rem(base, factor) == 0 end)
-      |> Enum.max_by(fn {unit, factor} -> {factor, unit} end)
+      |> Enum.max_by(fn {unit, factor} -> {factor, unit == prefer, unit} end)
 
     {div(base, factor), unit}
   end
