@@ -188,7 +188,7 @@ nodes to every concept of those types, fed by `Character.applied_concepts`
 (`%AppliedConcept{type, id, level, durations}`), so `when` reads them without
 DAG cycles. Format (`levels`, `ends_on`, `lasts`, `reduced_on`) and what
 fails the load: `RuleSystem.AppliedRules`. At the table:
-`Characters.apply_concept/5` (levels and durations), `remove_concept/4`,
+`Characters.apply_concept/5` (levels and durations), `applied/2`, `remove_concept/4`,
 `trigger_event/3` (counts durations down) and `pass_time/4`.
 
 Each application adds its own `%Duration{}` to the entry (SRD: "each

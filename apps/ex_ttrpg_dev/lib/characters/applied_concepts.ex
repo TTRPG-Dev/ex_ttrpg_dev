@@ -360,6 +360,19 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   end
 
   @doc """
+  The character's applied concepts, each with its durations filled in.
+
+  See `ExTTRPGDev.Characters.applied/2` for documentation.
+  """
+  def applied(%LoadedSystem{} = system, %Character{} = character) do
+    for key <- active_keys(system, character) do
+      entry = Enum.find(character.applied_concepts, &(AppliedConcept.key(&1) == key))
+      durations = entry.durations || default_durations(system, system.concept_metadata[key])
+      %{entry | durations: durations}
+    end
+  end
+
+  @doc """
   The effects through which the character's applied list reaches each
   applied concept's `level` node. They're fixed values with no source, so
   they add nothing to the DAG.
