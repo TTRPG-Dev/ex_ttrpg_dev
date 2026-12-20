@@ -1,0 +1,76 @@
+defmodule ExTTRPGDevTest.Characters.ResourceActions do
+  use ExUnit.Case, async: true
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDevTest.DeathSavesFixture
+  alias ExTTRPGDevTest.ResourcesFixture
+
+  setup_all do
+    {:ok, system: ResourcesFixture.system!(), death_saves: DeathSavesFixture.system!()}
+  end
+
+  defp usage(used, temporary \\ 0), do: %{used: used, temporary: temporary}
+
+  describe "resource_actions/2" do
+    test "lists every action with the events it's limited to", %{system: system} do
+      assert Characters.resource_actions(system, ResourcesFixture.character(level: 2)) ==
+               {:ok,
+                %{
+                  "spend_hit_die" => %{available: true, during: ["short_rest"]},
+                  "second_wind" => %{available: true, during: nil}
+                }}
+    end
+
+    test "an exchange is unavailable while its spend isn't affordable", %{system: system} do
+      character =
+        ResourcesFixture.character(level: 2, resource_usage: %{"hit_dice" => usage(2)})
+
+      {:ok, actions} = Characters.resource_actions(system, character)
+
+      assert actions["spend_hit_die"].available == false
+      assert actions["second_wind"].available == true
+
+      assert Characters.perform(system, character, "spend_hit_die", during: "short_rest") ==
+               {:error, {:insufficient_resource, "hit_dice", 0}}
+    end
+
+    test "an action is available only while its available_when holds",
+         %{death_saves: system} do
+      {:ok, standing} = Characters.resource_actions(system, DeathSavesFixture.character())
+
+      down = DeathSavesFixture.character(resource_usage: %{"hit_points" => usage(67)})
+      {:ok, dying} = Characters.resource_actions(system, down)
+
+      assert standing["death_save"] == %{available: false, during: nil}
+      assert dying["death_save"] == %{available: true, during: nil}
+    end
+
+    test "a number from available_when is truthy unless 0" do
+      system = death_saves_with_condition("resource('hit_points').current")
+      hurt = DeathSavesFixture.character(resource_usage: %{"hit_points" => usage(1)})
+      down = DeathSavesFixture.character(resource_usage: %{"hit_points" => usage(67)})
+
+      assert {:ok, %{"death_save" => %{available: true}}} =
+               Characters.resource_actions(system, hurt)
+
+      assert {:ok, %{"death_save" => %{available: false}}} =
+               Characters.resource_actions(system, down)
+    end
+
+    test "an available_when that gives neither a boolean nor a number is an error",
+         %{} do
+      system = death_saves_with_condition("dice(1, 4)")
+
+      assert {:error, {:invalid_action_condition, "death_save", {:not_a_condition, _}}} =
+               Characters.resource_actions(system, DeathSavesFixture.character())
+    end
+  end
+
+  defp death_saves_with_condition(formula) do
+    DeathSavesFixture.system_with(
+      "concepts/resources.toml",
+      ~s|available_when = "resource('hit_points').current == 0"\nroll = "1d20"|,
+      ~s|available_when = "#{formula}"\nroll = "1d20"|
+    )
+  end
+end

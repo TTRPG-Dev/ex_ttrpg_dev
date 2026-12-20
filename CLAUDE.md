@@ -146,7 +146,8 @@ Format: `RuleSystem.ResourceRules` (resources, events, actions, `keeps`,
 `depletes_on`, whole-number amounts), `RuleSystem.ResourceHookRules`
 (`on_depleted` / `on_replenished`) and `RuleSystem.RolledActionRules` (rolled
 outcome actions such as death saves). At the table: `Characters.resources/2`,
-`spend/5`, `restore/4`, `set_temporary/4`, `trigger_event/3`, `perform/4`.
+`resource_actions/2`, `spend/5`, `restore/4`, `set_temporary/4`,
+`trigger_event/3`, `perform/4`.
 
 Gotchas: `/` is fractional division, so a `max` or amount needs
 `floor`/`ceil`, or it fails at the table, not the load. Hooks that could

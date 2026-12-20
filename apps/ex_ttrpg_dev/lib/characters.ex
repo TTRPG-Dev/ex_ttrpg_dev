@@ -919,6 +919,39 @@ defmodule ExTTRPGDev.Characters do
   defdelegate resources(system, character), to: Resources
 
   @doc """
+  Returns every resource action the system declares (see "Resources,
+  events and resource actions" in `ExTTRPGDev.RuleSystem.ResourceRules`),
+  for a caller offering the character the actions open to it:
+  `{:ok, actions}`, keyed by action ID.
+
+  Each value is `%{available: boolean, during: events}`:
+
+  - `available` — `perform/4` wouldn't refuse it for the character's
+    state: its `available_when` holds (or it has none) and, for an
+    exchange, the character has enough of the resource it spends
+    (temporary pool included). A rolled outcome action spends nothing.
+  - `during` — the events it may only be performed in (its `during`), or
+    `nil` when it isn't limited. `available` doesn't read it: the library
+    can't know which event is under way, so the caller passes it to
+    `perform/4` as `:during`.
+
+  A restore's or roll's formula isn't evaluated, so an action listed as
+  available can still fail as `perform/4` describes.
+
+      Characters.resource_actions(system, character)
+      #=> {:ok, %{"death_save" => %{available: false, during: nil},
+      #=>        "spend_hit_die" => %{available: true, during: ["short_rest"]}}}
+
+  Returns `{:error, reason}`:
+
+  - `{:evaluation_failed, reason}` — see `spend/5`
+  - `{:invalid_action_condition, id, reason}` — an action's
+    `available_when` failed to evaluate, or gave neither a boolean nor a
+    number
+  """
+  defdelegate resource_actions(system, character), to: Resources
+
+  @doc """
   Spends `amount` (a non-negative integer) of a resource: taking damage,
   casting a spell, using a limited-use feature.
 
