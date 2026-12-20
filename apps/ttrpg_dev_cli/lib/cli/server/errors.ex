@@ -287,6 +287,12 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:invalid_lasts, {type, id}, reason}),
     do: "invalid lasts for #{type}('#{id}'): #{inspect(reason)}"
 
+  def message({:duration_too_long, :lasts, max}),
+    do: "that's too long to keep: at most #{max} of the system's smallest time unit"
+
+  def message({:duration_too_long, :ends_on, max}),
+    do: "an event count that high is too long to keep: at most #{max}"
+
   def message(:no_time_units), do: "this system has no time units, so time can't pass"
   def message({:unknown_time_unit, unit}), do: "unknown time unit: #{inspect(unit)}"
 

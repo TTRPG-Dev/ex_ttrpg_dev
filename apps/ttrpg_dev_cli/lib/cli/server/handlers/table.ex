@@ -18,7 +18,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.CLI.{ResourcesSheet, RollResult, TableChanges}
   alias ExTTRPGDev.CLI.Server.Errors
-  alias ExTTRPGDev.RuleSystem.Vocabulary
+  alias ExTTRPGDev.RuleSystem.{TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems
 
   def handle(%{"command" => "characters.resources", "character" => slug}, state) do
@@ -87,7 +87,12 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
   def handle(%{"command" => "characters.apply", "character" => slug} = msg, state)
       when is_map_key(msg, "concept_type") and is_map_key(msg, "concept_id") do
     %{"concept_type" => type, "concept_id" => id} = msg
-    change(slug, state, &Characters.apply_concept(&1, &2, type, id, apply_options(msg)))
+    options = apply_options(msg)
+
+    change(slug, state, fn system, character ->
+      with :ok <- check_duration_size(system, options),
+           do: Characters.apply_concept(system, character, type, id, options)
+    end)
   end
 
   def handle(%{"command" => "characters.remove", "character" => slug} = msg, state)
@@ -131,6 +136,37 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
     |> call.(character)
     |> reply({system, character}, extra, state)
   end
+
+  # The CLI reads durations back as 64-bit integers: a time left (in the
+  # system's base unit) or countdown past that would be saved, then break
+  # every sheet and reply that shows it. Malformed values pass here and
+  # are refused by the library with its reason.
+  @max_readable 9_223_372_036_854_775_807
+
+  defp check_duration_size(system, options) do
+    cond do
+      lasts_base(system, options[:lasts]) > @max_readable ->
+        {:error, {:duration_too_long, :lasts, @max_readable}}
+
+      Enum.any?(List.wrap(options[:ends_on]), &countdown_too_long?/1) ->
+        {:error, {:duration_too_long, :ends_on, @max_readable}}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp lasts_base(system, %{"amount" => amount, "unit" => unit}) when is_integer(amount) do
+    case TimeRules.to_base(TimeRules.units(system.concept_metadata), amount, unit) do
+      {:ok, base} -> base
+      {:error, _} -> 0
+    end
+  end
+
+  defp lasts_base(_system, _lasts), do: 0
+
+  defp countdown_too_long?(%{"after" => count}) when is_integer(count), do: count > @max_readable
+  defp countdown_too_long?(_entry), do: false
 
   defp load!(slug) do
     character = Characters.load_character!(slug)

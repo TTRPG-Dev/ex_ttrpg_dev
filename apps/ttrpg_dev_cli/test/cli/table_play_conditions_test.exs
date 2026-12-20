@@ -97,6 +97,33 @@ defmodule ExTTRPGDev.CLI.TablePlayConditionsTest do
              ]
     end
 
+    test "a duration too long for the CLI to read back is refused" do
+      # 9223372036854775807 hours is far more seconds than fit in 64 bits.
+      assert %{status: "error", message: message} =
+               apply(%{
+                 "concept_id" => "poisoned",
+                 "lasts" => %{"amount" => 9_223_372_036_854_775_807, "unit" => "hour"}
+               })
+
+      assert message =~ "too long to keep"
+
+      assert %{status: "error", message: message} =
+               apply(%{
+                 "concept_id" => "poisoned",
+                 "ends_on" => [%{"event" => "turn_end", "after" => 9_223_372_036_854_775_808}]
+               })
+
+      assert message =~ "too long to keep"
+      assert applied() == []
+
+      # The largest that fits is fine.
+      assert %{status: "ok"} =
+               apply(%{
+                 "concept_id" => "poisoned",
+                 "lasts" => %{"amount" => 9_223_372_036_854_775_807, "unit" => "second"}
+               })
+    end
+
     test "refusals are readable and save nothing" do
       cases = [
         {%{"concept_id" => "exhaustion"},
