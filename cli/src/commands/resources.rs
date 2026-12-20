@@ -169,7 +169,8 @@ pub(crate) fn perform(req: &Request<'_>, engine: &mut Engine) -> Result<ChangeRe
     Ok(r)
 }
 
-fn change(req: &Request<'_>, engine: &mut Engine) -> CmdResult {
+/// Sends a change and prints what it did.
+pub(super) fn change(req: &Request<'_>, engine: &mut Engine) -> CmdResult {
     let r = call_or_report::<ChangeResponse>(engine, req)?;
     print!("{}", display::format_changes(&r.changes, r.overflow));
     Ok(())
@@ -178,7 +179,7 @@ fn change(req: &Request<'_>, engine: &mut Engine) -> CmdResult {
 /// A whole number, 0 or more, that fits the `i64` every resource value is
 /// read back as: a larger one would be saved, then break every reply and
 /// sheet that shows it.
-fn parse_amount(amount: &str) -> Result<i64, Failed> {
+pub(super) fn parse_amount(amount: &str) -> Result<i64, Failed> {
     amount
         .parse::<i64>()
         .ok()

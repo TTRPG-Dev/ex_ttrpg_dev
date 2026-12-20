@@ -13,6 +13,22 @@ pub(crate) enum TableAnswer {
     Text(String),
 }
 
+/// How long an application lasts: an amount of one of the system's time
+/// units, as the TOML `lasts` key takes it.
+#[derive(Serialize, Debug, PartialEq)]
+pub(crate) struct Lasts<'a> {
+    pub(crate) amount: i64,
+    pub(crate) unit: &'a str,
+}
+
+/// An event an application ends on, after that many of it, as the TOML
+/// `ends_on` key takes it.
+#[derive(Serialize, Debug, PartialEq)]
+pub(crate) struct EndsOn<'a> {
+    pub(crate) event: &'a str,
+    pub(crate) after: i64,
+}
+
 /// What a sub-choice is answered with: a concept `selection`, or a table
 /// `answer`. Flattened into the request, so exactly one of the two keys
 /// is sent.
@@ -283,6 +299,37 @@ pub(crate) enum Request<'a> {
     /// Triggers an event, such as a rest.
     #[serde(rename = "characters.event")]
     CharactersEvent { character: &'a str, event: &'a str },
+
+    /// Applies a concept (a condition): `level` or `add_levels` for one with
+    /// levels, `lasts` and `ends_on` in place of its own duration.
+    #[serde(rename = "characters.apply")]
+    CharactersApply {
+        character: &'a str,
+        concept_type: &'a str,
+        concept_id: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        level: Option<i64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        add_levels: Option<i64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        lasts: Option<Lasts<'a>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        ends_on: Option<Vec<EndsOn<'a>>>,
+    },
+
+    #[serde(rename = "characters.remove")]
+    CharactersRemove {
+        character: &'a str,
+        concept_type: &'a str,
+        concept_id: &'a str,
+    },
+
+    #[serde(rename = "characters.pass_time")]
+    CharactersPassTime {
+        character: &'a str,
+        amount: i64,
+        unit: &'a str,
+    },
 
     /// Performs a resource action, `during` naming the event under way for
     /// an action limited to events.
@@ -679,6 +726,35 @@ mod tests {
                 "command": "characters.event",
                 "character": "aria",
                 "event": "short_rest"
+            })
+        );
+    }
+
+    #[test]
+    fn serializes_an_apply_request_with_only_the_options_given() {
+        assert_eq!(
+            to_value(&Request::CharactersApply {
+                character: "aria",
+                concept_type: "condition",
+                concept_id: "poisoned",
+                level: None,
+                add_levels: None,
+                lasts: Some(Lasts {
+                    amount: 1,
+                    unit: "hour"
+                }),
+                ends_on: Some(vec![EndsOn {
+                    event: "turn_end",
+                    after: 10
+                }]),
+            }),
+            serde_json::json!({
+                "command": "characters.apply",
+                "character": "aria",
+                "concept_type": "condition",
+                "concept_id": "poisoned",
+                "lasts": {"amount": 1, "unit": "hour"},
+                "ends_on": [{"event": "turn_end", "after": 10}]
             })
         );
     }
