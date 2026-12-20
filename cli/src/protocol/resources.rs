@@ -35,6 +35,15 @@ pub(crate) struct ActionEntry {
     pub(crate) during: Option<Vec<EventRef>>,
 }
 
+impl ActionEntry {
+    /// Whether the action may be performed during `event_id`.
+    pub(crate) fn during_event(&self, event_id: &str) -> bool {
+        self.during
+            .as_ref()
+            .is_some_and(|events| events.iter().any(|e| e.id == event_id))
+    }
+}
+
 /// `characters.resources`'s reply.
 #[derive(Deserialize)]
 pub(crate) struct ResourcesResponse {
@@ -92,11 +101,13 @@ pub(crate) enum ActionResult {
     },
 }
 
-/// The reply to every command that changes resources: what changed,
-/// plus what the command itself gives.
+/// The reply to every command that changes resources: what changed and
+/// the character's actions as they now stand, plus what the command
+/// itself gives.
 #[derive(Deserialize)]
 pub(crate) struct ChangeResponse {
     pub(crate) changes: TableChanges,
+    pub(crate) actions: Vec<ActionEntry>,
     /// A spend's amount left over past 0 (with `--clamp`).
     #[serde(default)]
     pub(crate) overflow: Option<i64>,
