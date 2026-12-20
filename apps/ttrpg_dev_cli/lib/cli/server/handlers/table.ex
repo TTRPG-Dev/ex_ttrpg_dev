@@ -40,18 +40,14 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
         } = msg,
         state
       ) do
-    {system, character} = load!(slug)
-
     case Map.get(msg, "clamp", false) do
       true ->
-        system
-        |> Characters.spend(character, id, amount, overflow: :clamp)
-        |> reply({system, character}, &%{overflow: &1.overflow}, state)
+        spend = &Characters.spend(&1, &2, id, amount, overflow: :clamp)
+        change(slug, state, spend, fn _system, result -> %{overflow: result.overflow} end)
 
       false ->
-        system
-        |> Characters.spend(character, id, amount)
-        |> reply({system, character}, fn _ -> %{overflow: nil} end, state)
+        spend = &Characters.spend(&1, &2, id, amount)
+        change(slug, state, spend, fn _system, _result -> %{overflow: nil} end)
 
       other ->
         {:error, ~s("clamp" must be true or false, got: #{inspect(other)})}
@@ -65,40 +61,27 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
         state
       )
       when command in ["characters.resources.restore", "characters.resources.temp"] do
-    {system, character} = load!(slug)
-
-    change =
+    library =
       case command do
         "characters.resources.restore" -> &Characters.restore/4
         "characters.resources.temp" -> &Characters.set_temporary/4
       end
 
-    system
-    |> change.(character, id, amount)
-    |> reply({system, character}, fn _ -> %{} end, state)
+    change(slug, state, &library.(&1, &2, id, amount))
   end
 
   def handle(%{"command" => "characters.event", "character" => slug, "event" => id}, state) do
-    {system, character} = load!(slug)
-
-    system
-    |> Characters.trigger_event(character, id)
-    |> reply(
-      {system, character},
-      fn _ -> %{event: concept(system, Vocabulary.event_type(), id)} end,
-      state
-    )
+    change(slug, state, &Characters.trigger_event(&1, &2, id), fn system, _result ->
+      %{event: concept(system, Vocabulary.event_type(), id)}
+    end)
   end
 
   def handle(
         %{"command" => "characters.perform", "character" => slug, "action" => id} = msg,
         state
       ) do
-    {system, character} = load!(slug)
-
-    system
-    |> Characters.perform(character, id, during: msg["during"])
-    |> reply({system, character}, &%{result: action_result(system, &1)}, state)
+    perform = &Characters.perform(&1, &2, id, during: msg["during"])
+    change(slug, state, perform, &%{result: action_result(&1, &2)})
   end
 
   def handle(%{"command" => "characters.apply", "character" => slug} = msg, state)
@@ -137,8 +120,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
 
   # Loads the character, makes the change `call` does to it (given the
   # system and the character) and replies with it, `extra` adding what the
-  # library's result gives.
-  defp change(slug, state, call, extra \\ fn _ -> %{} end) do
+  # library's result gives (given the system and the result).
+  defp change(slug, state, call, extra \\ fn _system, _result -> %{} end) do
     {system, character} = load!(slug)
 
     system
@@ -167,7 +150,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
         changes: TableChanges.between(system, before, updated),
         actions: ResourcesSheet.actions(system, updated)
       }
-      |> Map.merge(extra.(result))
+      |> Map.merge(extra.(system, result))
 
     Characters.save_character!(updated, true)
     {:ok, data, state}
