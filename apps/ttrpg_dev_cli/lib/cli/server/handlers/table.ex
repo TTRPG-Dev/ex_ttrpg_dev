@@ -84,9 +84,16 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
     change(slug, state, perform, &%{result: action_result(&1, &2)})
   end
 
-  def handle(%{"command" => "characters.apply", "character" => slug} = msg, state)
-      when is_map_key(msg, "concept_type") and is_map_key(msg, "concept_id") do
-    %{"concept_type" => type, "concept_id" => id} = msg
+  def handle(
+        %{
+          "command" => "characters.apply",
+          "character" => slug,
+          "concept_type" => type,
+          "concept_id" => id
+        } = msg,
+        state
+      )
+      when is_binary(type) and is_binary(id) do
     options = apply_options(msg)
 
     change(slug, state, fn system, character ->
@@ -95,9 +102,16 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
     end)
   end
 
-  def handle(%{"command" => "characters.remove", "character" => slug} = msg, state)
-      when is_map_key(msg, "concept_type") and is_map_key(msg, "concept_id") do
-    %{"concept_type" => type, "concept_id" => id} = msg
+  def handle(
+        %{
+          "command" => "characters.remove",
+          "character" => slug,
+          "concept_type" => type,
+          "concept_id" => id
+        },
+        state
+      )
+      when is_binary(type) and is_binary(id) do
     change(slug, state, &Characters.remove_concept(&1, &2, type, id))
   end
 

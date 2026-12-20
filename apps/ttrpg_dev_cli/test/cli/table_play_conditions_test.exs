@@ -173,6 +173,19 @@ defmodule ExTTRPGDev.CLI.TablePlayConditionsTest do
       assert applied() == []
     end
 
+    test "a concept named by anything but strings is refused as invalid arguments" do
+      for command <- ["characters.apply", "characters.remove"],
+          fields <- [
+            %{"concept_type" => %{"a" => 1}, "concept_id" => "poisoned"},
+            %{"concept_type" => "condition", "concept_id" => 7}
+          ] do
+        assert run(command, fields) == %{
+                 status: "error",
+                 message: "invalid arguments for command: #{inspect(command)}"
+               }
+      end
+    end
+
     test "removing one that isn't applied changes nothing" do
       assert %{status: "ok", data: %{changes: %{applied: [], resources: []}}} =
                run("characters.remove", %{
