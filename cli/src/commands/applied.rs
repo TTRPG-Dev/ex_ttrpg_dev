@@ -87,7 +87,7 @@ fn parse_apply_flags<'a>(flags: &[&'a str]) -> Result<ApplyFlags<'a>, Failed> {
                 tail
             }
             ["--ends-on", spec, tail @ ..] => {
-                let entry = parse_ends_on(spec)?;
+                let entry = parse_ends_on(spec);
                 parsed.ends_on.get_or_insert_with(Vec::new).push(entry);
                 tail
             }
@@ -97,17 +97,23 @@ fn parse_apply_flags<'a>(flags: &[&'a str]) -> Result<ApplyFlags<'a>, Failed> {
     Ok(parsed)
 }
 
-/// "turn_end" (after 1) or "turn_end:10".
-fn parse_ends_on(spec: &str) -> Result<EndsOn<'_>, Failed> {
-    match spec.split_once(':') {
-        None => Ok(EndsOn {
+/// "turn_end" (after 1) or "turn_end:10". Only a number after the last
+/// ':' is a count, so an event id containing ':' ("phase:end",
+/// "phase:end:2") still works; anything else is all event id, and the
+/// engine refuses it if the system has no such event.
+fn parse_ends_on(spec: &str) -> EndsOn<'_> {
+    match spec.rsplit_once(':') {
+        Some((event, after)) => match after.parse::<i64>() {
+            Ok(after) => EndsOn { event, after },
+            Err(_) => EndsOn {
+                event: spec,
+                after: 1,
+            },
+        },
+        None => EndsOn {
             event: spec,
             after: 1,
-        }),
-        Some((event, after)) => Ok(EndsOn {
-            event,
-            after: parse_number(after)?,
-        }),
+        },
     }
 }
 
@@ -160,12 +166,21 @@ mod tests {
     }
 
     #[test]
+    fn ends_on_counts_only_a_number_after_the_last_colon() {
+        let ends_on = |event, after| EndsOn { event, after };
+        assert_eq!(parse_ends_on("turn_end"), ends_on("turn_end", 1));
+        assert_eq!(parse_ends_on("turn_end:10"), ends_on("turn_end", 10));
+        assert_eq!(parse_ends_on("phase:end"), ends_on("phase:end", 1));
+        assert_eq!(parse_ends_on("phase:end:2"), ends_on("phase:end", 2));
+        assert_eq!(parse_ends_on("turn_end:soon"), ends_on("turn_end:soon", 1));
+    }
+
+    #[test]
     fn apply_flags_refuse_bad_numbers_repeats_and_unknown_flags() {
         for bad in [
             &["--level", "two"][..],
             &["--level", "1", "--level", "2"],
             &["--lasts", "1"],
-            &["--ends-on", "turn_end:soon"],
             &["--forever"],
         ] {
             assert_eq!(
