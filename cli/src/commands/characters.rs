@@ -1,5 +1,6 @@
 use serde_json::json;
 
+use super::applied::{handle_apply, handle_pass_time, handle_remove};
 use super::build::{
     ChoiceResolution, handle_characters_build, prompt_choice_value, report_table_result,
 };
@@ -76,6 +77,9 @@ pub(crate) fn handle_characters(
         ["resources", rest @ ..] => handle_resources(rest, engine),
         ["event", rest @ ..] => handle_event(rest, engine),
         ["perform", rest @ ..] => handle_perform(rest, engine),
+        ["apply", rest @ ..] => handle_apply(rest, engine),
+        ["remove", rest @ ..] => handle_remove(rest, engine),
+        ["pass-time", rest @ ..] => handle_pass_time(rest, engine),
         ["prepare", slug, rest @ ..] => {
             let (class, items) = parse_prepare_args(rest)?;
             handle_prepare(slug, &items, class, engine)

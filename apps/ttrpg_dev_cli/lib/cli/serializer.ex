@@ -9,6 +9,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, SubChoices}
+  alias ExTTRPGDev.CLI.AppliedSheet
   alias ExTTRPGDev.CLI.ConceptDisplay
   alias ExTTRPGDev.CLI.InstanceSheet
   alias ExTTRPGDev.CLI.ResourcesSheet
@@ -70,6 +71,7 @@ defmodule ExTTRPGDev.CLI.Serializer do
       concept_types:
         serialize_concept_type_values(system, resolved_by_concept, inventory_ids, active),
       resources: ResourcesSheet.resources(system, character, resolved),
+      applied: AppliedSheet.applied(system, character),
       selected_concepts: serialize_selected_concepts(system, character, display_mode)
     }
   end
@@ -528,12 +530,11 @@ defmodule ExTTRPGDev.CLI.Serializer do
          inventory_ids,
          active
        ) do
-    # Building choices and appliable types (conditions) list only what the
-    # character has: every unapplied condition would otherwise be a row.
+    # Building choices list only what the character has: every option
+    # would otherwise be a row.
     choice_types =
       system.module.character_building_choices
       |> Enum.map(& &1.concept_type)
-      |> Enum.concat(system.module.appliable_concept_types)
       |> MapSet.new()
 
     ctx = %{
@@ -548,12 +549,13 @@ defmodule ExTTRPGDev.CLI.Serializer do
       active: active
     }
 
-    # Resources have a section of their own (`resources`), with current
-    # and max rather than their raw nodes (`used`, `temporary`).
-    resource_type = Vocabulary.resource_type()
+    # Resources and applied concepts have sections of their own
+    # (`resources`, `applied`), with current and max, level and durations,
+    # rather than their raw nodes (`used`, `applied`).
+    own_sections = [Vocabulary.resource_type() | system.module.appliable_concept_types]
 
     system.module.concept_types
-    |> Enum.reject(&(&1.id == resource_type))
+    |> Enum.reject(&(&1.id in own_sections))
     |> Enum.flat_map(&serialize_concept_type(&1, resolved_by_concept, ctx))
   end
 

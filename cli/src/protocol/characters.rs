@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use super::{PendingChoice, ResourceEntry, TableResult};
+use super::{AppliedEntry, PendingChoice, ResourceEntry, TableResult};
 
 #[derive(Deserialize)]
 pub(crate) struct CopiedCharacter {
@@ -58,6 +58,10 @@ pub(crate) struct CharacterData {
     /// The resources the character has. Absent from an engine older than #359.
     #[serde(default)]
     pub(crate) resources: Vec<ResourceEntry>,
+    /// The concepts applied to the character (conditions). Absent from an
+    /// engine older than #359.
+    #[serde(default)]
+    pub(crate) applied: Vec<AppliedEntry>,
     #[serde(default)]
     pub(crate) pending_choices: Vec<PendingChoice>,
     #[serde(default)]

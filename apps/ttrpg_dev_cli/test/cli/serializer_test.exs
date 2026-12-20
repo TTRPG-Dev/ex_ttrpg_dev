@@ -81,13 +81,12 @@ defmodule ExTTRPGDev.CLI.SerializerTest do
     end
 
     defp condition_ids(sheet) do
-      case Enum.find(sheet.concept_types, &(&1.id == "condition")) do
-        nil -> []
-        type -> Enum.map(type.concepts, & &1.id)
-      end
+      refute Enum.any?(sheet.concept_types, &(&1.id == "condition"))
+      for %{concept_type: "condition", concept_id: id} <- sheet.applied, do: id
     end
 
-    test "lists only the conditions applied to the character", %{system: system} do
+    test "lists only the conditions applied to the character, in their own section",
+         %{system: system} do
       character = AppliedSystem.soldier()
 
       assert condition_ids(Serializer.serialize_character(system, character, nil, :default)) ==

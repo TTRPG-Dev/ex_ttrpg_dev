@@ -140,6 +140,11 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "characters.event", "character": "thorin-stoneback", "event": "short_rest"}
       {"command": "characters.perform", "character": "thorin-stoneback", "action": "spend_hit_die_d10", "during": "short_rest"}
       {"command": "characters.perform", "character": "thorin-stoneback", "action": "death_save"}
+      {"command": "characters.apply", "character": "thorin-stoneback", "concept_type": "condition", "concept_id": "poisoned"}
+      {"command": "characters.apply", "character": "thorin-stoneback", "concept_type": "condition", "concept_id": "exhaustion", "add_levels": 1}
+      {"command": "characters.apply", "character": "thorin-stoneback", "concept_type": "condition", "concept_id": "poisoned", "lasts": {"amount": 1, "unit": "hour"}, "ends_on": [{"event": "turn_end", "after": 10}]}
+      {"command": "characters.remove", "character": "thorin-stoneback", "concept_type": "condition", "concept_id": "poisoned"}
+      {"command": "characters.pass_time", "character": "thorin-stoneback", "amount": 10, "unit": "minute"}
 
   `characters.resources` replies with `resources` (those the character
   has, as on the sheet) and `actions`, each with whether it can be
@@ -150,6 +155,8 @@ defmodule ExTTRPGDev.CLI.Server do
   (see `ExTTRPGDev.CLI.TableChanges`) and `actions` as they now stand.
   A spend adds `overflow`, what was left over past 0 with `"clamp"` and
   `null` without it. `characters.event` adds `event` (`id`, `name`).
+  `characters.apply` takes `apply_concept/5`'s options as keys: `level`
+  or `add_levels`, and `ends_on` and `lasts` as the TOML keys take them.
   `characters.perform` adds `result`: `kind` `"exchange"` with `rolled`
   and `restored`, or `kind` `"rolled"` with `roll`, `total`, `outcome`
   (the 1-based outcome matched, or `null`) and `roll_result` (a made
@@ -213,7 +220,10 @@ defmodule ExTTRPGDev.CLI.Server do
     "characters.resources.restore" => Handlers.Table,
     "characters.resources.temp" => Handlers.Table,
     "characters.event" => Handlers.Table,
-    "characters.perform" => Handlers.Table
+    "characters.perform" => Handlers.Table,
+    "characters.apply" => Handlers.Table,
+    "characters.remove" => Handlers.Table,
+    "characters.pass_time" => Handlers.Table
   }
 
   def run do

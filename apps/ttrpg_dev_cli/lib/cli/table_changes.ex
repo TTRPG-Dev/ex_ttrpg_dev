@@ -15,17 +15,20 @@ defmodule ExTTRPGDev.CLI.TableChanges do
     (see `ExTTRPGDev.CLI.ResourcesSheet`). Hidden resources (bookkeeping) are left out.
     Sorted by name.
   - `applied` — each applied concept that was applied or removed, or
-    whose level changed: `%{concept_type, concept_id, name,
-    applied_before, applied, level_before, level}`. The levels are `nil`
-    where the concept isn't applied, and for a concept without `levels`.
-    Sorted by name.
+    whose level or durations changed (applied again, time passed, an
+    event counted down): `%{concept_type, concept_id, name,
+    applied_before, applied, level_before, level, durations}`. The levels
+    are `nil` where the concept isn't applied, and for a concept without
+    `levels`. `durations` are what it has left after the change, as
+    `ExTTRPGDev.CLI.AppliedSheet` gives them (`[]` once removed). Sorted
+    by name.
   """
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{AppliedConcept, Character}
-  alias ExTTRPGDev.CLI.ResourcesSheet
+  alias ExTTRPGDev.Characters.Character
+  alias ExTTRPGDev.CLI.{AppliedSheet, ResourcesSheet}
   alias ExTTRPGDev.CLI.Server.Errors
-  alias ExTTRPGDev.RuleSystem.{AppliedRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @doc """
@@ -67,8 +70,8 @@ defmodule ExTTRPGDev.CLI.TableChanges do
   end
 
   defp applied(system, before, after_change) do
-    was = levels(before)
-    now = levels(after_change)
+    was = applied_by_key(system, before)
+    now = applied_by_key(system, after_change)
 
     was
     |> Map.keys()
@@ -76,23 +79,28 @@ defmodule ExTTRPGDev.CLI.TableChanges do
     |> Enum.uniq()
     |> Enum.reject(&(Map.get(was, &1) == Map.get(now, &1)))
     |> Enum.map(fn {type, id} = key ->
-      leveled = AppliedRules.levels(system.concept_metadata[key] || %{}) != nil
+      old = Map.get(was, key)
+      new = Map.get(now, key)
 
       %{
         concept_type: type,
         concept_id: id,
         name: name(system, key),
-        applied_before: Map.has_key?(was, key),
-        applied: Map.has_key?(now, key),
-        level_before: if(leveled, do: Map.get(was, key)),
-        level: if(leveled, do: Map.get(now, key))
+        applied_before: old != nil,
+        applied: new != nil,
+        level_before: old && old.level,
+        level: new && new.level,
+        durations: if(new, do: new.durations, else: [])
       }
     end)
     |> Enum.sort_by(&{&1.name, &1.concept_type, &1.concept_id})
   end
 
-  defp levels(%Character{applied_concepts: applied}),
-    do: Map.new(applied, fn %AppliedConcept{type: t, id: id, level: l} -> {{t, id}, l} end)
+  defp applied_by_key(system, character) do
+    system
+    |> AppliedSheet.applied(character)
+    |> Map.new(&{{&1.concept_type, &1.concept_id}, &1})
+  end
 
   defp hidden?(system, key), do: get_in(system.concept_metadata, [key, "hidden"]) == true
 

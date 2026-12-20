@@ -7,6 +7,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
   - `characters.resources.spend`, `.restore` and `.temp` change one
     resource; `characters.event` triggers an event (a rest) and
     `characters.perform` performs a resource action.
+  - `characters.apply` and `characters.remove` apply and remove a
+    concept (a condition), and `characters.pass_time` passes time.
 
   Each command that changes the character saves it and replies with
   `changes`, what it did to the character (see
@@ -16,7 +18,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.CLI.{ResourcesSheet, RollResult, TableChanges}
   alias ExTTRPGDev.CLI.Server.Errors
-  alias ExTTRPGDev.RuleSystem.Vocabulary
+  alias ExTTRPGDev.RuleSystem.{TimeRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems
 
   def handle(%{"command" => "characters.resources", "character" => slug}, state) do
@@ -38,18 +40,14 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
         } = msg,
         state
       ) do
-    {system, character} = load!(slug)
-
     case Map.get(msg, "clamp", false) do
       true ->
-        system
-        |> Characters.spend(character, id, amount, overflow: :clamp)
-        |> reply({system, character}, &%{overflow: &1.overflow}, state)
+        spend = &Characters.spend(&1, &2, id, amount, overflow: :clamp)
+        change(slug, state, spend, fn _system, result -> %{overflow: result.overflow} end)
 
       false ->
-        system
-        |> Characters.spend(character, id, amount)
-        |> reply({system, character}, fn _ -> %{overflow: nil} end, state)
+        spend = &Characters.spend(&1, &2, id, amount)
+        change(slug, state, spend, fn _system, _result -> %{overflow: nil} end)
 
       other ->
         {:error, ~s("clamp" must be true or false, got: #{inspect(other)})}
@@ -63,44 +61,126 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
         state
       )
       when command in ["characters.resources.restore", "characters.resources.temp"] do
-    {system, character} = load!(slug)
-
-    change =
+    library =
       case command do
         "characters.resources.restore" -> &Characters.restore/4
         "characters.resources.temp" -> &Characters.set_temporary/4
       end
 
-    system
-    |> change.(character, id, amount)
-    |> reply({system, character}, fn _ -> %{} end, state)
+    change(slug, state, &library.(&1, &2, id, amount))
   end
 
   def handle(%{"command" => "characters.event", "character" => slug, "event" => id}, state) do
-    {system, character} = load!(slug)
-
-    system
-    |> Characters.trigger_event(character, id)
-    |> reply(
-      {system, character},
-      fn _ -> %{event: concept(system, Vocabulary.event_type(), id)} end,
-      state
-    )
+    change(slug, state, &Characters.trigger_event(&1, &2, id), fn system, _result ->
+      %{event: concept(system, Vocabulary.event_type(), id)}
+    end)
   end
 
   def handle(
         %{"command" => "characters.perform", "character" => slug, "action" => id} = msg,
         state
       ) do
-    {system, character} = load!(slug)
+    perform = &Characters.perform(&1, &2, id, during: msg["during"])
+    change(slug, state, perform, &%{result: action_result(&1, &2)})
+  end
 
-    system
-    |> Characters.perform(character, id, during: msg["during"])
-    |> reply({system, character}, &%{result: action_result(system, &1)}, state)
+  def handle(
+        %{
+          "command" => "characters.apply",
+          "character" => slug,
+          "concept_type" => type,
+          "concept_id" => id
+        } = msg,
+        state
+      )
+      when is_binary(type) and is_binary(id) do
+    options = apply_options(msg)
+
+    change(slug, state, fn system, character ->
+      with :ok <- check_duration_size(system, options),
+           do: Characters.apply_concept(system, character, type, id, options)
+    end)
+  end
+
+  def handle(
+        %{
+          "command" => "characters.remove",
+          "character" => slug,
+          "concept_type" => type,
+          "concept_id" => id
+        },
+        state
+      )
+      when is_binary(type) and is_binary(id) do
+    change(slug, state, &Characters.remove_concept(&1, &2, type, id))
+  end
+
+  def handle(%{"command" => "characters.pass_time", "character" => slug} = msg, state)
+      when is_map_key(msg, "amount") and is_map_key(msg, "unit") do
+    %{"amount" => amount, "unit" => unit} = msg
+    change(slug, state, &Characters.pass_time(&1, &2, amount, unit))
   end
 
   def handle(%{"command" => cmd}, _state),
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
+
+  # apply_concept/5's options, from the request keys given. A key sent
+  # as null counts as not given, as a JSON client leaving an optional
+  # field empty means: passed on, a null `lasts` would replace the
+  # concept's own duration with one that never ends. Other values go to
+  # the library as sent, which checks them and refuses with a reason.
+  @apply_options %{
+    "level" => :level,
+    "add_levels" => :add_levels,
+    "ends_on" => :ends_on,
+    "lasts" => :lasts
+  }
+
+  defp apply_options(msg) do
+    for {key, option} <- @apply_options, msg[key] != nil, do: {option, msg[key]}
+  end
+
+  # Loads the character, makes the change `call` does to it (given the
+  # system and the character) and replies with it, `extra` adding what the
+  # library's result gives (given the system and the result).
+  defp change(slug, state, call, extra \\ fn _system, _result -> %{} end) do
+    {system, character} = load!(slug)
+
+    system
+    |> call.(character)
+    |> reply({system, character}, extra, state)
+  end
+
+  # The CLI reads durations back as 64-bit integers: a time left (in the
+  # system's base unit) or countdown past that would be saved, then break
+  # every sheet and reply that shows it. Malformed values pass here and
+  # are refused by the library with its reason.
+  @max_readable 9_223_372_036_854_775_807
+
+  defp check_duration_size(system, options) do
+    cond do
+      lasts_base(system, options[:lasts]) > @max_readable ->
+        {:error, {:duration_too_long, :lasts, @max_readable}}
+
+      is_list(options[:ends_on]) and Enum.any?(options[:ends_on], &countdown_too_long?/1) ->
+        {:error, {:duration_too_long, :ends_on, @max_readable}}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp lasts_base(system, %{"amount" => amount, "unit" => unit}) when is_integer(amount) do
+    case TimeRules.to_base(TimeRules.units(system.concept_metadata), amount, unit) do
+      {:ok, base} -> base
+      {:error, _} -> 0
+    end
+  end
+
+  defp lasts_base(_system, _lasts), do: 0
+
+  defp countdown_too_long?(%{"after" => count}) when is_integer(count), do: count > @max_readable
+  defp countdown_too_long?(_entry), do: false
 
   defp load!(slug) do
     character = Characters.load_character!(slug)
@@ -123,7 +203,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
         changes: TableChanges.between(system, before, updated),
         actions: ResourcesSheet.actions(system, updated)
       }
-      |> Map.merge(extra.(result))
+      |> Map.merge(extra.(system, result))
 
     Characters.save_character!(updated, true)
     {:ok, data, state}

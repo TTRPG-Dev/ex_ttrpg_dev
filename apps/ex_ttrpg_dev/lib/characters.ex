@@ -1320,6 +1320,23 @@ defmodule ExTTRPGDev.Characters do
       |> Change.finish(system, character)
 
   @doc """
+  The concepts applied to the character (see `apply_concept/5`), for a
+  caller showing them: each an `ExTTRPGDev.Characters.AppliedConcept`
+  whose `durations` are always filled in. An entry saved before
+  durations were recorded (`durations: nil`) gets the one duration its
+  concept's `ends_on` and `lasts` give, as the library counts it down.
+
+  An entry for a concept the system no longer declares, or of a type it
+  no longer lists as appliable, is left out, as it's inactive; so is a
+  second entry for the same concept (only a hand-edited save has one).
+  In the order they were first applied.
+
+      Characters.applied(system, character)
+      #=> [%AppliedConcept{type: "condition", id: "exhaustion", level: 2, durations: [...]}]
+  """
+  defdelegate applied(system, character), to: AppliedConcepts
+
+  @doc """
   Passes time for a character: `amount` (a non-negative integer) of one
   of the system's time units (see "Time units" in
   `ExTTRPGDev.RuleSystem.TimeRules`). Every applied concept's duration that
