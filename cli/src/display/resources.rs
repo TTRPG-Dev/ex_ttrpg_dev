@@ -13,16 +13,19 @@ fn resource_line(r: &ResourceEntry) -> String {
     }
 }
 
+/// "\n{title}:" and each line indented, or nothing for no lines.
+fn section(title: &str, lines: impl Iterator<Item = String>) -> String {
+    let body: String = lines.map(|line| format!("  {line}\n")).collect();
+    if body.is_empty() {
+        body
+    } else {
+        format!("\n{title}:\n{body}")
+    }
+}
+
 /// "\nResources:" and a line per resource, or nothing for none.
 pub(crate) fn format_resources(resources: &[ResourceEntry]) -> String {
-    if resources.is_empty() {
-        return String::new();
-    }
-    let mut out = String::from("\nResources:\n");
-    for r in resources {
-        writeln!(out, "  {}", resource_line(r)).unwrap();
-    }
-    out
+    section("Resources", resources.iter().map(resource_line))
 }
 
 /// "Spend a Hit Die (d10), during Short Rest", marked when the character
@@ -41,14 +44,7 @@ fn action_line(a: &ActionEntry) -> String {
 
 /// "\nActions:" and a line per action, or nothing for none.
 pub(crate) fn format_actions(actions: &[ActionEntry]) -> String {
-    if actions.is_empty() {
-        return String::new();
-    }
-    let mut out = String::from("\nActions:\n");
-    for a in actions {
-        writeln!(out, "  {}", action_line(a)).unwrap();
-    }
-    out
+    section("Actions", actions.iter().map(action_line))
 }
 
 #[cfg(test)]
