@@ -350,17 +350,27 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Characters do
   def handle(%{"command" => cmd}, _state),
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
 
-  # `"critical"`, optional: a roll made for a critical hit (damage after a
-  # critical attack), whose dice the library rolls twice over.
-  defp roll_options(%{"critical" => critical}) when is_boolean(critical),
-    do: {:ok, critical: critical}
+  # Both optional: `"critical"`, a roll made for a critical hit (damage
+  # after a critical attack), whose dice the library rolls twice over, and
+  # `"source"`, the source of a held spell to read the bonus from (a spell
+  # held from more than one).
+  defp roll_options(msg) do
+    with {:ok, critical} <- critical_option(msg["critical"]),
+         {:ok, source} <- source_option(msg["source"]),
+         do: {:ok, critical ++ source}
+  end
 
-  defp roll_options(%{"critical" => nil}), do: {:ok, []}
+  defp critical_option(nil), do: {:ok, []}
+  defp critical_option(critical) when is_boolean(critical), do: {:ok, critical: critical}
 
-  defp roll_options(%{"critical" => other}),
+  defp critical_option(other),
     do: {:error, "\"critical\" must be true or false, got: #{inspect(other)}"}
 
-  defp roll_options(_msg), do: {:ok, []}
+  defp source_option(nil), do: {:ok, []}
+  defp source_option(source) when is_binary(source), do: {:ok, source: source}
+
+  defp source_option(other),
+    do: {:error, "\"source\" must be a concept id, got: #{inspect(other)}"}
 
   # The copy is the source as saved, renamed and re-keyed: everything else
   # (rolls, decisions, effects, inventory, pending slots) carries over, so

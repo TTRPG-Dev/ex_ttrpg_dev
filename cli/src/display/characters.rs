@@ -168,7 +168,7 @@ pub(crate) fn print_characters_list(characters: &[CharacterSummary], empty_msg: 
 }
 
 pub(crate) fn print_spells(r: &PreparationStateResponse) {
-    if r.classes.is_empty() {
+    if r.classes.is_empty() && r.other_sources.is_empty() {
         println!("No spellcasting class found for this character.");
     }
     for (i, class) in r.classes.iter().enumerate() {
@@ -176,7 +176,32 @@ pub(crate) fn print_spells(r: &PreparationStateResponse) {
             println!();
         }
         println!("{} ({}):", class.name, class.class);
+        print_spellcasting(class.spell_save_dc, class.spell_attack_bonus);
         print_class_spells(class);
+    }
+    for source in &r.other_sources {
+        println!();
+        println!("{} ({}):", source.name, source.source_type);
+        print_spellcasting(source.spell_save_dc, source.spell_attack_bonus);
+        println!("Known: {}", source.items.join(", "));
+    }
+}
+
+/// A source's spell save DC and attack bonus, when it has them.
+fn print_spellcasting(dc: Option<i64>, attack: Option<i64>) {
+    if let Some(line) = spellcasting_line(dc, attack) {
+        println!("{line}");
+    }
+}
+
+fn spellcasting_line(dc: Option<i64>, attack: Option<i64>) -> Option<String> {
+    match (dc, attack) {
+        (None, None) => None,
+        (dc, attack) => Some(format!(
+            "Spell save DC {}, spell attack {}",
+            dc.map_or_else(|| "?".to_string(), |d| d.to_string()),
+            attack.map_or_else(|| "?".to_string(), |a| format!("{a:+}"))
+        )),
     }
 }
 
@@ -247,6 +272,19 @@ pub(crate) fn print_pending_choices(choices: &[PendingChoice]) {
 mod tests {
     use super::*;
     use crate::protocol::*;
+
+    #[test]
+    fn spellcasting_line_shows_what_the_source_has() {
+        assert_eq!(
+            spellcasting_line(Some(13), Some(5)).as_deref(),
+            Some("Spell save DC 13, spell attack +5")
+        );
+        assert_eq!(
+            spellcasting_line(None, Some(-1)).as_deref(),
+            Some("Spell save DC ?, spell attack -1")
+        );
+        assert_eq!(spellcasting_line(None, None), None);
+    }
 
     fn minimal_character(name: &str) -> CharacterData {
         CharacterData {

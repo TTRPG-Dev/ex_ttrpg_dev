@@ -8,6 +8,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.Characters.GrantedItems
   alias ExTTRPGDev.CLI.Serializer
   alias ExTTRPGDev.CLI.Server.Common
   alias ExTTRPGDev.CLI.Server.Errors
@@ -133,9 +134,13 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Build do
     {:ok, %{items: inv, errors: inventory_errors}} =
       Character.inventory_from_decisions(char.decisions, sys)
 
-    case Characters.compute_pending_choice_slots(sys, %{char | inventory: inv}) do
+    # The inventory is rebuilt from the final decisions, so a grant that
+    # already holds gives its item here.
+    char = GrantedItems.sync(sys, %{char | inventory: inv})
+
+    case Characters.compute_pending_choice_slots(sys, char) do
       {:ok, %{slots: slots, errors: slot_errors}} ->
-        updated = %{char | inventory: inv, pending_choice_slots: slots}
+        updated = %{char | pending_choice_slots: slots}
         Characters.save_character!(updated)
         new_state = %{state | pending: Map.delete(state.pending, temp_id)}
 

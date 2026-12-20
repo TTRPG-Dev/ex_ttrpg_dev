@@ -27,7 +27,7 @@ defmodule ExTTRPGDev.Characters.Change do
   # when the follow-up steps fail, the consequence didn't happen, so the
   # character comes back unchanged with `{:not_applied, error}`.
 
-  alias ExTTRPGDev.Characters.{Character, KeptResources, LapsedGrants}
+  alias ExTTRPGDev.Characters.{Character, GrantedItems, KeptResources, LapsedGrants}
 
   @enforce_keys [:before, :after]
   defstruct [:before, :after, full: [], run_hooks: true]
@@ -43,12 +43,14 @@ defmodule ExTTRPGDev.Characters.Change do
   # Finishes what an operation returned for `before`: records the clamps a
   # Change makes to kept resources (KeptResources.after_change/2), then
   # deletes the answers under grants that stopped holding
-  # (LapsedGrants.prune/2). Takes `{:ok, change_or_character}` or
+  # (LapsedGrants.prune/2), then adds and removes the items grants give
+  # (GrantedItems.sync/2). Like pruning, syncing comes after the clamps: a
+  # granted item that moves a kept resource's max isn't clamped for. Takes `{:ok, change_or_character}` or
   # `{:ok, change_or_character, extra}` and returns the same shape with the
   # finished character. An error, or a clamp's error, is returned as is.
   def finish({:ok, changed}, system, before) do
     with {:ok, character} <- settle(system, before, changed),
-         do: {:ok, LapsedGrants.prune(system, character)}
+         do: {:ok, GrantedItems.sync(system, LapsedGrants.prune(system, character))}
   end
 
   def finish({:ok, changed, extra}, system, before) do

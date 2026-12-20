@@ -65,7 +65,7 @@ files and the keys without a rules module of their own in
 `RuleSystem.Loader`, each feature's keys in its rules module
 (`RollRules`, `ResourceRules`, `GrantRules`, `AppliedRules`, `TimeRules`,
 `TableRules`, `InstanceRules`, `InventoryRules`, `ActivationRules`,
-`PcAvailability`, `WildcardContributions`, `ProgressionRules`). Edit the format there, not here.
+`PcAvailability`, `WildcardContributions`, `ProgressionRules`, `OptionFilter`). Edit the format there, not here.
 
 `hidden = true` (read by the CLI) keeps a concept off the character sheet,
 for intermediate nodes such as `full_caster_slots`.
@@ -163,7 +163,11 @@ What a granted concept brings is gated on its `granted` node
 (`Effect.gate`), so `active_concepts/2` evaluates the character when grants
 are possible (`active_concepts/3` takes `resolved`). Answers under a grant
 that stopped holding are deleted by the shared change step
-(`LapsedGrants.prune/2`, below). Item grants are deferred (#316).
+(`LapsedGrants.prune/2`, below). A grant of an inventory type's concept
+isn't active but carried: the same step adds the item (source: the
+granting concept) while the grant holds and removes it when it lapses
+(`GrantedItems.sync/2`, which creation calls too). An item granting a
+concept is still open (#316).
 
 ### Applied concepts (conditions, states)
 
@@ -268,10 +272,12 @@ As a heuristic: if no realistic second rule system would ever need a different v
 - Functions return `{:ok, result}` / `{:error, reason}`; bang variants raise.
 - Every mutating `Characters` function ends in `Change.finish/3`, the one
   place a change's follow-up steps run: kept-resource clamps
-  (`KeptResources`), then lapsed grants (`LapsedGrants.prune/2`). An
+  (`KeptResources`), then lapsed grants (`LapsedGrants.prune/2`), then
+  granted items (`GrantedItems.sync/2`). An
   operation returns the changed character, or a `%Change{}` when kept
   resources must see it from another `before` or with `full`/`run_hooks`.
-  Never call `KeptResources` or `LapsedGrants` from an operation.
+  Never call `KeptResources`, `LapsedGrants` or `GrantedItems` from an
+  operation.
 - A load rule about where a concept can come from (a route that may or
   may not select it: choices, inventory choices, table entries, creatures,
   building choices, progressions, grants) filters

@@ -12,6 +12,7 @@ defmodule ExTTRPGDev.Characters.Generation do
 
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.Characters.Decision
+  alias ExTTRPGDev.Characters.GrantedItems
   alias ExTTRPGDev.Characters.Resolution
   alias ExTTRPGDev.RuleSystem.{PcAvailability, Selections}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -44,7 +45,9 @@ defmodule ExTTRPGDev.Characters.Generation do
 
     case Character.inventory_from_decisions(character.decisions, system) do
       {:ok, %{items: items, errors: []}} ->
-        %{character | inventory: items}
+        # The inventory is rebuilt from the final decisions, so a grant
+        # that already holds gives its item here.
+        GrantedItems.sync(system, %{character | inventory: items})
 
       {:ok, %{errors: errors}} ->
         raise "invalid starting-equipment spec(s): #{inspect(errors)}"

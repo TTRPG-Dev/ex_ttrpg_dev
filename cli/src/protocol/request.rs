@@ -154,6 +154,9 @@ pub(crate) enum Request<'a> {
         concept: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
         critical: Option<bool>,
+        /// The source of a held spell to read a spell attack's bonus from.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source: Option<&'a str>,
     },
 
     #[serde(rename = "characters.award")]
@@ -575,7 +578,8 @@ mod tests {
                 character: "thorin-stoneback",
                 roll: "skill_check",
                 concept: "acrobatics",
-                critical: None
+                critical: None,
+                source: None
             }),
             serde_json::json!({
                 "command": "characters.roll",
@@ -593,7 +597,8 @@ mod tests {
                 character: "aria",
                 roll: "weapon_damage",
                 concept: "longsword",
-                critical: Some(true)
+                critical: Some(true),
+                source: None
             }),
             serde_json::json!({
                 "command": "characters.roll",

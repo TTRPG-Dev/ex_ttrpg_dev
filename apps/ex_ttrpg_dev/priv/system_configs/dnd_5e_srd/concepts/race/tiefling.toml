@@ -4,6 +4,17 @@ size = "Medium"
 languages = ["common", "infernal"]
 damage_resistances = ["fire"]
 
+# Infernal Legacy: "You know the thaumaturgy cantrip. ... When you reach
+# 5th level, you can cast the darkness spell once with this trait and
+# regain the ability to do so when you finish a long rest. Charisma is
+# your spellcasting ability for these spells." Both are the tiefling's
+# (their source), so they use these Charisma values, not any class's.
+#
+# The trait's 3rd-level hellish rebuke is left out: SRD 5.0 names that
+# spell but never defines it.
+starting_equipment = [{type = "spell", id = "thaumaturgy"}]
+grants = [{type = "spell", id = "darkness", when = "character_trait('character_level').level >= 5"}]
+
 [[race.tiefling.contributes]]
 target = "character_trait('base_speed').amount"
 value = 30
@@ -19,3 +30,9 @@ value = 1
 [[race.tiefling.contributes]]
 target = "ability('charisma').total_score"
 value = 2
+
+[race.tiefling.spell_save_dc]
+formula = "8 + character_trait('proficiency_bonus').bonus + ability('charisma').modifier"
+
+[race.tiefling.spell_attack_bonus]
+formula = "character_trait('proficiency_bonus').bonus + ability('charisma').modifier"

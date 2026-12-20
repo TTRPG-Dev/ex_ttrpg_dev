@@ -32,3 +32,14 @@ name = "Versatile Damage"
 dice_field = "versatile_damage"
 target_type = "equipment"
 bonus_field = "damage_bonus"
+
+# A spell attack uses the spellcasting ability of the spell's source: the
+# class it was learned through (class('wizard').spell_attack_bonus), or a
+# race for a racial spell (race('high_elf').spell_attack_bonus).
+[roll.spell_attack]
+name = "Spell Attack"
+dice = "1d20"
+target_type = "spell"
+bonus_field = "spell_attack_bonus"
+bonus_from = "source"
+crit_range = 20

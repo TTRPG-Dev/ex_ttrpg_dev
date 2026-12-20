@@ -68,6 +68,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystem.InventoryRules
   alias ExTTRPGDev.RuleSystem.Node
+  alias ExTTRPGDev.RuleSystem.OptionFilter
   alias ExTTRPGDev.RuleSystem.PcAvailability
   alias ExTTRPGDev.RuleSystem.ProgressionRules
   alias ExTTRPGDev.RuleSystem.ResourceRules
@@ -184,16 +185,17 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   end
 
   # Reserved concepts are never active, and items are carried rather than
-  # held, so neither grants. Nor can either be granted; nor can a class,
-  # whose levels come from the character's level record, or a concept
-  # that is the character's only by being applied.
+  # held, so neither grants. A reserved concept can't be granted either,
+  # nor a class, whose levels come from the character's level record, nor
+  # a concept that is the character's only by being applied. An item can
+  # be: it's carried while the grant holds (Characters.GrantedItems).
   defp grant_restrictions(loader_data) do
     not_granting = Vocabulary.reserved_concept_types() ++ Map.keys(item_fields(loader_data))
 
     %{
       not_granting: not_granting,
       not_grantable:
-        not_granting ++
+        Vocabulary.reserved_concept_types() ++
           AppliedRules.appliable_types(loader_data) ++ List.wrap(class_type(loader_data))
     }
   end
@@ -490,11 +492,20 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
         {:error,
          {:undefined_choice_option,
           "#{type_id}('#{concept_id}').choices.#{choice_id} option \"#{missing}\" not found in type \"#{choice_type}\""}}
+      else
+        check_choice_filter("#{type_id}('#{concept_id}').choices.#{choice_id}", choice_def)
       end
     else
       {:error,
        {:undefined_choice_type,
         "#{type_id}('#{concept_id}').choices.#{choice_id} references undefined type \"#{choice_type}\""}}
+    end
+  end
+
+  defp check_choice_filter(path, choice_def) do
+    case OptionFilter.check_choice_filter(path <> ".filter", choice_def["filter"]) do
+      nil -> nil
+      message -> {:error, {:invalid_choice_filter, message}}
     end
   end
 

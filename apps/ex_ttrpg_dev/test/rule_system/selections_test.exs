@@ -34,6 +34,30 @@ defmodule ExTTRPGDevTest.RuleSystem.Selections do
     }
   }
 
+  test "a choice's filter narrows the concepts it can select" do
+    metadata = %{
+      {"race", "high_elf"} => %{
+        "choices" => %{
+          "cantrip" => %{
+            "type" => "spell",
+            "grants_to" => "inventory",
+            "filter" => %{
+              "level" => 0,
+              "field_includes" => %{"field" => "classes", "value" => "wizard"}
+            }
+          }
+        }
+      },
+      {"spell", "fire_bolt"} => %{"level" => 0, "classes" => ["wizard"]},
+      {"spell", "sacred_flame"} => %{"level" => 0, "classes" => ["cleric"]},
+      {"spell", "magic_missile"} => %{"level" => 1, "classes" => ["wizard"]}
+    }
+
+    [selection] = Selections.of(metadata, {"race", "high_elf"})
+    assert selection.options == :any
+    assert Selections.concepts(selection, metadata) == [{"spell", "fire_bolt"}]
+  end
+
   defp of_route(route),
     do: Enum.filter(Selections.all(@metadata, ["background"]), &(&1.route == route))
 

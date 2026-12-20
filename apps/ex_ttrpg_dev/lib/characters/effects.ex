@@ -117,17 +117,25 @@ defmodule ExTTRPGDev.Characters.Effects do
         ClassLevels.additional_classes(system, character) ++
         AppliedConcepts.active_keys(system, character)
 
+    content = %{concept_metadata: system.concept_metadata, item_types: item_types(system)}
+
     roots
     |> Enum.map(&{&1, :always})
-    |> gate_walk(character.decisions, system.concept_metadata, %{})
+    |> gate_walk(character.decisions, content, %{})
   end
 
-  defp gate_walk([], _decisions, _concept_metadata, gates), do: gates
+  # A granted item is carried (Characters.GrantedItems), never active.
+  defp item_types(%LoadedSystem{inventory_rules: %{types: types}}), do: Map.keys(types)
+  defp item_types(_system), do: []
 
-  defp gate_walk([{key, gate} | rest], decisions, concept_metadata, gates) do
+  defp gate_walk([], _decisions, _content, gates), do: gates
+
+  defp gate_walk([{key, gate} | rest], decisions, content, gates) do
+    %{concept_metadata: concept_metadata, item_types: item_types} = content
+
     case widen(Map.get(gates, key), gate) do
       :unchanged ->
-        gate_walk(rest, decisions, concept_metadata, gates)
+        gate_walk(rest, decisions, content, gates)
 
       {:changed, gate} ->
         chosen =
@@ -136,15 +144,11 @@ defmodule ExTTRPGDev.Characters.Effects do
 
         granted =
           for %{type: type, id: id} <- GrantRules.grants(Map.get(concept_metadata, key, %{})),
+              type not in item_types,
               Map.has_key?(concept_metadata, {type, id}),
               do: {{type, id}, MapSet.new([GrantRules.granted_key({type, id})])}
 
-        gate_walk(
-          chosen ++ granted ++ rest,
-          decisions,
-          concept_metadata,
-          Map.put(gates, key, gate)
-        )
+        gate_walk(chosen ++ granted ++ rest, decisions, content, Map.put(gates, key, gate))
     end
   end
 

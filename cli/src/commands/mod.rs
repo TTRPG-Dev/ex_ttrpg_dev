@@ -93,6 +93,9 @@ pub(crate) struct ConceptRollArgs<'a> {
     /// Made for a critical hit (damage after a critical attack): the
     /// engine rolls the dice twice over.
     pub(crate) critical: bool,
+    /// The source of a held spell whose bonus a spell attack reads, when
+    /// the character holds the spell from more than one.
+    pub(crate) source: Option<&'a str>,
 }
 
 pub(crate) struct CharacterAwardArgs<'a> {

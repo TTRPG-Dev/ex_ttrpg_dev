@@ -8,7 +8,7 @@ defmodule ExTTRPGDev.Characters.Instantiation do
   implementation.
   """
 
-  alias ExTTRPGDev.Characters.{Character, Decision, Metadata}
+  alias ExTTRPGDev.Characters.{Character, Decision, GrantedItems, Metadata}
   alias ExTTRPGDev.RuleSystem.InstanceRules
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -25,18 +25,19 @@ defmodule ExTTRPGDev.Characters.Instantiation do
          {:ok, inventory} <- starting_inventory(system, decisions) do
       name = Map.get(meta, "name", concept_id)
 
-      {:ok,
-       %Character{
-         name: name,
-         generated_values: InstanceRules.fixed_values(meta),
-         decisions: decisions,
-         inventory: inventory,
-         metadata: %Metadata{
-           slug: Character.slugify(name),
-           rule_system: system.module.slug,
-           rule_system_version: system.module.version
-         }
-       }}
+      character = %Character{
+        name: name,
+        generated_values: InstanceRules.fixed_values(meta),
+        decisions: decisions,
+        inventory: inventory,
+        metadata: %Metadata{
+          slug: Character.slugify(name),
+          rule_system: system.module.slug,
+          rule_system_version: system.module.version
+        }
+      }
+
+      {:ok, GrantedItems.sync(system, character)}
     end
   end
 

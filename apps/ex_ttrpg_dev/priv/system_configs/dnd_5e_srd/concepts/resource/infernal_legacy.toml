@@ -1,0 +1,8 @@
+# Infernal Legacy's darkness: once per long rest from 5th level. Its max
+# reads whether the tiefling's grant of the spell holds, so it's 0 for
+# everyone else.
+[resource.infernal_legacy_darkness]
+name = "Infernal Legacy: Darkness"
+description = "Cast darkness once with this trait; regained on a long rest."
+max = "min(1, spell('darkness').granted)"
+recovers_on = ["long_rest"]
