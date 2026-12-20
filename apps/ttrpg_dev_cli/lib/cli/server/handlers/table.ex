@@ -114,9 +114,10 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
   defp reply({:ok, updated}, context, extra, state),
     do: reply({:ok, updated, %{}}, context, extra, state)
 
+  # The reply is built before the save: building it can raise (an action
+  # whose `available_when` doesn't evaluate), and an error reply must mean
+  # nothing was saved, or a client retrying would spend twice.
   defp reply({:ok, updated, result}, {system, before}, extra, state) do
-    Characters.save_character!(updated, true)
-
     data =
       %{
         changes: TableChanges.between(system, before, updated),
@@ -124,6 +125,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
       }
       |> Map.merge(extra.(result))
 
+    Characters.save_character!(updated, true)
     {:ok, data, state}
   end
 
