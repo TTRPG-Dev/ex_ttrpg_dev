@@ -327,7 +327,7 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
     assert %Node{type: :mapping, steps: steps} = node
     assert length(steps) == 20
     assert List.first(steps) == [0, 1]
-    assert List.last(steps) == [305_000, 20]
+    assert List.last(steps) == [355_000, 20]
   end
 
   test "load/1 returns saving_throw roll definition" do
