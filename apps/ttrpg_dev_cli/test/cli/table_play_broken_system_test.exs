@@ -3,6 +3,9 @@ defmodule ExTTRPGDev.CLI.TablePlayBrokenSystemTest do
   # homebrew system can be (#359).
   use ExUnit.Case, async: false
 
+  # Loading the broken copies warns about them, as it should.
+  @moduletag :capture_log
+
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.CLI.Server
@@ -73,5 +76,36 @@ defmodule ExTTRPGDev.CLI.TablePlayBrokenSystemTest do
 
     assert message =~ "the system's condition for death_save didn't evaluate"
     assert Characters.load_character!(@slug).resource_usage == %{}
+  end
+
+  describe "a resource max that isn't a whole number" do
+    setup do
+      # An unrounded `/`: a first-level fighter's d10 Hit Dice max is 0.5.
+      broken_system!(
+        "resource/hit_dice.toml",
+        ~s|max = "class('fighter').level + class('paladin').level + class('ranger').level"|,
+        ~s|max = "(class('fighter').level + class('paladin').level + class('ranger').level) / 2"|
+      )
+    end
+
+    test "the sheet still shows, with that max as nil" do
+      assert %{status: "ok", data: sheet} =
+               run(%{"command" => "characters.show", "character" => @slug})
+
+      assert %{current: 0, max: nil} = Enum.find(sheet.resources, &(&1.id == "hit_dice_d10"))
+      assert {:ok, _json} = Jason.encode(sheet)
+    end
+
+    test "other resources still change, and the broken one is refused with a message" do
+      assert %{status: "ok", data: %{changes: %{resources: [hit_points]}}} =
+               run("characters.resources.spend", %{"resource" => "hit_points", "amount" => 1})
+
+      assert hit_points.max == 12
+
+      assert %{status: "error", message: message} =
+               run("characters.resources.spend", %{"resource" => "hit_dice_d10", "amount" => 1})
+
+      assert message == "the system's max for hit_dice_d10 isn't a whole number: 0.5"
+    end
   end
 end

@@ -11,7 +11,8 @@ pub(crate) struct ResourceEntry {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) current: i64,
-    pub(crate) max: i64,
+    /// `None` when the system's max isn't a whole number.
+    pub(crate) max: Option<i64>,
     /// The temporary pool (temporary hit points); `None` for a resource
     /// without one.
     pub(crate) temporary: Option<i64>,
@@ -59,8 +60,10 @@ pub(crate) struct ResourceChange {
     pub(crate) current: i64,
     pub(crate) temporary_before: Option<i64>,
     pub(crate) temporary: Option<i64>,
+    /// `None` when the resource is new, or its max isn't a whole number.
     pub(crate) max_before: Option<i64>,
-    pub(crate) max: i64,
+    /// `None` when the system's max isn't a whole number.
+    pub(crate) max: Option<i64>,
 }
 
 /// An applied concept (a condition) that was applied, removed, or whose

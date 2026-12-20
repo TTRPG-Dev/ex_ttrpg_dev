@@ -6,13 +6,23 @@ use crate::protocol::{
     ActionEntry, ActionResult, AppliedChange, ResourceChange, ResourceEntry, TableChanges,
 };
 
+/// A max as shown: "?" when the system's max isn't a whole number.
+fn max_text(max: Option<i64>) -> String {
+    max.map_or_else(|| "?".to_string(), |m| m.to_string())
+}
+
 /// "Hit Points: 7/12 (+3 temporary)"; the temporary pool only while it
-/// holds something.
+/// holds something. A max that isn't a whole number reads "?", with why.
 fn resource_line(r: &ResourceEntry) -> String {
+    let mut line = format!("{}: {}/{}", r.name, r.current, max_text(r.max));
     match r.temporary {
-        Some(t) if t > 0 => format!("{}: {}/{} (+{t} temporary)", r.name, r.current, r.max),
-        _ => format!("{}: {}/{}", r.name, r.current, r.max),
+        Some(t) if t > 0 => write!(line, " (+{t} temporary)").unwrap(),
+        _ => {}
     }
+    if r.max.is_none() {
+        line.push_str(" (the system's max isn't a whole number)");
+    }
+    line
 }
 
 /// "\n{title}:" and each line indented, or nothing for no lines.
@@ -50,8 +60,9 @@ pub(crate) fn format_actions(actions: &[ActionEntry]) -> String {
 }
 
 /// "Hit Points: 12 → 7; temporary 3 → 0": each of current, temporary pool
-/// and max that changed. A value the resource didn't have before (a
-/// resource new to the system) reads as 0.
+/// and max that changed. A current or temporary value the resource didn't
+/// have before (a resource new to the system) reads as 0; a max it didn't
+/// have, or that isn't a whole number, as "?".
 fn resource_change_line(r: &ResourceChange) -> String {
     let mut parts = Vec::new();
     let before = |value: Option<i64>| value.unwrap_or(0);
@@ -62,8 +73,12 @@ fn resource_change_line(r: &ResourceChange) -> String {
         let now = r.temporary.unwrap_or(0);
         parts.push(format!("temporary {} → {now}", before(r.temporary_before)));
     }
-    if r.max_before != Some(r.max) {
-        parts.push(format!("max {} → {}", before(r.max_before), r.max));
+    if r.max_before != r.max {
+        parts.push(format!(
+            "max {} → {}",
+            max_text(r.max_before),
+            max_text(r.max)
+        ));
     }
     format!("{}: {}", r.name, parts.join("; "))
 }
@@ -149,7 +164,7 @@ mod tests {
             id: name.to_lowercase(),
             name: name.to_string(),
             current,
-            max,
+            max: Some(max),
             temporary,
         }
     }
@@ -165,6 +180,23 @@ mod tests {
             out,
             "\nResources:\n  Hit Dice (d10): 1/1\n  Hit Points: 7/12 (+3 temporary)\n  Ki: 2/5\n"
         );
+    }
+
+    #[test]
+    fn a_max_that_is_not_a_whole_number_reads_as_unknown() {
+        let broken = ResourceEntry {
+            max: None,
+            ..resource("Hit Dice (d10)", 0, 0, None)
+        };
+        assert_eq!(
+            resource_line(&broken),
+            "Hit Dice (d10): 0/? (the system's max isn't a whole number)"
+        );
+        let change = ResourceChange {
+            max: None,
+            ..hit_points((12, 12), (0, 0))
+        };
+        assert_eq!(resource_change_line(&change), "Hit Points: max 12 → ?");
     }
 
     #[test]
@@ -207,7 +239,7 @@ mod tests {
             temporary_before: Some(temporary.0),
             temporary: Some(temporary.1),
             max_before: Some(12),
-            max: 12,
+            max: Some(12),
         }
     }
 
@@ -237,7 +269,7 @@ mod tests {
     fn a_change_to_the_temporary_pool_or_max_alone_shows_only_that() {
         let temp_only = hit_points((12, 12), (0, 5));
         let lower_max = ResourceChange {
-            max: 6,
+            max: Some(6),
             current: 6,
             ..hit_points((12, 6), (0, 0))
         };

@@ -11,7 +11,8 @@ defmodule ExTTRPGDev.CLI.TableChanges do
   - `resources` — each resource whose current value, temporary pool or
     max changed: `%{id, name, current_before, current, temporary_before,
     temporary, max_before, max}`, the temporary values `nil` for a
-    resource without a pool. Hidden resources (bookkeeping) are left out.
+    resource without a pool, and a max `nil` when it isn't a whole number
+    (see `ExTTRPGDev.CLI.ResourcesSheet`). Hidden resources (bookkeeping) are left out.
     Sorted by name.
   - `applied` — each applied concept that was applied or removed, or
     whose level changed: `%{concept_type, concept_id, name,
@@ -22,6 +23,7 @@ defmodule ExTTRPGDev.CLI.TableChanges do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{AppliedConcept, Character}
+  alias ExTTRPGDev.CLI.ResourcesSheet
   alias ExTTRPGDev.CLI.Server.Errors
   alias ExTTRPGDev.RuleSystem.{AppliedRules, Vocabulary}
   alias ExTTRPGDev.RuleSystems.LoadedSystem
@@ -57,8 +59,8 @@ defmodule ExTTRPGDev.CLI.TableChanges do
         current: state.current,
         temporary_before: old[:temporary],
         temporary: state[:temporary],
-        max_before: old[:max],
-        max: state.max
+        max_before: ResourcesSheet.whole_number(old[:max]),
+        max: ResourcesSheet.whole_number(state.max)
       }
     end)
     |> Enum.sort_by(&{&1.name, &1.id})

@@ -5,7 +5,12 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
 
   - `resources/3` — one entry per resource the character has:
     `%{id, name, current, max, temporary}`, `temporary` being `nil` for a
-    resource without a temporary pool. Sorted by name.
+    resource without a temporary pool. Sorted by name. `max` is `nil` when
+    the system's max isn't a whole number (an unrounded `/` gives a
+    fraction, and the library reads such a resource's current as 0; see
+    "Whole-number amounts" in `ExTTRPGDev.RuleSystem.ResourceRules`):
+    one badly written resource mustn't break the sheet, and it's still
+    listed, so the player sees something's wrong.
   - `actions/2` — one entry per resource action:
     `%{id, name, available, during}`, `during` being `nil` for an action
     that isn't limited to events, else `[%{id, name}]` of the events.
@@ -49,7 +54,7 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
         id: id,
         name: meta["name"] || id,
         current: value.(fields.current),
-        max: value.(fields.max),
+        max: whole_number(value.(fields.max)),
         temporary: temporary
       }
     end)
@@ -94,9 +99,20 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
     end
   end
 
+  @doc """
+  `value` when it's a whole number, 0 or more, else `nil`: a resource's
+  max as the protocol carries it (a fraction or dice can't be shown as
+  one, and dice can't be JSON-encoded).
+  """
+  @spec whole_number(term()) :: non_neg_integer() | nil
+  def whole_number(value) when is_integer(value) and value >= 0, do: value
+  def whole_number(_value), do: nil
+
   defp restored_ids(nil), do: []
   defp restored_ids({id, _amount}), do: [id]
 
+  # A max that isn't a whole number (nil here) counts as held, so the
+  # broken resource stays in view.
   defp held?(%{max: max} = state), do: max != 0 or Map.get(state, :temporary, 0) != 0
   defp held?(nil), do: false
 

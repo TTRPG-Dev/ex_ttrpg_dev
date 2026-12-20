@@ -447,7 +447,7 @@ mod tests {
                 id: "hit_points".to_string(),
                 name: "Hit Points".to_string(),
                 current: 7,
-                max: 12,
+                max: Some(12),
                 temporary: Some(3),
             }],
             ..minimal_character("Aria")
