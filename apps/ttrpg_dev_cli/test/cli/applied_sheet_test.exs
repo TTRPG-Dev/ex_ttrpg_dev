@@ -47,6 +47,15 @@ defmodule ExTTRPGDev.CLI.AppliedSheetTest do
            ]
   end
 
+  test "a hidden applied concept is left out, here and in change reports", %{system: system} do
+    meta = put_in(system.concept_metadata, [{"condition", "poisoned"}, "hidden"], true)
+    system = %{system | concept_metadata: meta}
+    character = apply!(system, AppliedSystem.soldier(), "poisoned")
+
+    assert AppliedSheet.applied(system, character) == []
+    assert TableChanges.between(system, AppliedSystem.soldier(), character).applied == []
+  end
+
   test "time left is shown in the largest unit it's a whole number of", %{system: system} do
     character = apply!(system, AppliedSystem.soldier(), "mage_armored")
     {:ok, passed} = Characters.pass_time(system, character, 1, "round")

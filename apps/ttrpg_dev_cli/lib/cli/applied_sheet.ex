@@ -4,7 +4,8 @@ defmodule ExTTRPGDev.CLI.AppliedSheet do
   for the sheet's `applied` section and table-play change reports.
 
   `applied/2` gives one entry per applied concept, in the order applied
-  (see `ExTTRPGDev.Characters.applied/2`):
+  (see `ExTTRPGDev.Characters.applied/2`), leaving out those with
+  `hidden = true`, as the sheet leaves out every hidden concept:
 
   - `concept_type`, `concept_id`, `name`, and `type_name` (the concept
     type's name, "Condition");
@@ -31,8 +32,15 @@ defmodule ExTTRPGDev.CLI.AppliedSheet do
   @spec applied(LoadedSystem.t(), Character.t()) :: [map()]
   def applied(%LoadedSystem{} = system, %Character{} = character) do
     units = TimeRules.units(system.concept_metadata)
-    Enum.map(Characters.applied(system, character), &entry(system, units, &1))
+
+    system
+    |> Characters.applied(character)
+    |> Enum.reject(&hidden?(system, &1))
+    |> Enum.map(&entry(system, units, &1))
   end
+
+  defp hidden?(system, %AppliedConcept{type: type, id: id}),
+    do: get_in(system.concept_metadata, [{type, id}, "hidden"]) == true
 
   defp entry(system, units, %AppliedConcept{type: type, id: id} = applied) do
     meta = system.concept_metadata[{type, id}]
