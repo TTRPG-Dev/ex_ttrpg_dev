@@ -105,7 +105,10 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
   def handle(%{"command" => cmd}, _state),
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
 
-  # apply_concept/5's options, from the request keys given. Values go to
+  # apply_concept/5's options, from the request keys given. A key sent
+  # as null counts as not given, as a JSON client leaving an optional
+  # field empty means: passed on, a null `lasts` would replace the
+  # concept's own duration with one that never ends. Other values go to
   # the library as sent, which checks them and refuses with a reason.
   @apply_options %{
     "level" => :level,
@@ -115,7 +118,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
   }
 
   defp apply_options(msg) do
-    for {key, option} <- @apply_options, Map.has_key?(msg, key), do: {option, msg[key]}
+    for {key, option} <- @apply_options, msg[key] != nil, do: {option, msg[key]}
   end
 
   # Loads the character, makes the change `call` does to it (given the

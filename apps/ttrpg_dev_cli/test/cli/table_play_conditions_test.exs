@@ -82,6 +82,21 @@ defmodule ExTTRPGDev.CLI.TablePlayConditionsTest do
              ]
     end
 
+    test "an option sent as null counts as not given" do
+      assert %{status: "ok", data: %{changes: %{applied: [blessed]}}} =
+               apply(%{
+                 "concept_id" => "blessed",
+                 "lasts" => nil,
+                 "ends_on" => nil,
+                 "level" => nil
+               })
+
+      # Blessed's own duration: 1 minute.
+      assert blessed.durations == [
+               %{ends_on: [], time_left: %{amount: 1, unit: "minute", unit_name: "Minute"}}
+             ]
+    end
+
     test "refusals are readable and save nothing" do
       cases = [
         {%{"concept_id" => "exhaustion"},
