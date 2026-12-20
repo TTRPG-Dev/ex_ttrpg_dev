@@ -136,6 +136,17 @@ defmodule ExTTRPGDev.CLI.TablePlayConditionsTest do
          ~s|condition('poisoned') can't last in "week": the system has no such time unit|},
         {%{"concept_id" => "poisoned", "ends_on" => ["dawn"]},
          ~s|condition('poisoned') can't end on "dawn": the system has no such event|},
+        {%{"concept_id" => "poisoned", "lasts" => %{"amount" => 0, "unit" => "hour"}},
+         "condition('poisoned') must last a whole number of at least 1, got: 0"},
+        {%{"concept_id" => "poisoned", "lasts" => %{"amount" => 1, "unit" => "hour", "x" => 1}},
+         ~s|condition('poisoned')'s lasts must be an amount and a unit, got: {"amount":1,"unit":"hour","x":1}|},
+        {%{"concept_id" => "poisoned", "lasts" => "1 hour"},
+         ~s|condition('poisoned')'s lasts must be an amount and a unit, got: "1 hour"|},
+        {%{"concept_id" => "poisoned", "ends_on" => [%{"event" => "turn_end", "after" => 0}]},
+         "condition('poisoned') can only end on an event, or after a whole number of at least 1 of one, " <>
+           ~s|got: {"after":0,"event":"turn_end"}|},
+        {%{"concept_id" => "poisoned", "ends_on" => "turn_end"},
+         ~s|condition('poisoned')'s ends_on must be a list of events, got: "turn_end"|},
         {%{"concept_type" => "class", "concept_id" => "wizard"},
          "class concepts can't be applied to a character in this system"}
       ]

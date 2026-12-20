@@ -275,8 +275,13 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:invalid_ends_on, {type, id}, {:unknown_event, event}}),
     do: "#{type}('#{id}') can't end on #{inspect(event)}: the system has no such event"
 
-  def message({:invalid_ends_on, {type, id}, reason}),
-    do: "invalid ends_on for #{type}('#{id}'): #{inspect(reason)}"
+  def message({:invalid_ends_on, {type, id}, {:invalid_entry, entry}}),
+    do:
+      "#{type}('#{id}') can only end on an event, or after a whole number of at least 1 of one, " <>
+        "got: #{as_json(entry)}"
+
+  def message({:invalid_ends_on, {type, id}, {:not_a_list, other}}),
+    do: "#{type}('#{id}')'s ends_on must be a list of events, got: #{as_json(other)}"
 
   def message({:invalid_lasts, {type, id}, {:unknown_time_unit, unit}}),
     do: "#{type}('#{id}') can't last in #{inspect(unit)}: the system has no such time unit"
@@ -284,8 +289,12 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:invalid_lasts, {type, id}, :no_time_units}),
     do: "#{type}('#{id}') can't last a time: the system has no time units"
 
-  def message({:invalid_lasts, {type, id}, reason}),
-    do: "invalid lasts for #{type}('#{id}'): #{inspect(reason)}"
+  def message({:invalid_lasts, {type, id}, {:invalid_amount, %{"amount" => amount}}})
+      when not (is_integer(amount) and amount >= 1),
+      do: "#{type}('#{id}') must last a whole number of at least 1, got: #{as_json(amount)}"
+
+  def message({:invalid_lasts, {type, id}, {:invalid_amount, other}}),
+    do: "#{type}('#{id}')'s lasts must be an amount and a unit, got: #{as_json(other)}"
 
   def message({:duration_too_long, :lasts, max}),
     do: "that's too long to keep: at most #{max} of the system's smallest time unit"
