@@ -12,8 +12,10 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
     one badly written resource mustn't break the sheet, and it's still
     listed, so the player sees something's wrong.
   - `actions/2` — one entry per resource action:
-    `%{id, name, available, during}`, `during` being `nil` for an action
-    that isn't limited to events, else `[%{id, name}]` of the events.
+    `%{id, name, available, during, error}`, `during` being `nil` for an
+    action that isn't limited to events, else `[%{id, name}]` of the
+    events, and `error` the message for an action whose `available_when`
+    doesn't evaluate (it's then unavailable), else `nil`.
     `available` is `ExTTRPGDev.Characters.resource_actions/2`'s. Sorted by
     name.
 
@@ -75,12 +77,13 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
     |> Characters.resource_actions(character)
     |> Errors.unwrap!()
     |> Enum.filter(fn {id, _state} -> for_held_resources?(system, id, resources) end)
-    |> Enum.map(fn {id, %{available: available, during: during}} ->
+    |> Enum.map(fn {id, %{available: available, during: during, error: error}} ->
       %{
         id: id,
         name: name(system, {action_type, id}),
         available: available,
-        during: events(system, during)
+        during: events(system, during),
+        error: error && Errors.message(error)
       }
     end)
     |> Enum.sort_by(&{&1.name, &1.id})

@@ -73,7 +73,8 @@ defmodule ExTTRPGDev.CLI.TablePlayBrokenSystemTest do
     assert %{status: "ok", data: data} =
              run("characters.resources.spend", %{"resource" => "hit_points", "amount" => 5})
 
-    assert Enum.find(data.actions, &(&1.id == "death_save")).available == false
+    assert %{available: false, error: error} = Enum.find(data.actions, &(&1.id == "death_save"))
+    assert error =~ "the system's condition for death_save didn't evaluate"
     assert Characters.load_character!(@slug).resource_usage["hit_points"].used == 5
 
     assert %{status: "error", message: message} =

@@ -93,7 +93,8 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
                id: "spend_hit_die_d10",
                name: "Spend a Hit Die (d10)",
                available: true,
-               during: [%{id: "short_rest", name: "Short Rest"}]
+               during: [%{id: "short_rest", name: "Short Rest"}],
+               error: nil
              }
 
       # Not at 0 hit points.
@@ -102,7 +103,8 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
                id: "death_save",
                name: "Death Saving Throw",
                available: false,
-               during: nil
+               during: nil,
+               error: nil
              }
     end
 

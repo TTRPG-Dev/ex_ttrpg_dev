@@ -34,6 +34,10 @@ pub(crate) struct ActionEntry {
     /// The events it may only be performed during; `None` when it isn't
     /// limited.
     pub(crate) during: Option<Vec<EventRef>>,
+    /// Why the system's condition for it doesn't evaluate; it's then
+    /// unavailable.
+    #[serde(default)]
+    pub(crate) error: Option<String>,
 }
 
 impl ActionEntry {

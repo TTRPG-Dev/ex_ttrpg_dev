@@ -205,6 +205,7 @@ mod tests {
             id: id.to_string(),
             name: id.to_string(),
             available,
+            error: None,
             during: (!during.is_empty()).then(|| {
                 during
                     .iter()

@@ -41,15 +41,18 @@ pub(crate) fn format_resources(resources: &[ResourceEntry]) -> String {
 }
 
 /// "Spend a Hit Die (d10), during Short Rest", marked when the character
-/// can't perform it now.
+/// can't perform it now, with why when the system's condition for it is
+/// broken.
 fn action_line(a: &ActionEntry) -> String {
     let mut line = a.name.clone();
     if let Some(events) = &a.during {
         let names: Vec<&str> = events.iter().map(|e| e.name.as_str()).collect();
         write!(line, ", during {}", names.join(" or ")).unwrap();
     }
-    if !a.available {
-        line.push_str(" (not available now)");
+    match &a.error {
+        Some(error) => write!(line, " (unavailable: {error})").unwrap(),
+        None if !a.available => line.push_str(" (not available now)"),
+        None => {}
     }
     line
 }
@@ -217,17 +220,26 @@ mod tests {
                 name: "Death Saving Throw".to_string(),
                 available: false,
                 during: None,
+                error: None,
             },
             ActionEntry {
                 id: "spend_hit_die_d10".to_string(),
                 name: "Spend a Hit Die (d10)".to_string(),
                 available: true,
                 during: Some(vec![short_rest]),
+                error: None,
+            },
+            ActionEntry {
+                id: "rage".to_string(),
+                name: "Rage".to_string(),
+                available: false,
+                during: None,
+                error: Some("the system's condition for rage didn't evaluate".to_string()),
             },
         ]);
         assert_eq!(
             out,
-            "\nActions:\n  Death Saving Throw (not available now)\n  Spend a Hit Die (d10), during Short Rest\n"
+            "\nActions:\n  Death Saving Throw (not available now)\n  Spend a Hit Die (d10), during Short Rest\n  Rage (unavailable: the system's condition for rage didn't evaluate)\n"
         );
     }
 
