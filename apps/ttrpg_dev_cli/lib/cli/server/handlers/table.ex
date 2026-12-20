@@ -7,6 +7,8 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
   - `characters.resources.spend`, `.restore` and `.temp` change one
     resource; `characters.event` triggers an event (a rest) and
     `characters.perform` performs a resource action.
+  - `characters.apply` and `characters.remove` apply and remove a
+    concept (a condition), and `characters.pass_time` passes time.
 
   Each command that changes the character saves it and replies with
   `changes`, what it did to the character (see
@@ -99,8 +101,50 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
     |> reply({system, character}, &%{result: action_result(system, &1)}, state)
   end
 
+  def handle(%{"command" => "characters.apply", "character" => slug} = msg, state)
+      when is_map_key(msg, "concept_type") and is_map_key(msg, "concept_id") do
+    %{"concept_type" => type, "concept_id" => id} = msg
+    change(slug, state, &Characters.apply_concept(&1, &2, type, id, apply_options(msg)))
+  end
+
+  def handle(%{"command" => "characters.remove", "character" => slug} = msg, state)
+      when is_map_key(msg, "concept_type") and is_map_key(msg, "concept_id") do
+    %{"concept_type" => type, "concept_id" => id} = msg
+    change(slug, state, &Characters.remove_concept(&1, &2, type, id))
+  end
+
+  def handle(%{"command" => "characters.pass_time", "character" => slug} = msg, state)
+      when is_map_key(msg, "amount") and is_map_key(msg, "unit") do
+    %{"amount" => amount, "unit" => unit} = msg
+    change(slug, state, &Characters.pass_time(&1, &2, amount, unit))
+  end
+
   def handle(%{"command" => cmd}, _state),
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
+
+  # apply_concept/5's options, from the request keys given. Values go to
+  # the library as sent, which checks them and refuses with a reason.
+  @apply_options %{
+    "level" => :level,
+    "add_levels" => :add_levels,
+    "ends_on" => :ends_on,
+    "lasts" => :lasts
+  }
+
+  defp apply_options(msg) do
+    for {key, option} <- @apply_options, Map.has_key?(msg, key), do: {option, msg[key]}
+  end
+
+  # Loads the character, makes the change `call` does to it (given the
+  # system and the character) and replies with it, `extra` adding what the
+  # library's result gives.
+  defp change(slug, state, call, extra \\ fn _ -> %{} end) do
+    {system, character} = load!(slug)
+
+    system
+    |> call.(character)
+    |> reply({system, character}, extra, state)
+  end
 
   defp load!(slug) do
     character = Characters.load_character!(slug)

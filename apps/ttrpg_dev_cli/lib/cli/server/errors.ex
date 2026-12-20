@@ -250,6 +250,46 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:invalid_outcome_condition, id, n, reason}),
     do: "the system's outcome #{n} of #{id} didn't evaluate: #{inspect(reason)}"
 
+  # --- applied concepts and time ---
+
+  def message({:not_appliable, type}),
+    do: "#{type} concepts can't be applied to a character in this system"
+
+  def message({:level_required, {type, id}}),
+    do: "#{type}('#{id}') has levels: give --level or --add-levels"
+
+  def message({:conflicting_level_options, {type, id}}),
+    do: "give --level or --add-levels for #{type}('#{id}'), not both"
+
+  def message({:not_leveled, {type, id}}),
+    do: "#{type}('#{id}') has no levels, so it takes neither --level nor --add-levels"
+
+  def message({:invalid_level, {type, id}, level, levels}),
+    do:
+      "#{type}('#{id}')'s level must be a whole number from 1 to #{levels}, got: #{as_json(level)}"
+
+  def message({:invalid_add_levels, {type, id}, n, _levels}),
+    do:
+      "levels to add to #{type}('#{id}') must be a whole number other than 0, got: #{as_json(n)}"
+
+  def message({:invalid_ends_on, {type, id}, {:unknown_event, event}}),
+    do: "#{type}('#{id}') can't end on #{inspect(event)}: the system has no such event"
+
+  def message({:invalid_ends_on, {type, id}, reason}),
+    do: "invalid ends_on for #{type}('#{id}'): #{inspect(reason)}"
+
+  def message({:invalid_lasts, {type, id}, {:unknown_time_unit, unit}}),
+    do: "#{type}('#{id}') can't last in #{inspect(unit)}: the system has no such time unit"
+
+  def message({:invalid_lasts, {type, id}, :no_time_units}),
+    do: "#{type}('#{id}') can't last a time: the system has no time units"
+
+  def message({:invalid_lasts, {type, id}, reason}),
+    do: "invalid lasts for #{type}('#{id}'): #{inspect(reason)}"
+
+  def message(:no_time_units), do: "this system has no time units, so time can't pass"
+  def message({:unknown_time_unit, unit}), do: "unknown time unit: #{inspect(unit)}"
+
   # Defensive fallback for reasons not yet given a clause; should stay
   # unreachable for every reason the library documents.
   def message(reason), do: inspect(reason)
