@@ -6,6 +6,7 @@ defmodule ExTTRPGDev.Characters.Character do
     AppliedConcept,
     Decision,
     Effects,
+    GrantedItems,
     InventoryItem,
     Metadata,
     UnknownFields
@@ -151,7 +152,7 @@ defmodule ExTTRPGDev.Characters.Character do
       raise "invalid starting-equipment spec(s): #{inspect(errors)}"
     end
 
-    %Character{
+    character = %Character{
       name: character_name,
       generated_values: generated_values,
       effects: [],
@@ -163,6 +164,9 @@ defmodule ExTTRPGDev.Characters.Character do
         rule_system_version: system.module.version
       }
     }
+
+    # A grant that already holds gives its item from the start.
+    GrantedItems.sync(system, character)
   end
 
   @doc """

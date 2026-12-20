@@ -60,8 +60,18 @@ defmodule ExTTRPGDev.RuleSystem.GrantRules do
   string, doesn't parse or reads a node the system doesn't have, on a
   grant declared on a concept of a reserved type or an inventory type
   (neither is ever active), and on a grant of a concept of a reserved
-  type, an inventory type, the system's `class_concept_type` or an
-  appliable type (each is the character's another way). `granted` is
+  type, the system's `class_concept_type` or an appliable type (each is
+  the character's another way).
+
+  ## Granting an item
+
+  A grant may name a concept of an inventory type (a racial trait's spell):
+  it isn't made active, but carried. While the grant holds the character
+  has an item of it, whose `source` is the granting concept; when the
+  grant lapses the item is removed, and when it holds again an item comes
+  back with its type's default fields. Every `ExTTRPGDev.Characters`
+  function that changes a character keeps them in step, as it prunes
+  lapsed answers (`ExTTRPGDev.Characters.GrantedItems`). `granted` is
   reserved on granted concepts: authoring a node by that name fails the
   load with `{:reserved_granted_field, ref}`, and contributing to one with
   `{:granted_field_contribution, message}`.

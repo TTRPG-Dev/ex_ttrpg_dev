@@ -185,16 +185,17 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   end
 
   # Reserved concepts are never active, and items are carried rather than
-  # held, so neither grants. Nor can either be granted; nor can a class,
-  # whose levels come from the character's level record, or a concept
-  # that is the character's only by being applied.
+  # held, so neither grants. A reserved concept can't be granted either,
+  # nor a class, whose levels come from the character's level record, nor
+  # a concept that is the character's only by being applied. An item can
+  # be: it's carried while the grant holds (Characters.GrantedItems).
   defp grant_restrictions(loader_data) do
     not_granting = Vocabulary.reserved_concept_types() ++ Map.keys(item_fields(loader_data))
 
     %{
       not_granting: not_granting,
       not_grantable:
-        not_granting ++
+        Vocabulary.reserved_concept_types() ++
           AppliedRules.appliable_types(loader_data) ++ List.wrap(class_type(loader_data))
     }
   end
