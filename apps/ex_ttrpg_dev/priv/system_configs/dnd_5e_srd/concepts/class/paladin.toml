@@ -13,7 +13,8 @@ asi_slots.steps = [[0, 0], [1, 0], [4, 1], [8, 2], [12, 3], [16, 4], [19, 5]]
 # Lay on Hands: healing pool equal to paladin level x 5.
 lay_on_hands_pool.formula = "5 * class('paladin').level"
 # Divine Sense uses per long rest.
-divine_sense_uses.formula = "1 + ability('charisma').modifier"
+# 0 without the class, and never below 0 (Charisma 9 or less).
+divine_sense_uses.formula = "if(class('paladin').level >= 1, max(0, 1 + ability('charisma').modifier), 0)"
 # Channel Divinity uses per short or long rest.
 channel_divinity_uses.type = "mapping"
 channel_divinity_uses.input = "class('paladin').level"

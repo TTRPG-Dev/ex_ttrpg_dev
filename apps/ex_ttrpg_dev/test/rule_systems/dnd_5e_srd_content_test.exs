@@ -173,6 +173,9 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
 
       assert uses.(16) == 3
       assert uses.(8) == 1
+
+      fighter = class_values(system, "fighter", 1, scores: %{"charisma" => 16})
+      assert node(fighter, "class", "bard", "bardic_inspiration_uses") == 0
     end
 
     test "Song of Rest starts at 2nd level", %{system: system} do
@@ -285,6 +288,12 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
 
       assert node(values, "class", "paladin", "lay_on_hands_pool") == 15
       assert node(values, "class", "paladin", "divine_sense_uses") == 3
+
+      low_charisma = class_values(system, "paladin", 1, scores: %{"charisma" => 6})
+      assert node(low_charisma, "class", "paladin", "divine_sense_uses") == 0
+
+      fighter = class_values(system, "fighter", 1, scores: %{"charisma" => 14})
+      assert node(fighter, "class", "paladin", "divine_sense_uses") == 0
     end
 
     test "Aura of Protection adds Cha (min +1) to saves from 6th level", %{system: system} do
