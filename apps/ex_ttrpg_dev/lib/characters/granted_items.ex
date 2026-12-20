@@ -10,10 +10,13 @@ defmodule ExTTRPGDev.Characters.GrantedItems do
   the grant lapses, so an item granted again comes back with its type's
   default fields.
 
-  Which items are a grant's is read, not saved: an item is a grant's when
-  its source grants its concept. Every `ExTTRPGDev.Characters` function
-  that changes a character ends with `sync/2` (through
-  `Characters.Change`'s shared step), and so does creating one.
+  An item a grant gives is marked `granted` (saved with it), and only
+  those are removed: an item of the same concept from the same source
+  that came another way (learned through the class's progression, or
+  starting equipment) is the character's whatever the grant does. Every
+  `ExTTRPGDev.Characters` function that changes a character ends with
+  `sync/2` (through `Characters.Change`'s shared step), and so does
+  creating one.
   """
 
   alias ExTTRPGDev.Characters.Character
@@ -81,28 +84,18 @@ defmodule ExTTRPGDev.Characters.GrantedItems do
   # The inventory without a grant's items whose grant doesn't hold, and
   # with an item for each held grant it lacks, appended in grant order.
   defp in_step(system, inventory, held) do
-    kept = Enum.reject(inventory, &(granted?(system, &1) and grant_of(&1) not in held))
-    present = for item <- kept, granted?(system, item), into: MapSet.new(), do: grant_of(item)
+    kept = Enum.reject(inventory, &(&1.granted and grant_of(&1) not in held))
+    present = for item <- kept, item.granted, into: MapSet.new(), do: grant_of(item)
 
     added =
       for {type, id, source} = grant <- Enum.sort(held),
           grant not in present,
           {:ok, item} <- [InventoryItem.new(type, id, system.inventory_rules)],
-          do: %{item | source: source}
+          do: %{item | source: source, granted: true}
 
     kept ++ added
   end
 
   defp grant_of(%InventoryItem{concept_type: type, concept_id: id, source: source}),
     do: {type, id, source}
-
-  # An item is a grant's when its source grants its concept.
-  defp granted?(system, %InventoryItem{source: {_, _} = source} = item) do
-    system.concept_metadata
-    |> Map.get(source, %{})
-    |> GrantRules.grants()
-    |> Enum.any?(&(&1.type == item.concept_type and &1.id == item.concept_id))
-  end
-
-  defp granted?(_system, _item), do: false
 end

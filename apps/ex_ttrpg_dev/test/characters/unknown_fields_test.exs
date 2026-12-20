@@ -171,7 +171,8 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
             "concept_type" => "item",
             "concept_id" => "rope",
             "fields" => %{},
-            "source" => "background:soldier"
+            "source" => "background:soldier",
+            "granted" => true
           }
         ],
         "decisions" => [

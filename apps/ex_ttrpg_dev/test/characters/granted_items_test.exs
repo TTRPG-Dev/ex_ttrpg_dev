@@ -101,6 +101,25 @@ defmodule ExTTRPGDevTest.Characters.GrantedItems do
            ]
   end
 
+  test "a copy from the same source that came another way is never the grant's",
+       %{system: system} do
+    {:ok, learned} = InventoryItem.new("spell", "hellish_rebuke", system.inventory_rules)
+    learned = %{learned | source: {"class", "fighter"}}
+    character = %{GrantsFixture.character("fighter", xp: 100) | inventory: [learned]}
+
+    # The grant doesn't hold at level 2: the learned copy stays.
+    assert GrantedItems.sync(system, character).inventory == [learned]
+
+    # It holds at level 3: the grant adds its own copy beside it.
+    held =
+      GrantedItems.sync(system, %{
+        character
+        | effects: GrantsFixture.character("fighter", xp: 200).effects
+      })
+
+    assert Enum.map(held.inventory, & &1.granted) == [false, true]
+  end
+
   test "every change to a character keeps granted items in step", %{system: system} do
     character = GrantsFixture.character("fighter", xp: 200)
     assert granted(character) == []

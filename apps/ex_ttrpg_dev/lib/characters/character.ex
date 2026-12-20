@@ -118,7 +118,7 @@ defmodule ExTTRPGDev.Characters.Character do
                 level_classes resource_usage applied_concepts linked_characters metadata)
   @metadata_json_keys ~w(slug rule_system rule_system_version)
   @effect_json_keys ~w(target value)
-  @inventory_item_json_keys ~w(concept_type concept_id fields source)
+  @inventory_item_json_keys ~w(concept_type concept_id fields source granted)
   @pending_choice_slot_json_keys ~w(progression_id earned_at_level max_level_cap)
   @resource_usage_json_keys ~w(used temporary counted_max)
 
@@ -208,6 +208,7 @@ defmodule ExTTRPGDev.Characters.Character do
             "fields" => item.fields
           }
           |> put_item_source(item.source)
+          |> put_granted(item.granted)
           |> UnknownFields.put(item.unknown_fields, @inventory_item_json_keys)
         end),
       "decisions" => Enum.map(char.decisions, &Decision.to_json_map/1),
@@ -377,6 +378,7 @@ defmodule ExTTRPGDev.Characters.Character do
           concept_id: item["concept_id"],
           fields: item["fields"] || %{},
           source: decode_item_source(item["source"]),
+          granted: decode_granted(item["granted"]),
           unknown_fields: UnknownFields.take(item, @inventory_item_json_keys)
         }
       end)
@@ -473,6 +475,16 @@ defmodule ExTTRPGDev.Characters.Character do
 
   # An item's source is written as a decision's scope is ("type:id"), and
   # only when it has one, so other items keep their shape.
+  # Written only for a granted item, so other items keep their shape.
+  defp put_granted(json, true), do: Map.put(json, "granted", true)
+  defp put_granted(json, _granted), do: json
+
+  defp decode_granted(nil), do: false
+  defp decode_granted(granted) when is_boolean(granted), do: granted
+
+  defp decode_granted(other),
+    do: raise(ArgumentError, "inventory item granted must be a boolean, got: #{inspect(other)}")
+
   defp put_item_source(json, nil), do: json
   defp put_item_source(json, {type, id}), do: Map.put(json, "source", "#{type}:#{id}")
 

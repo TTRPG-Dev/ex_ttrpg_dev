@@ -43,6 +43,21 @@ defmodule ExTTRPGDevTest.Characters.InventoryItemSource do
     end
   end
 
+  test "a granted item round-trips its flag, and others are written without it" do
+    {:ok, character} = Character.from_json(with_item(%{"granted" => true}))
+    assert [%InventoryItem{granted: true}] = character.inventory
+    assert [%{"granted" => true}] = Character.to_json_map(character)["inventory"]
+
+    {:ok, plain} = Character.from_json(with_item(%{}))
+    assert [%InventoryItem{granted: false}] = plain.inventory
+    refute Map.has_key?(hd(Character.to_json_map(plain)["inventory"]), "granted")
+
+    assert {:error, {:invalid_character_data, message}} =
+             Character.from_json(with_item(%{"granted" => "yes"}))
+
+    assert message =~ "inventory item granted must be a boolean"
+  end
+
   describe "items from a character's decisions" do
     setup do
       {:ok, rules} =

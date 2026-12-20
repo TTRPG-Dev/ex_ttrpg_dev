@@ -19,6 +19,11 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
 
   `nil` for an item added directly (`ExTTRPGDev.Characters.add_item/5`).
 
+  `granted` is `true` for an item a grant gave (see
+  `ExTTRPGDev.Characters.GrantedItems`), which is removed when the grant
+  lapses; every other item is `false`, and no grant removes it, even one
+  of the same concept from the same source.
+
   `unknown_fields` holds the saved item's JSON keys this version of the
   library doesn't know, kept so they're written back on save (see
   `ExTTRPGDev.Characters.UnknownFields`). `fields` is free-form, so it's
@@ -34,7 +39,14 @@ defmodule ExTTRPGDev.Characters.InventoryItem do
 
   @type t :: %__MODULE__{}
 
-  defstruct [:concept_type, :concept_id, :fields, source: nil, unknown_fields: %{}]
+  defstruct [
+    :concept_type,
+    :concept_id,
+    :fields,
+    source: nil,
+    granted: false,
+    unknown_fields: %{}
+  ]
 
   @doc """
   Creates a new `InventoryItem`, merging defaults with any provided fields and
