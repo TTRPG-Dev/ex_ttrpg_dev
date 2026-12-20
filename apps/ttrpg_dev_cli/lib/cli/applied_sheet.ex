@@ -1,0 +1,104 @@
+defmodule ExTTRPGDev.CLI.AppliedSheet do
+  @moduledoc """
+  A character's applied concepts (conditions, states) in JSON-safe form,
+  for the sheet's `applied` section and table-play change reports.
+
+  `applied/2` gives one entry per applied concept, in the order applied
+  (see `ExTTRPGDev.Characters.applied/2`):
+
+  - `concept_type`, `concept_id`, `name`, and `type_name` (the concept
+    type's name, "Condition");
+  - `level` — the applied level for a concept with `levels`, else `nil`;
+  - `durations` — one per application still running, each
+    `%{ends_on, time_left}`: `ends_on` the events it counts down,
+    `[%{event, name, remaining}]`, and `time_left` the time it has left,
+    `%{amount, unit, unit_name}`, or `nil` when it isn't limited in time.
+    A duration with neither never ends.
+
+  Time left is counted in the system's base unit (seconds in the SRD), so
+  it's shown in the largest unit it's a whole number of: 600 seconds is
+  10 minutes, 66 seconds is 11 rounds. A unit the system no longer
+  declares is shown as saved.
+  """
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{AppliedConcept, Character, Duration}
+  alias ExTTRPGDev.Characters.Duration.{Countdown, TimeLeft}
+  alias ExTTRPGDev.RuleSystem.{AppliedRules, TimeRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @doc "The character's applied concepts, as described above."
+  @spec applied(LoadedSystem.t(), Character.t()) :: [map()]
+  def applied(%LoadedSystem{} = system, %Character{} = character) do
+    units = TimeRules.units(system.concept_metadata)
+    Enum.map(Characters.applied(system, character), &entry(system, units, &1))
+  end
+
+  defp entry(system, units, %AppliedConcept{type: type, id: id} = applied) do
+    meta = system.concept_metadata[{type, id}]
+
+    %{
+      concept_type: type,
+      concept_id: id,
+      name: meta["name"] || id,
+      type_name: type_name(system, type),
+      level: if(AppliedRules.levels(meta), do: applied.level),
+      durations: Enum.map(applied.durations, &duration(system, units, &1))
+    }
+  end
+
+  defp duration(system, units, %Duration{ends_on: ends_on, time_left: time_left}) do
+    %{
+      ends_on: Enum.map(ends_on, &countdown(system, &1)),
+      time_left: time_left(system, units, time_left)
+    }
+  end
+
+  defp countdown(system, %Countdown{event: event, remaining: remaining}),
+    do: %{
+      event: event,
+      name: name(system, {Vocabulary.event_type(), event}),
+      remaining: remaining
+    }
+
+  defp time_left(_system, _units, nil), do: nil
+
+  defp time_left(system, units, %TimeLeft{remaining: remaining, unit: unit}) do
+    {amount, unit} =
+      case Map.fetch(units, unit) do
+        {:ok, factor} -> largest_whole_unit(units, remaining * factor)
+        :error -> {remaining, unit}
+      end
+
+    %{amount: amount, unit: unit, unit_name: name(system, {Vocabulary.time_unit_type(), unit})}
+  end
+
+  @doc """
+  `base` base units as `{amount, unit}` in the largest of `units` (from
+  `ExTTRPGDev.RuleSystem.TimeRules.units/1`) it's a whole number of.
+
+      iex> units = %{"second" => 1, "round" => 6, "minute" => 60}
+      iex> ExTTRPGDev.CLI.AppliedSheet.largest_whole_unit(units, 600)
+      {10, "minute"}
+      iex> ExTTRPGDev.CLI.AppliedSheet.largest_whole_unit(units, 66)
+      {11, "round"}
+      iex> ExTTRPGDev.CLI.AppliedSheet.largest_whole_unit(units, 7)
+      {7, "second"}
+  """
+  @spec largest_whole_unit(%{String.t() => pos_integer()}, pos_integer()) ::
+          {pos_integer(), String.t()}
+  def largest_whole_unit(units, base) do
+    {unit, factor} =
+      units
+      |> Enum.filter(fn {_unit, factor} -> rem(base, factor) == 0 end)
+      |> Enum.max_by(fn {unit, factor} -> {factor, unit} end)
+
+    {div(base, factor), unit}
+  end
+
+  defp type_name(system, type) do
+    Enum.find_value(system.module.concept_types, type, &(&1.id == type && &1.name))
+  end
+
+  defp name(system, {_type, id} = key), do: get_in(system.concept_metadata, [key, "name"]) || id
+end
