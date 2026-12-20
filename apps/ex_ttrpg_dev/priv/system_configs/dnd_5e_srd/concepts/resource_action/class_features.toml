@@ -1,0 +1,17 @@
+# Class features whose use changes the character itself, so spending one
+# does what the feature does. The uses are resource/class_features.toml.
+
+# Second Wind: "On your turn, you can use a bonus action to regain hit
+# points equal to 1d10 + your fighter level." No `during`: it's used in
+# combat, whenever the caller says.
+[resource_action.second_wind]
+name = "Second Wind"
+spends = {resource = "second_wind", amount = 1}
+restores = {resource = "hit_points", amount = "dice(1, 10) + class('fighter').second_wind_bonus"}
+
+# Rage: "On your turn, you can enter a rage as a bonus action." Spends a
+# rage and applies raging, which lasts its own 1 minute.
+[resource_action.rage]
+name = "Rage"
+spends = {resource = "rages", amount = 1}
+applies = {type = "condition", id = "raging"}
