@@ -194,6 +194,62 @@ defmodule ExTTRPGDev.CLI.Server.Errors do
   def message({:linked_character_system_mismatch, path}),
     do: "linked character #{Enum.join(path, " / ")} isn't of the character's rule system"
 
+  # --- resources, events and resource actions ---
+
+  def message({:unknown_resource, id}), do: "unknown resource: #{inspect(id)}"
+
+  def message({:invalid_amount, amount}),
+    do: "amount must be a whole number, 0 or more, got: #{as_json(amount)}"
+
+  def message({:insufficient_resource, id, available}),
+    do: "not enough #{id}: #{available} left (use --clamp to spend what's there)"
+
+  def message({:invalid_resource_max, id, value}),
+    do: "the system's max for #{id} isn't a whole number: #{inspect(value)}"
+
+  def message({:invalid_option, option, value}),
+    do: "invalid #{option} option: #{inspect(value)}"
+
+  def message({:invalid_hook_condition, hook, reason}),
+    do: "the system's resource hook #{inspect(hook)} didn't evaluate: #{inspect(reason)}"
+
+  def message({:no_temporary_pool, id}), do: "#{id} has no temporary pool"
+
+  def message({:unknown_event, id}), do: "unknown event: #{inspect(id)}"
+
+  def message({:event_requirement_failed, id}),
+    do: "the character doesn't meet the requirement to take a #{id}"
+
+  def message({:invalid_event_requirement, id, reason}),
+    do: "the system's requirement for #{id} didn't evaluate: #{inspect(reason)}"
+
+  def message({:invalid_recovery_amount, resource_id, event_id, reason}),
+    do:
+      "the system's amount of #{resource_id} recovered on #{event_id} isn't a whole number " <>
+        "or dice: #{inspect(reason)}"
+
+  def message({:unknown_resource_action, id}), do: "unknown action: #{inspect(id)}"
+
+  def message({:not_available_during, id, allowed, nil}),
+    do: "#{id} can only be performed during #{Enum.join(allowed, " or ")}"
+
+  def message({:not_available_during, id, allowed, given}),
+    do: "#{id} can only be performed during #{Enum.join(allowed, " or ")}, not #{given}"
+
+  def message({:invalid_restore_amount, id, reason}),
+    do: "the system's amount #{id} restores isn't a whole number or dice: #{inspect(reason)}"
+
+  def message({:action_unavailable, id}), do: "#{id} isn't available to the character now"
+
+  def message({:invalid_action_condition, id, reason}),
+    do: "the system's condition for #{id} didn't evaluate: #{inspect(reason)}"
+
+  def message({:invalid_roll, id, reason}),
+    do: "the system's roll for #{id} didn't give dice: #{inspect(reason)}"
+
+  def message({:invalid_outcome_condition, id, n, reason}),
+    do: "the system's outcome #{n} of #{id} didn't evaluate: #{inspect(reason)}"
+
   # Defensive fallback for reasons not yet given a clause; should stay
   # unreachable for every reason the library documents.
   def message(reason), do: inspect(reason)
