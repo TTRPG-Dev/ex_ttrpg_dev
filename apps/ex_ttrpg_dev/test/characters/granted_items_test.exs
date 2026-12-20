@@ -44,6 +44,14 @@ defmodule ExTTRPGDevTest.Characters.GrantedItems do
           ~s|grants = [{type = "feature", id = "fighting_style", when = "class('fighter').level >= 2"}, | <>
             ~s|{type = "spell", id = "hellish_rebuke", when = "class('fighter').level >= 3"}]|
         )
+
+        # The barbarian is granted darkness from the start.
+        GrantsFixture.replace_in(
+          dir,
+          "concepts/classes.toml",
+          ~s|  {type = "feature", id = "unarmored_defense"},|,
+          ~s|  {type = "feature", id = "unarmored_defense"},\n  {type = "spell", id = "darkness"},|
+        )
       end)
 
     {:ok, system: GrantsFixture.build_system!(data)}
@@ -118,6 +126,19 @@ defmodule ExTTRPGDevTest.Characters.GrantedItems do
       })
 
     assert Enum.map(held.inventory, & &1.granted) == [false, true]
+  end
+
+  test "a character created with a grant that holds has its item from the start",
+       %{system: system} do
+    darkness? = fn character -> Enum.any?(character.inventory, &(&1.concept_id == "darkness")) end
+
+    barbarians =
+      Stream.repeatedly(fn -> Characters.random_character!(system) end)
+      |> Stream.filter(&({"class", "barbarian"} in Effects.active_concepts(system, &1)))
+      |> Enum.take(1)
+
+    assert [barbarian] = barbarians
+    assert darkness?.(barbarian)
   end
 
   test "every change to a character keeps granted items in step", %{system: system} do
