@@ -1,0 +1,173 @@
+defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
+  @moduledoc """
+  Checks that the bundled `dnd_5e_srd` content encodes the class features
+  with limited uses as resources, recovered on the rests the SRD gives them
+  (#279). These tests exercise system *content*, not library mechanics.
+  """
+  use ExUnit.Case, async: true
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{Character, Decision}
+  alias ExTTRPGDev.RuleSystem.Effect
+  alias ExTTRPGDev.RuleSystems
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
+
+  @xp [0, 300, 900, 2700, 6500, 14_000, 23_000, 34_000, 48_000, 64_000] ++
+        [85_000, 100_000, 120_000, 140_000, 165_000, 195_000, 225_000, 265_000] ++
+        [305_000, 355_000]
+
+  @features ~w(rages bardic_inspiration channel_divinity wild_shape action_surge second_wind
+               ki_points lay_on_hands divine_sense sorcery_points)
+
+  setup_all do
+    {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
+  end
+
+  # A human whose first class is `class` with every ability at `score`
+  # (default 14, enough for any multiclass prerequisite). `levels` lists
+  # the class that gained each level after the first.
+  defp character(system, class, opts \\ []) do
+    levels = Keyword.get(opts, :levels, [])
+
+    %{
+      Character.gen_character!(system)
+      | generated_values:
+          Map.new(
+            ~w(strength dexterity constitution intelligence wisdom charisma),
+            &{{"ability", &1, "base_score"}, Keyword.get(opts, :score, 14)}
+          ),
+        decisions: [
+          %Decision{scope: nil, choice: "race", selection: "human"},
+          %Decision{scope: nil, choice: "class", selection: class}
+        ],
+        effects: [
+          %Effect{
+            target: {"character_trait", "experience_points", "total"},
+            value: Enum.at(@xp, length(levels))
+          }
+        ],
+        level_classes: levels
+    }
+  end
+
+  defp at_level(system, class, level),
+    do: character(system, class, levels: List.duplicate(class, level - 1))
+
+  # The class feature resources with a max above 0, as `%{id => max}`.
+  defp features(system, character) do
+    for {id, %{max: max}} <- resources!(system, character),
+        id in @features,
+        max > 0,
+        into: %{},
+        do: {id, max}
+  end
+
+  defp current(system, character, id), do: resources!(system, character)[id].current
+
+  defp rest(system, character, event) do
+    {:ok, rested} = Characters.trigger_event(system, character, event)
+    rested
+  end
+
+  describe "maxes" do
+    test "each class has its own features at its class level", %{system: system} do
+      # Human: every ability 15 (14 + 1).
+      cases = [
+        {"barbarian", 3, %{"rages" => 3}},
+        {"bard", 1, %{"bardic_inspiration" => 2}},
+        {"cleric", 6, %{"channel_divinity" => 2}},
+        {"druid", 2, %{"wild_shape" => 2}},
+        {"fighter", 17, %{"action_surge" => 2, "second_wind" => 1}},
+        {"monk", 5, %{"ki_points" => 5}},
+        {"paladin", 3, %{"lay_on_hands" => 15, "divine_sense" => 3, "channel_divinity" => 1}},
+        {"sorcerer", 4, %{"sorcery_points" => 4}},
+        {"ranger", 5, %{}},
+        {"rogue", 5, %{}},
+        {"warlock", 5, %{}},
+        {"wizard", 5, %{}}
+      ]
+
+      for {class, level, expected} <- cases do
+        assert features(system, at_level(system, class, level)) == expected,
+               "#{class} #{level}"
+      end
+    end
+
+    test "features that start at 2nd level have none at 1st", %{system: system} do
+      for class <- ~w(cleric druid monk sorcerer) do
+        assert features(system, at_level(system, class, 1)) == %{}, class
+      end
+
+      assert features(system, at_level(system, "fighter", 1)) == %{"second_wind" => 1}
+    end
+
+    test "a cleric 6 / paladin 3 has the cleric's two Channel Divinity uses, not three",
+         %{system: system} do
+      levels = List.duplicate("cleric", 5) ++ List.duplicate("paladin", 3)
+      multiclass = character(system, "cleric", levels: levels)
+
+      assert features(system, multiclass)["channel_divinity"] == 2
+    end
+  end
+
+  describe "recovery" do
+    test "Action Surge comes back on a short rest", %{system: system} do
+      fighter = at_level(system, "fighter", 2)
+      {:ok, fighter} = Characters.spend(system, fighter, "action_surge", 1)
+      assert current(system, fighter, "action_surge") == 0
+
+      assert current(system, rest(system, fighter, "short_rest"), "action_surge") == 1
+    end
+
+    test "Rages come back on a long rest only", %{system: system} do
+      barbarian = at_level(system, "barbarian", 3)
+      {:ok, barbarian} = Characters.spend(system, barbarian, "rages", 2)
+
+      assert current(system, rest(system, barbarian, "short_rest"), "rages") == 1
+      assert current(system, rest(system, barbarian, "long_rest"), "rages") == 3
+    end
+
+    test "Bardic Inspiration comes back on a short rest from 5th level", %{system: system} do
+      for {level, after_short_rest} <- [{4, 0}, {5, 2}] do
+        bard = at_level(system, "bard", level)
+        {:ok, bard} = Characters.spend(system, bard, "bardic_inspiration", 2)
+
+        assert current(system, rest(system, bard, "short_rest"), "bardic_inspiration") ==
+                 after_short_rest
+
+        assert current(system, rest(system, bard, "long_rest"), "bardic_inspiration") == 2
+      end
+    end
+
+    test "a 20th-level sorcerer regains 4 sorcery points on a short rest", %{system: system} do
+      for {level, after_short_rest} <- [{19, 9}, {20, 14}] do
+        sorcerer = at_level(system, "sorcerer", level)
+        {:ok, sorcerer} = Characters.spend(system, sorcerer, "sorcery_points", 10)
+
+        assert current(system, rest(system, sorcerer, "short_rest"), "sorcery_points") ==
+                 after_short_rest
+      end
+    end
+
+    test "a fighter / barbarian recovers each class's features on its own rests",
+         %{system: system} do
+      fighter_barbarian =
+        character(system, "fighter", levels: ["fighter", "barbarian", "barbarian"])
+
+      assert features(system, fighter_barbarian) == %{
+               "action_surge" => 1,
+               "second_wind" => 1,
+               "rages" => 2
+             }
+
+      {:ok, spent} = Characters.spend(system, fighter_barbarian, "action_surge", 1)
+      {:ok, spent} = Characters.spend(system, spent, "rages", 1)
+
+      short = rest(system, spent, "short_rest")
+      assert current(system, short, "action_surge") == 1
+      assert current(system, short, "rages") == 1
+
+      assert current(system, rest(system, short, "long_rest"), "rages") == 2
+    end
+  end
+end

@@ -401,7 +401,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + the High Elf's spell_save_dc and spell_attack_bonus (#222) = 411
     # + the Tiefling's two, darkness's granted node and the Infernal Legacy
     #   resource (max, used, current) (#316) = 417
-    assert map_size(system.nodes) == 417
+    # + 10 class feature resources (max, used, current) (#279) = 447
+    assert map_size(system.nodes) == 447
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end

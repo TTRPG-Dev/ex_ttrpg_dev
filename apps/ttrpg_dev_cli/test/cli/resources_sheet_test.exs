@@ -58,7 +58,8 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
                  temporary: nil
                },
                %{id: "hit_dice_d10", name: "Hit Dice (d10)", current: 1, max: 1, temporary: nil},
-               %{id: "hit_points", name: "Hit Points", current: 7, max: 12, temporary: 3}
+               %{id: "hit_points", name: "Hit Points", current: 7, max: 12, temporary: 3},
+               %{id: "second_wind", name: "Second Wind", current: 1, max: 1, temporary: nil}
              ]
     end
 
