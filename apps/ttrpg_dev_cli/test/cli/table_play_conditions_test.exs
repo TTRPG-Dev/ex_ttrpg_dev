@@ -145,6 +145,12 @@ defmodule ExTTRPGDev.CLI.TablePlayConditionsTest do
         {%{"concept_id" => "poisoned", "ends_on" => [%{"event" => "turn_end", "after" => 0}]},
          "condition('poisoned') can only end on an event, or after a whole number of at least 1 of one, " <>
            ~s|got: {"after":0,"event":"turn_end"}|},
+        {%{
+           "concept_id" => "poisoned",
+           "ends_on" => %{"event" => "turn_end", "after" => 99_999_999_999_999_999_999}
+         },
+         "condition('poisoned')'s ends_on must be a list of events, got: " <>
+           ~s|{"after":99999999999999999999,"event":"turn_end"}|},
         {%{"concept_id" => "poisoned", "ends_on" => "turn_end"},
          ~s|condition('poisoned')'s ends_on must be a list of events, got: "turn_end"|},
         {%{"concept_type" => "class", "concept_id" => "wizard"},

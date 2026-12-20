@@ -162,7 +162,7 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Table do
       lasts_base(system, options[:lasts]) > @max_readable ->
         {:error, {:duration_too_long, :lasts, @max_readable}}
 
-      Enum.any?(List.wrap(options[:ends_on]), &countdown_too_long?/1) ->
+      is_list(options[:ends_on]) and Enum.any?(options[:ends_on], &countdown_too_long?/1) ->
         {:error, {:duration_too_long, :ends_on, @max_readable}}
 
       true ->
