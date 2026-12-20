@@ -16,7 +16,10 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
   left, such as a fighter's d6 Hit Dice) is left out: every class's
   resources would otherwise be rows on every character. So is one with
   `hidden = true`, which is bookkeeping (the SRD's Hit Dice regain
-  budget). Both can still be spent and restored by ID.
+  budget). Both can still be spent and restored by ID. For the same
+  reason an action that spends or restores a resource the character has
+  none of (a fighter's "Spend a Hit Die (d6)") is left out of `actions/2`:
+  it could never be performed, or would restore nothing.
   """
 
   alias ExTTRPGDev.Characters
@@ -50,7 +53,7 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
         temporary: temporary
       }
     end)
-    |> Enum.reject(&(&1.max == 0 and (&1.temporary || 0) == 0))
+    |> Enum.filter(&held?(%{max: &1.max, temporary: &1.temporary || 0}))
     |> Enum.sort_by(&{&1.name, &1.id})
   end
 
@@ -61,10 +64,12 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
   @spec actions(LoadedSystem.t(), Character.t()) :: [map()]
   def actions(%LoadedSystem{} = system, %Character{} = character) do
     action_type = Vocabulary.resource_action_type()
+    resources = Errors.unwrap!(Characters.resources(system, character))
 
     system
     |> Characters.resource_actions(character)
     |> Errors.unwrap!()
+    |> Enum.filter(fn {id, _state} -> for_held_resources?(system, id, resources) end)
     |> Enum.map(fn {id, %{available: available, during: during}} ->
       %{
         id: id,
@@ -75,6 +80,25 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
     end)
     |> Enum.sort_by(&{&1.name, &1.id})
   end
+
+  # Whether every resource an exchange spends or restores is one the
+  # character has some of. A rolled outcome action's outcomes are left
+  # alone: only the one matched changes anything.
+  defp for_held_resources?(system, id, resources) do
+    case ResourceRules.action(system.concept_metadata[{Vocabulary.resource_action_type(), id}]) do
+      %{kind: :exchange, spends: {spent, _}, restores: restores} ->
+        Enum.all?([spent | restored_ids(restores)], &held?(resources[&1]))
+
+      _rolled ->
+        true
+    end
+  end
+
+  defp restored_ids(nil), do: []
+  defp restored_ids({id, _amount}), do: [id]
+
+  defp held?(%{max: max} = state), do: max != 0 or Map.get(state, :temporary, 0) != 0
+  defp held?(nil), do: false
 
   defp events(_system, nil), do: nil
 

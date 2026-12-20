@@ -96,8 +96,7 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
                during: [%{id: "short_rest", name: "Short Rest"}]
              }
 
-      # Nothing to spend from, and not at 0 hit points.
-      assert by_id["spend_hit_die_d6"].available == false
+      # Not at 0 hit points.
 
       assert by_id["death_save"] == %{
                id: "death_save",
@@ -105,6 +104,18 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
                available: false,
                during: nil
              }
+    end
+
+    test "leaves out actions that spend or restore a resource the character has none of" do
+      %{status: "ok", data: data} =
+        run(%{"command" => "characters.resources", "character" => @slug})
+
+      ids = Enum.map(data.actions, & &1.id)
+
+      # A fighter's Hit Dice are d10s: no d6, d8 or d12 to spend or regain.
+      assert "spend_hit_die_d10" in ids and "regain_hit_die_d10" in ids
+      refute "spend_hit_die_d6" in ids
+      refute "regain_hit_die_d12" in ids
     end
 
     test "an unknown character is an error" do
