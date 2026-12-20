@@ -62,20 +62,24 @@ defmodule ExTTRPGDev.CLI.TablePlayBrokenSystemTest do
     end)
   end
 
-  test "a change whose reply can't be built is an error and saves nothing" do
-    # death_save's available_when gives dice, neither true nor false, so
-    # listing the actions for the reply fails after the spend succeeded.
+  test "one action whose available_when doesn't evaluate doesn't block table play" do
+    # death_save's available_when gives dice, neither true nor false.
     broken_system!(
       "resource_action/death_save.toml",
       ~s|available_when = "resource('hit_points').current == 0 and not condition('stable').applied and not condition('dead').applied"|,
       ~s|available_when = "dice(1, 4)"|
     )
 
-    assert %{status: "error", message: message} =
+    assert %{status: "ok", data: data} =
              run("characters.resources.spend", %{"resource" => "hit_points", "amount" => 5})
 
+    assert Enum.find(data.actions, &(&1.id == "death_save")).available == false
+    assert Characters.load_character!(@slug).resource_usage["hit_points"].used == 5
+
+    assert %{status: "error", message: message} =
+             run("characters.perform", %{"action" => "death_save"})
+
     assert message =~ "the system's condition for death_save didn't evaluate"
-    assert Characters.load_character!(@slug).resource_usage == %{}
   end
 
   describe "a resource max that isn't a whole number" do

@@ -924,7 +924,7 @@ defmodule ExTTRPGDev.Characters do
   for a caller offering the character the actions open to it:
   `{:ok, actions}`, keyed by action ID.
 
-  Each value is `%{available: boolean, during: events}`:
+  Each value is `%{available: boolean, during: events, error: reason}`:
 
   - `available` — `perform/4` wouldn't refuse it for the character's
     state: its `available_when` holds (or it has none) and, for an
@@ -934,20 +934,21 @@ defmodule ExTTRPGDev.Characters do
     `nil` when it isn't limited. `available` doesn't read it: the library
     can't know which event is under way, so the caller passes it to
     `perform/4` as `:during`.
+  - `error` — `nil`, or `{:invalid_action_condition, id, reason}` when
+    the action's `available_when` failed to evaluate or gave neither a
+    boolean nor a number. The action is then unavailable, and the error
+    is what `perform/4` would return for it. Only that action is
+    affected, so one broken action doesn't hide the others.
 
   A restore's or roll's formula isn't evaluated, so an action listed as
   available can still fail as `perform/4` describes.
 
       Characters.resource_actions(system, character)
-      #=> {:ok, %{"death_save" => %{available: false, during: nil},
-      #=>        "spend_hit_die" => %{available: true, during: ["short_rest"]}}}
+      #=> {:ok, %{"death_save" => %{available: false, during: nil, error: nil},
+      #=>        "spend_hit_die" => %{available: true, during: ["short_rest"], error: nil}}}
 
-  Returns `{:error, reason}`:
-
-  - `{:evaluation_failed, reason}` — see `spend/5`
-  - `{:invalid_action_condition, id, reason}` — an action's
-    `available_when` failed to evaluate, or gave neither a boolean nor a
-    number
+  Returns `{:error, {:evaluation_failed, reason}}` when the character
+  can't be evaluated (see `spend/5`).
   """
   defdelegate resource_actions(system, character), to: Resources
 

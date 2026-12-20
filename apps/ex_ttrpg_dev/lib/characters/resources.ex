@@ -116,25 +116,23 @@ defmodule ExTTRPGDev.Characters.Resources do
   """
   def resource_actions(%LoadedSystem{} = system, %Character{} = character) do
     with {:ok, resolved} <- Effects.resolved_nodes(system, character) do
-      system.concept_metadata
-      |> Enum.filter(fn {{type, _id}, _meta} -> type == @action_type end)
-      |> Enum.sort()
-      |> Enum.reduce_while({:ok, %{}}, &put_action_state(&1, &2, resolved))
+      {:ok,
+       for {{@action_type, id}, meta} <- system.concept_metadata, into: %{} do
+         {id, action_state(id, ResourceRules.action(meta), resolved)}
+       end}
     end
   end
 
-  defp put_action_state({{_type, id}, meta}, {:ok, acc}, resolved) do
-    case action_state(id, ResourceRules.action(meta), resolved) do
-      {:ok, state} -> {:cont, {:ok, Map.put(acc, id, state)}}
-      {:error, _} = error -> {:halt, error}
-    end
-  end
-
+  # An `available_when` that doesn't evaluate makes only its own action
+  # unavailable, with the reason perform/4 would give, so one broken
+  # action doesn't hide the rest.
   defp action_state(id, action, resolved) do
+    state = %{available: false, during: action.during, error: nil}
+
     case check_available(id, action.available_when, resolved) do
-      :ok -> {:ok, %{available: affordable?(action, resolved), during: action.during}}
-      {:error, {:action_unavailable, _}} -> {:ok, %{available: false, during: action.during}}
-      {:error, _} = error -> error
+      :ok -> %{state | available: affordable?(action, resolved)}
+      {:error, {:action_unavailable, _}} -> state
+      {:error, reason} -> %{state | error: reason}
     end
   end
 

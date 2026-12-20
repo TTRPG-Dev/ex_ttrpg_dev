@@ -16,8 +16,8 @@ defmodule ExTTRPGDevTest.Characters.ResourceActions do
       assert Characters.resource_actions(system, ResourcesFixture.character(level: 2)) ==
                {:ok,
                 %{
-                  "spend_hit_die" => %{available: true, during: ["short_rest"]},
-                  "second_wind" => %{available: true, during: nil}
+                  "spend_hit_die" => %{available: true, during: ["short_rest"], error: nil},
+                  "second_wind" => %{available: true, during: nil, error: nil}
                 }}
     end
 
@@ -41,8 +41,8 @@ defmodule ExTTRPGDevTest.Characters.ResourceActions do
       down = DeathSavesFixture.character(resource_usage: %{"hit_points" => usage(67)})
       {:ok, dying} = Characters.resource_actions(system, down)
 
-      assert standing["death_save"] == %{available: false, during: nil}
-      assert dying["death_save"] == %{available: true, during: nil}
+      assert standing["death_save"] == %{available: false, during: nil, error: nil}
+      assert dying["death_save"] == %{available: true, during: nil, error: nil}
     end
 
     test "a number from available_when is truthy unless 0" do
@@ -57,12 +57,17 @@ defmodule ExTTRPGDevTest.Characters.ResourceActions do
                Characters.resource_actions(system, down)
     end
 
-    test "an available_when that gives neither a boolean nor a number is an error",
-         %{} do
+    test "an available_when that gives neither a boolean nor a number makes only its action unavailable" do
       system = death_saves_with_condition("dice(1, 4)")
+      character = DeathSavesFixture.character()
 
-      assert {:error, {:invalid_action_condition, "death_save", {:not_a_condition, _}}} =
-               Characters.resource_actions(system, DeathSavesFixture.character())
+      {:ok, actions} = Characters.resource_actions(system, character)
+
+      assert %{available: false, error: {:invalid_action_condition, "death_save", _} = error} =
+               actions["death_save"]
+
+      assert {:error, ^error} = Characters.perform(system, character, "death_save")
+      assert Enum.all?(Map.delete(actions, "death_save"), fn {_id, a} -> a.error == nil end)
     end
   end
 
