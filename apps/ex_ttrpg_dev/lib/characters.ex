@@ -929,7 +929,9 @@ defmodule ExTTRPGDev.Characters do
   - `available` — `perform/4` wouldn't refuse it for the character's
     state: its `available_when` holds (or it has none) and, for an
     exchange, the character has enough of the resource it spends
-    (temporary pool included). A rolled outcome action spends nothing.
+    (temporary pool included) and both resources have a whole-number max
+    (see "Whole-number amounts" in `ExTTRPGDev.RuleSystem.ResourceRules`).
+    A rolled outcome action spends nothing.
   - `during` — the events it may only be performed in (its `during`), or
     `nil` when it isn't limited. `available` doesn't read it: the library
     can't know which event is under way, so the caller passes it to

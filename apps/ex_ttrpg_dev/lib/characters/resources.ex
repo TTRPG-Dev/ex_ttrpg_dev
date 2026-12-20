@@ -118,7 +118,7 @@ defmodule ExTTRPGDev.Characters.Resources do
     with {:ok, resolved} <- Effects.resolved_nodes(system, character) do
       {:ok,
        for {{@action_type, id}, meta} <- system.concept_metadata, into: %{} do
-         {id, action_state(id, ResourceRules.action(meta), resolved)}
+         {id, action_state({id, ResourceRules.action(meta)}, {system, character, resolved})}
        end}
     end
   end
@@ -126,24 +126,40 @@ defmodule ExTTRPGDev.Characters.Resources do
   # An `available_when` that doesn't evaluate makes only its own action
   # unavailable, with the reason perform/4 would give, so one broken
   # action doesn't hide the rest.
-  defp action_state(id, action, resolved) do
+  defp action_state({id, action}, {_system, _character, resolved} = context) do
     state = %{available: false, during: action.during, error: nil}
 
     case check_available(id, action.available_when, resolved) do
-      :ok -> %{state | available: affordable?(action, resolved)}
+      :ok -> %{state | available: exchange_possible?(action, context)}
       {:error, {:action_unavailable, _}} -> state
       {:error, reason} -> %{state | error: reason}
     end
   end
 
-  defp affordable?(%{kind: :exchange, spends: {resource_id, amount}}, resolved) do
-    fields = Vocabulary.resource_fields()
-    current = resolved[{@resource_type, resource_id, fields.current}] || 0
-    temporary = resolved[{@resource_type, resource_id, fields.temporary}] || 0
-    current + temporary >= amount
+  # Whether perform/4 could make the exchange: its spend is affordable and
+  # both resources have a max it can count against. Asked of the same
+  # functions perform/4 uses, so the listing and the action can't
+  # disagree (a max that isn't a whole number reads current 0 but refuses
+  # every spend and restore). Nothing is rolled: the restored amount
+  # isn't needed to know whether restoring is possible.
+  defp exchange_possible?(%{kind: :exchange} = action, {system, character, resolved}) do
+    {spend_id, amount} = action.spends
+    spend = resource_with_meta(system, spend_id)
+
+    with {:ok, _spent, 0} <- ResourceUsage.spend(character, resolved, spend, {amount, :strict}),
+         {:ok, _restored} <- restore_possible(system, character, resolved, action.restores) do
+      true
+    else
+      _ -> false
+    end
   end
 
-  defp affordable?(_action, _resolved), do: true
+  defp exchange_possible?(_rolled, _context), do: true
+
+  defp restore_possible(_system, character, _resolved, nil), do: {:ok, character}
+
+  defp restore_possible(system, character, resolved, {restore_id, _amount}),
+    do: ResourceUsage.restore(character, resolved, resource_with_meta(system, restore_id), 0)
 
   @doc """
   Spends `amount` of a resource, temporary pool first.

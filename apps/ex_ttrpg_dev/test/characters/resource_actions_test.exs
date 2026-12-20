@@ -34,6 +34,42 @@ defmodule ExTTRPGDevTest.Characters.ResourceActions do
                {:error, {:insufficient_resource, "hit_dice", 0}}
     end
 
+    test "an exchange spending a resource whose max isn't a whole number is unavailable" do
+      # Second Wind's max is 0.5, with 3 temporary uses held: affordable
+      # by the numbers, but perform/4 refuses any spend of it.
+      system =
+        resources_with(
+          ~s|[resource.second_wind]\nname = "Second Wind"\nmax = 1\n|,
+          ~s|[resource.second_wind]\nname = "Second Wind"\nmax = "1 / 2"\ntemporary = true\n|
+        )
+
+      character = ResourcesFixture.character(resource_usage: %{"second_wind" => usage(0, 3)})
+
+      {:ok, actions} = Characters.resource_actions(system, character)
+
+      assert actions["second_wind"].available == false
+
+      assert {:error, {:invalid_resource_max, "second_wind", _}} =
+               Characters.perform(system, character, "second_wind")
+    end
+
+    test "an exchange restoring a resource whose max isn't a whole number is unavailable" do
+      system =
+        resources_with(
+          ~s|max = "character_trait('max_hit_points').points"|,
+          ~s|max = "character_trait('max_hit_points').points / 3"|
+        )
+
+      character = ResourcesFixture.character()
+
+      {:ok, actions} = Characters.resource_actions(system, character)
+
+      assert actions["second_wind"].available == false
+
+      assert {:error, {:invalid_resource_max, "hit_points", _}} =
+               Characters.perform(system, character, "second_wind")
+    end
+
     test "an action is available only while its available_when holds",
          %{death_saves: system} do
       {:ok, standing} = Characters.resource_actions(system, DeathSavesFixture.character())
@@ -69,6 +105,15 @@ defmodule ExTTRPGDevTest.Characters.ResourceActions do
       assert {:error, ^error} = Characters.perform(system, character, "death_save")
       assert Enum.all?(Map.delete(actions, "death_save"), fn {_id, a} -> a.error == nil end)
     end
+  end
+
+  defp resources_with(from, to) do
+    {:ok, data} =
+      ResourcesFixture.load_modified(fn dir ->
+        ResourcesFixture.replace_in(dir, "concepts/resources.toml", from, to)
+      end)
+
+    ExTTRPGDevTest.ClassLevelsFixture.build_system!(data)
   end
 
   defp death_saves_with_condition(formula) do
