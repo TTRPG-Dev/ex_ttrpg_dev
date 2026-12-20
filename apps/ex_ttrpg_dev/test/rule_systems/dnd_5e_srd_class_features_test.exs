@@ -110,6 +110,33 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
     end
   end
 
+  describe "Second Wind" do
+    test "heals 1d10 + the fighter level, once per rest", %{system: system} do
+      fighter = at_level(system, "fighter", 3)
+      max = current(system, fighter, "hit_points")
+      {:ok, fighter} = Characters.spend(system, fighter, "hit_points", max - 1)
+
+      {:ok, healed, %{rolled: rolled, restored: restored}} =
+        Characters.perform(system, fighter, "second_wind")
+
+      assert rolled in 1..10
+      assert restored == rolled + 3
+      assert current(system, healed, "hit_points") == 1 + restored
+      assert current(system, healed, "second_wind") == 0
+
+      assert Characters.perform(system, healed, "second_wind") ==
+               {:error, {:insufficient_resource, "second_wind", 0}}
+
+      {:ok, _again, _} =
+        Characters.perform(system, rest(system, healed, "short_rest"), "second_wind")
+    end
+
+    test "a character without a fighter level can't use it", %{system: system} do
+      assert Characters.perform(system, at_level(system, "wizard", 3), "second_wind") ==
+               {:error, {:insufficient_resource, "second_wind", 0}}
+    end
+  end
+
   describe "recovery" do
     test "Action Surge comes back on a short rest", %{system: system} do
       fighter = at_level(system, "fighter", 2)

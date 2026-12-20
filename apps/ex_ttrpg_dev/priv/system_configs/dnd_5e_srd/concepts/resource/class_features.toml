@@ -4,9 +4,11 @@
 # at its own class level. Spell slots, Pact Magic and Arcane Recovery
 # are separate (#279's second part).
 #
-# Spending a use is a plain spend: most act on others or on the moment
-# (Bardic Inspiration on an ally, Channel Divinity's effects, Ki's
-# options), so the caller spends and describes them.
+# Spending a use is a plain spend unless using it changes the character
+# itself: Second Wind has an action (resource_action/class_features.toml).
+# The rest act on others or on the moment (Bardic Inspiration on an ally,
+# Channel Divinity's effects, Ki's options), so the caller spends and
+# describes them.
 
 # "Once you have raged the number of times shown for your barbarian level
 # in the Rages column of the Barbarian table, you must finish a long rest
@@ -63,7 +65,8 @@ max = "class('fighter').action_surge_uses"
 recovers_on = ["short_rest", "long_rest"]
 
 # Second Wind: "Once you use this feature, you must finish a short or long
-# rest before you can use it again."
+# rest before you can use it again." The second_wind action spends it and
+# heals.
 [resource.second_wind]
 name = "Second Wind"
 max = "min(1, class('fighter').level)"
