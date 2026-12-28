@@ -13,8 +13,10 @@
 #   lost in heavy armor, and `damage_resistances` metadata can't be gated.
 # - The Rage Damage bonus to Strength melee damage rolls: #314.
 # - No casting or concentrating on spells.
-# - Ending early (knocked unconscious, or a turn without attacking or
-#   taking damage, or as a bonus action): the caller removes it.
+# - Ending early: dropping to 0 hit points ends it (the hit_points
+#   on_depleted hook). Being knocked unconscious otherwise, a turn without
+#   attacking or taking damage, or ending it as a bonus action: the caller
+#   removes it.
 [condition.raging]
 name = "Raging"
 lasts = {amount = 1, unit = "minute"}

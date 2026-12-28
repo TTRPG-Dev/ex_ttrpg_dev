@@ -183,6 +183,14 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
                {:error, {:insufficient_resource, "rages", 0}}
     end
 
+    test "ends when the barbarian drops to 0 hit points", %{system: system} do
+      raging = raging(system)
+      max = current(system, raging, "hit_points")
+      {:ok, down} = Characters.spend(system, raging, "hit_points", max)
+
+      assert Enum.map(down.applied_concepts, & &1.id) == ["unconscious"]
+    end
+
     test "lasts 1 minute", %{system: system} do
       {:ok, later} = Characters.pass_time(system, raging(system), 9, "round")
       assert Enum.map(later.applied_concepts, & &1.id) == ["raging"]
