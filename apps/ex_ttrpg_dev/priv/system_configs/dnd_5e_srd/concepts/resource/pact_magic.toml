@@ -1,0 +1,14 @@
+# Warlock Pact Magic slots (SRD 5.0, Warlock, "Spell Slots"): "all of your
+# spell slots are the same level ... You regain all expended spell slots
+# when you finish a short or long rest." The count and the level they're
+# cast at are character_trait('pact_magic') (slot_count, slot_level), so
+# the resource is the count and the level stays on the trait.
+#
+# Kept apart from the Spellcasting slots (spell_slots.toml), which recover
+# on a long rest only. Multiclassing, "Pact Magic": a character with both
+# can cast either class's spells with either kind of slot; which one a
+# spell spends is the caller's.
+[resource.pact_magic_slots]
+name = "Pact Magic Slots"
+max = "character_trait('pact_magic').slot_count"
+recovers_on = ["short_rest", "long_rest"]

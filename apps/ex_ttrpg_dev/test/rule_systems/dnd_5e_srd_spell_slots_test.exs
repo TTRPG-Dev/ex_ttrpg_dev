@@ -90,4 +90,39 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDSpellSlots do
       assert current(system, long, "spell_slots_3") == 2
     end
   end
+
+  describe "Pact Magic slots" do
+    test "follow the Warlock table", %{system: system} do
+      for {level, count} <- [{1, 1}, {2, 2}, {11, 3}, {17, 4}] do
+        assert resources!(system, at_level(system, "warlock", level))["pact_magic_slots"].max ==
+                 count
+      end
+
+      assert resources!(system, at_level(system, "wizard", 5))["pact_magic_slots"].max == 0
+    end
+
+    test "are regained on a short rest", %{system: system} do
+      warlock = at_level(system, "warlock", 5)
+      {:ok, warlock} = Characters.spend(system, warlock, "pact_magic_slots", 2)
+
+      assert current(system, rest(system, warlock, "short_rest"), "pact_magic_slots") == 2
+    end
+
+    test "a warlock / wizard regains only Pact Magic slots on a short rest",
+         %{system: system} do
+      warlock_wizard = character(system, "warlock", ["warlock", "wizard", "wizard"])
+
+      # Pact Magic doesn't count toward the caster level: wizard 2 alone.
+      assert slots(system, warlock_wizard) == [3, 0, 0, 0, 0, 0, 0, 0, 0]
+
+      {:ok, spent} = Characters.spend(system, warlock_wizard, "pact_magic_slots", 2)
+      {:ok, spent} = Characters.spend(system, spent, "spell_slots_1", 3)
+
+      short = rest(system, spent, "short_rest")
+      assert current(system, short, "pact_magic_slots") == 2
+      assert current(system, short, "spell_slots_1") == 0
+
+      assert current(system, rest(system, short, "long_rest"), "spell_slots_1") == 3
+    end
+  end
 end
