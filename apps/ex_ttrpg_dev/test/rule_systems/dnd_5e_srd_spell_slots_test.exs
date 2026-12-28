@@ -147,4 +147,85 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDSpellSlots do
       assert resources!(system, at_level(system, "warlock", 19))["eldritch_master"].max == 0
     end
   end
+
+  describe "Arcane Recovery" do
+    # A 4th-level wizard (2 levels of slots to recover) who has spent two
+    # 1st-level slots and a 2nd-level one, in a short rest.
+    defp tired_wizard(system) do
+      wizard = at_level(system, "wizard", 4)
+      {:ok, wizard} = Characters.spend(system, wizard, "spell_slots_1", 2)
+      {:ok, wizard} = Characters.spend(system, wizard, "spell_slots_2", 1)
+      rest(system, wizard, "short_rest")
+    end
+
+    defp perform(system, character, action) do
+      Characters.perform(system, character, action, during: "short_rest")
+    end
+
+    test "regains slots up to half the wizard level, rounded up", %{system: system} do
+      {:ok, wizard, _} = perform(system, tired_wizard(system), "arcane_recovery")
+
+      {:ok, wizard, _} = perform(system, wizard, "arcane_recovery_slot_1")
+      {:ok, wizard, _} = perform(system, wizard, "arcane_recovery_slot_1")
+      # Of 4: both spent slots are back.
+      assert current(system, wizard, "spell_slots_1") == 4
+
+      assert perform(system, wizard, "arcane_recovery_slot_2") ==
+               {:error, {:insufficient_resource, "arcane_recovery_levels", 0}}
+    end
+
+    test "or one 2nd-level slot instead of two 1st-level ones", %{system: system} do
+      {:ok, wizard, _} = perform(system, tired_wizard(system), "arcane_recovery")
+      {:ok, wizard, _} = perform(system, wizard, "arcane_recovery_slot_2")
+
+      assert current(system, wizard, "spell_slots_2") == 3
+
+      assert perform(system, wizard, "arcane_recovery_slot_1") ==
+               {:error, {:insufficient_resource, "arcane_recovery_levels", 0}}
+    end
+
+    test "is once per day: a later short rest recovers nothing until a long rest",
+         %{system: system} do
+      {:ok, wizard, _} = perform(system, tired_wizard(system), "arcane_recovery")
+      {:ok, wizard, _} = perform(system, wizard, "arcane_recovery_slot_1")
+
+      # Left-over budget doesn't carry into the next short rest.
+      later = rest(system, wizard, "short_rest")
+
+      assert perform(system, later, "arcane_recovery") ==
+               {:error, {:insufficient_resource, "arcane_recovery", 0}}
+
+      assert perform(system, later, "arcane_recovery_slot_1") ==
+               {:error, {:insufficient_resource, "arcane_recovery_levels", 0}}
+
+      {:ok, next_day} =
+        Characters.spend(system, rest(system, later, "long_rest"), "spell_slots_1", 1)
+
+      assert {:ok, _, _} =
+               perform(system, rest(system, next_day, "short_rest"), "arcane_recovery")
+    end
+
+    test "slots are regained only after the day's use is spent", %{system: system} do
+      # A new character's budget starts full, before any rest empties it.
+      wizard = at_level(system, "wizard", 4)
+      {:ok, wizard} = Characters.spend(system, wizard, "spell_slots_1", 1)
+
+      assert perform(system, wizard, "arcane_recovery_slot_1") ==
+               {:error, {:action_unavailable, "arcane_recovery_slot_1"}}
+    end
+
+    test "isn't used up with no slot to regain, or outside a short rest", %{system: system} do
+      fresh = rest(system, at_level(system, "wizard", 4), "short_rest")
+
+      assert perform(system, fresh, "arcane_recovery") ==
+               {:error, {:action_unavailable, "arcane_recovery"}}
+
+      assert {:error, {:not_available_during, "arcane_recovery", ["short_rest"], nil}} =
+               Characters.perform(system, tired_wizard(system), "arcane_recovery")
+    end
+
+    test "is the wizard's", %{system: system} do
+      assert resources!(system, at_level(system, "sorcerer", 4))["arcane_recovery"].max == 0
+    end
+  end
 end

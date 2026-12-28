@@ -7,3 +7,50 @@
 name = "Eldritch Master"
 spends = {resource = "eldritch_master", amount = 1}
 restores = {resource = "pact_magic_slots", amount = "character_trait('pact_magic').slot_count"}
+
+# Arcane Recovery (see resource/spell_slots.toml). Trigger short_rest
+# first, then perform arcane_recovery and the slot actions during it.
+# Recovers Spellcasting slots only: Pact Magic slots come from another
+# class's feature. Offered only while a slot it could regain is spent, so
+# the day's use isn't lost on nothing.
+[resource_action.arcane_recovery]
+name = "Arcane Recovery"
+during = ["short_rest"]
+available_when = "resource('spell_slots_1').used + resource('spell_slots_2').used + resource('spell_slots_3').used + resource('spell_slots_4').used + resource('spell_slots_5').used >= 1"
+spends = {resource = "arcane_recovery", amount = 1}
+restores = {resource = "arcane_recovery_levels", amount = "class('wizard').arcane_recovery_levels"}
+
+[resource_action.arcane_recovery_slot_1]
+name = "Arcane Recovery: 1st-level Slot"
+during = ["short_rest"]
+available_when = "resource('arcane_recovery').used >= 1 and resource('spell_slots_1').used >= 1"
+spends = {resource = "arcane_recovery_levels", amount = 1}
+restores = {resource = "spell_slots_1", amount = 1}
+
+[resource_action.arcane_recovery_slot_2]
+name = "Arcane Recovery: 2nd-level Slot"
+during = ["short_rest"]
+available_when = "resource('arcane_recovery').used >= 1 and resource('spell_slots_2').used >= 1"
+spends = {resource = "arcane_recovery_levels", amount = 2}
+restores = {resource = "spell_slots_2", amount = 1}
+
+[resource_action.arcane_recovery_slot_3]
+name = "Arcane Recovery: 3rd-level Slot"
+during = ["short_rest"]
+available_when = "resource('arcane_recovery').used >= 1 and resource('spell_slots_3').used >= 1"
+spends = {resource = "arcane_recovery_levels", amount = 3}
+restores = {resource = "spell_slots_3", amount = 1}
+
+[resource_action.arcane_recovery_slot_4]
+name = "Arcane Recovery: 4th-level Slot"
+during = ["short_rest"]
+available_when = "resource('arcane_recovery').used >= 1 and resource('spell_slots_4').used >= 1"
+spends = {resource = "arcane_recovery_levels", amount = 4}
+restores = {resource = "spell_slots_4", amount = 1}
+
+[resource_action.arcane_recovery_slot_5]
+name = "Arcane Recovery: 5th-level Slot"
+during = ["short_rest"]
+available_when = "resource('arcane_recovery').used >= 1 and resource('spell_slots_5').used >= 1"
+spends = {resource = "arcane_recovery_levels", amount = 5}
+restores = {resource = "spell_slots_5", amount = 1}

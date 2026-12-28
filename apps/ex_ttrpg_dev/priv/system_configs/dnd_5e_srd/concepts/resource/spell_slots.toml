@@ -52,3 +52,30 @@ recovers_on = ["long_rest"]
 name = "9th-level Spell Slots"
 max = "character_trait('spell_slots').level_9"
 recovers_on = ["long_rest"]
+
+# Arcane Recovery (wizard 1st level): "Once per day when you finish a short
+# rest, you can choose expended spell slots to recover. The spell slots
+# can have a combined level that is equal to or less than half your wizard
+# level (rounded up), and none of the slots can be 6th level or higher."
+#
+# The player picks the slots, so it works like regaining Hit Dice: the
+# arcane_recovery action (during a short rest) spends this daily use and
+# fills the arcane_recovery_levels budget, and each
+# arcane_recovery_slot_N action spends N levels of it to regain one slot
+# of that level. "Once per day" is read as once between long rests, the
+# only day the system keeps.
+[resource.arcane_recovery]
+name = "Arcane Recovery"
+max = "min(1, class('wizard').level)"
+recovers_on = ["long_rest"]
+
+# The levels of slots left to regain in this short rest's Arcane Recovery.
+# Hidden: it's bookkeeping, not something the wizard has. Every rest
+# empties it, so it holds one short rest's worth, and only the
+# arcane_recovery action fills it. A new character's starts full like
+# every resource's, so the slot actions also need the daily use spent.
+[resource.arcane_recovery_levels]
+name = "Arcane Recovery Levels"
+hidden = true
+max = "class('wizard').arcane_recovery_levels"
+depletes_on = ["short_rest", "long_rest"]
