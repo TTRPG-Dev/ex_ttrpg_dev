@@ -1,0 +1,93 @@
+defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDSpellSlots do
+  @moduledoc """
+  Checks that the bundled `dnd_5e_srd` content encodes spell slots as
+  resources recovered on the rests the SRD gives them (#279). These tests
+  exercise system *content*, not library mechanics.
+  """
+  use ExUnit.Case, async: true
+
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.{Character, Decision}
+  alias ExTTRPGDev.RuleSystem.Effect
+  alias ExTTRPGDev.RuleSystems
+  import ExTTRPGDevTest.Evaluated, only: [resources!: 2]
+
+  @xp [0, 300, 900, 2700, 6500, 14_000, 23_000, 34_000, 48_000, 64_000] ++
+        [85_000, 100_000, 120_000, 140_000, 165_000, 195_000, 225_000, 265_000] ++
+        [305_000, 355_000]
+
+  setup_all do
+    {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
+  end
+
+  # A human whose first class is `class`, every ability at 14 (enough for
+  # any multiclass prerequisite). `levels` lists the class that gained
+  # each level after the first.
+  defp character(system, class, levels \\ []) do
+    %{
+      Character.gen_character!(system)
+      | generated_values:
+          Map.new(
+            ~w(strength dexterity constitution intelligence wisdom charisma),
+            &{{"ability", &1, "base_score"}, 14}
+          ),
+        decisions: [
+          %Decision{scope: nil, choice: "race", selection: "human"},
+          %Decision{scope: nil, choice: "class", selection: class}
+        ],
+        effects: [
+          %Effect{
+            target: {"character_trait", "experience_points", "total"},
+            value: Enum.at(@xp, length(levels))
+          }
+        ],
+        level_classes: levels
+    }
+  end
+
+  defp at_level(system, class, level),
+    do: character(system, class, List.duplicate(class, level - 1))
+
+  # The slot maxes for 1st through 9th level.
+  defp slots(system, character) do
+    resources = resources!(system, character)
+    for n <- 1..9, do: resources["spell_slots_#{n}"].max
+  end
+
+  defp current(system, character, id), do: resources!(system, character)[id].current
+
+  defp rest(system, character, event) do
+    {:ok, rested} = Characters.trigger_event(system, character, event)
+    rested
+  end
+
+  describe "spell slots" do
+    test "follow the class's Spellcasting table", %{system: system} do
+      assert slots(system, at_level(system, "wizard", 5)) == [4, 3, 2, 0, 0, 0, 0, 0, 0]
+      assert slots(system, at_level(system, "paladin", 5)) == [4, 2, 0, 0, 0, 0, 0, 0, 0]
+      assert slots(system, at_level(system, "fighter", 5)) == [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    end
+
+    test "a multiclassed caster's come from the Multiclass Spellcaster table",
+         %{system: system} do
+      # Caster level 3 + 2 = 5, though neither class alone has 3rd-level slots.
+      wizard_cleric = character(system, "wizard", ["wizard", "wizard", "cleric", "cleric"])
+
+      assert slots(system, wizard_cleric) == [4, 3, 2, 0, 0, 0, 0, 0, 0]
+    end
+
+    test "are regained on a long rest, not a short rest", %{system: system} do
+      wizard = at_level(system, "wizard", 5)
+      {:ok, wizard} = Characters.spend(system, wizard, "spell_slots_1", 3)
+      {:ok, wizard} = Characters.spend(system, wizard, "spell_slots_3", 2)
+
+      short = rest(system, wizard, "short_rest")
+      assert current(system, short, "spell_slots_1") == 1
+      assert current(system, short, "spell_slots_3") == 0
+
+      long = rest(system, short, "long_rest")
+      assert current(system, long, "spell_slots_1") == 4
+      assert current(system, long, "spell_slots_3") == 2
+    end
+  end
+end

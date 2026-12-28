@@ -1,0 +1,54 @@
+# Spell slots (SRD 5.0, Spellcasting): "You regain all expended spell
+# slots when you finish a long rest." One resource per slot level, each
+# max the slot count character_trait('spell_slots') already computes, so a
+# multiclassed caster's slots come from the Multiclass Spellcaster table
+# and a character without the Spellcasting feature has none. Casting a
+# spell is the caller's: it spends a slot of the spell's level or higher.
+#
+# Warlock Pact Magic slots are separate (pact_magic.toml): they recover on
+# a short rest too, and a multiclassed warlock has both.
+
+[resource.spell_slots_1]
+name = "1st-level Spell Slots"
+max = "character_trait('spell_slots').level_1"
+recovers_on = ["long_rest"]
+
+[resource.spell_slots_2]
+name = "2nd-level Spell Slots"
+max = "character_trait('spell_slots').level_2"
+recovers_on = ["long_rest"]
+
+[resource.spell_slots_3]
+name = "3rd-level Spell Slots"
+max = "character_trait('spell_slots').level_3"
+recovers_on = ["long_rest"]
+
+[resource.spell_slots_4]
+name = "4th-level Spell Slots"
+max = "character_trait('spell_slots').level_4"
+recovers_on = ["long_rest"]
+
+[resource.spell_slots_5]
+name = "5th-level Spell Slots"
+max = "character_trait('spell_slots').level_5"
+recovers_on = ["long_rest"]
+
+[resource.spell_slots_6]
+name = "6th-level Spell Slots"
+max = "character_trait('spell_slots').level_6"
+recovers_on = ["long_rest"]
+
+[resource.spell_slots_7]
+name = "7th-level Spell Slots"
+max = "character_trait('spell_slots').level_7"
+recovers_on = ["long_rest"]
+
+[resource.spell_slots_8]
+name = "8th-level Spell Slots"
+max = "character_trait('spell_slots').level_8"
+recovers_on = ["long_rest"]
+
+[resource.spell_slots_9]
+name = "9th-level Spell Slots"
+max = "character_trait('spell_slots').level_9"
+recovers_on = ["long_rest"]

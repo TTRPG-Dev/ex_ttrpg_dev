@@ -403,7 +403,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     #   resource (max, used, current) (#316) = 417
     # + 10 class feature resources (max, used, current) (#279) = 447
     # + the raging condition (level, applied) (#279) = 449
-    assert map_size(system.nodes) == 449
+    # + 9 spell slot resources (max, used, current) (#279) = 476
+    assert map_size(system.nodes) == 476
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end
