@@ -14,7 +14,8 @@ bardic_inspiration_die.type = "mapping"
 bardic_inspiration_die.input = "class('bard').level"
 bardic_inspiration_die.steps = [[0, 0], [1, 6], [5, 8], [10, 10], [15, 12]]
 # Bardic Inspiration uses per long rest (short rest from 5th, Font of Inspiration).
-bardic_inspiration_uses.formula = "max(1, ability('charisma').modifier)"
+# 0 without the class: the minimum of one is a bard's.
+bardic_inspiration_uses.formula = "if(class('bard').level >= 1, max(1, ability('charisma').modifier), 0)"
 # Song of Rest extra healing die size.
 song_of_rest_die.type = "mapping"
 song_of_rest_die.input = "class('bard').level"

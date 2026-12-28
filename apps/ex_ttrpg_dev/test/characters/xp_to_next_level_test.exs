@@ -24,7 +24,7 @@ defmodule ExTTRPGDevTest.Characters.XpToNextLevel do
   end
 
   test "returns :max_level for a character at the highest level", %{system: system} do
-    character = %Character{effects: [xp_effect(305_000)]}
+    character = %Character{effects: [xp_effect(355_000)]}
     assert {:error, :max_level} = Characters.xp_to_next_level(system, character)
   end
 

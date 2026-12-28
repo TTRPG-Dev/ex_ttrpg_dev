@@ -1,0 +1,112 @@
+# Class features with limited uses (SRD 5.0, Classes). Each max reads the
+# class's own use count, which is 0 without the class, so a character
+# lists only its classes' features and a multiclass character gets each
+# at its own class level. Spell slots, Pact Magic and Arcane Recovery
+# are separate (#279's second part).
+#
+# Spending a use is a plain spend unless using it changes the character
+# itself: Rage and Second Wind have actions (resource_action/
+# class_features.toml). The rest act on others or on the moment (Bardic
+# Inspiration on an ally, Channel Divinity's effects, Ki's options), so
+# the caller spends and describes them.
+
+# "Once you have raged the number of times shown for your barbarian level
+# in the Rages column of the Barbarian table, you must finish a long rest
+# before you can rage again." The rage action spends one and applies
+# raging. Primal Champion's unlimited rages at 20th
+# level (class('barbarian').rages_unlimited) aren't a resource: the max
+# stays at 6 there. Gap, #362.
+[resource.rages]
+name = "Rages"
+max = "class('barbarian').rages"
+recovers_on = ["long_rest"]
+
+# "You can use this feature a number of times equal to your Charisma
+# modifier (a minimum of once). You regain any expended uses when you
+# finish a long rest." Font of Inspiration: "Beginning when you reach 5th
+# level, you regain all of your expended uses of Bardic Inspiration when
+# you finish a short or long rest." Below 5th level the short rest
+# recovers none.
+[resource.bardic_inspiration]
+name = "Bardic Inspiration"
+max = "class('bard').bardic_inspiration_uses"
+recovers_on = [
+  "long_rest",
+  {event = "short_rest", amount = "if(class('bard').level >= 5, class('bard').bardic_inspiration_uses, 0)"},
+]
+
+# Cleric and paladin share one pool. Multiclassing, "Channel Divinity":
+# "If you already have the Channel Divinity feature and gain a level in a
+# class that also grants the feature, you gain the Channel Divinity
+# effects granted by that class, but getting the feature again doesn't
+# give you an additional use of it. You gain additional uses only when you
+# reach a class level that explicitly grants them to you." So the uses are
+# whichever class table gives more, not the sum. Both regain on a short or
+# long rest.
+[resource.channel_divinity]
+name = "Channel Divinity"
+max = "max(class('cleric').channel_divinity_uses, class('paladin').channel_divinity_uses)"
+recovers_on = ["short_rest", "long_rest"]
+
+# "You can use this feature twice. You regain expended uses when you
+# finish a short or long rest." Taking a beast's shape is a linked
+# character (Characters.instantiate/3), not something spending a use
+# does. Archdruid's unlimited uses at 20th level aren't a resource: the
+# max stays at 2 there. Gap, #362.
+[resource.wild_shape]
+name = "Wild Shape"
+max = "class('druid').wild_shape_uses"
+recovers_on = ["short_rest", "long_rest"]
+
+# Action Surge: once (twice from 17th level, "but only once on the same
+# turn"), regained on a short or long rest.
+[resource.action_surge]
+name = "Action Surge"
+max = "class('fighter').action_surge_uses"
+recovers_on = ["short_rest", "long_rest"]
+
+# Second Wind: "Once you use this feature, you must finish a short or long
+# rest before you can use it again." The second_wind action spends it and
+# heals.
+[resource.second_wind]
+name = "Second Wind"
+max = "min(1, class('fighter').level)"
+recovers_on = ["short_rest", "long_rest"]
+
+# "When you spend a ki point, it is unavailable until you finish a short
+# or long rest, at the end of which you draw all of your expended ki back
+# into yourself." Perfect Self (20th level: regain 4 when you roll
+# initiative with none left) needs an initiative event the system doesn't
+# have; the caller restores them.
+[resource.ki_points]
+name = "Ki Points"
+max = "class('monk').ki_points"
+recovers_on = ["short_rest", "long_rest"]
+
+# Lay on Hands: "a pool of healing power that replenishes when you take a
+# long rest", of paladin level x 5 hit points. Healing is spent from the
+# pool in any amount, on anyone, so it's a spend here and a restore of
+# the target's hit points; curing a disease or poison spends 5.
+[resource.lay_on_hands]
+name = "Lay on Hands"
+max = "class('paladin').lay_on_hands_pool"
+recovers_on = ["long_rest"]
+
+# Divine Sense: "a number of times equal to 1 + your Charisma modifier.
+# When you finish a long rest, you regain all expended uses."
+[resource.divine_sense]
+name = "Divine Sense"
+max = "class('paladin').divine_sense_uses"
+recovers_on = ["long_rest"]
+
+# "You regain all spent sorcery points when you finish a long rest."
+# Sorcerous Restoration: "At 20th level, you regain 4 expended sorcery
+# points whenever you finish a short rest." Converting points and slots
+# (Flexible Casting) waits for spell slots.
+[resource.sorcery_points]
+name = "Sorcery Points"
+max = "class('sorcerer').sorcery_points"
+recovers_on = [
+  "long_rest",
+  {event = "short_rest", amount = "if(class('sorcerer').level >= 20, 4, 0)"},
+]

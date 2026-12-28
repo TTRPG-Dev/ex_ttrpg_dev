@@ -33,9 +33,9 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
     15 => 165_000,
     16 => 195_000,
     17 => 225_000,
-    18 => 255_000,
-    19 => 285_000,
-    20 => 305_000
+    18 => 265_000,
+    19 => 305_000,
+    20 => 355_000
   }
 
   setup_all do
@@ -88,6 +88,30 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
 
   defp class_values(system, class, level, opts \\ []) do
     resolve(system, [decisions: [root("class", class)], level: level] ++ opts)
+  end
+
+  describe "character level" do
+    # SRD 5.0, "Beyond 1st Level", Character Advancement table.
+    test "follows the SRD's experience points, including the top levels", %{system: system} do
+      level = fn xp ->
+        base = character(system, [])
+        effects = [%Effect{target: {"character_trait", "experience_points", "total"}, value: xp}]
+        {_effects, values} = Characters.resolved_state!(system, %{base | effects: effects})
+        node(values, "character_trait", "character_level", "level")
+      end
+
+      for {xp, expected} <- [
+            {225_000, 17},
+            {264_999, 17},
+            {265_000, 18},
+            {304_999, 18},
+            {305_000, 19},
+            {354_999, 19},
+            {355_000, 20}
+          ] do
+        assert level.(xp) == expected, "#{xp} XP"
+      end
+    end
   end
 
   describe "armor worn" do
@@ -173,6 +197,9 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
 
       assert uses.(16) == 3
       assert uses.(8) == 1
+
+      fighter = class_values(system, "fighter", 1, scores: %{"charisma" => 16})
+      assert node(fighter, "class", "bard", "bardic_inspiration_uses") == 0
     end
 
     test "Song of Rest starts at 2nd level", %{system: system} do
@@ -285,6 +312,12 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDContent do
 
       assert node(values, "class", "paladin", "lay_on_hands_pool") == 15
       assert node(values, "class", "paladin", "divine_sense_uses") == 3
+
+      low_charisma = class_values(system, "paladin", 1, scores: %{"charisma" => 6})
+      assert node(low_charisma, "class", "paladin", "divine_sense_uses") == 0
+
+      fighter = class_values(system, "fighter", 1, scores: %{"charisma" => 14})
+      assert node(fighter, "class", "paladin", "divine_sense_uses") == 0
     end
 
     test "Aura of Protection adds Cha (min +1) to saves from 6th level", %{system: system} do

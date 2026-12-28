@@ -114,17 +114,17 @@ bonus and XP stay on the total level.
 
 | Class | Encoded | Still open |
 | --- | --- | --- |
-| Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage itself is Encodable (a resource plus an applied concept, #216, lasting 1 minute with `lasts`, #260); Reckless Attack / Danger Sense encoded as situational roll modifiers (#213); Berserker features (G7) |
-| Bard | Bardic Inspiration die and uses (Cha mod, min 1), Song of Rest die | Jack of All Trades (Encodable — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (Encodable, grants #210) |
-| Cleric | Channel Divinity uses, Destroy Undead CR | Life Domain always-prepared spells exist already; Disciple of Life healing bonus needs spell healing rolls, open |
-| Druid | Wild Shape max CR, swim/fly unlock | Wild Shape replaces stats with a beast's: the form can be held as a linked character (G11, fixed); switching to it while active is G12 |
-| Fighter | Action Surge uses, Indomitable uses, Extra Attack count, Second Wind healing bonus, Champion crit range (a `crit_range` roll modifier, #213) | Remarkable Athlete (Encodable — see note); Fighting Style choice encoded (#219): Archery (+2 to ranged weapon attacks, a wildcard contribution); Great Weapon Fighting Encodable (`reroll_below` on two-handed / versatile melee damage rolls); Defense needs whether armor is worn; Dueling how many weapons are wielded; Protection and Two-Weapon Fighting are procedure. Paladin and ranger styles at 2nd level are Encodable (a granted feature with the style choice, #210) |
-| Monk | Martial Arts die, Ki points, Ki save DC, Unarmored Defense (Wis, no shield), Unarmored Movement | Martial Arts using Dex for monk weapons (Encodable now that weapon bonuses are accumulators, #219, but a contribution of the difference would need a max-combining accumulator); Ki spending (G7) |
-| Paladin | Lay on Hands pool, Divine Sense uses, Aura of Protection (+Cha to all saves), aura range | Divine Smite (extra radiant dice on a hit, the caller's to roll; open); Channel Divinity Oaths (G7) |
+| Barbarian | Rages per day (and unlimited at 20th), rage damage, Brutal Critical dice, Unarmored Defense (Con, shield allowed), Fast Movement (+10 ft unless in heavy armor), Primal Champion | Rage encoded (#279): a `rages` resource (long rest) and a `rage` action applying `raging` for 1 minute, with advantage on Strength saves and Athletics checks outside heavy armor; its resistance is described only (metadata can't be gated on armor), Rage Damage is #314, and unlimited rages at 20th stay at 6 (#362); Relentless Rage's rising DC (#363); Reckless Attack / Danger Sense encoded as situational roll modifiers (#213); Berserker features (G7) |
+| Bard | Bardic Inspiration die and uses (Cha mod, min 1) as a resource (long rest, and short rest from 5th for Font of Inspiration, #279), Song of Rest die | Superior Inspiration needs an initiative event (#363); Jack of All Trades (Encodable — see note); Expertise limited to proficient skills (G3); Magical Secrets cross-list choice (G3); level-gated feature list (Encodable, grants #210) |
+| Cleric | Channel Divinity uses as a resource (short or long rest), one pool with the paladin's as multiclassing says (#279), Destroy Undead CR | Divine Intervention's 7 days (#363); Life Domain always-prepared spells exist already; Disciple of Life healing bonus needs spell healing rolls, open |
+| Druid | Wild Shape max CR, swim/fly unlock, Wild Shape uses as a resource (short or long rest, #279) | Archdruid's unlimited uses stay at 2 (#362); Wild Shape replaces stats with a beast's: the form can be held as a linked character (G11, fixed); switching to it while active is G12 |
+| Fighter | Action Surge and Second Wind as resources (short or long rest), with a `second_wind` action that heals 1d10 + fighter level (#279), Indomitable uses, Extra Attack count, Champion crit range (a `crit_range` roll modifier, #213) | Indomitable as a resource (#363); Remarkable Athlete (Encodable — see note); Fighting Style choice encoded (#219): Archery (+2 to ranged weapon attacks, a wildcard contribution); Great Weapon Fighting Encodable (`reroll_below` on two-handed / versatile melee damage rolls); Defense needs whether armor is worn; Dueling how many weapons are wielded; Protection and Two-Weapon Fighting are procedure. Paladin and ranger styles at 2nd level are Encodable (a granted feature with the style choice, #210) |
+| Monk | Martial Arts die, Ki points as a resource (short or long rest, #279), Ki save DC, Unarmored Defense (Wis, no shield), Unarmored Movement | Martial Arts using Dex for monk weapons (Encodable now that weapon bonuses are accumulators, #219, but a contribution of the difference would need a max-combining accumulator); Perfect Self needs an initiative event, Wholeness of Body (#363) |
+| Paladin | Lay on Hands pool and Divine Sense uses as resources (long rest), Channel Divinity shared with the cleric's (#279), Aura of Protection (+Cha to all saves), aura range | Divine Smite (extra radiant dice on a hit, the caller's to roll; open); Channel Divinity Oaths (G7); Cleansing Touch and Holy Nimbus (#363) |
 | Ranger | Favored Enemy / Natural Explorer counts | Favored enemy creature-type choice (Encodable as concept type), Hunter's choices at 3/7/11/15 (Encodable, granted features with choices, #210) |
-| Rogue | Sneak Attack dice, Reliable Talent (a `minimum_die` roll modifier, #213) | Expertise (G3), Evasion / Uncanny Dodge (G7) |
-| Sorcerer | Sorcery points, Metamagic known count, Draconic Resilience (+1 HP/level, AC 13 + Dex unarmored) | Metamagic options as a progression (Encodable), Dragon Ancestor choice (Encodable, can reuse `draconic_ancestry`), Elemental Affinity (spell damage rolls, open) |
-| Warlock | Invocations known count, Mystic Arcanum levels | Invocation prerequisites by pact / spell (G3), Pact Boon choice (Encodable) |
+| Rogue | Sneak Attack dice, Reliable Talent (a `minimum_die` roll modifier, #213) | Expertise (G3), Evasion / Uncanny Dodge (G7), Stroke of Luck (#363) |
+| Sorcerer | Sorcery points as a resource (long rest, and 4 on a short rest at 20th for Sorcerous Restoration, #279), Metamagic known count, Draconic Resilience (+1 HP/level, AC 13 + Dex unarmored) | Metamagic options as a progression (Encodable), Dragon Ancestor choice (Encodable, can reuse `draconic_ancestry`), Elemental Affinity (spell damage rolls, open); Flexible Casting waits for spell slots (#279) |
+| Warlock | Invocations known count, Mystic Arcanum levels | Invocation prerequisites by pact / spell (G3), Pact Boon choice (Encodable), Dark One's Own Luck and Hurl Through Hell (#363) |
 | Wizard | Arcane Recovery slot levels | Spell Mastery / Signature Spells (G7) |
 
 **Note — skill proficiency restructure (done, 2.4.0).** Each skill has a
@@ -317,9 +317,9 @@ an optional `requires`. `resource_action` concepts are the choices made during
 a rest: spend a fixed amount of one resource to restore a (possibly rolled)
 amount of another, e.g. a Hit Die for hit points. Direct spend / restore covers
 everything else (damage, potions). Timekeeping (rest length, one long rest per
-24 hours) is the host's. This system's content doesn't declare resources yet;
-encoding hit points, Hit Dice per die size, spell slots and limited-use
-features is content work. Still open: death saves, conditions, exhaustion,
+24 hours) is the host's. This system's content declares hit points and Hit
+Dice (#278) and the class features #279 lists (Rage, Ki, Action Surge and
+others); spell slots and the features in #363 are still content work. Still open: death saves, conditions, exhaustion,
 inspiration, toggled states, and event-scoped bonuses to actions (Song of
 Rest's extra die when Hit Dice are spent during a short rest).
 

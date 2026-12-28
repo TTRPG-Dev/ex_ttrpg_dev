@@ -48,7 +48,7 @@ defmodule ExTTRPGDevTest.Characters.ApplyAward do
 
   test "next_level_xp award at max level returns :max_level",
        %{system: system, character: character} do
-    character = %{character | effects: [xp_effect(305_000)]}
+    character = %{character | effects: [xp_effect(355_000)]}
     assert {:error, :max_level} = Characters.apply_award(system, character, "level_up", nil)
   end
 

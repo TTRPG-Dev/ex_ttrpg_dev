@@ -26,9 +26,11 @@ temporary_expires_on = ["long_rest"]
 
 # "If damage reduces you to 0 hit points and fails to kill you, you fall
 # unconscious." A character killed outright is marked unconscious too:
-# both hooks run, and dead is what matters.
+# both hooks run, and dead is what matters. Falling unconscious also ends a
+# rage ("Your rage ends early if you are knocked unconscious").
 [[resource.hit_points.on_depleted]]
 apply = {type = "condition", id = "unconscious"}
+remove = [{type = "condition", id = "raging"}]
 
 # Instant death: "when damage reduces you to 0 hit points and there is
 # damage remaining, you die if the remaining damage equals or exceeds your
