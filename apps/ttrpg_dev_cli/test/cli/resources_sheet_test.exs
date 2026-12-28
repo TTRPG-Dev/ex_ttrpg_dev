@@ -5,7 +5,8 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
 
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision}
-  alias ExTTRPGDev.CLI.Server
+  alias ExTTRPGDev.CLI.{ResourcesSheet, Server}
+  alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
 
   @initial_state %{pending: %{}, next_id: 1}
@@ -119,6 +120,38 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
       assert "spend_hit_die_d10" in ids and "regain_hit_die_d10" in ids
       refute "spend_hit_die_d6" in ids
       refute "regain_hit_die_d12" in ids
+    end
+
+    test "keeps an action adding to a temporary pool the character has none of" do
+      system = RuleSystems.load_system!("dnd_5e_srd")
+
+      # A 6th-level human sorcerer: 6 sorcery points and no slots above
+      # 3rd level. Flexible Casting creates either anyway: a 4th-level
+      # slot costs 6 points, a 5th-level one 7 (listed, unavailable).
+      sorcerer = %{
+        Character.gen_character!(system)
+        | generated_values:
+            Map.new(
+              ~w(strength dexterity constitution intelligence wisdom charisma),
+              &{{"ability", &1, "base_score"}, 14}
+            ),
+          decisions: [
+            %Decision{scope: nil, choice: "race", selection: "human"},
+            %Decision{scope: nil, choice: "class", selection: "sorcerer"}
+          ],
+          effects: [
+            %Effect{target: {"character_trait", "experience_points", "total"}, value: 14_000}
+          ],
+          level_classes: List.duplicate("sorcerer", 5)
+      }
+
+      by_id = system |> ResourcesSheet.actions(sorcerer) |> Map.new(&{&1.id, &1})
+
+      assert %{available: true} = by_id["create_spell_slot_4"]
+      assert %{available: false} = by_id["create_spell_slot_5"]
+      # A plain restore still needs the resource held: a sorcerer has
+      # d6 Hit Dice, none of d10.
+      refute Map.has_key?(by_id, "regain_hit_die_d10")
     end
 
     test "an unknown character is an error" do

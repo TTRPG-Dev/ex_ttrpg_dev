@@ -108,7 +108,12 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     resource restored and how much: a formula (which may produce dice, which
     are rolled, e.g. `"dice(1, 10) + ability('constitution').modifier"`) or
     a non-negative integer. A formula must resolve to a whole number or dice
-    (see "Whole-number amounts" below).
+    (see "Whole-number amounts" below). With `temporary = true` the amount
+    is added to the resource's temporary pool instead, on top of what the
+    pool holds and not capped by the max: a sorcerer creating a spell slot
+    beyond its usual count. The resource must declare `temporary = true`.
+    `ExTTRPGDev.Characters.set_temporary/4` replaces a pool instead, for
+    temporary hit points, which don't stack.
   - `"applies"` *(`{type = type_id, id = concept_id}`, optional)* — a
     concept the action applies to the character (see
     `ExTTRPGDev.RuleSystem.AppliedRules`), e.g. Rage spending a use to apply raging. `type` must be one of
@@ -204,6 +209,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
             kind: :exchange,
             spends: {resource_id :: String.t(), pos_integer()},
             restores: {resource_id :: String.t(), String.t() | non_neg_integer()} | nil,
+            restores_temporary: boolean(),
             applies: {{type_id :: String.t(), concept_id :: String.t()}, keyword()} | nil,
             during: [String.t()] | nil,
             available_when: String.t() | nil
@@ -422,7 +428,9 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   @doc """
   Parses a resource action's metadata. For an exchange, `restores` and
-  `applies` are `nil` when the action doesn't declare them. `applies` is
+  `applies` are `nil` when the action doesn't declare them, and
+  `restores_temporary` says whether `restores` adds to the resource's
+  temporary pool (`temporary = true`). `applies` is
   the concept's key and the options
   `ExTTRPGDev.Characters.apply_concept/5` takes (`:level` or
   `:add_levels`, and `:ends_on` / `:lasts`).
@@ -443,6 +451,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
       kind: :exchange,
       spends: {meta["spends"]["resource"], meta["spends"]["amount"]},
       restores: parse_restores(meta["restores"]),
+      restores_temporary: match?(%{"temporary" => true}, meta["restores"]),
       applies: parse_applies(meta["applies"]),
       during: meta["during"],
       available_when: meta["available_when"]
@@ -623,8 +632,32 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   defp check_exchange(path, meta, known) do
     check_spends(path <> ".spends", Map.get(meta, "spends"), known) ||
       check_outcome(path, meta) ||
-      check_restores(path <> ".restores", Map.get(meta, "restores"), known) ||
+      check_action_restores(path <> ".restores", Map.get(meta, "restores"), known) ||
       check_applies(path <> ".applies", Map.get(meta, "applies"), known)
+  end
+
+  # An action's restores may also say `temporary`, which an outcome's
+  # restore can't, so it's checked here before the shared check.
+  defp check_action_restores(path, %{"temporary" => temporary} = restores, known) do
+    if is_boolean(temporary) do
+      check_restores(path, Map.delete(restores, "temporary"), known) ||
+        check_temporary_target(path, temporary, restores["resource"], known)
+    else
+      action_error("#{path}.temporary must be true or false, got: #{inspect(temporary)}")
+    end
+  end
+
+  defp check_action_restores(path, restores, known), do: check_restores(path, restores, known)
+
+  defp check_temporary_target(_path, false, _resource, _known), do: nil
+
+  defp check_temporary_target(path, true, resource, known) do
+    unless temporary?(Map.get(known.concepts, {@resource_type, resource}, %{})) do
+      action_error(
+        "#{path}.temporary is true, but #{@resource_type}('#{resource}') has no temporary " <>
+          "pool (it needs temporary = true)"
+      )
+    end
   end
 
   defp check_available_when(_path, nil, _known), do: nil

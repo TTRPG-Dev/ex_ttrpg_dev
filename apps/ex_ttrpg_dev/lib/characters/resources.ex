@@ -142,12 +142,15 @@ defmodule ExTTRPGDev.Characters.Resources do
   # action can't disagree (a max that isn't a whole number reads current
   # 0 but refuses every spend and restore). Nothing is rolled: the
   # restored amount isn't needed to know whether restoring is possible.
+  # Adding to a temporary pool doesn't count against the max, so only
+  # the spend matters then.
   defp exchange_possible?(%{kind: :exchange} = action, {system, character, resolved}) do
     {spend_id, amount} = action.spends
     spend = resource_with_meta(system, spend_id)
+    restores = if action.restores_temporary, do: nil, else: action.restores
 
     with {:ok, _spent, 0} <- ResourceUsage.spend(character, resolved, spend, {amount, :strict}),
-         {:ok, _restored} <- restore_possible(system, character, resolved, action.restores) do
+         {:ok, _restored} <- restore_possible(system, character, resolved, restores) do
       true
     else
       _ -> false
@@ -423,23 +426,25 @@ defmodule ExTTRPGDev.Characters.Resources do
          {:ok, spent} <-
            ResourceHooks.after_change(system, character, spent, {spend_id, resolved, 0}),
          {:ok, character, result} <-
-           restore_action(system, spent, resolved, {action_id, action.restores}) do
+           restore_action(system, spent, resolved, {action_id, action}) do
       change = %Change{before: character, after: apply_application(system, character, applied)}
       {:ok, change, result}
     end
   end
 
-  defp restore_action(_system, character, _resolved, {_action_id, nil}),
+  defp restore_action(_system, character, _resolved, {_action_id, %{restores: nil}}),
     do: {:ok, character, %{rolled: nil, restored: nil}}
 
-  defp restore_action(system, character, resolved, {action_id, {restore_id, restore_amount}}) do
+  defp restore_action(system, character, resolved, {action_id, action}) do
+    {restore_id, restore_amount} = action.restores
+
     with {:ok, %{rolled: rolled, amount: restored}} <-
            roll_action_amount(action_id, restore_amount, resolved),
          {:ok, changed} <-
-           ResourceUsage.restore(
+           restore_into(
              character,
              resolved,
-             resource_with_meta(system, restore_id),
+             {resource_with_meta(system, restore_id), action.restores_temporary},
              restored
            ),
          {:ok, changed} <-
@@ -447,6 +452,12 @@ defmodule ExTTRPGDev.Characters.Resources do
       {:ok, changed, %{rolled: rolled, restored: restored}}
     end
   end
+
+  defp restore_into(character, _resolved, {{id, _meta}, true}, amount),
+    do: {:ok, ResourceUsage.add_temporary(character, id, amount)}
+
+  defp restore_into(character, resolved, {resource, false}, amount),
+    do: ResourceUsage.restore(character, resolved, resource, amount)
 
   # The load checks `applies` against the system, so this fails only for a
   # system changed under the caller; it's checked before anything changes.

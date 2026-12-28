@@ -1,8 +1,8 @@
 # Class features with limited uses (SRD 5.0, Classes). Each max reads the
 # class's own use count, which is 0 without the class, so a character
 # lists only its classes' features and a multiclass character gets each
-# at its own class level. Spell slots, Pact Magic and Arcane Recovery
-# are separate (#279's second part).
+# at its own class level. Spell slots and Arcane Recovery are
+# spell_slots.toml, Pact Magic slots and Eldritch Master pact_magic.toml.
 #
 # Spending a use is a plain spend unless using it changes the character
 # itself: Rage and Second Wind have actions (resource_action/
@@ -102,7 +102,7 @@ recovers_on = ["long_rest"]
 # "You regain all spent sorcery points when you finish a long rest."
 # Sorcerous Restoration: "At 20th level, you regain 4 expended sorcery
 # points whenever you finish a short rest." Converting points and slots
-# (Flexible Casting) waits for spell slots.
+# (Flexible Casting) is resource_action/spell_slots.toml.
 [resource.sorcery_points]
 name = "Sorcery Points"
 max = "class('sorcerer').sorcery_points"

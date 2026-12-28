@@ -1153,7 +1153,10 @@ defmodule ExTTRPGDev.Characters do
 
   The spend must be affordable (see `spend/5`) before anything is rolled.
   The restored amount is computed from the character as it was before the
-  spend, then rolled if it's dice. A result below 0 (a low roll with a
+  spend, then rolled if it's dice. A `restores` with `temporary = true`
+  adds it to the resource's temporary pool instead, on top of what the pool
+  holds and past the max (a created spell slot), where `set_temporary/4`
+  replaces the pool. A result below 0 (a low roll with a
   negative modifier) restores nothing rather than dealing damage. The
   concept is applied as `apply_concept/5` would, with the action's `level`
   or `add_levels` for a leveled one, and its `ends_on` and `lasts` when

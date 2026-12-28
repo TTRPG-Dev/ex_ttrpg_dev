@@ -403,7 +403,12 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     #   resource (max, used, current) (#316) = 417
     # + 10 class feature resources (max, used, current) (#279) = 447
     # + the raging condition (level, applied) (#279) = 449
-    assert map_size(system.nodes) == 449
+    # + 9 spell slot resources (max, used, current) (#279) = 476
+    # + the Pact Magic slots resource (max, used, current) (#279) = 479
+    # + the Eldritch Master resource (max, used, current) (#279) = 482
+    # + Arcane Recovery's use and level budget (max, used, current) (#279) = 488
+    # + temporary pools on 1st- to 5th-level slots, for Flexible Casting (#279) = 493
+    assert map_size(system.nodes) == 493
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end
