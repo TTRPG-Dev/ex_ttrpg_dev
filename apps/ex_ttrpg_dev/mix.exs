@@ -53,7 +53,9 @@ defmodule ExTTRPGDev.MixProject do
   end
 
   defp description do
-    "ExTTRPGDev is a general utility for tabletop role-playing games."
+    "Rules engine and character library for tabletop RPGs. Rule systems are " <>
+      "data (TOML), not code: load and evaluate any system's rules, then " <>
+      "generate, level up and save characters. Pre-1.0: expect breaking changes."
   end
 
   defp package do
