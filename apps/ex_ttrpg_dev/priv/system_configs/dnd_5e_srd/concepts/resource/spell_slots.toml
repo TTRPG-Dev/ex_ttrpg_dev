@@ -7,31 +7,48 @@
 #
 # Warlock Pact Magic slots are separate (pact_magic.toml): they recover on
 # a short rest too, and a multiclassed warlock has both.
+#
+# 1st- to 5th-level slots have a temporary pool for the slots a sorcerer
+# creates with Flexible Casting (resource_action/spell_slots.toml): "Any
+# spell slot you create with this feature vanishes when you finish a long
+# rest." A created slot is spent before the sorcerer's own, which only
+# matters for a long rest, and the long rest clears the pool. "You can
+# create spell slots no higher in level than 5th", so 6th to 9th have none.
 
 [resource.spell_slots_1]
 name = "1st-level Spell Slots"
 max = "character_trait('spell_slots').level_1"
 recovers_on = ["long_rest"]
+temporary = true
+temporary_expires_on = ["long_rest"]
 
 [resource.spell_slots_2]
 name = "2nd-level Spell Slots"
 max = "character_trait('spell_slots').level_2"
 recovers_on = ["long_rest"]
+temporary = true
+temporary_expires_on = ["long_rest"]
 
 [resource.spell_slots_3]
 name = "3rd-level Spell Slots"
 max = "character_trait('spell_slots').level_3"
 recovers_on = ["long_rest"]
+temporary = true
+temporary_expires_on = ["long_rest"]
 
 [resource.spell_slots_4]
 name = "4th-level Spell Slots"
 max = "character_trait('spell_slots').level_4"
 recovers_on = ["long_rest"]
+temporary = true
+temporary_expires_on = ["long_rest"]
 
 [resource.spell_slots_5]
 name = "5th-level Spell Slots"
 max = "character_trait('spell_slots').level_5"
 recovers_on = ["long_rest"]
+temporary = true
+temporary_expires_on = ["long_rest"]
 
 [resource.spell_slots_6]
 name = "6th-level Spell Slots"

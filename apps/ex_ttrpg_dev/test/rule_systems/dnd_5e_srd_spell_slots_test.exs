@@ -228,4 +228,81 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDSpellSlots do
       assert resources!(system, at_level(system, "sorcerer", 4))["arcane_recovery"].max == 0
     end
   end
+
+  describe "Flexible Casting" do
+    defp slot(system, character, n), do: resources!(system, character)["spell_slots_#{n}"]
+
+    test "creates a slot on top of the sorcerer's own, at the table's cost", %{system: system} do
+      sorcerer = at_level(system, "sorcerer", 3)
+
+      {:ok, sorcerer, _} = Characters.perform(system, sorcerer, "create_spell_slot_1")
+
+      assert current(system, sorcerer, "sorcery_points") == 1
+      assert %{current: 4, max: 4, temporary: 1} = slot(system, sorcerer, 1)
+
+      # The created slot is spent first.
+      {:ok, sorcerer} = Characters.spend(system, sorcerer, "spell_slots_1", 1)
+      assert %{current: 4, temporary: 0} = slot(system, sorcerer, 1)
+    end
+
+    test "a created slot vanishes on a long rest", %{system: system} do
+      {:ok, sorcerer, _} =
+        Characters.perform(system, at_level(system, "sorcerer", 3), "create_spell_slot_1")
+
+      assert %{current: 4, temporary: 0} = slot(system, rest(system, sorcerer, "long_rest"), 1)
+      assert %{temporary: 1} = slot(system, rest(system, sorcerer, "short_rest"), 1)
+    end
+
+    test "can create a slot of a level the sorcerer has none of", %{system: system} do
+      # A 6th-level sorcerer's slots stop at 3rd, and it has the 6 points a
+      # 4th-level slot costs.
+      sorcerer = at_level(system, "sorcerer", 6)
+      {:ok, sorcerer, _} = Characters.perform(system, sorcerer, "create_spell_slot_4")
+
+      assert %{current: 0, max: 0, temporary: 1} = slot(system, sorcerer, 4)
+
+      {:ok, sorcerer} = Characters.spend(system, sorcerer, "spell_slots_4", 1)
+      assert %{temporary: 0} = slot(system, sorcerer, 4)
+    end
+
+    test "needs the points", %{system: system} do
+      assert Characters.perform(system, at_level(system, "sorcerer", 2), "create_spell_slot_2") ==
+               {:error, {:insufficient_resource, "sorcery_points", 2}}
+    end
+
+    test "converts a slot into its level in sorcery points, up to the max", %{system: system} do
+      sorcerer = at_level(system, "sorcerer", 5)
+      {:ok, sorcerer} = Characters.spend(system, sorcerer, "sorcery_points", 4)
+
+      {:ok, sorcerer, %{restored: 3}} =
+        Characters.perform(system, sorcerer, "convert_spell_slot_3")
+
+      assert current(system, sorcerer, "sorcery_points") == 4
+      assert current(system, sorcerer, "spell_slots_3") == 1
+
+      {:ok, sorcerer, _} = Characters.perform(system, sorcerer, "convert_spell_slot_2")
+      assert current(system, sorcerer, "sorcery_points") == 5
+    end
+
+    test "converts a sorcerer / warlock's Pact Magic slot at its level", %{system: system} do
+      # Sorcerer 2 (2 points), warlock 3 (two 2nd-level Pact Magic slots).
+      sorcerer_warlock =
+        character(system, "sorcerer", ["sorcerer", "warlock", "warlock", "warlock"])
+
+      {:ok, spent} = Characters.spend(system, sorcerer_warlock, "sorcery_points", 2)
+
+      {:ok, converted, %{restored: 2}} =
+        Characters.perform(system, spent, "convert_pact_magic_slot")
+
+      assert current(system, converted, "sorcery_points") == 2
+      assert current(system, converted, "pact_magic_slots") == 1
+    end
+
+    test "is a sorcerer's, from 2nd level", %{system: system} do
+      for character <- [at_level(system, "wizard", 5), at_level(system, "sorcerer", 1)] do
+        assert Characters.perform(system, character, "convert_spell_slot_1") ==
+                 {:error, {:action_unavailable, "convert_spell_slot_1"}}
+      end
+    end
+  end
 end

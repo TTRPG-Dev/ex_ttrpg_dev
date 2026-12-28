@@ -102,7 +102,7 @@ recovers_on = ["long_rest"]
 # "You regain all spent sorcery points when you finish a long rest."
 # Sorcerous Restoration: "At 20th level, you regain 4 expended sorcery
 # points whenever you finish a short rest." Converting points and slots
-# (Flexible Casting) waits for spell slots.
+# (Flexible Casting) is resource_action/spell_slots.toml.
 [resource.sorcery_points]
 name = "Sorcery Points"
 max = "class('sorcerer').sorcery_points"

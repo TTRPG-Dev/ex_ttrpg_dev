@@ -54,3 +54,107 @@ during = ["short_rest"]
 available_when = "resource('arcane_recovery').used >= 1 and resource('spell_slots_5').used >= 1"
 spends = {resource = "arcane_recovery_levels", amount = 5}
 restores = {resource = "spell_slots_5", amount = 1}
+
+# Flexible Casting (sorcerer 2nd level, Font of Magic). "Creating Spell
+# Slots. You can transform unexpended sorcery points into one spell slot
+# as a bonus action on your turn," at the Creating Spell Slots table's
+# cost, no higher than 5th level. A created slot goes in the slot level's
+# temporary pool (resource/spell_slots.toml), so it comes on top of the
+# sorcerer's own slots and vanishes on a long rest. The cost is the only
+# gate: a sorcerer has as many points as levels, from 2nd.
+
+[resource_action.create_spell_slot_1]
+name = "Create a 1st-level Spell Slot"
+spends = {resource = "sorcery_points", amount = 2}
+restores = {resource = "spell_slots_1", amount = 1, temporary = true}
+
+[resource_action.create_spell_slot_2]
+name = "Create a 2nd-level Spell Slot"
+spends = {resource = "sorcery_points", amount = 3}
+restores = {resource = "spell_slots_2", amount = 1, temporary = true}
+
+[resource_action.create_spell_slot_3]
+name = "Create a 3rd-level Spell Slot"
+spends = {resource = "sorcery_points", amount = 5}
+restores = {resource = "spell_slots_3", amount = 1, temporary = true}
+
+[resource_action.create_spell_slot_4]
+name = "Create a 4th-level Spell Slot"
+spends = {resource = "sorcery_points", amount = 6}
+restores = {resource = "spell_slots_4", amount = 1, temporary = true}
+
+[resource_action.create_spell_slot_5]
+name = "Create a 5th-level Spell Slot"
+spends = {resource = "sorcery_points", amount = 7}
+restores = {resource = "spell_slots_5", amount = 1, temporary = true}
+
+# "Converting a Spell Slot to Sorcery Points. As a bonus action on your
+# turn, you can expend one spell slot and gain a number of sorcery points
+# equal to the slot's level." Any level, created slots included. The gain
+# stops at the sorcery points max ("You can never have more sorcery points
+# than shown on the table for your level"), so converting with points to
+# spare wastes the rest; that's the player's choice. Only a sorcerer of
+# 2nd level or higher has Font of Magic: without it a slot would be spent
+# for nothing.
+
+[resource_action.convert_spell_slot_1]
+name = "Convert a 1st-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_1", amount = 1}
+restores = {resource = "sorcery_points", amount = 1}
+
+[resource_action.convert_spell_slot_2]
+name = "Convert a 2nd-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_2", amount = 1}
+restores = {resource = "sorcery_points", amount = 2}
+
+[resource_action.convert_spell_slot_3]
+name = "Convert a 3rd-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_3", amount = 1}
+restores = {resource = "sorcery_points", amount = 3}
+
+[resource_action.convert_spell_slot_4]
+name = "Convert a 4th-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_4", amount = 1}
+restores = {resource = "sorcery_points", amount = 4}
+
+[resource_action.convert_spell_slot_5]
+name = "Convert a 5th-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_5", amount = 1}
+restores = {resource = "sorcery_points", amount = 5}
+
+[resource_action.convert_spell_slot_6]
+name = "Convert a 6th-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_6", amount = 1}
+restores = {resource = "sorcery_points", amount = 6}
+
+[resource_action.convert_spell_slot_7]
+name = "Convert a 7th-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_7", amount = 1}
+restores = {resource = "sorcery_points", amount = 7}
+
+[resource_action.convert_spell_slot_8]
+name = "Convert a 8th-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_8", amount = 1}
+restores = {resource = "sorcery_points", amount = 8}
+
+[resource_action.convert_spell_slot_9]
+name = "Convert a 9th-level Spell Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "spell_slots_9", amount = 1}
+restores = {resource = "sorcery_points", amount = 9}
+
+# A sorcerer / warlock's Pact Magic slots are spell slots too, worth their
+# slot level.
+[resource_action.convert_pact_magic_slot]
+name = "Convert a Pact Magic Slot to Sorcery Points"
+available_when = "class('sorcerer').level >= 2"
+spends = {resource = "pact_magic_slots", amount = 1}
+restores = {resource = "sorcery_points", amount = "character_trait('pact_magic').slot_level"}
