@@ -26,7 +26,12 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
   budget). Both can still be spent and restored by ID. For the same
   reason an action that spends or restores a resource the character has
   none of (a fighter's "Spend a Hit Die (d6)") is left out of `actions/2`:
-  it could never be performed, or would restore nothing.
+  it could never be performed, or would restore nothing. An action
+  restoring into a temporary pool (`temporary = true` in its `restores`)
+  is the exception on the restored side: the pool isn't capped by the
+  max, so it adds to a resource the character has none of (a sorcerer
+  creating a 4th-level slot before having any), and only what it spends
+  must be held.
   """
 
   alias ExTTRPGDev.Characters
@@ -90,10 +95,15 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
   end
 
   # Whether every resource an exchange spends or restores is one the
-  # character has some of. A rolled outcome action's outcomes are left
-  # alone: only the one matched changes anything.
+  # character has some of. A restore into a temporary pool isn't capped
+  # by the max, so only what's spent must be held. A rolled outcome
+  # action's outcomes are left alone: only the one matched changes
+  # anything.
   defp for_held_resources?(system, id, resources) do
     case ResourceRules.action(system.concept_metadata[{Vocabulary.resource_action_type(), id}]) do
+      %{kind: :exchange, spends: {spent, _}, restores_temporary: true} ->
+        held?(resources[spent])
+
       %{kind: :exchange, spends: {spent, _}, restores: restores} ->
         Enum.all?([spent | restored_ids(restores)], &held?(resources[&1]))
 
