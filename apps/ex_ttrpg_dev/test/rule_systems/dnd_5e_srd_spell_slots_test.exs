@@ -23,7 +23,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDSpellSlots do
   # A human whose first class is `class`, every ability at 14 (enough for
   # any multiclass prerequisite). `levels` lists the class that gained
   # each level after the first.
-  defp character(system, class, levels \\ []) do
+  defp character(system, class, levels) do
     %{
       Character.gen_character!(system)
       | generated_values:
