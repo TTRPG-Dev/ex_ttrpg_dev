@@ -1,0 +1,9 @@
+# Class features that give back spell slots (resource/spell_slots.toml,
+# resource/pact_magic.toml).
+
+# Eldritch Master: spend the once-per-long-rest use to regain every Pact
+# Magic slot. The minute it takes is the caller's.
+[resource_action.eldritch_master]
+name = "Eldritch Master"
+spends = {resource = "eldritch_master", amount = 1}
+restores = {resource = "pact_magic_slots", amount = "character_trait('pact_magic').slot_count"}

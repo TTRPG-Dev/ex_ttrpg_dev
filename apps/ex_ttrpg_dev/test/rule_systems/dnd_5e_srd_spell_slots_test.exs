@@ -125,4 +125,26 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDSpellSlots do
       assert current(system, rest(system, short, "long_rest"), "spell_slots_1") == 3
     end
   end
+
+  describe "Eldritch Master" do
+    test "regains every Pact Magic slot, once per long rest", %{system: system} do
+      warlock = at_level(system, "warlock", 20)
+      {:ok, warlock} = Characters.spend(system, warlock, "pact_magic_slots", 4)
+
+      {:ok, regained, %{restored: 4}} = Characters.perform(system, warlock, "eldritch_master")
+      assert current(system, regained, "pact_magic_slots") == 4
+
+      {:ok, spent} = Characters.spend(system, regained, "pact_magic_slots", 4)
+
+      assert Characters.perform(system, spent, "eldritch_master") ==
+               {:error, {:insufficient_resource, "eldritch_master", 0}}
+
+      {:ok, _, _} =
+        Characters.perform(system, rest(system, spent, "long_rest"), "eldritch_master")
+    end
+
+    test "is a 20th-level feature", %{system: system} do
+      assert resources!(system, at_level(system, "warlock", 19))["eldritch_master"].max == 0
+    end
+  end
 end

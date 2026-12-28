@@ -12,3 +12,13 @@
 name = "Pact Magic Slots"
 max = "character_trait('pact_magic').slot_count"
 recovers_on = ["short_rest", "long_rest"]
+
+# Eldritch Master (warlock 20th level): "You can spend 1 minute entreating
+# your patron for aid to regain all your expended spell slots from your
+# Pact Magic feature. Once you regain spell slots with this feature, you
+# must finish a long rest before you can do so again." The
+# eldritch_master action spends this and regains the slots.
+[resource.eldritch_master]
+name = "Eldritch Master"
+max = "if(class('warlock').level >= 20, 1, 0)"
+recovers_on = ["long_rest"]

@@ -405,7 +405,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + the raging condition (level, applied) (#279) = 449
     # + 9 spell slot resources (max, used, current) (#279) = 476
     # + the Pact Magic slots resource (max, used, current) (#279) = 479
-    assert map_size(system.nodes) == 479
+    # + the Eldritch Master resource (max, used, current) (#279) = 482
+    assert map_size(system.nodes) == 482
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end
