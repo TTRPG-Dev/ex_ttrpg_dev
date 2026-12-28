@@ -197,6 +197,43 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRulesTest do
                )
     end
 
+    test "restores may add to a temporary pool only on a resource with one" do
+      restores =
+        ~s|restores = {resource = "hit_points", amount = "dice(1, 10) + ability('constitution').modifier"}|
+
+      assert {:ok, _} =
+               build_with(
+                 restores,
+                 ~s|restores = {resource = "hit_points", amount = 1, temporary = true}|
+               )
+
+      assert {:ok, _} =
+               build_with(
+                 restores,
+                 ~s|restores = {resource = "hit_points", amount = 1, temporary = false}|
+               )
+
+      assert {:error, {:invalid_resource_action, message}} =
+               build_with(
+                 restores,
+                 ~s|restores = {resource = "hit_dice", amount = 1, temporary = true}|
+               )
+
+      assert message =~
+               "resource_action('spend_hit_die').restores.temporary is true, but " <>
+                 "resource('hit_dice') has no temporary pool"
+    end
+
+    test "restores' temporary must be true or false" do
+      assert {:error, {:invalid_resource_action, message}} =
+               build_with(
+                 ~s|restores = {resource = "hit_points", amount = "dice(1, 10) + ability('constitution').modifier"}|,
+                 ~s|restores = {resource = "hit_points", amount = 1, temporary = "yes"}|
+               )
+
+      assert message =~ "restores.temporary must be true or false"
+    end
+
     test "restores' amount may only read nodes that exist" do
       assert {:error, {:undefined_ref, message}} =
                build_with(

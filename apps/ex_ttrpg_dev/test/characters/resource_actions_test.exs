@@ -123,6 +123,46 @@ defmodule ExTTRPGDevTest.Characters.ResourceActions do
     end
   end
 
+  describe "an action restoring a temporary pool" do
+    setup do
+      system =
+        resources_with(
+          "[resource_action.second_wind]",
+          """
+          [resource_action.inspire]
+          name = "Inspire"
+          spends = {resource = "second_wind", amount = 1}
+          restores = {resource = "hit_points", amount = 3, temporary = true}
+
+          [resource_action.second_wind]\
+          """
+        )
+
+      {:ok, system: system}
+    end
+
+    test "adds to the pool past the max, stacking", %{system: system} do
+      character = ResourcesFixture.character(level: 2)
+      {:ok, %{"hit_points" => full}} = Characters.resources(system, character)
+
+      {:ok, inspired, %{rolled: nil, restored: 3}} =
+        Characters.perform(system, character, "inspire")
+
+      {:ok, inspired} = Characters.restore(system, inspired, "second_wind", 1)
+      {:ok, inspired, _} = Characters.perform(system, inspired, "inspire")
+
+      {:ok, %{"hit_points" => hit_points}} = Characters.resources(system, inspired)
+      assert hit_points.current == full.current
+      assert hit_points.temporary == 6
+    end
+
+    test "is available while the resource is full", %{system: system} do
+      {:ok, actions} = Characters.resource_actions(system, ResourcesFixture.character(level: 2))
+
+      assert actions["inspire"].available == true
+    end
+  end
+
   defp resources_with(from, to) do
     {:ok, data} =
       ResourcesFixture.load_modified(fn dir ->

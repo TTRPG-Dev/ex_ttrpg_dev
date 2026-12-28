@@ -65,6 +65,13 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
     end
   end
 
+  # Adds to a resource's temporary pool, on top of what it holds. The max
+  # doesn't cap a temporary pool, so it isn't read.
+  def add_temporary(character, id, amount) do
+    usage = usage_of(character, id)
+    put_usage(character, id, %{usage | temporary: usage.temporary + amount})
+  end
+
   # Empties a resource: its usage becomes its max. The temporary pool is
   # left alone (temporary_expires_on clears that).
   def deplete(character, resolved, {id, meta}) do
