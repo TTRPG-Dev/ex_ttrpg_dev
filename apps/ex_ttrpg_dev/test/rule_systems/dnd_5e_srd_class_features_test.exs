@@ -18,7 +18,8 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
 
   @features ~w(rages bardic_inspiration channel_divinity wild_shape action_surge second_wind
                ki_points lay_on_hands divine_sense sorcery_points indomitable cleansing_touch
-               stroke_of_luck)
+               stroke_of_luck wholeness_of_body holy_nimbus dark_ones_own_luck
+               hurl_through_hell)
 
   setup_all do
     {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
@@ -27,7 +28,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
   # A human whose first class is `class` with every ability at `score`
   # (default 14, enough for any multiclass prerequisite). `levels` lists
   # the class that gained each level after the first; `equipped` the
-  # equipment it wears.
+  # equipment it wears; `subclass` the first class's subclass.
   defp character(system, class, opts \\ []) do
     levels = Keyword.get(opts, :levels, [])
 
@@ -38,10 +39,14 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
             ~w(strength dexterity constitution intelligence wisdom charisma),
             &{{"ability", &1, "base_score"}, Keyword.get(opts, :score, 14)}
           ),
-        decisions: [
-          %Decision{scope: nil, choice: "race", selection: "human"},
-          %Decision{scope: nil, choice: "class", selection: class}
-        ],
+        decisions:
+          [
+            %Decision{scope: nil, choice: "race", selection: "human"},
+            %Decision{scope: nil, choice: "class", selection: class}
+          ] ++
+            for subclass <- List.wrap(opts[:subclass]) do
+              %Decision{scope: {"class", class}, choice: "subclass", selection: subclass}
+            end,
         effects: [
           %Effect{
             target: {"character_trait", "experience_points", "total"},
@@ -137,6 +142,31 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
       assert features(system, paladin)["cleansing_touch"] == 1
     end
 
+    test "subclass features need the subclass and its level", %{system: system} do
+      cases = [
+        {"monk", "way_of_the_open_hand", 5, nil, "wholeness_of_body"},
+        {"monk", "way_of_the_open_hand", 6, 1, "wholeness_of_body"},
+        {"paladin", "oath_of_devotion", 19, nil, "holy_nimbus"},
+        {"paladin", "oath_of_devotion", 20, 1, "holy_nimbus"},
+        {"warlock", "the_fiend", 5, nil, "dark_ones_own_luck"},
+        {"warlock", "the_fiend", 6, 1, "dark_ones_own_luck"},
+        {"warlock", "the_fiend", 13, nil, "hurl_through_hell"},
+        {"warlock", "the_fiend", 14, 1, "hurl_through_hell"}
+      ]
+
+      for {class, subclass, level, expected, id} <- cases do
+        with_subclass =
+          character(system, class,
+            subclass: subclass,
+            levels: List.duplicate(class, level - 1)
+          )
+
+        assert features(system, with_subclass)[id] == expected, "#{id} at #{level}"
+        # Without the subclass, none.
+        assert features(system, at_level(system, class, 20))[id] == nil, id
+      end
+    end
+
     test "a cleric 6 / paladin 3 has the cleric's two Channel Divinity uses, not three",
          %{system: system} do
       levels = List.duplicate("cleric", 5) ++ List.duplicate("paladin", 3)
@@ -170,6 +200,30 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
     test "a character without a fighter level can't use it", %{system: system} do
       assert Characters.perform(system, at_level(system, "wizard", 3), "second_wind") ==
                {:error, {:insufficient_resource, "second_wind", 0}}
+    end
+  end
+
+  describe "Wholeness of Body" do
+    test "heals three times the monk level, once per long rest", %{system: system} do
+      monk =
+        character(system, "monk",
+          subclass: "way_of_the_open_hand",
+          levels: List.duplicate("monk", 6)
+        )
+
+      max = current(system, monk, "hit_points")
+      {:ok, monk} = Characters.spend(system, monk, "hit_points", max - 1)
+
+      {:ok, healed, %{restored: 21}} = Characters.perform(system, monk, "wholeness_of_body")
+
+      assert current(system, healed, "hit_points") == 22
+      assert current(system, healed, "wholeness_of_body") == 0
+
+      assert Characters.perform(system, rest(system, healed, "short_rest"), "wholeness_of_body") ==
+               {:error, {:insufficient_resource, "wholeness_of_body", 0}}
+
+      {:ok, _again, _} =
+        Characters.perform(system, rest(system, healed, "long_rest"), "wholeness_of_body")
     end
   end
 
@@ -279,6 +333,20 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
       {:ok, rogue} = Characters.spend(system, rogue, "stroke_of_luck", 1)
 
       assert current(system, rest(system, rogue, "short_rest"), "stroke_of_luck") == 1
+    end
+
+    test "Dark One's Own Luck comes back on a short rest, Hurl Through Hell on a long one",
+         %{system: system} do
+      warlock =
+        character(system, "warlock", subclass: "the_fiend", levels: List.duplicate("warlock", 13))
+
+      {:ok, warlock} = Characters.spend(system, warlock, "dark_ones_own_luck", 1)
+      {:ok, warlock} = Characters.spend(system, warlock, "hurl_through_hell", 1)
+
+      short = rest(system, warlock, "short_rest")
+      assert current(system, short, "dark_ones_own_luck") == 1
+      assert current(system, short, "hurl_through_hell") == 0
+      assert current(system, rest(system, short, "long_rest"), "hurl_through_hell") == 1
     end
 
     test "a fighter / barbarian recovers each class's features on its own rests",

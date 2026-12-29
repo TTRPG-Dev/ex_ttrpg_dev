@@ -5,8 +5,8 @@
 # spell_slots.toml, Pact Magic slots and Eldritch Master pact_magic.toml.
 #
 # Spending a use is a plain spend unless using it changes the character
-# itself: Rage and Second Wind have actions (resource_action/
-# class_features.toml). The rest act on others or on the moment (Bardic
+# itself: Rage, Second Wind and Wholeness of Body have actions
+# (resource_action/class_features.toml). The rest act on others or on the moment (Bardic
 # Inspiration on an ally, Channel Divinity's effects, Ki's options), so
 # the caller spends and describes them.
 
@@ -134,3 +134,37 @@ recovers_on = ["long_rest"]
 name = "Stroke of Luck"
 max = "if(class('rogue').level >= 20, 1, 0)"
 recovers_on = ["short_rest", "long_rest"]
+
+# Subclass features. Each max reads an accumulator that only its
+# subclass contributes to, so it's 0 without the subclass.
+
+# Wholeness of Body (Way of the Open Hand, 6th level): "You must finish a
+# long rest before you can use this feature again." The
+# wholeness_of_body action spends it and heals.
+[resource.wholeness_of_body]
+name = "Wholeness of Body"
+max = "class('way_of_the_open_hand').wholeness_of_body_uses"
+recovers_on = ["long_rest"]
+
+# Holy Nimbus (Oath of Devotion, 20th level): "Once you use this
+# feature, you can't use it again until you finish a long rest." Its
+# aura acts on others, so the caller spends it.
+[resource.holy_nimbus]
+name = "Holy Nimbus"
+max = "class('oath_of_devotion').holy_nimbus_uses"
+recovers_on = ["long_rest"]
+
+# Dark One's Own Luck (The Fiend, 6th level): adds a d10 to an ability
+# check or saving throw; "you can't use it again until you finish a
+# short or long rest." The die is the caller's to add.
+[resource.dark_ones_own_luck]
+name = "Dark One's Own Luck"
+max = "class('the_fiend').dark_ones_own_luck_uses"
+recovers_on = ["short_rest", "long_rest"]
+
+# Hurl Through Hell (The Fiend, 14th level): "you can't use this feature
+# again until you finish a long rest." It acts on the target.
+[resource.hurl_through_hell]
+name = "Hurl Through Hell"
+max = "class('the_fiend').hurl_through_hell_uses"
+recovers_on = ["long_rest"]

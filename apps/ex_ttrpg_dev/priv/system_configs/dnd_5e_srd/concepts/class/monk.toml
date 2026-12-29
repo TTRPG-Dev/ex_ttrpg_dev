@@ -125,3 +125,13 @@ value = "if(character_trait('armor_worn').body + character_trait('armor_worn').s
 
 [class.way_of_the_open_hand]
 name = "Way of the Open Hand"
+
+# Wholeness of Body uses per long rest (6th level): an accumulator only
+# this subclass contributes to, so it's 0 for a monk of another
+# tradition, and for every non-monk.
+wholeness_of_body_uses.type = "accumulator"
+wholeness_of_body_uses.base = "0"
+
+[[class.way_of_the_open_hand.contributes]]
+target = "class('way_of_the_open_hand').wholeness_of_body_uses"
+value = "if(class('monk').level >= 6, 1, 0)"

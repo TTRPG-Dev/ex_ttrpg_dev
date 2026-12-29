@@ -15,3 +15,10 @@ restores = {resource = "hit_points", amount = "dice(1, 10) + class('fighter').se
 name = "Rage"
 spends = {resource = "rages", amount = 1}
 applies = {type = "condition", id = "raging"}
+
+# Wholeness of Body: "As an action, you can regain hit points equal to
+# three times your monk level."
+[resource_action.wholeness_of_body]
+name = "Wholeness of Body"
+spends = {resource = "wholeness_of_body", amount = 1}
+restores = {resource = "hit_points", amount = "3 * class('monk').level"}
