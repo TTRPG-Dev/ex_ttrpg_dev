@@ -104,6 +104,11 @@ defmodule ExTTRPGDev.Characters.Resources do
           do: Map.put(state, :temporary, value.(fields.temporary)),
           else: state
 
+      state =
+        if ResourceRules.can_be_unlimited?(meta),
+          do: Map.put(state, :unlimited, ResourceUsage.unlimited?(resolved, id)),
+          else: state
+
       {id, state}
     end
   end

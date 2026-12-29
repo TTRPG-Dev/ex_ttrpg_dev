@@ -56,6 +56,17 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     amounts" below).
   - `"temporary_expires_on"` *(list of event IDs, optional)* — events that
     clear the temporary pool. Only on resources with `temporary = true`.
+  - `"unlimited_when"` *(formula string, optional)* — the resource has no
+    limit while this holds (`true`, or a number other than 0), such as
+    rages from a barbarian's 20th level:
+    `"class('barbarian').level >= 20"`. Spending it then always succeeds
+    and still counts in `used`, past the max, so a formula can read how
+    many times it was spent since it last recovered (a DC rising with
+    each use); restoring and recovering take from that count. `current`
+    keeps its rule (`max - used`, never below 0), and no `on_depleted` or
+    `on_replenished` hook runs while it holds. When it stops holding,
+    usage above the max counts as the max, as for a max that dropped.
+    Not with `keeps = "current"`, whose usage is counted against a max.
   - `"on_depleted"`, `"on_replenished"` *(lists of tables, optional)* —
     hooks run when the resource's current value drops to 0 or rises from
     it; see `ExTTRPGDev.RuleSystem.ResourceHookRules`.
@@ -75,6 +86,8 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     it doesn't fail the rest of the character's evaluation.
   - `temporary` — an accumulator, base `0`, holding the temporary pool;
     only on resources with `temporary = true`.
+  - `unlimited` — a formula node from the `"unlimited_when"` key; only on
+    resources that declare it (`resource('rages').unlimited`).
 
   These field names are reserved on resource concepts: authoring a node
   with one of them fails the load with `{:reserved_resource_field, ref}`,
@@ -168,7 +181,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   ### Other checks
 
   The resource keys (`max`, `temporary`, `keeps`, `depletes_on`, `recovers_on`,
-  `temporary_expires_on`, `on_depleted`, `on_replenished`) and resource
+  `temporary_expires_on`, `unlimited_when`, `on_depleted`, `on_replenished`) and resource
   action keys (`during`, `spends`, `restores`, `applies`, `outcomes`) mean
   nothing on other concept types; finding one there logs a warning, unless
   the system lists it in `custom_metadata_keys`.
@@ -316,7 +329,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
   @doc """
   Checks that no content contributes to the nodes the loader synthesizes
-  on resources (`max`, `used`, `current`, `temporary`): through a
+  on resources (`max`, `used`, `current`, `temporary`, `unlimited`): through a
   `contributes` entry or `metadata_contributions` (`effects`), or a
   choice's `contributes_field`.
 
@@ -405,6 +418,10 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   @spec temporary_expires_on(map()) :: [String.t()]
   def temporary_expires_on(meta), do: Map.get(meta, "temporary_expires_on", [])
 
+  @doc "Whether a resource can be unlimited (declares `unlimited_when`)."
+  @spec can_be_unlimited?(map()) :: boolean()
+  def can_be_unlimited?(meta), do: Map.has_key?(meta, "unlimited_when")
+
   @doc "Whether a resource has a temporary pool (`temporary = true`)."
   @spec temporary?(map()) :: boolean()
   def temporary?(meta), do: Map.get(meta, "temporary") == true
@@ -492,6 +509,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
 
     check_no_contributes(path, meta, :invalid_resource) ||
       check_keeps(path, Map.get(meta, "keeps")) ||
+      check_unlimited_keeps(path, meta) ||
       check_depletes_on(path, Map.get(meta, "depletes_on"), known) ||
       check_recovers_on(path, Map.get(meta, "recovers_on"), known) ||
       check_temporary_expires_on(path, meta, known) ||
@@ -503,6 +521,15 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   defp check_keeps(path, other) do
     resource_error(~s|#{path}.keeps must be "current" or "used", got: #{inspect(other)}|)
   end
+
+  # Unlimited usage runs past the max, and a kept resource's usage is
+  # counted again against each new max, which would cut the count.
+  defp check_unlimited_keeps(path, %{"unlimited_when" => _} = meta) do
+    if keeps_current?(meta),
+      do: resource_error(~s|#{path}.unlimited_when can't be set with keeps = "current"|)
+  end
+
+  defp check_unlimited_keeps(_path, _meta), do: nil
 
   defp check_depletes_on(_path, nil, _known), do: nil
 

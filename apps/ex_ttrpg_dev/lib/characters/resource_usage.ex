@@ -38,7 +38,15 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
   # so the character can't spend into a debt. Spending more than is
   # available is an error, or with `:clamp` spends all of it and returns
   # what was left over; the overflow is 0 whenever it was affordable.
+  # An unlimited resource always affords it, and counts all of it in
+  # `used`, past the max; its temporary pool is left alone.
   def spend(character, resolved, {id, meta}, {amount, mode}) do
+    if unlimited?(resolved, id),
+      do: {:ok, change_used(character, id, &(&1 + amount)), 0},
+      else: spend_limited(character, resolved, {id, meta}, {amount, mode})
+  end
+
+  defp spend_limited(character, resolved, {id, meta}, {amount, mode}) do
     with {:ok, max} <- resolved_max(resolved, id) do
       usage = usage_of(character, id)
       temporary = if ResourceRules.temporary?(meta), do: usage.temporary, else: 0
@@ -57,7 +65,16 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
     end
   end
 
+  # Restoring takes from the usage, never below 0. An unlimited
+  # resource's usage isn't counted against the max, so a restore takes
+  # from all of it.
   def restore(character, resolved, {id, meta}, amount) do
+    if unlimited?(resolved, id),
+      do: {:ok, change_used(character, id, &max(0, &1 - amount))},
+      else: restore_limited(character, resolved, {id, meta}, amount)
+  end
+
+  defp restore_limited(character, resolved, {id, meta}, amount) do
     with {:ok, max} <- resolved_max(resolved, id) do
       usage = usage_of(character, id)
       usage = %{usage | used: max(0, used_against(usage, max) - amount)}
@@ -109,6 +126,24 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
       else: Map.delete(usage, :counted_max)
   end
 
+  # Whether a resource is unlimited now: its `unlimited` node (only on a
+  # resource declaring `unlimited_when`) is true, or a number other than
+  # 0, as an effect's `when` is.
+  def unlimited?(resolved, id) do
+    case resolved[{@resource_type, id, Vocabulary.resource_fields().unlimited}] do
+      true -> true
+      n when is_number(n) -> n != 0
+      _ -> false
+    end
+  end
+
+  # Unlimited usage isn't counted against a max (and `keeps = "current"`
+  # can't be unlimited), so it records no `counted_max`.
+  defp change_used(character, id, fun) do
+    usage = usage_of(character, id)
+    put_usage(character, id, %{usage | used: fun.(usage.used)})
+  end
+
   # Usage is counted in whole units, so a max a formula resolves to a
   # fraction (an unfloored `/`) or dice can't be spent against.
   defp resolved_max(resolved, id) do
@@ -141,12 +176,13 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
   @doc false
   # Whether a change from `before` to `changed` took the resource's
   # current value to 0 (`:depleted`) or up from it (`:replenished`),
-  # against the max in `resolved`; nil when it crossed neither way, or the
-  # max isn't a whole number (it reads current 0 before and after).
+  # against the max in `resolved`; nil when it crossed neither way, the
+  # max isn't a whole number (it reads current 0 before and after), or
+  # the resource is unlimited (it never runs out).
   def crossing(before, changed, resolved, id) do
-    case resolved_max(resolved, id) do
-      {:ok, max} -> direction(current(before, id, max), current(changed, id, max))
-      {:error, _} -> nil
+    case {unlimited?(resolved, id), resolved_max(resolved, id)} do
+      {false, {:ok, max}} -> direction(current(before, id, max), current(changed, id, max))
+      _ -> nil
     end
   end
 
