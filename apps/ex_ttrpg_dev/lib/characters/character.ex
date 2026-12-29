@@ -302,8 +302,6 @@ defmodule ExTTRPGDev.Characters.Character do
   A linked character is read in its owner's terms (a Wild Shape form's
   stats stand in for the owner's), and is evaluated with the owner's
   loaded system, so one from another system or release line can't be.
-  A character with no recorded `rule_system_version` (saved before it was
-  tracked) matches any version of its system.
 
   `ExTTRPGDev.Characters.save_character/2` refuses a character that fails
   this, and `from_json/1` refuses one loaded from a file. Hosts that store
@@ -346,8 +344,7 @@ defmodule ExTTRPGDev.Characters.Character do
          %Metadata{rule_system: system} = owner,
          %Metadata{rule_system: system} = linked
        ) do
-    is_nil(owner.rule_system_version) or is_nil(linked.rule_system_version) or
-      Versioning.same_release_line?(owner.rule_system_version, linked.rule_system_version)
+    Versioning.same_release_line?(owner.rule_system_version, linked.rule_system_version)
   end
 
   defp same_system?(_owner, _linked), do: false
@@ -419,17 +416,24 @@ defmodule ExTTRPGDev.Characters.Character do
     end
   end
 
-  # A character saved without metadata reads as having empty metadata.
-  defp parse_metadata(nil), do: %Metadata{}
+  defp parse_metadata(nil), do: raise(ArgumentError, ~s(missing required field "metadata"))
 
   defp parse_metadata(metadata) do
     %Metadata{
       slug: metadata["slug"],
       rule_system: metadata["rule_system"],
-      rule_system_version: metadata["rule_system_version"],
+      rule_system_version: parse_rule_system_version(metadata["rule_system_version"]),
       unknown_fields: UnknownFields.take(metadata, @metadata_json_keys)
     }
   end
+
+  defp parse_rule_system_version(version) when is_binary(version), do: version
+
+  defp parse_rule_system_version(nil),
+    do: raise(ArgumentError, ~s(missing required field "rule_system_version" in metadata))
+
+  defp parse_rule_system_version(other),
+    do: raise(ArgumentError, "rule_system_version must be a string, got: #{inspect(other)}")
 
   # Characters saved before concepts could be applied have none.
   defp parse_applied_concepts(nil), do: []

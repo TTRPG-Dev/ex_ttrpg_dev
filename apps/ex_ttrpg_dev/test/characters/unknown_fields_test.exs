@@ -14,7 +14,12 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
       "name" => "Misu",
       "future_field" => %{"a" => 1},
       "generated_values" => %{"ability:strength:base_score" => 12},
-      "metadata" => %{"slug" => "misu", "rule_system" => "sys", "future_meta" => true}
+      "metadata" => %{
+        "slug" => "misu",
+        "rule_system" => "sys",
+        "future_meta" => true,
+        "rule_system_version" => "1.0.0"
+      }
     }
     |> Map.merge(overrides)
     |> Jason.encode!()

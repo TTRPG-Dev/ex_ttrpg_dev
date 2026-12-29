@@ -37,7 +37,11 @@ defmodule ExTTRPGDev.CLI.Test.GrantsSystem do
         }
       ],
       decisions: [%Decision{scope: nil, choice: "class", selection: "barbarian"}],
-      metadata: %Metadata{slug: "grants-barbarian", rule_system: "grants_test"}
+      metadata: %Metadata{
+        slug: "grants-barbarian",
+        rule_system: "grants_test",
+        rule_system_version: "0.0.1"
+      }
     }
   end
 end

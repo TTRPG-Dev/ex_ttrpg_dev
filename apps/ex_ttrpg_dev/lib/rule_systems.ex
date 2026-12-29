@@ -532,8 +532,7 @@ defmodule ExTTRPGDev.RuleSystems do
 
   @doc """
   Loads the rule system a character was built with, at the version it
-  recorded (see `load_system/2`). A character saved before versions were
-  recorded loads the newest installed version.
+  recorded (see `load_system/2`).
 
   Returns `{:ok, %LoadedSystem{}}` or `{:error, reason}`.
   """

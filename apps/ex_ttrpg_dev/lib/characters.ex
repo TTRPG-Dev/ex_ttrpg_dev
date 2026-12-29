@@ -62,7 +62,7 @@ defmodule ExTTRPGDev.Characters do
       ExTTRPGDev.Characters
       iex> alias ExTTRPGDev.Characters.{Character, Metadata}
       [ExTTRPGDev.Characters.Character, ExTTRPGDev.Characters.Metadata]
-      iex> character = %Character{name: "Doctest Character", generated_values: %{}, metadata: %Metadata{slug: "doctest_character_exists_example", rule_system: "none"}}
+      iex> character = %Character{name: "Doctest Character", generated_values: %{}, metadata: %Metadata{rule_system_version: "1.0.0", slug: "doctest_character_exists_example", rule_system: "none"}}
       iex> Characters.save_character!(character)
       :ok
       iex> Characters.character_exists?(character)
@@ -96,7 +96,7 @@ defmodule ExTTRPGDev.Characters do
       ExTTRPGDev.Characters
       iex> alias ExTTRPGDev.Characters.{Character, Metadata}
       [ExTTRPGDev.Characters.Character, ExTTRPGDev.Characters.Metadata]
-      iex> character = %Character{name: "Doctest Save Character", generated_values: %{}, metadata: %Metadata{slug: "doctest_save_character_example", rule_system: "none"}}
+      iex> character = %Character{name: "Doctest Save Character", generated_values: %{}, metadata: %Metadata{rule_system_version: "1.0.0", slug: "doctest_save_character_example", rule_system: "none"}}
       iex> Characters.save_character!(character)
       :ok
       iex> Characters.save_character!(character)
@@ -135,7 +135,7 @@ defmodule ExTTRPGDev.Characters do
       ExTTRPGDev.Characters
       iex> alias ExTTRPGDev.Characters.{Character, Metadata}
       [ExTTRPGDev.Characters.Character, ExTTRPGDev.Characters.Metadata]
-      iex> character = %Character{name: "Doctest List Character", generated_values: %{}, metadata: %Metadata{slug: "doctest_list_characters_example", rule_system: "none"}}
+      iex> character = %Character{name: "Doctest List Character", generated_values: %{}, metadata: %Metadata{rule_system_version: "1.0.0", slug: "doctest_list_characters_example", rule_system: "none"}}
       iex> Characters.save_character!(character)
       :ok
       iex> "doctest_list_characters_example" in Characters.list_characters!()
@@ -156,13 +156,9 @@ defmodule ExTTRPGDev.Characters do
   are running on the newer one.
 
   The check fails closed, because it gates whether a rule system update may
-  replace content characters rely on:
-
-  - Characters with no recorded `rule_system_version` (saved before it was
-    tracked) count as depending on every version of their system.
-  - If any saved character can't be read, returns
-    `{:error, {:unreadable_characters, [{slug, reason}, ...]}}` rather than
-    reporting an incomplete list.
+  replace content characters rely on: if any saved character can't be
+  read, returns `{:error, {:unreadable_characters, [{slug, reason}, ...]}}`
+  rather than reporting an incomplete list.
 
   Returns `{:ok, [slug, ...]}` or `{:error, reason}`.
   """
@@ -204,7 +200,7 @@ defmodule ExTTRPGDev.Characters do
       ExTTRPGDev.Characters
       iex> alias ExTTRPGDev.Characters.{Character, Metadata}
       [ExTTRPGDev.Characters.Character, ExTTRPGDev.Characters.Metadata]
-      iex> character = %Character{name: "Doctest Load Character", generated_values: %{}, metadata: %Metadata{slug: "doctest_load_character_example", rule_system: "none"}}
+      iex> character = %Character{name: "Doctest Load Character", generated_values: %{}, metadata: %Metadata{rule_system_version: "1.0.0", slug: "doctest_load_character_example", rule_system: "none"}}
       iex> Characters.save_character!(character)
       :ok
       iex> Characters.load_character!("doctest_load_character_example").name

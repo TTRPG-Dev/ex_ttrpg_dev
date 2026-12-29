@@ -276,7 +276,7 @@ defmodule ExTTRPGDevTest.Characters.HasConcept do
       name: "Test",
       generated_values: %{{"ability", "strength", "score"} => 10},
       decisions: decisions,
-      metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+      metadata: %Metadata{slug: "test", rule_system: "tables_test", rule_system_version: "0.0.1"}
     }
   end
 

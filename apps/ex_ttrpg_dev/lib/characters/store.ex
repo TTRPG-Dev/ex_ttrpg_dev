@@ -241,8 +241,7 @@ defmodule ExTTRPGDev.Characters.Store do
   end
 
   defp depends_on?(%Character{metadata: %Metadata{rule_system: system} = meta}, system, version) do
-    is_nil(meta.rule_system_version) or
-      Versioning.same_release_line?(meta.rule_system_version, version)
+    Versioning.same_release_line?(meta.rule_system_version, version)
   end
 
   defp depends_on?(_character, _rule_system, _version), do: false

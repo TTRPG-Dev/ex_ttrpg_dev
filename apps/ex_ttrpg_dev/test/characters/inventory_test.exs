@@ -28,7 +28,11 @@ defmodule ExTTRPGDev.Characters.InventoryTest do
       generated_values: %{{"ability", "wisdom", "score"} => wisdom},
       decisions: [%Decision{scope: nil, choice: "background", selection: "sage"}],
       inventory: inventory,
-      metadata: %Metadata{slug: "test", rule_system: "attunement_test"}
+      metadata: %Metadata{
+        slug: "test",
+        rule_system: "attunement_test",
+        rule_system_version: "0.0.1"
+      }
     }
   end
 

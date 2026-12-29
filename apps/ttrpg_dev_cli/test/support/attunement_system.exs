@@ -30,7 +30,7 @@ defmodule ExTTRPGDev.CLI.Test.AttunementSystem do
       name: "Sage",
       generated_values: %{{"ability", "wisdom", "score"} => 10},
       decisions: [%Decision{scope: nil, choice: "background", selection: "sage"}],
-      metadata: %Metadata{slug: slug, rule_system: @slug}
+      metadata: %Metadata{slug: slug, rule_system: @slug, rule_system_version: "0.0.1"}
     }
   end
 end

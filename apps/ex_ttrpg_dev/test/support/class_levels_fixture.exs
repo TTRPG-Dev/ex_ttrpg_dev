@@ -69,7 +69,11 @@ defmodule ExTTRPGDevTest.ClassLevelsFixture do
         [%Decision{scope: nil, choice: "class", selection: class_id}] ++
           Keyword.get(opts, :decisions, []),
       level_classes: Keyword.get(opts, :level_classes, []),
-      metadata: %Metadata{slug: "test", rule_system: "class_levels_test"}
+      metadata: %Metadata{
+        slug: "test",
+        rule_system: "class_levels_test",
+        rule_system_version: "0.0.1"
+      }
     }
   end
 

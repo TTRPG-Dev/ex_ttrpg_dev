@@ -7,9 +7,8 @@ defmodule ExTTRPGDev.Characters.Metadata do
     e.g. `"dnd_5e_srd"`.
   - `rule_system_version` — that system's content `version` at the time the
     character was generated, so that which characters depend on a given
-    `{slug, version}` is answerable. `nil` for characters saved before this
-    field existed; such characters are treated as depending on every
-    version of their system.
+    `{slug, version}` is answerable. Generating, instantiating and loading
+    a character always set it.
   - `unknown_fields` — the saved metadata's JSON keys this version of the
     library doesn't know, kept so they're written back on save (see
     `ExTTRPGDev.Characters.UnknownFields`).
@@ -21,7 +20,7 @@ defmodule ExTTRPGDev.Characters.Metadata do
   @type t :: %__MODULE__{
           slug: String.t() | nil,
           rule_system: String.t() | nil,
-          rule_system_version: String.t() | nil,
+          rule_system_version: String.t(),
           unknown_fields: UnknownFields.t()
         }
 end

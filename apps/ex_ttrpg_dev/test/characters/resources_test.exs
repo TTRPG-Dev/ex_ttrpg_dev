@@ -239,7 +239,11 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       json =
         %{
           "name" => "Misu",
-          "metadata" => %{"slug" => "misu", "rule_system" => "sys"},
+          "metadata" => %{
+            "slug" => "misu",
+            "rule_system" => "sys",
+            "rule_system_version" => "1.0.0"
+          },
           "resource_usage" => %{"hit_points" => %{"used" => 4, "future_key" => 1}}
         }
         |> Jason.encode!()
