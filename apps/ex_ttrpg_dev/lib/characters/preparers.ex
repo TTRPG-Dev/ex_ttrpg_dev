@@ -12,8 +12,8 @@ defmodule ExTTRPGDev.Characters.Preparers do
   What a preparing concept owns:
 
   - an inventory item whose `source` is that concept. An item without a
-    source (added directly, or saved before items recorded one) is every
-    preparing concept's, as it was when only one could prepare;
+    source (one added directly) is every preparing concept's, as it was
+    when only one could prepare;
   - a concept (for its always-prepared items) that is the preparing
     concept, or leads back to it: chosen under it (its subclass), chosen
     under one of those (a choice the subclass offers), or granted by one of

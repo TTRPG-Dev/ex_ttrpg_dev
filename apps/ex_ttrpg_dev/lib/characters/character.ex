@@ -470,8 +470,9 @@ defmodule ExTTRPGDev.Characters.Character do
   defp invalid_field!(field, expected, other),
     do: raise(ArgumentError, "#{field} must be #{expected}, got: #{inspect(other)}")
 
-  # Saved before resources kept their current value (#297), or by a
-  # resource that doesn't: no counted max, and the usage counts as stored.
+  # Usage of a resource that doesn't keep its current value, or one saved
+  # before its system made it keep it: no counted max, and the usage
+  # counts as stored.
   defp parse_counted_max(parsed, id, entry) do
     if Map.has_key?(entry, "counted_max"),
       do: Map.put(parsed, :counted_max, usage_count!(id, entry, "counted_max")),

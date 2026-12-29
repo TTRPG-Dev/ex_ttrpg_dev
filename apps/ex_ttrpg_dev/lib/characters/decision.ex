@@ -66,7 +66,7 @@ defmodule ExTTRPGDev.Characters.Decision do
 
   @doc """
   Decodes a decision from its character-JSON map form. A decision without
-  `"apply"` (every decision saved before it existed) is applied. Keys it
+  `"apply"` is applied, as `"apply"` is only written when `false`. Keys it
   doesn't know are kept in `:unknown_fields`.
 
   Raises `ArgumentError` when `"apply"` isn't a boolean (a hand-edited
