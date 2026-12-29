@@ -349,6 +349,32 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
       assert current(system, rest(system, short, "long_rest"), "hurl_through_hell") == 1
     end
 
+    test "Superior Inspiration regains one use on rolling initiative with none left",
+         %{system: system} do
+      # Charisma 15: two uses. {level, uses spent, uses after initiative}.
+      for {level, spent, after_initiative} <- [{19, 2, 0}, {20, 2, 1}, {20, 1, 1}] do
+        {:ok, bard} =
+          Characters.spend(system, at_level(system, "bard", level), "bardic_inspiration", spent)
+
+        assert current(system, rest(system, bard, "roll_initiative"), "bardic_inspiration") ==
+                 after_initiative,
+               "level #{level}, spent #{spent}"
+      end
+    end
+
+    test "Perfect Self regains 4 ki points on rolling initiative with none left",
+         %{system: system} do
+      monk = at_level(system, "monk", 20)
+      {:ok, empty} = Characters.spend(system, monk, "ki_points", 20)
+      assert current(system, rest(system, empty, "roll_initiative"), "ki_points") == 4
+
+      {:ok, one_left} = Characters.spend(system, monk, "ki_points", 19)
+      assert current(system, rest(system, one_left, "roll_initiative"), "ki_points") == 1
+
+      {:ok, below} = Characters.spend(system, at_level(system, "monk", 19), "ki_points", 19)
+      assert current(system, rest(system, below, "roll_initiative"), "ki_points") == 0
+    end
+
     test "a fighter / barbarian recovers each class's features on its own rests",
          %{system: system} do
       fighter_barbarian =

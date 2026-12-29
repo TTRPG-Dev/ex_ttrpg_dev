@@ -25,3 +25,9 @@ name = "Start of Turn"
 
 [event.turn_end]
 name = "End of Turn"
+
+# Rolling initiative at the start of combat (SRD 5.0, "Initiative"). Turn
+# order is the caller's; this event is only for features that act when
+# initiative is rolled (Superior Inspiration, Perfect Self).
+[event.roll_initiative]
+name = "Roll Initiative"

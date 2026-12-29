@@ -26,13 +26,16 @@ recovers_on = ["long_rest"]
 # finish a long rest." Font of Inspiration: "Beginning when you reach 5th
 # level, you regain all of your expended uses of Bardic Inspiration when
 # you finish a short or long rest." Below 5th level the short rest
-# recovers none.
+# recovers none. Superior Inspiration: "At 20th level, when you roll
+# initiative and have no uses of Bardic Inspiration left, you regain one
+# use."
 [resource.bardic_inspiration]
 name = "Bardic Inspiration"
 max = "class('bard').bardic_inspiration_uses"
 recovers_on = [
   "long_rest",
   {event = "short_rest", amount = "if(class('bard').level >= 5, class('bard').bardic_inspiration_uses, 0)"},
+  {event = "roll_initiative", amount = "if(class('bard').level >= 20 and resource('bardic_inspiration').current == 0, 1, 0)"},
 ]
 
 # Cleric and paladin share one pool. Multiclassing, "Channel Divinity":
@@ -75,13 +78,16 @@ recovers_on = ["short_rest", "long_rest"]
 
 # "When you spend a ki point, it is unavailable until you finish a short
 # or long rest, at the end of which you draw all of your expended ki back
-# into yourself." Perfect Self (20th level: regain 4 when you roll
-# initiative with none left) needs an initiative event the system doesn't
-# have; the caller restores them.
+# into yourself." Perfect Self: "At 20th level, when you roll for
+# initiative and have no ki points remaining, you regain 4 ki points."
 [resource.ki_points]
 name = "Ki Points"
 max = "class('monk').ki_points"
-recovers_on = ["short_rest", "long_rest"]
+recovers_on = [
+  "short_rest",
+  "long_rest",
+  {event = "roll_initiative", amount = "if(class('monk').level >= 20 and resource('ki_points').current == 0, 4, 0)"},
+]
 
 # Lay on Hands: "a pool of healing power that replenishes when you take a
 # long rest", of paladin level x 5 hit points. Healing is spent from the
