@@ -30,6 +30,7 @@ defmodule ExTTRPGDevTest.UnknownFieldsFixture do
           ]
         }
       ],
+      "linked_characters" => %{},
       "metadata" => %{
         "slug" => slug,
         "rule_system" => "applied_test",

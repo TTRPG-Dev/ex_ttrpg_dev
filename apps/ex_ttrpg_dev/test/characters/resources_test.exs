@@ -239,6 +239,8 @@ defmodule ExTTRPGDevTest.Characters.Resources do
       json =
         %{
           "name" => "Misu",
+          "applied_concepts" => [],
+          "linked_characters" => %{},
           "metadata" => %{
             "slug" => "misu",
             "rule_system" => "sys",

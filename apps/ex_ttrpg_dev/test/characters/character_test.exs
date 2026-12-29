@@ -257,14 +257,26 @@ defmodule ExTTRPGDevTest.Characters.Character do
     assert {:ok, %Character{resource_usage: ^usage}} = Character.from_json(json)
   end
 
-  test "from_json/1 defaults resource_usage to no usage for characters saved without it" do
-    json =
-      ExTTRPGDevTest.ResourcesFixture.character()
-      |> Character.to_json_map()
-      |> Map.delete("resource_usage")
-      |> Jason.encode!()
+  test "from_json/1 refuses a character missing applied_concepts, linked_characters or resource_usage" do
+    json_map = Character.to_json_map(ExTTRPGDevTest.ResourcesFixture.character())
 
-    assert {:ok, %Character{resource_usage: %{}}} = Character.from_json(json)
+    for field <- ["applied_concepts", "linked_characters", "resource_usage"] do
+      assert {:error, {:invalid_character_data, message}} =
+               json_map |> Map.delete(field) |> Jason.encode!() |> Character.from_json()
+
+      assert message == ~s(missing required field "#{field}")
+    end
+
+    for {field, expected} <- [
+          {"applied_concepts", "a list"},
+          {"linked_characters", "an object"},
+          {"resource_usage", "an object"}
+        ] do
+      assert {:error, {:invalid_character_data, message}} =
+               json_map |> Map.put(field, "none") |> Jason.encode!() |> Character.from_json()
+
+      assert message == ~s(#{field} must be #{expected}, got: "none")
+    end
   end
 
   test "from_json/1 rejects resource usage that isn't a non-negative integer" do
@@ -433,16 +445,6 @@ defmodule ExTTRPGDevTest.Characters.Character do
       end
     end
 
-    test "default to none for characters saved without them" do
-      json =
-        ExTTRPGDevTest.ResourcesFixture.character()
-        |> Character.to_json_map()
-        |> Map.delete("linked_characters")
-        |> Jason.encode!()
-
-      assert {:ok, %Character{linked_characters: %{}}} = Character.from_json(json)
-    end
-
     test "a malformed linked character fails the whole load", %{owner: owner} do
       json =
         owner
@@ -584,6 +586,9 @@ defmodule ExTTRPGDevTest.Characters.Character do
       Jason.encode!(%{
         "name" => "Old",
         "decisions" => [%{"scope" => nil, "choice" => "race", "selection" => "dwarf"}],
+        "applied_concepts" => [],
+        "linked_characters" => %{},
+        "resource_usage" => %{},
         "metadata" => %{
           "slug" => "old",
           "rule_system" => "dnd_5e_srd",
@@ -625,6 +630,9 @@ defmodule ExTTRPGDevTest.Characters.Character do
       Jason.encode!(%{
         "name" => "Old",
         "decisions" => [%{"scope" => nil, "choice" => "race", "selection" => "dwarf"}],
+        "applied_concepts" => [],
+        "linked_characters" => %{},
+        "resource_usage" => %{},
         "metadata" => %{
           "slug" => "old",
           "rule_system" => "dnd_5e_srd",
@@ -643,6 +651,9 @@ defmodule ExTTRPGDevTest.Characters.Character do
           "decisions" => [
             %{"scope" => nil, "choice" => "race", "selection" => "elf", "apply" => bad}
           ],
+          "applied_concepts" => [],
+          "linked_characters" => %{},
+          "resource_usage" => %{},
           "metadata" => %{
             "slug" => "drow",
             "rule_system" => "dnd_5e_srd",

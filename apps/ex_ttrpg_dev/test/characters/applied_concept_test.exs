@@ -19,16 +19,6 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
       assert {:ok, %Character{applied_concepts: ^applied}} = Character.from_json(json)
     end
 
-    test "default to none for characters saved without them" do
-      json =
-        ExTTRPGDevTest.AppliedFixture.character()
-        |> Character.to_json_map()
-        |> Map.delete("applied_concepts")
-        |> Jason.encode!()
-
-      assert {:ok, %Character{applied_concepts: []}} = Character.from_json(json)
-    end
-
     test "an entry without a level is at level 1" do
       json = applied_json([%{"type" => "condition", "id" => "poisoned", "durations" => [%{}]}])
 

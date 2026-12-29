@@ -14,6 +14,9 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
       "name" => "Misu",
       "future_field" => %{"a" => 1},
       "generated_values" => %{"ability:strength:base_score" => 12},
+      "applied_concepts" => [],
+      "linked_characters" => %{},
+      "resource_usage" => %{},
       "metadata" => %{
         "slug" => "misu",
         "rule_system" => "sys",

@@ -435,21 +435,17 @@ defmodule ExTTRPGDev.Characters.Character do
   defp parse_rule_system_version(other),
     do: raise(ArgumentError, "rule_system_version must be a string, got: #{inspect(other)}")
 
-  # Characters saved before concepts could be applied have none.
-  defp parse_applied_concepts(nil), do: []
-  defp parse_applied_concepts(entries), do: Enum.map(entries, &AppliedConcept.from_json_map!/1)
+  defp parse_applied_concepts(entries) when is_list(entries),
+    do: Enum.map(entries, &AppliedConcept.from_json_map!/1)
 
-  # Characters saved before characters could be linked have none.
-  defp parse_linked_characters(nil), do: %{}
+  defp parse_applied_concepts(other), do: invalid_field!("applied_concepts", "a list", other)
 
-  defp parse_linked_characters(linked) do
-    Map.new(linked, fn {label, map} -> {label, from_map!(map)} end)
-  end
+  defp parse_linked_characters(linked) when is_map(linked),
+    do: Map.new(linked, fn {label, map} -> {label, from_map!(map)} end)
 
-  # Characters saved before resources were tracked have no usage.
-  defp parse_resource_usage(nil), do: %{}
+  defp parse_linked_characters(other), do: invalid_field!("linked_characters", "an object", other)
 
-  defp parse_resource_usage(usage) do
+  defp parse_resource_usage(usage) when is_map(usage) do
     Map.new(usage, fn {id, entry} ->
       parsed =
         %{
@@ -465,6 +461,14 @@ defmodule ExTTRPGDev.Characters.Character do
       end
     end)
   end
+
+  defp parse_resource_usage(other), do: invalid_field!("resource_usage", "an object", other)
+
+  defp invalid_field!(field, _expected, nil),
+    do: raise(ArgumentError, ~s(missing required field "#{field}"))
+
+  defp invalid_field!(field, expected, other),
+    do: raise(ArgumentError, "#{field} must be #{expected}, got: #{inspect(other)}")
 
   # Saved before resources kept their current value (#297), or by a
   # resource that doesn't: no counted max, and the usage counts as stored.
