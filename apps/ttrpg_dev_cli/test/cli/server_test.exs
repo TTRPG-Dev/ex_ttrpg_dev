@@ -1593,10 +1593,12 @@ defmodule ExTTRPGDev.CLI.ServerTest do
       system = RuleSystems.load_system!("dnd_5e_srd")
       decisions = [%Decision{scope: nil, choice: "class", selection: "fighter"}]
 
+      generated = Character.gen_character!(system, decisions)
+
       character = %{
-        Character.gen_character!(system, decisions)
+        generated
         | name: "Late Fighter",
-          metadata: %Metadata{slug: "late-fighter", rule_system: "dnd_5e_srd"}
+          metadata: %{generated.metadata | slug: "late-fighter"}
       }
 
       Characters.save_character!(character, true)

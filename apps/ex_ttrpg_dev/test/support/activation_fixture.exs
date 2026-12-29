@@ -45,7 +45,11 @@ defmodule ExTTRPGDevTest.ActivationFixture do
           %Decision{scope: nil, choice: "background", selection: "acolyte"},
           %Decision{scope: nil, choice: "alignment", selection: alignment}
         ],
-        metadata: %Metadata{slug: "test", rule_system: "activation_test"}
+        metadata: %Metadata{
+          slug: "test",
+          rule_system: "activation_test",
+          rule_system_version: "0.0.1"
+        }
       },
       fields
     )

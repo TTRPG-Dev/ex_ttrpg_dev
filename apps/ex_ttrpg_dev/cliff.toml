@@ -30,7 +30,10 @@ body = """
 {% for group, commits in commits | group_by(attribute="group") %}
 ### {{ group }}
 {% for commit in commits %}
-- {{ commit.message | upper_first }}
+- {{ commit.message | upper_first }}\
+{% if commit.breaking and commit.breaking_description != commit.message %} \
+**Breaking:** {{ commit.breaking_description | replace(from="\n", to=" ") }}\
+{% endif %}
 {% endfor %}
 {% endfor %}\
 """

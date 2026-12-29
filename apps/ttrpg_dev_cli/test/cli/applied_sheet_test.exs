@@ -63,7 +63,7 @@ defmodule ExTTRPGDev.CLI.AppliedSheetTest do
     dropped = %ExTTRPGDev.Characters.AppliedConcept{
       type: "condition",
       id: "dazed",
-      durations: nil
+      durations: [%ExTTRPGDev.Characters.Duration{}]
     }
 
     character = %{AppliedSystem.soldier() | applied_concepts: [dropped]}

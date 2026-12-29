@@ -194,8 +194,7 @@ fails the load: `RuleSystem.AppliedRules`. At the table:
 `trigger_event/3` (counts durations down) and `pass_time/4`.
 
 Each application adds its own `%Duration{}` to the entry (SRD: "each
-instance of the condition has its own duration"). `durations: nil` (saved
-before #259) stands for the concept's default.
+instance of the condition has its own duration").
 
 ### Time units
 

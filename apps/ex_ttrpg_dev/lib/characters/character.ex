@@ -302,8 +302,6 @@ defmodule ExTTRPGDev.Characters.Character do
   A linked character is read in its owner's terms (a Wild Shape form's
   stats stand in for the owner's), and is evaluated with the owner's
   loaded system, so one from another system or release line can't be.
-  A character with no recorded `rule_system_version` (saved before it was
-  tracked) matches any version of its system.
 
   `ExTTRPGDev.Characters.save_character/2` refuses a character that fails
   this, and `from_json/1` refuses one loaded from a file. Hosts that store
@@ -346,8 +344,7 @@ defmodule ExTTRPGDev.Characters.Character do
          %Metadata{rule_system: system} = owner,
          %Metadata{rule_system: system} = linked
        ) do
-    is_nil(owner.rule_system_version) or is_nil(linked.rule_system_version) or
-      Versioning.same_release_line?(owner.rule_system_version, linked.rule_system_version)
+    Versioning.same_release_line?(owner.rule_system_version, linked.rule_system_version)
   end
 
   defp same_system?(_owner, _linked), do: false
@@ -419,33 +416,36 @@ defmodule ExTTRPGDev.Characters.Character do
     end
   end
 
-  # A character saved without metadata reads as having empty metadata.
-  defp parse_metadata(nil), do: %Metadata{}
+  defp parse_metadata(nil), do: raise(ArgumentError, ~s(missing required field "metadata"))
 
   defp parse_metadata(metadata) do
     %Metadata{
       slug: metadata["slug"],
       rule_system: metadata["rule_system"],
-      rule_system_version: metadata["rule_system_version"],
+      rule_system_version: parse_rule_system_version(metadata["rule_system_version"]),
       unknown_fields: UnknownFields.take(metadata, @metadata_json_keys)
     }
   end
 
-  # Characters saved before concepts could be applied have none.
-  defp parse_applied_concepts(nil), do: []
-  defp parse_applied_concepts(entries), do: Enum.map(entries, &AppliedConcept.from_json_map!/1)
+  defp parse_rule_system_version(version) when is_binary(version), do: version
 
-  # Characters saved before characters could be linked have none.
-  defp parse_linked_characters(nil), do: %{}
+  defp parse_rule_system_version(nil),
+    do: raise(ArgumentError, ~s(missing required field "rule_system_version" in metadata))
 
-  defp parse_linked_characters(linked) do
-    Map.new(linked, fn {label, map} -> {label, from_map!(map)} end)
-  end
+  defp parse_rule_system_version(other),
+    do: raise(ArgumentError, "rule_system_version must be a string, got: #{inspect(other)}")
 
-  # Characters saved before resources were tracked have no usage.
-  defp parse_resource_usage(nil), do: %{}
+  defp parse_applied_concepts(entries) when is_list(entries),
+    do: Enum.map(entries, &AppliedConcept.from_json_map!/1)
 
-  defp parse_resource_usage(usage) do
+  defp parse_applied_concepts(other), do: invalid_field!("applied_concepts", "a list", other)
+
+  defp parse_linked_characters(linked) when is_map(linked),
+    do: Map.new(linked, fn {label, map} -> {label, from_map!(map)} end)
+
+  defp parse_linked_characters(other), do: invalid_field!("linked_characters", "an object", other)
+
+  defp parse_resource_usage(usage) when is_map(usage) do
     Map.new(usage, fn {id, entry} ->
       parsed =
         %{
@@ -462,8 +462,17 @@ defmodule ExTTRPGDev.Characters.Character do
     end)
   end
 
-  # Saved before resources kept their current value (#297), or by a
-  # resource that doesn't: no counted max, and the usage counts as stored.
+  defp parse_resource_usage(other), do: invalid_field!("resource_usage", "an object", other)
+
+  defp invalid_field!(field, _expected, nil),
+    do: raise(ArgumentError, ~s(missing required field "#{field}"))
+
+  defp invalid_field!(field, expected, other),
+    do: raise(ArgumentError, "#{field} must be #{expected}, got: #{inspect(other)}")
+
+  # Usage of a resource that doesn't keep its current value, or one saved
+  # before its system made it keep it: no counted max, and the usage
+  # counts as stored.
   defp parse_counted_max(parsed, id, entry) do
     if Map.has_key?(entry, "counted_max"),
       do: Map.put(parsed, :counted_max, usage_count!(id, entry, "counted_max")),

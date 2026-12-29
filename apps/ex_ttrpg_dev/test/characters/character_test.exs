@@ -257,14 +257,26 @@ defmodule ExTTRPGDevTest.Characters.Character do
     assert {:ok, %Character{resource_usage: ^usage}} = Character.from_json(json)
   end
 
-  test "from_json/1 defaults resource_usage to no usage for characters saved without it" do
-    json =
-      ExTTRPGDevTest.ResourcesFixture.character()
-      |> Character.to_json_map()
-      |> Map.delete("resource_usage")
-      |> Jason.encode!()
+  test "from_json/1 refuses a character missing applied_concepts, linked_characters or resource_usage" do
+    json_map = Character.to_json_map(ExTTRPGDevTest.ResourcesFixture.character())
 
-    assert {:ok, %Character{resource_usage: %{}}} = Character.from_json(json)
+    for field <- ["applied_concepts", "linked_characters", "resource_usage"] do
+      assert {:error, {:invalid_character_data, message}} =
+               json_map |> Map.delete(field) |> Jason.encode!() |> Character.from_json()
+
+      assert message == ~s(missing required field "#{field}")
+    end
+
+    for {field, expected} <- [
+          {"applied_concepts", "a list"},
+          {"linked_characters", "an object"},
+          {"resource_usage", "an object"}
+        ] do
+      assert {:error, {:invalid_character_data, message}} =
+               json_map |> Map.put(field, "none") |> Jason.encode!() |> Character.from_json()
+
+      assert message == ~s(#{field} must be #{expected}, got: "none")
+    end
   end
 
   test "from_json/1 rejects resource usage that isn't a non-negative integer" do
@@ -330,17 +342,6 @@ defmodule ExTTRPGDevTest.Characters.Character do
 
       assert Character.check_linked_characters(link.("2.0.0")) ==
                {:error, {:linked_character_system_mismatch, ["form"]}}
-    end
-
-    test "match any version when either side has none recorded", %{owner: owner, wolf: wolf} do
-      unversioned = of_system(wolf, "creatures_test", nil)
-      owner = of_system(owner, "creatures_test", "9.0.0")
-
-      assert Character.check_linked_characters(%{
-               owner
-               | linked_characters: %{"form" => unversioned}
-             }) ==
-               :ok
     end
 
     test "are checked at any depth, naming the path to the mismatch", %{owner: owner, wolf: wolf} do
@@ -444,16 +445,6 @@ defmodule ExTTRPGDevTest.Characters.Character do
       end
     end
 
-    test "default to none for characters saved without them" do
-      json =
-        ExTTRPGDevTest.ResourcesFixture.character()
-        |> Character.to_json_map()
-        |> Map.delete("linked_characters")
-        |> Jason.encode!()
-
-      assert {:ok, %Character{linked_characters: %{}}} = Character.from_json(json)
-    end
-
     test "a malformed linked character fails the whole load", %{owner: owner} do
       json =
         owner
@@ -497,17 +488,24 @@ defmodule ExTTRPGDevTest.Characters.Character do
     assert restored.inventory == original.inventory
   end
 
-  test "from_json!/1 leaves rule_system_version nil for characters saved without it" do
-    system = RuleSystems.load_system!("dnd_5e_srd")
-
-    json =
-      system
+  test "from_json/1 refuses a character without metadata or a rule_system_version" do
+    json_map =
+      "dnd_5e_srd"
+      |> RuleSystems.load_system!()
       |> Character.gen_character!()
       |> Character.to_json_map()
-      |> update_in(["metadata"], &Map.delete(&1, "rule_system_version"))
-      |> Jason.encode!()
 
-    assert %Character{metadata: %{rule_system_version: nil}} = Character.from_json!(json)
+    for {changed, expected} <- [
+          {Map.delete(json_map, "metadata"), ~s(missing required field "metadata")},
+          {update_in(json_map, ["metadata"], &Map.delete(&1, "rule_system_version")),
+           ~s(missing required field "rule_system_version")},
+          {put_in(json_map, ["metadata", "rule_system_version"], 3), "must be a string"}
+        ] do
+      assert {:error, {:invalid_character_data, message}} =
+               Character.from_json(Jason.encode!(changed))
+
+      assert message =~ expected
+    end
   end
 
   test "to_json_map/1 and from_json!/1 round-trip preserves inventory" do
@@ -588,7 +586,14 @@ defmodule ExTTRPGDevTest.Characters.Character do
       Jason.encode!(%{
         "name" => "Old",
         "decisions" => [%{"scope" => nil, "choice" => "race", "selection" => "dwarf"}],
-        "metadata" => %{"slug" => "old", "rule_system" => "dnd_5e_srd"}
+        "applied_concepts" => [],
+        "linked_characters" => %{},
+        "resource_usage" => %{},
+        "metadata" => %{
+          "slug" => "old",
+          "rule_system" => "dnd_5e_srd",
+          "rule_system_version" => "1.0.0"
+        }
       })
 
     assert [%Decision{selection: "dwarf", text: nil}] = Character.from_json!(json).decisions
@@ -605,7 +610,7 @@ defmodule ExTTRPGDevTest.Characters.Character do
         name: "Drow",
         generated_values: %{},
         decisions: decisions,
-        metadata: %Metadata{slug: "drow", rule_system: "dnd_5e_srd"}
+        metadata: %Metadata{slug: "drow", rule_system: "dnd_5e_srd", rule_system_version: "1.0.0"}
       })
 
     assert %{"scope" => nil, "choice" => "race", "selection" => "elf", "apply" => false} in json_map[
@@ -625,7 +630,14 @@ defmodule ExTTRPGDevTest.Characters.Character do
       Jason.encode!(%{
         "name" => "Old",
         "decisions" => [%{"scope" => nil, "choice" => "race", "selection" => "dwarf"}],
-        "metadata" => %{"slug" => "old", "rule_system" => "dnd_5e_srd"}
+        "applied_concepts" => [],
+        "linked_characters" => %{},
+        "resource_usage" => %{},
+        "metadata" => %{
+          "slug" => "old",
+          "rule_system" => "dnd_5e_srd",
+          "rule_system_version" => "1.0.0"
+        }
       })
 
     assert [%Decision{selection: "dwarf", apply: true}] = Character.from_json!(json).decisions
@@ -639,7 +651,14 @@ defmodule ExTTRPGDevTest.Characters.Character do
           "decisions" => [
             %{"scope" => nil, "choice" => "race", "selection" => "elf", "apply" => bad}
           ],
-          "metadata" => %{"slug" => "drow", "rule_system" => "dnd_5e_srd"}
+          "applied_concepts" => [],
+          "linked_characters" => %{},
+          "resource_usage" => %{},
+          "metadata" => %{
+            "slug" => "drow",
+            "rule_system" => "dnd_5e_srd",
+            "rule_system_version" => "1.0.0"
+          }
         })
 
       assert {:error, {:invalid_character_data, message}} = Character.from_json(json)

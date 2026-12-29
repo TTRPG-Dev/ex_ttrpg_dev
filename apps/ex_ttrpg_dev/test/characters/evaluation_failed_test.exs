@@ -140,7 +140,11 @@ defmodule ExTTRPGDev.Characters.EvaluationFailedTest do
         decisions: [
           %ExTTRPGDev.Characters.Decision{scope: nil, choice: "background", selection: "sage"}
         ],
-        metadata: %ExTTRPGDev.Characters.Metadata{slug: "test", rule_system: "attunement_test"}
+        metadata: %ExTTRPGDev.Characters.Metadata{
+          slug: "test",
+          rule_system: "attunement_test",
+          rule_system_version: "0.0.1"
+        }
       }
 
       %{system: system, character: character}

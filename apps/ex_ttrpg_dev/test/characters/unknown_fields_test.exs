@@ -14,7 +14,15 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
       "name" => "Misu",
       "future_field" => %{"a" => 1},
       "generated_values" => %{"ability:strength:base_score" => 12},
-      "metadata" => %{"slug" => "misu", "rule_system" => "sys", "future_meta" => true}
+      "applied_concepts" => [],
+      "linked_characters" => %{},
+      "resource_usage" => %{},
+      "metadata" => %{
+        "slug" => "misu",
+        "rule_system" => "sys",
+        "future_meta" => true,
+        "rule_system_version" => "1.0.0"
+      }
     }
     |> Map.merge(overrides)
     |> Jason.encode!()
@@ -101,7 +109,13 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
             }
           ],
           "applied_concepts" => [
-            %{"type" => "condition", "id" => "poisoned", "level" => 1, "future_key" => 7}
+            %{
+              "type" => "condition",
+              "id" => "poisoned",
+              "level" => 1,
+              "durations" => [%{"ends_on" => []}],
+              "future_key" => 7
+            }
           ]
         })
 

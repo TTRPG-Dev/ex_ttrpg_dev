@@ -62,11 +62,6 @@ defmodule ExTTRPGDevTest.Characters.Store do
     assert UnknownFieldsFixture.unknowns(saved) == UnknownFieldsFixture.unknowns(json_map)
   end
 
-  test "character_file_path!/1 is a deprecated delegate to character_file_path/1" do
-    character = build_test_character()
-    assert Characters.character_file_path!(character) == Characters.character_file_path(character)
-  end
-
   test "character_exists?/1" do
     character = build_test_character()
     assert not Characters.character_exists?(character)
@@ -206,13 +201,6 @@ defmodule ExTTRPGDevTest.Characters.Store do
       assert Enum.sort(slugs) == ["exact", "older_patch"]
     end
 
-    test "treats characters without a recorded version as depending on every version" do
-      save_with_version("legacy", "sys", nil)
-
-      assert {:ok, ["legacy"]} = Characters.characters_depending_on("sys", "9.0.0")
-      assert {:ok, []} = Characters.characters_depending_on("other", "9.0.0")
-    end
-
     test "compares non-SemVer versions by equality" do
       save_with_version("draft", "sys", "first draft")
 
@@ -247,11 +235,10 @@ defmodule ExTTRPGDevTest.Characters.Store do
       save_on("v1", "sys", "1.0.0")
       save_on("v2", "sys", "2.0.0")
       save_on("draft", "sys", "first draft")
-      save_on("legacy", "sys", nil)
       save_on("other_system", "other", "1.0.0")
 
       assert {:ok, slugs} = Characters.characters_depending_on("sys")
-      assert Enum.sort(slugs) == ["draft", "legacy", "v1", "v2"]
+      assert Enum.sort(slugs) == ["draft", "v1", "v2"]
       assert {:ok, []} = Characters.characters_depending_on("nope")
     end
 
@@ -269,7 +256,7 @@ defmodule ExTTRPGDevTest.Characters.Store do
       %Character{
         name: slug,
         generated_values: %{},
-        metadata: %Metadata{slug: slug, rule_system: "sys"}
+        metadata: %Metadata{slug: slug, rule_system: "sys", rule_system_version: "1.0.0"}
       }
     end
 
@@ -353,7 +340,7 @@ defmodule ExTTRPGDevTest.Characters.Store do
       %Character{
         name: "#{slug} v#{n}",
         generated_values: %{},
-        metadata: %Metadata{slug: slug, rule_system: "sys"}
+        metadata: %Metadata{slug: slug, rule_system: "sys", rule_system_version: "1.0.0"}
       }
     end
 

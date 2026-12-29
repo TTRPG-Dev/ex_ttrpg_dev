@@ -206,7 +206,11 @@ defmodule ExTTRPGDevTest.Characters.Resolution do
             selection: "lucky"
           }
         ],
-        metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+        metadata: %Metadata{
+          slug: "test",
+          rule_system: "tables_test",
+          rule_system_version: "0.0.1"
+        }
       }
 
       {:ok, updated, _resolutions} = Characters.random_resolve_all(system, character)

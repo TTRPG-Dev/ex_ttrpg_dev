@@ -30,7 +30,11 @@ defmodule ExTTRPGDev.CLI.Test.AppliedSystem do
       name: "Soldier",
       generated_values: %{{"ability", "strength", "score"} => 10},
       decisions: [%Decision{scope: nil, choice: "background", selection: "soldier"}],
-      metadata: %Metadata{slug: "applied-soldier", rule_system: "applied_test"}
+      metadata: %Metadata{
+        slug: "applied-soldier",
+        rule_system: "applied_test",
+        rule_system_version: "0.0.1"
+      }
     }
   end
 end

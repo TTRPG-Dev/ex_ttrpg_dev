@@ -34,7 +34,7 @@ defmodule ExTTRPGDev.CLI.Test.ActivationSystem do
         %Decision{scope: nil, choice: "background", selection: "acolyte"},
         %Decision{scope: nil, choice: "alignment", selection: alignment}
       ],
-      metadata: %Metadata{slug: slug, rule_system: @slug}
+      metadata: %Metadata{slug: slug, rule_system: @slug, rule_system_version: "0.0.1"}
     }
   end
 end

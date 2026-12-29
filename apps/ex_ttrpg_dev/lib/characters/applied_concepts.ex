@@ -76,7 +76,6 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
          levels: levels,
          change: change,
          duration: duration,
-         default: default_durations(system, meta),
          in_base_units: in_base_units(system)
        }}
     end
@@ -126,11 +125,6 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
     for {{^event_type, id}, _meta} <- system.concept_metadata, into: MapSet.new(), do: id
   end
 
-  @doc false
-  # The durations an entry with none recorded stands for: the one its
-  # concept's own `ends_on` gives.
-  def default_durations(system, meta), do: [default_duration(system, meta)]
-
   defp default_duration(system, meta) do
     units = TimeRules.units(system.concept_metadata)
 
@@ -175,8 +169,8 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   defp durations_after(nil, %{duration: duration}), do: [duration]
   defp durations_after(current, %{change: {:add, n}}) when n < 0, do: current.durations
 
-  defp durations_after(current, %{duration: duration, default: default} = application),
-    do: add_duration(current.durations || default, duration, application.in_base_units)
+  defp durations_after(current, %{duration: duration} = application),
+    do: add_duration(current.durations, duration, application.in_base_units)
 
   # A duration that never ends makes the others moot, so it replaces them.
   # One the same as a duration already running would end with it, so it
@@ -276,9 +270,8 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   # Runs `step` on each of an applied concept's durations: it returns
   # `{:running, duration}` or `:ended`. The concept is removed when none
-  # is left running. An entry the step doesn't change is left as it is,
-  # so unrecorded durations stay unrecorded. An entry already gone has
-  # nothing left to advance.
+  # is left running. An entry the step doesn't change is left as it is.
+  # An entry already gone has nothing left to advance.
   defp advance_durations(character, system, key, step) do
     case find_entry(character, key) do
       nil -> character
@@ -288,11 +281,10 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
 
   defp advance_entry(character, system, entry, step) do
     key = AppliedConcept.key(entry)
-    durations = entry.durations || default_durations(system, system.concept_metadata[key])
-    running = for duration <- durations, {:running, d} <- [step.(duration)], do: d
+    running = for duration <- entry.durations, {:running, d} <- [step.(duration)], do: d
 
     cond do
-      running == durations -> character
+      running == entry.durations -> character
       running == [] -> delete_entry(system, character, key)
       true -> put_entry(character, key, entry.level, running)
     end
@@ -360,16 +352,13 @@ defmodule ExTTRPGDev.Characters.AppliedConcepts do
   end
 
   @doc """
-  The character's applied concepts, each with its durations filled in.
+  The character's applied concepts the system can apply.
 
   See `ExTTRPGDev.Characters.applied/2` for documentation.
   """
   def applied(%LoadedSystem{} = system, %Character{} = character) do
-    for key <- active_keys(system, character) do
-      entry = Enum.find(character.applied_concepts, &(AppliedConcept.key(&1) == key))
-      durations = entry.durations || default_durations(system, system.concept_metadata[key])
-      %{entry | durations: durations}
-    end
+    for key <- active_keys(system, character),
+        do: Enum.find(character.applied_concepts, &(AppliedConcept.key(&1) == key))
   end
 
   @doc """

@@ -50,10 +50,6 @@ defmodule ExTTRPGDev.Characters do
   """
   defdelegate character_file_path(character), to: FileSystem
 
-  @doc false
-  @deprecated "Use character_file_path/1 instead; the two are identical"
-  defdelegate character_file_path!(character), to: FileSystem, as: :character_file_path
-
   @doc """
   Returns a boolean as to whether the character is saved.
 
@@ -66,7 +62,7 @@ defmodule ExTTRPGDev.Characters do
       ExTTRPGDev.Characters
       iex> alias ExTTRPGDev.Characters.{Character, Metadata}
       [ExTTRPGDev.Characters.Character, ExTTRPGDev.Characters.Metadata]
-      iex> character = %Character{name: "Doctest Character", generated_values: %{}, metadata: %Metadata{slug: "doctest_character_exists_example", rule_system: "none"}}
+      iex> character = %Character{name: "Doctest Character", generated_values: %{}, metadata: %Metadata{rule_system_version: "1.0.0", slug: "doctest_character_exists_example", rule_system: "none"}}
       iex> Characters.save_character!(character)
       :ok
       iex> Characters.character_exists?(character)
@@ -100,7 +96,7 @@ defmodule ExTTRPGDev.Characters do
       ExTTRPGDev.Characters
       iex> alias ExTTRPGDev.Characters.{Character, Metadata}
       [ExTTRPGDev.Characters.Character, ExTTRPGDev.Characters.Metadata]
-      iex> character = %Character{name: "Doctest Save Character", generated_values: %{}, metadata: %Metadata{slug: "doctest_save_character_example", rule_system: "none"}}
+      iex> character = %Character{name: "Doctest Save Character", generated_values: %{}, metadata: %Metadata{rule_system_version: "1.0.0", slug: "doctest_save_character_example", rule_system: "none"}}
       iex> Characters.save_character!(character)
       :ok
       iex> Characters.save_character!(character)
@@ -139,7 +135,7 @@ defmodule ExTTRPGDev.Characters do
       ExTTRPGDev.Characters
       iex> alias ExTTRPGDev.Characters.{Character, Metadata}
       [ExTTRPGDev.Characters.Character, ExTTRPGDev.Characters.Metadata]
-      iex> character = %Character{name: "Doctest List Character", generated_values: %{}, metadata: %Metadata{slug: "doctest_list_characters_example", rule_system: "none"}}
+      iex> character = %Character{name: "Doctest List Character", generated_values: %{}, metadata: %Metadata{rule_system_version: "1.0.0", slug: "doctest_list_characters_example", rule_system: "none"}}
       iex> Characters.save_character!(character)
       :ok
       iex> "doctest_list_characters_example" in Characters.list_characters!()
@@ -160,13 +156,9 @@ defmodule ExTTRPGDev.Characters do
   are running on the newer one.
 
   The check fails closed, because it gates whether a rule system update may
-  replace content characters rely on:
-
-  - Characters with no recorded `rule_system_version` (saved before it was
-    tracked) count as depending on every version of their system.
-  - If any saved character can't be read, returns
-    `{:error, {:unreadable_characters, [{slug, reason}, ...]}}` rather than
-    reporting an incomplete list.
+  replace content characters rely on: if any saved character can't be
+  read, returns `{:error, {:unreadable_characters, [{slug, reason}, ...]}}`
+  rather than reporting an incomplete list.
 
   Returns `{:ok, [slug, ...]}` or `{:error, reason}`.
   """
@@ -208,7 +200,7 @@ defmodule ExTTRPGDev.Characters do
       ExTTRPGDev.Characters
       iex> alias ExTTRPGDev.Characters.{Character, Metadata}
       [ExTTRPGDev.Characters.Character, ExTTRPGDev.Characters.Metadata]
-      iex> character = %Character{name: "Doctest Load Character", generated_values: %{}, metadata: %Metadata{slug: "doctest_load_character_example", rule_system: "none"}}
+      iex> character = %Character{name: "Doctest Load Character", generated_values: %{}, metadata: %Metadata{rule_system_version: "1.0.0", slug: "doctest_load_character_example", rule_system: "none"}}
       iex> Characters.save_character!(character)
       :ok
       iex> Characters.load_character!("doctest_load_character_example").name
@@ -1330,10 +1322,7 @@ defmodule ExTTRPGDev.Characters do
 
   @doc """
   The concepts applied to the character (see `apply_concept/5`), for a
-  caller showing them: each an `ExTTRPGDev.Characters.AppliedConcept`
-  whose `durations` are always filled in. An entry saved before
-  durations were recorded (`durations: nil`) gets the one duration its
-  concept's `ends_on` and `lasts` give, as the library counts it down.
+  caller showing them: each an `ExTTRPGDev.Characters.AppliedConcept`.
 
   An entry for a concept the system no longer declares, or of a type it
   no longer lists as appliable, is left out, as it's inactive; so is a

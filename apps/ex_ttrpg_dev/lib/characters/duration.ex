@@ -167,11 +167,6 @@ defmodule ExTTRPGDev.Characters.Duration do
     end
   end
 
-  @doc "Whether the duration counts down `event_id`."
-  @spec counts?(t(), String.t()) :: boolean()
-  def counts?(%__MODULE__{ends_on: countdowns}, event_id),
-    do: Enum.any?(countdowns, &(&1.event == event_id))
-
   @doc "Encodes a duration for character JSON."
   @spec to_json_map(t()) :: map()
   def to_json_map(%__MODULE__{} = duration) do

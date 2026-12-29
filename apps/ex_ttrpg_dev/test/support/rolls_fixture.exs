@@ -37,7 +37,7 @@ defmodule ExTTRPGDevTest.RollsFixture do
         name: "Test",
         generated_values: %{{"ability", "dexterity", "score"} => 14},
         decisions: [%Decision{scope: nil, choice: "background", selection: "urchin"}],
-        metadata: %Metadata{slug: "test", rule_system: "rolls_test"}
+        metadata: %Metadata{slug: "test", rule_system: "rolls_test", rule_system_version: "0.0.1"}
       },
       fields
     )

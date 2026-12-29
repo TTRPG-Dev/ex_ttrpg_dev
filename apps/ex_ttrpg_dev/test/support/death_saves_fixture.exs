@@ -46,7 +46,11 @@ defmodule ExTTRPGDevTest.DeathSavesFixture do
       %Character{
         name: "Test",
         generated_values: %{{"ability", "constitution", "score"} => 10},
-        metadata: %Metadata{slug: "test", rule_system: "death_saves_test"}
+        metadata: %Metadata{
+          slug: "test",
+          rule_system: "death_saves_test",
+          rule_system_version: "0.0.1"
+        }
       },
       fields
     )

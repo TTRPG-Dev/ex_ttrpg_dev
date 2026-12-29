@@ -313,16 +313,6 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert apply!(system, character, "blessed") == character
     end
 
-    test "an entry without recorded durations counts as the concept's own", %{system: system} do
-      unrecorded = %AppliedConcept{type: "condition", id: "blessed", level: 1, durations: nil}
-      character = AppliedFixture.character(applied_concepts: [unrecorded])
-
-      character = apply!(system, character, "blessed", ends_on: ["long_rest"])
-
-      assert durations(character, "blessed") ==
-               [duration([{"turn_end", 10}]), duration([{"long_rest", 1}])]
-    end
-
     test "gaining or setting levels adds a duration; losing them doesn't", %{system: system} do
       long_rest = [ends_on: ["long_rest"]]
       two_rests = [ends_on: [%{"event" => "long_rest", "after" => 2}]]
@@ -470,17 +460,6 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert durations(character, "mage_armored") == [duration([{"long_rest", 1}])]
     end
 
-    test "an entry without recorded durations counts down the concept's own",
-         %{system: system} do
-      unrecorded = %AppliedConcept{type: "condition", id: "mage_armored", durations: nil}
-      character = AppliedFixture.character(applied_concepts: [unrecorded])
-
-      assert durations(pass!(system, character, 1, "hour"), "mage_armored") ==
-               [timed([], 7 * 3600)]
-
-      assert pass!(system, character, 0, "hour") == character
-    end
-
     test "time left saved in another unit converts", %{system: system} do
       in_minutes = %Duration{time_left: %TimeLeft{remaining: 2, unit: "minute"}}
       gone = %Duration{time_left: %TimeLeft{remaining: 1, unit: "fortnight"}}
@@ -496,7 +475,13 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
 
     test "an entry listed twice has the time passed once", %{system: system} do
-      entry = %AppliedConcept{type: "condition", id: "mage_armored", level: 1, durations: nil}
+      entry = %AppliedConcept{
+        type: "condition",
+        id: "mage_armored",
+        level: 1,
+        durations: [timed([], 8 * 3600)]
+      }
+
       character = AppliedFixture.character(applied_concepts: [entry, entry])
 
       assert [%{durations: [passed]}, ^entry] =
@@ -584,17 +569,6 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
       assert trigger!(system, character, "long_rest").applied_concepts == []
     end
 
-    test "an entry without recorded durations counts down the concept's own",
-         %{system: system} do
-      unrecorded = %AppliedConcept{type: "condition", id: "blessed", level: 1, durations: nil}
-      character = AppliedFixture.character(applied_concepts: [unrecorded])
-
-      assert trigger!(system, character, "long_rest") == character
-
-      assert durations(trigger!(system, character, "turn_end"), "blessed") ==
-               [duration([{"turn_end", 9}])]
-    end
-
     test "a concept without ends_on stays applied", %{system: system} do
       character = apply!(system, AppliedFixture.character(), "poisoned")
       assert applied_ids(trigger!(system, character, "long_rest")) == ["poisoned"]
@@ -636,7 +610,13 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
 
     test "an entry listed twice counts the event once", %{system: system} do
-      entry = %AppliedConcept{type: "condition", id: "blessed", level: 1, durations: nil}
+      entry = %AppliedConcept{
+        type: "condition",
+        id: "blessed",
+        level: 1,
+        durations: [duration([{"turn_end", 10}])]
+      }
+
       character = AppliedFixture.character(applied_concepts: [entry, entry])
 
       assert [%{durations: [counted]}, ^entry] =
@@ -646,7 +626,13 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
 
     test "an entry listed twice ends without crashing", %{system: system} do
-      entry = %AppliedConcept{type: "condition", id: "cursed", level: 1, durations: nil}
+      entry = %AppliedConcept{
+        type: "condition",
+        id: "cursed",
+        level: 1,
+        durations: [duration([{"long_rest", 1}])]
+      }
+
       character = AppliedFixture.character(applied_concepts: [entry, entry])
 
       assert {:ok, %{applied_concepts: []}} =
@@ -669,7 +655,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
 
     test "leaves an entry the system can't apply", %{system: system} do
-      stale = %AppliedConcept{type: "condition", id: "charmed", level: 1, durations: nil}
+      stale = %AppliedConcept{type: "condition", id: "charmed", durations: [%Duration{}]}
       character = AppliedFixture.character(applied_concepts: [stale])
       assert trigger!(system, character, "long_rest") == character
     end
@@ -741,7 +727,7 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     end
 
     test "removes an entry for a concept the system no longer declares", %{system: system} do
-      stale = %AppliedConcept{type: "condition", id: "charmed"}
+      stale = %AppliedConcept{type: "condition", id: "charmed", durations: [%Duration{}]}
       character = AppliedFixture.character(applied_concepts: [stale])
 
       assert {:ok, %{applied_concepts: []}} =
@@ -753,8 +739,8 @@ defmodule ExTTRPGDev.Characters.AppliedConceptsTest do
     character =
       AppliedFixture.character(
         applied_concepts: [
-          %AppliedConcept{type: "condition", id: "charmed"},
-          %AppliedConcept{type: "background", id: "soldier"}
+          %AppliedConcept{type: "condition", id: "charmed", durations: [%Duration{}]},
+          %AppliedConcept{type: "background", id: "soldier", durations: [%Duration{}]}
         ]
       )
 

@@ -110,10 +110,6 @@ defmodule ExTTRPGDev.RuleSystems do
     end
   end
 
-  @doc false
-  @deprecated "Use list_bundled_systems!/0 instead; this always could raise despite no bang"
-  def list_bundled_systems, do: list_bundled_systems!()
-
   @doc """
   Fetches local systems: installed systems that aren't canonical content,
   i.e. user-authored systems and clones.
@@ -148,10 +144,6 @@ defmodule ExTTRPGDev.RuleSystems do
     end
   end
 
-  @doc false
-  @deprecated "Use list_local_systems!/0 instead; this always could raise despite no bang"
-  def list_local_systems, do: list_local_systems!()
-
   @doc """
   Returns true if the system is a bundled system.
 
@@ -166,11 +158,6 @@ defmodule ExTTRPGDev.RuleSystems do
   def bundled_system?(system) when is_bitstring(system) do
     Enum.any?(list_bundled_systems!(), &(&1 == system))
   end
-
-  @doc false
-  @deprecated "Use bundled_system?/1 instead; the is_ prefix is reserved for guards"
-  # credo:disable-for-next-line Credo.Check.Readability.PredicateFunctionNames
-  def is_bundled_system?(system), do: bundled_system?(system)
 
   @doc """
   Returns true if the system is a user-defined local system.
@@ -187,11 +174,6 @@ defmodule ExTTRPGDev.RuleSystems do
     Enum.any?(list_local_systems!(), &(&1 == system))
   end
 
-  @doc false
-  @deprecated "Use local_system?/1 instead; the is_ prefix is reserved for guards"
-  # credo:disable-for-next-line Credo.Check.Readability.PredicateFunctionNames
-  def is_local_system?(system), do: local_system?(system)
-
   @doc """
   Returns true if the system is configured (bundled or local).
 
@@ -205,11 +187,6 @@ defmodule ExTTRPGDev.RuleSystems do
   def configured?(system) when is_bitstring(system) do
     Enum.any?(list_systems(), &(&1 == system))
   end
-
-  @doc false
-  @deprecated "Use configured?/1 instead; the is_ prefix is reserved for guards"
-  # credo:disable-for-next-line Credo.Check.Readability.PredicateFunctionNames
-  def is_configured?(system), do: configured?(system)
 
   @doc """
   Ensures a system is configured, returning the slug if so, raising if not.
@@ -252,10 +229,6 @@ defmodule ExTTRPGDev.RuleSystems do
       Path.join(Globals.local_system_configs_path(), system)
     end
   end
-
-  @doc false
-  @deprecated "Use system_path/1 instead; it never raised despite the bang"
-  def system_path!(system), do: system_path(system)
 
   @doc """
   Installs, updates, or replaces bundled systems in the store, per the
@@ -559,8 +532,7 @@ defmodule ExTTRPGDev.RuleSystems do
 
   @doc """
   Loads the rule system a character was built with, at the version it
-  recorded (see `load_system/2`). A character saved before versions were
-  recorded loads the newest installed version.
+  recorded (see `load_system/2`).
 
   Returns `{:ok, %LoadedSystem{}}` or `{:error, reason}`.
   """

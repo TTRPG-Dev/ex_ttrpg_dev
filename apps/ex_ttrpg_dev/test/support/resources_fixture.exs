@@ -39,7 +39,11 @@ defmodule ExTTRPGDevTest.ResourcesFixture do
       },
       effects: level_effects(level),
       resource_usage: Keyword.get(opts, :resource_usage, %{}),
-      metadata: %Metadata{slug: "test", rule_system: "resources_test"}
+      metadata: %Metadata{
+        slug: "test",
+        rule_system: "resources_test",
+        rule_system_version: "0.0.1"
+      }
     }
   end
 

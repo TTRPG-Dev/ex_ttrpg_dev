@@ -60,7 +60,7 @@ defmodule ExTTRPGDevTest.Characters.Tables do
       name: "Test",
       generated_values: %{{"ability", "strength", "score"} => 10},
       decisions: [%Decision{scope: nil, choice: "background", selection: "acolyte"} | decisions],
-      metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+      metadata: %Metadata{slug: "test", rule_system: "tables_test", rule_system_version: "0.0.1"}
     }
   end
 
@@ -314,7 +314,7 @@ defmodule ExTTRPGDevTest.Characters.RandomTables do
           selection: "storied"
         }
       ],
-      metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+      metadata: %Metadata{slug: "test", rule_system: "tables_test", rule_system_version: "0.0.1"}
     }
 
     {:ok, updated, resolutions} = Characters.random_resolve_all(system, character)
@@ -350,7 +350,7 @@ defmodule ExTTRPGDevTest.Characters.RandomTables do
           selection: "storied"
         }
       ],
-      metadata: %Metadata{slug: "test", rule_system: "tables_test"}
+      metadata: %Metadata{slug: "test", rule_system: "tables_test", rule_system_version: "0.0.1"}
     }
 
     assert Characters.random_resolve_all(system, character) == {:ok, character, []}
