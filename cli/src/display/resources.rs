@@ -14,7 +14,11 @@ fn max_text(max: Option<i64>) -> String {
 
 /// "Hit Points: 7/12 (+3 temporary)"; the temporary pool only while it
 /// holds something. A max that isn't a whole number reads "?", with why.
+/// An unlimited resource reads "Rages: unlimited".
 fn resource_line(r: &ResourceEntry) -> String {
+    if r.unlimited {
+        return format!("{}: unlimited", r.name);
+    }
     let mut line = format!("{}: {}/{}", r.name, r.current, max_text(r.max));
     match r.temporary {
         Some(t) if t > 0 => write!(line, " (+{t} temporary)").unwrap(),
@@ -181,7 +185,20 @@ mod tests {
             current,
             max: Some(max),
             temporary,
+            unlimited: false,
         }
+    }
+
+    #[test]
+    fn an_unlimited_resource_shows_unlimited_in_place_of_its_count() {
+        let rages = ResourceEntry {
+            unlimited: true,
+            ..resource("Rages", 4, 6, None)
+        };
+        assert_eq!(
+            format_resources(&[rages]),
+            "\nResources:\n  Rages: unlimited\n"
+        );
     }
 
     #[test]

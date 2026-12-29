@@ -16,6 +16,10 @@ pub(crate) struct ResourceEntry {
     /// The temporary pool (temporary hit points); `None` for a resource
     /// without one.
     pub(crate) temporary: Option<i64>,
+    /// No limit now (a 20th-level barbarian's rages): shown in place of
+    /// the count. Absent from an older engine, so it defaults to false.
+    #[serde(default)]
+    pub(crate) unlimited: bool,
 }
 
 /// An event (a rest), by ID and name.
