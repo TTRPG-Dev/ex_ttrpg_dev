@@ -90,8 +90,16 @@ defmodule ExTTRPGDev.Characters.ResourceUsage do
   end
 
   # Empties a resource: its usage becomes its max. The temporary pool is
-  # left alone (temporary_expires_on clears that).
+  # left alone (temporary_expires_on clears that). An unlimited resource
+  # can't be emptied, and setting its uses to the max would lose the
+  # count formulas read, so it's left alone.
   def deplete(character, resolved, {id, meta}) do
+    if ResourceRules.unlimited?(resolved, id),
+      do: {:ok, character},
+      else: deplete_limited(character, resolved, {id, meta})
+  end
+
+  defp deplete_limited(character, resolved, {id, meta}) do
     with {:ok, max} <- resolved_max(resolved, id) do
       usage = usage_of(character, id)
       {:ok, put_usage(character, id, counted(%{usage | used: max}, meta, max))}

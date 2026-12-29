@@ -114,6 +114,40 @@ defmodule ExTTRPGDevTest.Characters.UnlimitedResources do
     end
   end
 
+  describe "an event emptying it" do
+    setup do
+      # Rages, also emptied by a short rest.
+      rages =
+        String.replace(
+          @rages,
+          ~s|recovers_on = ["long_rest"]\n|,
+          ~s|recovers_on = ["long_rest"]\ndepletes_on = ["short_rest"]\n|
+        )
+
+      system = resources_with("[resource_action.second_wind]", rages)
+
+      {:ok, system: system}
+    end
+
+    test "leaves its count alone while unlimited", %{system: system} do
+      raged = spend_times(system, ResourcesFixture.character(level: 3), 5)
+      {:ok, rested} = Characters.trigger_event(system, raged, "short_rest")
+      assert used(system, rested) == 5
+
+      {:ok, fresh} =
+        Characters.trigger_event(system, ResourcesFixture.character(level: 3), "short_rest")
+
+      assert used(system, fresh) == 0
+    end
+
+    test "empties it while limited", %{system: system} do
+      {:ok, rested} =
+        Characters.trigger_event(system, ResourcesFixture.character(level: 2), "short_rest")
+
+      assert used(system, rested) == 2
+    end
+  end
+
   describe "while limited" do
     test "spending stops at the max, and reaching 0 runs the hook", %{system: system} do
       character = ResourcesFixture.character(level: 2)

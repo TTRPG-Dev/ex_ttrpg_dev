@@ -64,7 +64,9 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
     many times it was spent since it last recovered (a DC rising with
     each use); restoring and recovering take from that count. `current`
     keeps its rule (`max - used`, never below 0), and no `on_depleted` or
-    `on_replenished` hook runs while it holds. When it stops holding,
+    `on_replenished` hook runs while it holds. Its `depletes_on` events
+    leave it alone: it can't run out, and emptying it would set the count
+    to the max. When it stops holding,
     usage above the max counts as the max, as for a max that dropped.
     Not with `keeps = "current"`, whose usage is counted against a max.
   - `"on_depleted"`, `"on_replenished"` *(lists of tables, optional)* —
