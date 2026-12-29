@@ -40,7 +40,7 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
   end
 
   describe "the sheet" do
-    test "lists the resources the character has, with current, max and temporary" do
+    test "lists the resources the character has, with current, max, temporary and unlimited" do
       %{status: "ok", data: sheet} = run(%{"command" => "characters.show", "character" => @slug})
 
       assert sheet.resources == [
@@ -49,18 +49,41 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
                  name: "Death Save Failures",
                  current: 3,
                  max: 3,
-                 temporary: nil
+                 temporary: nil,
+                 unlimited: false
                },
                %{
                  id: "death_save_successes",
                  name: "Death Save Successes",
                  current: 3,
                  max: 3,
-                 temporary: nil
+                 temporary: nil,
+                 unlimited: false
                },
-               %{id: "hit_dice_d10", name: "Hit Dice (d10)", current: 1, max: 1, temporary: nil},
-               %{id: "hit_points", name: "Hit Points", current: 7, max: 12, temporary: 3},
-               %{id: "second_wind", name: "Second Wind", current: 1, max: 1, temporary: nil}
+               %{
+                 id: "hit_dice_d10",
+                 name: "Hit Dice (d10)",
+                 current: 1,
+                 max: 1,
+                 temporary: nil,
+                 unlimited: false
+               },
+               %{
+                 id: "hit_points",
+                 name: "Hit Points",
+                 current: 7,
+                 max: 12,
+                 temporary: 3,
+                 unlimited: false
+               },
+               %{
+                 id: "second_wind",
+                 name: "Second Wind",
+                 current: 1,
+                 max: 1,
+                 temporary: nil,
+                 unlimited: false
+               }
              ]
     end
 
@@ -152,6 +175,34 @@ defmodule ExTTRPGDev.CLI.ResourcesSheetTest do
       # A plain restore still needs the resource held: a sorcerer has
       # d6 Hit Dice, none of d10.
       refute Map.has_key?(by_id, "regain_hit_die_d10")
+    end
+
+    test "a resource the character has unlimited uses of is listed, max 0 or not" do
+      system = RuleSystems.load_system!("dnd_5e_srd")
+
+      # An 11th-level human barbarian: Relentless Rage (max 0) is
+      # unlimited, rages aren't yet.
+      barbarian = %{
+        Character.gen_character!(system)
+        | generated_values:
+            Map.new(
+              ~w(strength dexterity constitution intelligence wisdom charisma),
+              &{{"ability", &1, "base_score"}, 14}
+            ),
+          decisions: [
+            %Decision{scope: nil, choice: "race", selection: "human"},
+            %Decision{scope: nil, choice: "class", selection: "barbarian"}
+          ],
+          effects: [
+            %Effect{target: {"character_trait", "experience_points", "total"}, value: 85_000}
+          ],
+          level_classes: List.duplicate("barbarian", 10)
+      }
+
+      by_id = system |> ResourcesSheet.resources(barbarian) |> Map.new(&{&1.id, &1})
+
+      assert %{max: 0, unlimited: true} = by_id["relentless_rage"]
+      assert %{max: 4, unlimited: false} = by_id["rages"]
     end
 
     test "an unknown character is an error" do

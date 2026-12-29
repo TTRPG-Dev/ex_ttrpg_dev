@@ -59,7 +59,11 @@ defmodule ExTTRPGDev.CLI.TablePlayTest do
                    temporary_before: 0,
                    temporary: 0,
                    max_before: 12,
-                   max: 12
+                   max: 12,
+                   unlimited_before: false,
+                   unlimited: false,
+                   used_before: nil,
+                   used: nil
                  }
                ],
                applied: []

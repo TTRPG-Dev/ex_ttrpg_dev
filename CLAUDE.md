@@ -143,7 +143,7 @@ them in `module.toml` to use them). A character stores only usage
 events and says which one an action is `during`.
 
 Format: `RuleSystem.ResourceRules` (resources, events, actions, `keeps`,
-`depletes_on`, whole-number amounts), `RuleSystem.ResourceHookRules`
+`depletes_on`, `unlimited_when`, whole-number amounts), `RuleSystem.ResourceHookRules`
 (`on_depleted` / `on_replenished`) and `RuleSystem.RolledActionRules` (rolled
 outcome actions such as death saves). At the table: `Characters.resources/2`,
 `resource_actions/2`, `spend/5`, `restore/4`, `set_temporary/4`,
@@ -160,8 +160,8 @@ commands: resources, events, actions, applied concepts and time
 it did, found by comparing the character before and after
 (`CLI.TableChanges`), so hooks' and rests' side effects are reported
 without the library returning change lists. The sheet and listings leave
-out hidden resources, resources the character has none of (max 0), and
-exchange actions on those (`CLI.ResourcesSheet`). Applied concepts have
+out hidden resources, resources the character has none of (max 0 and not
+unlimited), and exchange actions on those (`CLI.ResourcesSheet`). Applied concepts have
 their own sheet section too (`CLI.AppliedSheet`), with time left shown in
 the largest whole unit; a duration's change counts as a change.
 

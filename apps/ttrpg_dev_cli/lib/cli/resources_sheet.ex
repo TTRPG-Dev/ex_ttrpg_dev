@@ -4,8 +4,10 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
   sheet's `resources` section and the `characters.resources` response.
 
   - `resources/3` — one entry per resource the character has:
-    `%{id, name, current, max, temporary}`, `temporary` being `nil` for a
-    resource without a temporary pool. Sorted by name. `max` is `nil` when
+    `%{id, name, current, max, temporary, unlimited}`, `temporary` being
+    `nil` for a resource without a temporary pool, and `unlimited`
+    whether the resource's `unlimited_when` holds now (`false` for one
+    without it). Sorted by name. `max` is `nil` when
     the system's max isn't a whole number (an unrounded `/` gives a
     fraction, and the library reads such a resource's current as 0; see
     "Whole-number amounts" in `ExTTRPGDev.RuleSystem.ResourceRules`):
@@ -19,8 +21,8 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
     `available` is `ExTTRPGDev.Characters.resource_actions/2`'s. Sorted by
     name.
 
-  A resource the character has none of (a max of 0 and no temporary pool
-  left, such as a fighter's d6 Hit Dice) is left out: every class's
+  A resource the character has none of (a max of 0, no temporary pool
+  left and not unlimited, such as a fighter's d6 Hit Dice) is left out: every class's
   resources would otherwise be rows on every character. So is one with
   `hidden = true`, which is bookkeeping (the SRD's Hit Dice regain
   budget). Both can still be spent and restored by ID. For the same
@@ -62,10 +64,11 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
         name: meta["name"] || id,
         current: value.(fields.current),
         max: whole_number(value.(fields.max)),
-        temporary: temporary
+        temporary: temporary,
+        unlimited: ResourceRules.unlimited?(resolved, id)
       }
     end)
-    |> Enum.filter(&held?(%{max: &1.max, temporary: &1.temporary || 0}))
+    |> Enum.filter(&held?(%{&1 | temporary: &1.temporary || 0}))
     |> Enum.sort_by(&{&1.name, &1.id})
   end
 
@@ -125,8 +128,11 @@ defmodule ExTTRPGDev.CLI.ResourcesSheet do
   defp restored_ids({id, _amount}), do: [id]
 
   # A max that isn't a whole number (nil here) counts as held, so the
-  # broken resource stays in view.
-  defp held?(%{max: max} = state), do: max != 0 or Map.get(state, :temporary, 0) != 0
+  # broken resource stays in view. An unlimited one is held whatever its
+  # max (Relentless Rage's is 0).
+  defp held?(%{max: max} = state),
+    do: max != 0 or Map.get(state, :temporary, 0) != 0 or Map.get(state, :unlimited, false)
+
   defp held?(nil), do: false
 
   defp events(_system, nil), do: nil

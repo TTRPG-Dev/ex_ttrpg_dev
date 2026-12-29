@@ -441,22 +441,24 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
     with nil <- reserved,
          {:ok, max_formula} <- resource_max_formula(meta[fields.max], ref.(fields.max)),
-         {:ok, temporary?} <- resource_temporary_flag(meta[fields.temporary], ref) do
+         {:ok, temporary?} <- resource_temporary_flag(meta[fields.temporary], ref),
+         {:ok, unlimited_when} <- resource_unlimited_when(meta["unlimited_when"], id) do
       resource_nodes = %{
         {@resource_type, id, fields.max} => %Node{type: :formula, formula: max_formula},
         {@resource_type, id, fields.used} => %Node{type: :accumulator, base: "0"},
         {@resource_type, id, fields.current} => %Node{type: :resource_current}
       }
 
-      if temporary? do
-        {:ok,
-         Map.put(resource_nodes, {@resource_type, id, fields.temporary}, %Node{
-           type: :accumulator,
-           base: "0"
-         })}
-      else
-        {:ok, resource_nodes}
-      end
+      {:ok,
+       resource_nodes
+       |> put_if(temporary?, {@resource_type, id, fields.temporary}, %Node{
+         type: :accumulator,
+         base: "0"
+       })
+       |> put_if(unlimited_when != nil, {@resource_type, id, fields.unlimited}, %Node{
+         type: :formula,
+         formula: unlimited_when
+       })}
     else
       field when is_binary(field) -> {:error, {:reserved_resource_field, ref.(field)}}
       {:error, _} = error -> error
@@ -470,6 +472,19 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     {:error,
      {:invalid_resource,
       "#{ref} must be a formula string or a non-negative integer, got: #{inspect(other)}"}}
+  end
+
+  defp put_if(map, true, key, value), do: Map.put(map, key, value)
+  defp put_if(map, false, _key, _value), do: map
+
+  defp resource_unlimited_when(nil, _id), do: {:ok, nil}
+  defp resource_unlimited_when(formula, _id) when is_binary(formula), do: {:ok, formula}
+
+  defp resource_unlimited_when(other, id) do
+    {:error,
+     {:invalid_resource,
+      "#{@resource_type}('#{id}').unlimited_when must be a formula string, got: " <>
+        inspect(other)}}
   end
 
   defp resource_temporary_flag(nil, _ref), do: {:ok, false}

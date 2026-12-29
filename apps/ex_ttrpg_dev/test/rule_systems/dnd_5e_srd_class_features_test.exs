@@ -227,6 +227,50 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
     end
   end
 
+  describe "unlimited uses" do
+    defp unlimited?(system, character, id), do: resources!(system, character)[id].unlimited
+
+    test "rages at 20th level, Wild Shape at the druid's 20th", %{system: system} do
+      refute unlimited?(system, at_level(system, "barbarian", 19), "rages")
+      assert unlimited?(system, at_level(system, "barbarian", 20), "rages")
+      refute unlimited?(system, at_level(system, "druid", 19), "wild_shape")
+      assert unlimited?(system, at_level(system, "druid", 20), "wild_shape")
+    end
+
+    test "a 20th-level barbarian rages past the Rages column's 6", %{system: system} do
+      barbarian =
+        Enum.reduce(1..7, at_level(system, "barbarian", 20), fn _, barbarian ->
+          {:ok, raged, _} = Characters.perform(system, barbarian, "rage")
+          {:ok, calm} = Characters.remove_concept(system, raged, "condition", "raging")
+          calm
+        end)
+
+      assert %{max: 6, current: 0, unlimited: true} = resources!(system, barbarian)["rages"]
+      {:ok, _raging, _} = Characters.perform(system, barbarian, "rage")
+    end
+
+    test "Relentless Rage's DC rises by 5 with each use and resets on a short rest",
+         %{system: system} do
+      dc = fn character ->
+        {:ok, {_effects, resolved}} = Characters.resolved_state(system, character)
+        resolved[{"class", "barbarian", "relentless_rage_dc"}]
+      end
+
+      refute unlimited?(system, at_level(system, "barbarian", 10), "relentless_rage")
+      assert dc.(at_level(system, "barbarian", 10)) == 0
+
+      barbarian = at_level(system, "barbarian", 11)
+      assert unlimited?(system, barbarian, "relentless_rage")
+      assert dc.(barbarian) == 10
+
+      {:ok, once} = Characters.spend(system, barbarian, "relentless_rage", 1)
+      {:ok, twice} = Characters.spend(system, once, "relentless_rage", 1)
+      assert {dc.(once), dc.(twice)} == {15, 20}
+
+      assert dc.(rest(system, twice, "short_rest")) == 10
+    end
+  end
+
   describe "Divine Intervention" do
     test "succeeds on a roll at or under the cleric level", %{system: system} do
       cleric = at_level(system, "cleric", 10)

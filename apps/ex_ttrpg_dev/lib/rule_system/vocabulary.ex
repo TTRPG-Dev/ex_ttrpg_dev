@@ -29,6 +29,7 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @resource_used_field "used"
   @resource_current_field "current"
   @resource_temporary_field "temporary"
+  @resource_unlimited_field "unlimited"
   @table_type "table"
   @time_unit_type "time_unit"
   @option_available_when_key "option_available_when"
@@ -67,7 +68,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
     name type required_count available_when effect_target roll_reference roll
     filter choices level requires starting_equipment target_type dice dice_field bonus_field
     contributes hidden value_type multiclass
-    max temporary keeps depletes_on recovers_on temporary_expires_on during spends restores applies
+    max temporary keeps depletes_on recovers_on temporary_expires_on unlimited_when
+    during spends restores applies
     entries fixed_values decisions levels ends_on reduced_on pc_available equals lasts takes
     crit_range roll_modifiers on_depleted on_replenished outcomes grants requires_field
     activation source bonus_from
@@ -229,15 +231,16 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
 
   @doc """
   The field names of the nodes the library synthesizes on each resource
-  concept, as `%{max: ..., used: ..., current: ..., temporary: ...}`
-  (e.g. `resource('hit_points').current`).
+  concept, as `%{max: ..., used: ..., current: ..., temporary: ...,
+  unlimited: ...}` (e.g. `resource('hit_points').current`).
   """
   def resource_fields do
     %{
       max: @resource_max_field,
       used: @resource_used_field,
       current: @resource_current_field,
-      temporary: @resource_temporary_field
+      temporary: @resource_temporary_field,
+      unlimited: @resource_unlimited_field
     }
   end
 
@@ -308,8 +311,8 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   def type_scoped_metadata_keys do
     %{
       @resource_type =>
-        ~w(max temporary keeps depletes_on recovers_on temporary_expires_on on_depleted
-           on_replenished),
+        ~w(max temporary keeps depletes_on recovers_on temporary_expires_on unlimited_when
+           on_depleted on_replenished),
       @resource_action_type => ~w(during spends restores applies outcomes),
       @event_type => ~w(takes),
       @roll_type => [@crit_range_key, @bonus_from_key],

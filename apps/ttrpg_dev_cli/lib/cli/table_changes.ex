@@ -8,12 +8,17 @@ defmodule ExTTRPGDev.CLI.TableChanges do
   a rest ending a condition or lowering exhaustion, a temporary pool
   spent before the resource.
 
-  - `resources` — each resource whose current value, temporary pool or
-    max changed: `%{id, name, current_before, current, temporary_before,
-    temporary, max_before, max}`, the temporary values `nil` for a
-    resource without a pool, and a max `nil` when it isn't a whole number
-    (see `ExTTRPGDev.CLI.ResourcesSheet`). Hidden resources (bookkeeping) are left out.
-    Sorted by name.
+  - `resources` — each resource whose current value, temporary pool,
+    max or unlimited state changed, or whose uses changed while it was
+    unlimited: `%{id, name, current_before, current, temporary_before,
+    temporary, max_before, max, unlimited_before, unlimited, used_before,
+    used}`, the temporary values `nil` for a resource without a pool, and
+    a max `nil` when it isn't a whole number (see
+    `ExTTRPGDev.CLI.ResourcesSheet`). `used_before` and `used` are the
+    uses counted, only for a resource unlimited before or after (else
+    `nil`): spending one past 0 changes nothing else, so they're what
+    shows a spend of Relentless Rage or a 20th-level barbarian's seventh
+    rage. Hidden resources (bookkeeping) are left out. Sorted by name.
   - `applied` — each applied concept that was applied or removed, or
     whose level or durations changed (applied again, time passed, an
     event counted down): `%{concept_type, concept_id, name,
@@ -49,11 +54,10 @@ defmodule ExTTRPGDev.CLI.TableChanges do
     type = Vocabulary.resource_type()
 
     now
-    |> Enum.reject(fn {id, state} ->
-      hidden?(system, {type, id}) or state == Map.get(was, id)
-    end)
     |> Enum.map(fn {id, state} ->
       old = Map.get(was, id, %{})
+      unlimited? = old[:unlimited] == true or state[:unlimited] == true
+      uses = &if(unlimited?, do: uses(&1, id))
 
       %{
         id: id,
@@ -63,11 +67,23 @@ defmodule ExTTRPGDev.CLI.TableChanges do
         temporary_before: old[:temporary],
         temporary: state[:temporary],
         max_before: ResourcesSheet.whole_number(old[:max]),
-        max: ResourcesSheet.whole_number(state.max)
+        max: ResourcesSheet.whole_number(state.max),
+        unlimited_before: old[:unlimited] == true,
+        unlimited: state[:unlimited] == true,
+        used_before: uses.(before),
+        used: uses.(after_change)
       }
+      |> then(&{&1, state == Map.get(was, id) and &1.used_before == &1.used})
     end)
+    |> Enum.reject(fn {%{id: id}, unchanged?} -> unchanged? or hidden?(system, {type, id}) end)
+    |> Enum.map(&elem(&1, 0))
     |> Enum.sort_by(&{&1.name, &1.id})
   end
+
+  # The uses a character has recorded of a resource. An unlimited resource
+  # can't keep its current value (the load refuses `keeps = "current"`
+  # with `unlimited_when`), so what's stored is what its `used` node reads.
+  defp uses(%Character{resource_usage: usage}, id), do: get_in(usage, [id, :used]) || 0
 
   defp applied(system, before, after_change) do
     was = applied_by_key(system, before)

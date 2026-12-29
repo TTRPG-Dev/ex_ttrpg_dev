@@ -451,6 +451,7 @@ mod tests {
                 current: 7,
                 max: Some(12),
                 temporary: Some(3),
+                unlimited: false,
             }],
             ..minimal_character("Aria")
         };

@@ -14,7 +14,11 @@ fn max_text(max: Option<i64>) -> String {
 
 /// "Hit Points: 7/12 (+3 temporary)"; the temporary pool only while it
 /// holds something. A max that isn't a whole number reads "?", with why.
+/// An unlimited resource reads "Rages: unlimited".
 fn resource_line(r: &ResourceEntry) -> String {
+    if r.unlimited {
+        return format!("{}: unlimited", r.name);
+    }
     let mut line = format!("{}: {}/{}", r.name, r.current, max_text(r.max));
     match r.temporary {
         Some(t) if t > 0 => write!(line, " (+{t} temporary)").unwrap(),
@@ -66,11 +70,27 @@ pub(crate) fn format_actions(actions: &[ActionEntry]) -> String {
 /// "Hit Points: 12 → 7; temporary 3 → 0": each of current, temporary pool
 /// and max that changed. A current or temporary value the resource didn't
 /// have before (a resource new to the system) reads as 0; a max it didn't
-/// have, or that isn't a whole number, as "?".
+/// have, or that isn't a whole number, as "?". An unlimited resource shows
+/// its uses in place of its current value ("Relentless Rage: used 0 → 1"),
+/// as the sheet shows "unlimited" in place of its count, and a change to
+/// whether it's unlimited says so.
 fn resource_change_line(r: &ResourceChange) -> String {
     let mut parts = Vec::new();
     let before = |value: Option<i64>| value.unwrap_or(0);
-    if r.current_before != Some(r.current) {
+    match (r.unlimited_before, r.unlimited) {
+        (false, true) => parts.push("now unlimited".to_string()),
+        (true, false) => parts.push("no longer unlimited".to_string()),
+        _ => {}
+    }
+    if r.unlimited {
+        if r.used_before != r.used {
+            parts.push(format!(
+                "used {} → {}",
+                before(r.used_before),
+                before(r.used)
+            ));
+        }
+    } else if r.current_before != Some(r.current) {
         parts.push(format!("{} → {}", before(r.current_before), r.current));
     }
     if r.temporary_before != r.temporary {
@@ -181,7 +201,20 @@ mod tests {
             current,
             max: Some(max),
             temporary,
+            unlimited: false,
         }
+    }
+
+    #[test]
+    fn an_unlimited_resource_shows_unlimited_in_place_of_its_count() {
+        let rages = ResourceEntry {
+            unlimited: true,
+            ..resource("Rages", 4, 6, None)
+        };
+        assert_eq!(
+            format_resources(&[rages]),
+            "\nResources:\n  Rages: unlimited\n"
+        );
     }
 
     #[test]
@@ -212,6 +245,35 @@ mod tests {
             ..hit_points((12, 12), (0, 0))
         };
         assert_eq!(resource_change_line(&change), "Hit Points: max 12 → ?");
+    }
+
+    #[test]
+    fn an_unlimited_resource_change_shows_its_uses() {
+        let relentless = ResourceChange {
+            name: "Relentless Rage".to_string(),
+            unlimited_before: true,
+            unlimited: true,
+            used_before: Some(0),
+            used: Some(1),
+            max_before: Some(0),
+            max: Some(0),
+            ..hit_points((0, 0), (0, 0))
+        };
+        assert_eq!(
+            resource_change_line(&relentless),
+            "Relentless Rage: used 0 → 1"
+        );
+
+        let reached_20th = ResourceChange {
+            name: "Rages".to_string(),
+            unlimited: true,
+            used_before: Some(2),
+            used: Some(2),
+            max_before: Some(6),
+            max: Some(6),
+            ..hit_points((4, 4), (0, 0))
+        };
+        assert_eq!(resource_change_line(&reached_20th), "Rages: now unlimited");
     }
 
     #[test]
@@ -264,6 +326,10 @@ mod tests {
             temporary: Some(temporary.1),
             max_before: Some(12),
             max: Some(12),
+            unlimited_before: false,
+            unlimited: false,
+            used_before: None,
+            used: None,
         }
     }
 

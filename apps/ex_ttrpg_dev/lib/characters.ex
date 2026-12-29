@@ -907,8 +907,10 @@ defmodule ExTTRPGDev.Characters do
   `ExTTRPGDev.RuleSystem.ResourceRules`): `{:ok, resources}`, keyed by resource ID.
 
   Each value is `%{current: n, max: n}`, plus `:temporary` (the temporary
-  pool, e.g. temporary hit points) for a resource with `temporary = true`.
-  `current` is `max` minus what the character has used, never below 0.
+  pool, e.g. temporary hit points) for a resource with `temporary = true`,
+  and `:unlimited` (a boolean: whether its `unlimited_when` holds now)
+  for a resource that declares one. `current` is `max` minus what the
+  character has used, never below 0, unlimited or not.
 
       Characters.resources(system, character)
       #=> {:ok, %{"hit_points" => %{current: 31, max: 44, temporary: 0}, "rage" => %{current: 2, max: 3}}}
@@ -963,7 +965,10 @@ defmodule ExTTRPGDev.Characters do
   A resource with a temporary pool (temporary hit points) spends that pool
   first and the resource after. Spending more than the character has
   (current plus temporary) changes nothing and returns an error, unless
-  the spend is clamped.
+  the spend is clamped. Spending an unlimited resource (its
+  `unlimited_when` holds) always succeeds and adds the whole amount to
+  what it has used, past its max, without touching a temporary pool or
+  running hooks.
 
   Options:
 
@@ -1011,7 +1016,8 @@ defmodule ExTTRPGDev.Characters do
   @doc """
   Restores `amount` (a non-negative integer) of a resource, never past its
   max: a potion of healing, *cure wounds*. Restoring never touches the
-  temporary pool.
+  temporary pool. An unlimited resource's restore takes `amount` off all
+  it has used, which can be past its max (see `spend/5`).
 
   A restore that takes the resource's current value up from 0 runs its
   `on_replenished` hooks (see "Resource hooks" in
