@@ -411,7 +411,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + Indomitable, Cleansing Touch and Stroke of Luck (max, used, current) (#363) = 502
     # + 4 subclass feature resources (max, used, current) and the use
     #   accumulators their subclasses contribute to (#363) = 518
-    assert map_size(system.nodes) == 518
+    # + Divine Intervention's two lockouts (max, used, current) (#363) = 524
+    assert map_size(system.nodes) == 524
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end

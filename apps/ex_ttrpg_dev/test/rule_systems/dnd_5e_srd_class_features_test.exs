@@ -19,7 +19,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
   @features ~w(rages bardic_inspiration channel_divinity wild_shape action_surge second_wind
                ki_points lay_on_hands divine_sense sorcery_points indomitable cleansing_touch
                stroke_of_luck wholeness_of_body holy_nimbus dark_ones_own_luck
-               hurl_through_hell)
+               hurl_through_hell divine_intervention divine_intervention_answered)
 
   setup_all do
     {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
@@ -224,6 +224,61 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
 
       {:ok, _again, _} =
         Characters.perform(system, rest(system, healed, "long_rest"), "wholeness_of_body")
+    end
+  end
+
+  describe "Divine Intervention" do
+    test "succeeds on a roll at or under the cleric level", %{system: system} do
+      cleric = at_level(system, "cleric", 10)
+
+      for _ <- 1..50 do
+        {:ok, after_call, %{roll: roll}} =
+          Characters.perform(system, cleric, "divine_intervention")
+
+        {failed, answered} =
+          {current(system, after_call, "divine_intervention"),
+           current(system, after_call, "divine_intervention_answered")}
+
+        if roll <= 10,
+          do: assert({failed, answered} == {1, 0}, "roll #{roll}"),
+          else: assert({failed, answered} == {0, 1}, "roll #{roll}")
+      end
+    end
+
+    test "always succeeds at 20th level", %{system: system} do
+      cleric = at_level(system, "cleric", 20)
+
+      for _ <- 1..20 do
+        {:ok, after_call, _} = Characters.perform(system, cleric, "divine_intervention")
+        assert current(system, after_call, "divine_intervention_answered") == 0
+      end
+    end
+
+    test "a failed call comes back on a long rest, an answered one only when restored",
+         %{system: system} do
+      cleric = at_level(system, "cleric", 10)
+      unavailable = {:error, {:action_unavailable, "divine_intervention"}}
+
+      {:ok, failed} = Characters.spend(system, cleric, "divine_intervention", 1)
+      assert Characters.perform(system, failed, "divine_intervention") == unavailable
+
+      {:ok, _, _} =
+        Characters.perform(system, rest(system, failed, "long_rest"), "divine_intervention")
+
+      {:ok, answered} = Characters.spend(system, cleric, "divine_intervention_answered", 1)
+      rested = rest(system, answered, "long_rest")
+      assert Characters.perform(system, rested, "divine_intervention") == unavailable
+
+      # 7 days on: the caller restores it.
+      {:ok, waited} = Characters.restore(system, rested, "divine_intervention_answered", 1)
+      {:ok, _, _} = Characters.perform(system, waited, "divine_intervention")
+    end
+
+    test "starts at 10th level", %{system: system} do
+      assert features(system, at_level(system, "cleric", 9)) == %{"channel_divinity" => 2}
+
+      assert %{"divine_intervention" => 1, "divine_intervention_answered" => 1} =
+               features(system, at_level(system, "cleric", 10))
     end
   end
 
