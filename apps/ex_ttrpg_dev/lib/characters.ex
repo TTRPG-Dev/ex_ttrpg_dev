@@ -50,10 +50,6 @@ defmodule ExTTRPGDev.Characters do
   """
   defdelegate character_file_path(character), to: FileSystem
 
-  @doc false
-  @deprecated "Use character_file_path/1 instead; the two are identical"
-  defdelegate character_file_path!(character), to: FileSystem, as: :character_file_path
-
   @doc """
   Returns a boolean as to whether the character is saved.
 

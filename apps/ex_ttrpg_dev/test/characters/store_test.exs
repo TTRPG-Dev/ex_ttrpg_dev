@@ -62,11 +62,6 @@ defmodule ExTTRPGDevTest.Characters.Store do
     assert UnknownFieldsFixture.unknowns(saved) == UnknownFieldsFixture.unknowns(json_map)
   end
 
-  test "character_file_path!/1 is a deprecated delegate to character_file_path/1" do
-    character = build_test_character()
-    assert Characters.character_file_path!(character) == Characters.character_file_path(character)
-  end
-
   test "character_exists?/1" do
     character = build_test_character()
     assert not Characters.character_exists?(character)
