@@ -60,7 +60,8 @@ pub(crate) struct ResourcesResponse {
     pub(crate) actions: Vec<ActionEntry>,
 }
 
-/// A resource whose current value, temporary pool or max changed.
+/// A resource whose current value, temporary pool, max or unlimited state
+/// changed, or whose uses changed while it was unlimited.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 pub(crate) struct ResourceChange {
     pub(crate) name: String,
@@ -72,6 +73,16 @@ pub(crate) struct ResourceChange {
     pub(crate) max_before: Option<i64>,
     /// `None` when the system's max isn't a whole number.
     pub(crate) max: Option<i64>,
+    // The unlimited state and the uses counted (`None` unless unlimited
+    // before or after). Absent from an older engine, so they default.
+    #[serde(default)]
+    pub(crate) unlimited_before: bool,
+    #[serde(default)]
+    pub(crate) unlimited: bool,
+    #[serde(default)]
+    pub(crate) used_before: Option<i64>,
+    #[serde(default)]
+    pub(crate) used: Option<i64>,
 }
 
 /// An event a duration counts down, and how many more it takes.

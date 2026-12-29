@@ -6,6 +6,7 @@ defmodule ExTTRPGDev.CLI.TableChangesTest do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Decision}
   alias ExTTRPGDev.CLI.TableChanges
+  alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystems
 
   # A first-level human fighter with every ability at 14: 12 hit points.
@@ -46,11 +47,68 @@ defmodule ExTTRPGDev.CLI.TableChangesTest do
                  temporary_before: 3,
                  temporary: 0,
                  max_before: 12,
-                 max: 12
+                 max: 12,
+                 unlimited_before: false,
+                 unlimited: false,
+                 used_before: nil,
+                 used: nil
                }
              ],
              applied: []
            }
+  end
+
+  describe "an unlimited resource" do
+    # A human barbarian of `level` with every ability at 14.
+    defp barbarian(system, level) do
+      %{
+        Character.gen_character!(system)
+        | generated_values:
+            Map.new(
+              ~w(strength dexterity constitution intelligence wisdom charisma),
+              &{{"ability", &1, "base_score"}, 14}
+            ),
+          decisions: [
+            %Decision{scope: nil, choice: "race", selection: "human"},
+            %Decision{scope: nil, choice: "class", selection: "barbarian"}
+          ],
+          effects: [
+            %Effect{
+              target: {"character_trait", "experience_points", "total"},
+              value: Enum.at([85_000, 355_000], div(level, 20))
+            }
+          ],
+          level_classes: List.duplicate("barbarian", level - 1)
+      }
+    end
+
+    test "reports its uses when nothing else moves (Relentless Rage, max 0)",
+         %{system: system} do
+      barbarian = barbarian(system, 11)
+      {:ok, spent} = Characters.spend(system, barbarian, "relentless_rage", 1)
+
+      assert %{
+               resources: [
+                 %{
+                   id: "relentless_rage",
+                   current_before: 0,
+                   current: 0,
+                   unlimited_before: true,
+                   unlimited: true,
+                   used_before: 0,
+                   used: 1
+                 }
+               ]
+             } = TableChanges.between(system, barbarian, spent)
+    end
+
+    test "reports a 20th-level barbarian's seventh rage", %{system: system} do
+      {:ok, six_used} = Characters.spend(system, barbarian(system, 20), "rages", 6)
+      {:ok, seventh} = Characters.spend(system, six_used, "rages", 1)
+
+      assert %{resources: [%{id: "rages", current: 0, used_before: 6, used: 7}]} =
+               TableChanges.between(system, six_used, seventh)
+    end
   end
 
   test "what a hook did is reported with the change that ran it",
