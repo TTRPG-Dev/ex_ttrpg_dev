@@ -101,7 +101,13 @@ defmodule ExTTRPGDevTest.Characters.UnknownFields do
             }
           ],
           "applied_concepts" => [
-            %{"type" => "condition", "id" => "poisoned", "level" => 1, "future_key" => 7}
+            %{
+              "type" => "condition",
+              "id" => "poisoned",
+              "level" => 1,
+              "durations" => [%{"ends_on" => []}],
+              "future_key" => 7
+            }
           ]
         })
 

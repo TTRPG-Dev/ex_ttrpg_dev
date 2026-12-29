@@ -1326,10 +1326,7 @@ defmodule ExTTRPGDev.Characters do
 
   @doc """
   The concepts applied to the character (see `apply_concept/5`), for a
-  caller showing them: each an `ExTTRPGDev.Characters.AppliedConcept`
-  whose `durations` are always filled in. An entry saved before
-  durations were recorded (`durations: nil`) gets the one duration its
-  concept's `ends_on` and `lasts` give, as the library counts it down.
+  caller showing them: each an `ExTTRPGDev.Characters.AppliedConcept`.
 
   An entry for a concept the system no longer declares, or of a type it
   no longer lists as appliable, is left out, as it's inactive; so is a

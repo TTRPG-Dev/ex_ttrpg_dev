@@ -93,12 +93,11 @@ defmodule ExTTRPGDev.Characters.ActivationRequirements do
   end
 
   # The level and durations of the applied concept's entry, `nil` without
-  # one. Durations of `nil` (saved before #259) stand for the concept's
-  # default, which applying writes out, so they're read as it.
-  defp entry(%Character{applied_concepts: applied}, %{key: key, default: default}) do
+  # one.
+  defp entry(%Character{applied_concepts: applied}, %{key: key}) do
     case Enum.find(applied, &(AppliedConcept.key(&1) == key)) do
       nil -> nil
-      %AppliedConcept{level: level, durations: durations} -> {level, durations || default}
+      %AppliedConcept{level: level, durations: durations} -> {level, durations}
     end
   end
 end

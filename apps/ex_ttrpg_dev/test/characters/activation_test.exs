@@ -5,7 +5,7 @@ defmodule ExTTRPGDev.Characters.ActivationTest do
   use ExUnit.Case, async: true
 
   alias ExTTRPGDev.Characters
-  alias ExTTRPGDev.Characters.{AppliedConcept, Decision, Effects, InventoryItem}
+  alias ExTTRPGDev.Characters.{Decision, Effects, InventoryItem}
   alias ExTTRPGDevTest.ActivationFixture
 
   setup_all do
@@ -229,13 +229,6 @@ defmodule ExTTRPGDev.Characters.ActivationTest do
           "exhaustion",
           level: 6
         )
-
-      assert Characters.set_item_field(system, character, 0, "attuned", true) ==
-               {:refused, character, refused(), {:not_applied, :no_change}}
-
-      # Saved before #259, without durations: the default, so the same.
-      saved = %AppliedConcept{type: "condition", id: "exhaustion", level: 6, durations: nil}
-      character = %{character | applied_concepts: [saved]}
 
       assert Characters.set_item_field(system, character, 0, "attuned", true) ==
                {:refused, character, refused(), {:not_applied, :no_change}}

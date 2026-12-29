@@ -28,15 +28,6 @@ defmodule ExTTRPGDevTest.Characters.AppliedList do
              ] = Characters.applied(system, c)
     end
 
-    test "fills in the concept's own duration for an entry saved without one",
-         %{system: system} do
-      saved = %AppliedConcept{type: "condition", id: "blessed", durations: nil}
-      character = AppliedFixture.character(applied_concepts: [saved])
-
-      assert [%AppliedConcept{durations: [%Duration{ends_on: [%Countdown{remaining: 10}]}]}] =
-               Characters.applied(system, character)
-    end
-
     test "leaves out concepts the system doesn't declare and second entries", %{system: system} do
       entries = [
         %AppliedConcept{type: "condition", id: "poisoned", durations: [Duration.new([])]},

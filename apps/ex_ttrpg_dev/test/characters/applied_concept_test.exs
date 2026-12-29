@@ -9,8 +9,8 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
   describe "character JSON" do
     test "round-trip through JSON in order" do
       applied = [
-        %AppliedConcept{type: "condition", id: "raging", level: 1},
-        %AppliedConcept{type: "condition", id: "exhaustion", level: 3}
+        %AppliedConcept{type: "condition", id: "raging", level: 1, durations: [%Duration{}]},
+        %AppliedConcept{type: "condition", id: "exhaustion", level: 3, durations: [%Duration{}]}
       ]
 
       original = ExTTRPGDevTest.AppliedFixture.character(applied_concepts: applied)
@@ -30,13 +30,13 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
     end
 
     test "an entry without a level is at level 1" do
-      json = applied_json([%{"type" => "condition", "id" => "poisoned"}])
+      json = applied_json([%{"type" => "condition", "id" => "poisoned", "durations" => [%{}]}])
 
       assert {:ok, %Character{applied_concepts: [%AppliedConcept{id: "poisoned", level: 1}]}} =
                Character.from_json(json)
     end
 
-    test "round-trip durations, and leave unrecorded ones unrecorded" do
+    test "round-trip durations" do
       applied = [
         %AppliedConcept{
           type: "condition",
@@ -47,20 +47,17 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
             %Duration{ends_on: []},
             %Duration{ends_on: [], time_left: %TimeLeft{remaining: 600, unit: "second"}}
           ]
-        },
-        %AppliedConcept{type: "condition", id: "poisoned", level: 1, durations: nil}
+        }
       ]
 
       original = ExTTRPGDevTest.AppliedFixture.character(applied_concepts: applied)
       json_map = Character.to_json_map(original)
 
-      assert [%{"durations" => [blessed, indefinite, timed]}, poisoned] =
-               json_map["applied_concepts"]
+      assert [%{"durations" => [blessed, indefinite, timed]}] = json_map["applied_concepts"]
 
       assert timed == %{"ends_on" => [], "time_left" => %{"remaining" => 600, "unit" => "second"}}
       assert blessed == %{"ends_on" => [%{"event" => "turn_end", "remaining" => 4}]}
       assert indefinite == %{"ends_on" => []}
-      refute Map.has_key?(poisoned, "durations")
 
       assert {:ok, %Character{applied_concepts: ^applied}} =
                Character.from_json(Jason.encode!(json_map))
@@ -68,7 +65,10 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
 
     test "a malformed entry is refused" do
       for {entry, expected} <- [
-            {%{"type" => "condition", "id" => "exhaustion", "level" => 0}, "level"},
+            {%{"type" => "condition", "id" => "exhaustion", "level" => 0, "durations" => [%{}]},
+             "level"},
+            {%{"type" => "condition", "id" => "cursed"}, "missing required field \"durations\""},
+            {%{"type" => "condition", "id" => "cursed", "durations" => []}, "has no durations"},
             {%{"type" => "condition", "id" => "cursed", "durations" => %{}}, "must be a list"},
             {%{"type" => "condition", "id" => "cursed", "durations" => [[]]}, "an object"},
             {%{"type" => "condition", "id" => "cursed", "durations" => [%{"ends_on" => 1}]},
@@ -88,7 +88,8 @@ defmodule ExTTRPGDev.Characters.AppliedConceptTest do
                "id" => "cursed",
                "durations" => [%{"time_left" => %{"remaining" => 0, "unit" => "second"}}]
              }, "positive integer remaining and a string unit"},
-            {%{"type" => "condition", "id" => "exhaustion", "level" => "2"}, "level"},
+            {%{"type" => "condition", "id" => "exhaustion", "level" => "2", "durations" => [%{}]},
+             "level"},
             {%{"type" => "condition"}, "string type and id"}
           ] do
         assert {:error, {:invalid_character_data, message}} =
