@@ -422,6 +422,21 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   @spec can_be_unlimited?(map()) :: boolean()
   def can_be_unlimited?(meta), do: Map.has_key?(meta, "unlimited_when")
 
+  @doc """
+  Whether resource `id` is unlimited now, in a character's resolved
+  nodes: its `unlimited` node (only on a resource declaring
+  `unlimited_when`) is `true`, or a number other than 0, as an effect's
+  `when` is.
+  """
+  @spec unlimited?(map(), String.t()) :: boolean()
+  def unlimited?(resolved, id) do
+    case resolved[{@resource_type, id, Vocabulary.resource_fields().unlimited}] do
+      true -> true
+      n when is_number(n) -> n != 0
+      _ -> false
+    end
+  end
+
   @doc "Whether a resource has a temporary pool (`temporary = true`)."
   @spec temporary?(map()) :: boolean()
   def temporary?(meta), do: Map.get(meta, "temporary") == true
