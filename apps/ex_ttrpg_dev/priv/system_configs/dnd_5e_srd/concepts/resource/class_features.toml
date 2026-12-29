@@ -110,3 +110,27 @@ recovers_on = [
   "long_rest",
   {event = "short_rest", amount = "if(class('sorcerer').level >= 20, 4, 0)"},
 ]
+
+# Indomitable: "you can reroll a saving throw that you fail ... and you
+# can't use this feature again until you finish a long rest. You can use
+# this feature twice between long rests starting at 13th level and three
+# times between long rests starting at 17th level."
+[resource.indomitable]
+name = "Indomitable"
+max = "class('fighter').indomitable_uses"
+recovers_on = ["long_rest"]
+
+# Cleansing Touch (14th level): "a number of times equal to your
+# Charisma modifier (a minimum of once). You regain expended uses when
+# you finish a long rest."
+[resource.cleansing_touch]
+name = "Cleansing Touch"
+max = "if(class('paladin').level >= 14, max(1, ability('charisma').modifier), 0)"
+recovers_on = ["long_rest"]
+
+# Stroke of Luck (20th level): "Once you use this feature, you can't use
+# it again until you finish a short or long rest."
+[resource.stroke_of_luck]
+name = "Stroke of Luck"
+max = "if(class('rogue').level >= 20, 1, 0)"
+recovers_on = ["short_rest", "long_rest"]

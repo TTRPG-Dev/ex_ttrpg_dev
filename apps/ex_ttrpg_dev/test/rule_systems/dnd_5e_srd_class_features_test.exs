@@ -17,7 +17,8 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
         [305_000, 355_000]
 
   @features ~w(rages bardic_inspiration channel_divinity wild_shape action_surge second_wind
-               ki_points lay_on_hands divine_sense sorcery_points)
+               ki_points lay_on_hands divine_sense sorcery_points indomitable cleansing_touch
+               stroke_of_luck)
 
   setup_all do
     {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
@@ -86,7 +87,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
         {"bard", 1, %{"bardic_inspiration" => 2}},
         {"cleric", 6, %{"channel_divinity" => 2}},
         {"druid", 2, %{"wild_shape" => 2}},
-        {"fighter", 17, %{"action_surge" => 2, "second_wind" => 1}},
+        {"fighter", 17, %{"action_surge" => 2, "second_wind" => 1, "indomitable" => 3}},
         {"monk", 5, %{"ki_points" => 5}},
         {"paladin", 3, %{"lay_on_hands" => 15, "divine_sense" => 3, "channel_divinity" => 1}},
         {"sorcerer", 4, %{"sorcery_points" => 4}},
@@ -108,6 +109,32 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
       end
 
       assert features(system, at_level(system, "fighter", 1)) == %{"second_wind" => 1}
+    end
+
+    test "later features start at their level", %{system: system} do
+      # Human: Charisma 15, a +2 modifier.
+      cases = [
+        {"fighter", 8, %{"action_surge" => 1, "second_wind" => 1}},
+        {"fighter", 9, %{"action_surge" => 1, "second_wind" => 1, "indomitable" => 1}},
+        {"fighter", 13, %{"action_surge" => 1, "second_wind" => 1, "indomitable" => 2}},
+        {"rogue", 19, %{}},
+        {"rogue", 20, %{"stroke_of_luck" => 1}}
+      ]
+
+      for {class, level, expected} <- cases do
+        assert features(system, at_level(system, class, level)) == expected,
+               "#{class} #{level}"
+      end
+
+      assert features(system, at_level(system, "paladin", 13))["cleansing_touch"] == nil
+      assert features(system, at_level(system, "paladin", 14))["cleansing_touch"] == 2
+    end
+
+    test "Cleansing Touch has at least one use", %{system: system} do
+      # Charisma 8, a -1 modifier.
+      paladin = character(system, "paladin", score: 7, levels: List.duplicate("paladin", 13))
+
+      assert features(system, paladin)["cleansing_touch"] == 1
     end
 
     test "a cleric 6 / paladin 3 has the cleric's two Channel Divinity uses, not three",
@@ -237,6 +264,21 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
         assert current(system, rest(system, sorcerer, "short_rest"), "sorcery_points") ==
                  after_short_rest
       end
+    end
+
+    test "Indomitable comes back on a long rest only", %{system: system} do
+      fighter = at_level(system, "fighter", 13)
+      {:ok, fighter} = Characters.spend(system, fighter, "indomitable", 2)
+
+      assert current(system, rest(system, fighter, "short_rest"), "indomitable") == 0
+      assert current(system, rest(system, fighter, "long_rest"), "indomitable") == 2
+    end
+
+    test "Stroke of Luck comes back on a short rest", %{system: system} do
+      rogue = at_level(system, "rogue", 20)
+      {:ok, rogue} = Characters.spend(system, rogue, "stroke_of_luck", 1)
+
+      assert current(system, rest(system, rogue, "short_rest"), "stroke_of_luck") == 1
     end
 
     test "a fighter / barbarian recovers each class's features on its own rests",

@@ -408,7 +408,8 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + the Eldritch Master resource (max, used, current) (#279) = 482
     # + Arcane Recovery's use and level budget (max, used, current) (#279) = 488
     # + temporary pools on 1st- to 5th-level slots, for Flexible Casting (#279) = 493
-    assert map_size(system.nodes) == 493
+    # + Indomitable, Cleansing Touch and Stroke of Luck (max, used, current) (#363) = 502
+    assert map_size(system.nodes) == 502
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end
