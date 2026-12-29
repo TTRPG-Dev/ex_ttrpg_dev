@@ -29,7 +29,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
   # (default 14, enough for any multiclass prerequisite). `levels` lists
   # the class that gained each level after the first; `equipped` the
   # equipment it wears; `subclass` the first class's subclass.
-  defp character(system, class, opts \\ []) do
+  defp character(system, class, opts) do
     levels = Keyword.get(opts, :levels, [])
 
     %{
