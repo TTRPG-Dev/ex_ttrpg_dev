@@ -14,6 +14,9 @@ rages.input = "class('barbarian').level"
 rages.steps = [[0, 0], [1, 2], [3, 3], [6, 4], [12, 5], [17, 6]]
 # Primal Champion table entry: rages become unlimited at 20th level.
 rages_unlimited.formula = "class('barbarian').level >= 20"
+# Relentless Rage's DC: 10, and 5 more for each use since the last short
+# or long rest (resource.relentless_rage).
+relentless_rage_dc.formula = "if(class('barbarian').level >= 11, 10 + 5 * resource('relentless_rage').used, 0)"
 # Class table: Rage Damage bonus.
 rage_damage.type = "mapping"
 rage_damage.input = "class('barbarian').level"

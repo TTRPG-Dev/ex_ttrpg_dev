@@ -412,7 +412,9 @@ defmodule ExTTRPGDev.RuleSystem.GraphTest do
     # + 4 subclass feature resources (max, used, current) and the use
     #   accumulators their subclasses contribute to (#363) = 518
     # + Divine Intervention's two lockouts (max, used, current) (#363) = 524
-    assert map_size(system.nodes) == 524
+    # + Relentless Rage (max, used, current), its DC, and unlimited nodes
+    #   on rages, Wild Shape and Relentless Rage (#362) = 531
+    assert map_size(system.nodes) == 531
     # topological_order returns false if cyclic, a list if acyclic
     assert is_list(Graph.topological_order(system))
   end

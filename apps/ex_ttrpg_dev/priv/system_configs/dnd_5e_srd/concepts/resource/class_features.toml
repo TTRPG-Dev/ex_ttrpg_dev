@@ -13,12 +13,11 @@
 # "Once you have raged the number of times shown for your barbarian level
 # in the Rages column of the Barbarian table, you must finish a long rest
 # before you can rage again." The rage action spends one and applies
-# raging. Primal Champion's unlimited rages at 20th
-# level (class('barbarian').rages_unlimited) aren't a resource: the max
-# stays at 6 there. Gap, #362.
+# raging. The table's Rages column reads "Unlimited" at 20th level.
 [resource.rages]
 name = "Rages"
 max = "class('barbarian').rages"
+unlimited_when = "class('barbarian').rages_unlimited"
 recovers_on = ["long_rest"]
 
 # "You can use this feature a number of times equal to your Charisma
@@ -54,11 +53,12 @@ recovers_on = ["short_rest", "long_rest"]
 # "You can use this feature twice. You regain expended uses when you
 # finish a short or long rest." Taking a beast's shape is a linked
 # character (Characters.instantiate/3), not something spending a use
-# does. Archdruid's unlimited uses at 20th level aren't a resource: the
-# max stays at 2 there. Gap, #362.
+# does. Archdruid: "At 20th level, you can use your Wild Shape an
+# unlimited number of times."
 [resource.wild_shape]
 name = "Wild Shape"
 max = "class('druid').wild_shape_uses"
+unlimited_when = "class('druid').level >= 20"
 recovers_on = ["short_rest", "long_rest"]
 
 # Action Surge: once (twice from 17th level, "but only once on the same
@@ -116,6 +116,19 @@ recovers_on = [
   "long_rest",
   {event = "short_rest", amount = "if(class('sorcerer').level >= 20, 4, 0)"},
 ]
+
+# Relentless Rage (11th level): "If you drop to 0 hit points while you're
+# raging and don't die outright, you can make a DC 10 Constitution saving
+# throw. ... Each time you use this feature after the first, the DC
+# increases by 5. When you finish a short or long rest, the DC resets to
+# 10." Uses are unlimited and counted: class('barbarian').
+# relentless_rage_dc reads how many since the last rest. Spending one is
+# the caller's, when the save is made.
+[resource.relentless_rage]
+name = "Relentless Rage"
+max = 0
+unlimited_when = "class('barbarian').level >= 11"
+recovers_on = ["short_rest", "long_rest"]
 
 # Indomitable: "you can reroll a saving throw that you fail ... and you
 # can't use this feature again until you finish a long rest. You can use
