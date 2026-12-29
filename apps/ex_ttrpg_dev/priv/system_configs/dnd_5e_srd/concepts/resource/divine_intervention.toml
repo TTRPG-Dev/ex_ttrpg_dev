@@ -1,0 +1,20 @@
+# Divine Intervention (cleric, 10th level): "roll percentile dice. If you
+# roll a number equal to or lower than your cleric level, your deity
+# intervenes. ... If your deity intervenes, you can't use this feature
+# again for 7 days. Otherwise, you can use it again after you finish a
+# long rest."
+#
+# The two lockouts are two resources, and the divine_intervention action
+# spends whichever its roll calls for. A failed call spends
+# divine_intervention, which a long rest gives back. An answered call
+# spends divine_intervention_answered, which nothing gives back: the
+# library has no recovery over time yet (recovers_after is deferred), so
+# the caller restores it once 7 days have passed.
+[resource.divine_intervention]
+name = "Divine Intervention"
+max = "if(class('cleric').level >= 10, 1, 0)"
+recovers_on = ["long_rest"]
+
+[resource.divine_intervention_answered]
+name = "Divine Intervention (7-day wait)"
+max = "if(class('cleric').level >= 10, 1, 0)"

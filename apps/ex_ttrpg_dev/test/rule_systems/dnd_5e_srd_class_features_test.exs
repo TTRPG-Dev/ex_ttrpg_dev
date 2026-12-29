@@ -17,7 +17,9 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
         [305_000, 355_000]
 
   @features ~w(rages bardic_inspiration channel_divinity wild_shape action_surge second_wind
-               ki_points lay_on_hands divine_sense sorcery_points)
+               ki_points lay_on_hands divine_sense sorcery_points indomitable cleansing_touch
+               stroke_of_luck wholeness_of_body holy_nimbus dark_ones_own_luck
+               hurl_through_hell divine_intervention divine_intervention_answered)
 
   setup_all do
     {:ok, system: RuleSystems.load_system!("dnd_5e_srd")}
@@ -26,8 +28,8 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
   # A human whose first class is `class` with every ability at `score`
   # (default 14, enough for any multiclass prerequisite). `levels` lists
   # the class that gained each level after the first; `equipped` the
-  # equipment it wears.
-  defp character(system, class, opts \\ []) do
+  # equipment it wears; `subclass` the first class's subclass.
+  defp character(system, class, opts) do
     levels = Keyword.get(opts, :levels, [])
 
     %{
@@ -37,10 +39,14 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
             ~w(strength dexterity constitution intelligence wisdom charisma),
             &{{"ability", &1, "base_score"}, Keyword.get(opts, :score, 14)}
           ),
-        decisions: [
-          %Decision{scope: nil, choice: "race", selection: "human"},
-          %Decision{scope: nil, choice: "class", selection: class}
-        ],
+        decisions:
+          [
+            %Decision{scope: nil, choice: "race", selection: "human"},
+            %Decision{scope: nil, choice: "class", selection: class}
+          ] ++
+            for subclass <- List.wrap(opts[:subclass]) do
+              %Decision{scope: {"class", class}, choice: "subclass", selection: subclass}
+            end,
         effects: [
           %Effect{
             target: {"character_trait", "experience_points", "total"},
@@ -86,7 +92,7 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
         {"bard", 1, %{"bardic_inspiration" => 2}},
         {"cleric", 6, %{"channel_divinity" => 2}},
         {"druid", 2, %{"wild_shape" => 2}},
-        {"fighter", 17, %{"action_surge" => 2, "second_wind" => 1}},
+        {"fighter", 17, %{"action_surge" => 2, "second_wind" => 1, "indomitable" => 3}},
         {"monk", 5, %{"ki_points" => 5}},
         {"paladin", 3, %{"lay_on_hands" => 15, "divine_sense" => 3, "channel_divinity" => 1}},
         {"sorcerer", 4, %{"sorcery_points" => 4}},
@@ -108,6 +114,57 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
       end
 
       assert features(system, at_level(system, "fighter", 1)) == %{"second_wind" => 1}
+    end
+
+    test "later features start at their level", %{system: system} do
+      # Human: Charisma 15, a +2 modifier.
+      cases = [
+        {"fighter", 8, %{"action_surge" => 1, "second_wind" => 1}},
+        {"fighter", 9, %{"action_surge" => 1, "second_wind" => 1, "indomitable" => 1}},
+        {"fighter", 13, %{"action_surge" => 1, "second_wind" => 1, "indomitable" => 2}},
+        {"rogue", 19, %{}},
+        {"rogue", 20, %{"stroke_of_luck" => 1}}
+      ]
+
+      for {class, level, expected} <- cases do
+        assert features(system, at_level(system, class, level)) == expected,
+               "#{class} #{level}"
+      end
+
+      assert features(system, at_level(system, "paladin", 13))["cleansing_touch"] == nil
+      assert features(system, at_level(system, "paladin", 14))["cleansing_touch"] == 2
+    end
+
+    test "Cleansing Touch has at least one use", %{system: system} do
+      # Charisma 8, a -1 modifier.
+      paladin = character(system, "paladin", score: 7, levels: List.duplicate("paladin", 13))
+
+      assert features(system, paladin)["cleansing_touch"] == 1
+    end
+
+    test "subclass features need the subclass and its level", %{system: system} do
+      cases = [
+        {"monk", "way_of_the_open_hand", 5, nil, "wholeness_of_body"},
+        {"monk", "way_of_the_open_hand", 6, 1, "wholeness_of_body"},
+        {"paladin", "oath_of_devotion", 19, nil, "holy_nimbus"},
+        {"paladin", "oath_of_devotion", 20, 1, "holy_nimbus"},
+        {"warlock", "the_fiend", 5, nil, "dark_ones_own_luck"},
+        {"warlock", "the_fiend", 6, 1, "dark_ones_own_luck"},
+        {"warlock", "the_fiend", 13, nil, "hurl_through_hell"},
+        {"warlock", "the_fiend", 14, 1, "hurl_through_hell"}
+      ]
+
+      for {class, subclass, level, expected, id} <- cases do
+        with_subclass =
+          character(system, class,
+            subclass: subclass,
+            levels: List.duplicate(class, level - 1)
+          )
+
+        assert features(system, with_subclass)[id] == expected, "#{id} at #{level}"
+        # Without the subclass, none.
+        assert features(system, at_level(system, class, 20))[id] == nil, id
+      end
     end
 
     test "a cleric 6 / paladin 3 has the cleric's two Channel Divinity uses, not three",
@@ -143,6 +200,85 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
     test "a character without a fighter level can't use it", %{system: system} do
       assert Characters.perform(system, at_level(system, "wizard", 3), "second_wind") ==
                {:error, {:insufficient_resource, "second_wind", 0}}
+    end
+  end
+
+  describe "Wholeness of Body" do
+    test "heals three times the monk level, once per long rest", %{system: system} do
+      monk =
+        character(system, "monk",
+          subclass: "way_of_the_open_hand",
+          levels: List.duplicate("monk", 6)
+        )
+
+      max = current(system, monk, "hit_points")
+      {:ok, monk} = Characters.spend(system, monk, "hit_points", max - 1)
+
+      {:ok, healed, %{restored: 21}} = Characters.perform(system, monk, "wholeness_of_body")
+
+      assert current(system, healed, "hit_points") == 22
+      assert current(system, healed, "wholeness_of_body") == 0
+
+      assert Characters.perform(system, rest(system, healed, "short_rest"), "wholeness_of_body") ==
+               {:error, {:insufficient_resource, "wholeness_of_body", 0}}
+
+      {:ok, _again, _} =
+        Characters.perform(system, rest(system, healed, "long_rest"), "wholeness_of_body")
+    end
+  end
+
+  describe "Divine Intervention" do
+    test "succeeds on a roll at or under the cleric level", %{system: system} do
+      cleric = at_level(system, "cleric", 10)
+
+      for _ <- 1..50 do
+        {:ok, after_call, %{roll: roll}} =
+          Characters.perform(system, cleric, "divine_intervention")
+
+        {failed, answered} =
+          {current(system, after_call, "divine_intervention"),
+           current(system, after_call, "divine_intervention_answered")}
+
+        if roll <= 10,
+          do: assert({failed, answered} == {1, 0}, "roll #{roll}"),
+          else: assert({failed, answered} == {0, 1}, "roll #{roll}")
+      end
+    end
+
+    test "always succeeds at 20th level", %{system: system} do
+      cleric = at_level(system, "cleric", 20)
+
+      for _ <- 1..20 do
+        {:ok, after_call, _} = Characters.perform(system, cleric, "divine_intervention")
+        assert current(system, after_call, "divine_intervention_answered") == 0
+      end
+    end
+
+    test "a failed call comes back on a long rest, an answered one only when restored",
+         %{system: system} do
+      cleric = at_level(system, "cleric", 10)
+      unavailable = {:error, {:action_unavailable, "divine_intervention"}}
+
+      {:ok, failed} = Characters.spend(system, cleric, "divine_intervention", 1)
+      assert Characters.perform(system, failed, "divine_intervention") == unavailable
+
+      {:ok, _, _} =
+        Characters.perform(system, rest(system, failed, "long_rest"), "divine_intervention")
+
+      {:ok, answered} = Characters.spend(system, cleric, "divine_intervention_answered", 1)
+      rested = rest(system, answered, "long_rest")
+      assert Characters.perform(system, rested, "divine_intervention") == unavailable
+
+      # 7 days on: the caller restores it.
+      {:ok, waited} = Characters.restore(system, rested, "divine_intervention_answered", 1)
+      {:ok, _, _} = Characters.perform(system, waited, "divine_intervention")
+    end
+
+    test "starts at 10th level", %{system: system} do
+      assert features(system, at_level(system, "cleric", 9)) == %{"channel_divinity" => 2}
+
+      assert %{"divine_intervention" => 1, "divine_intervention_answered" => 1} =
+               features(system, at_level(system, "cleric", 10))
     end
   end
 
@@ -237,6 +373,61 @@ defmodule ExTTRPGDevTest.RuleSystems.DnD5eSRDClassFeatures do
         assert current(system, rest(system, sorcerer, "short_rest"), "sorcery_points") ==
                  after_short_rest
       end
+    end
+
+    test "Indomitable comes back on a long rest only", %{system: system} do
+      fighter = at_level(system, "fighter", 13)
+      {:ok, fighter} = Characters.spend(system, fighter, "indomitable", 2)
+
+      assert current(system, rest(system, fighter, "short_rest"), "indomitable") == 0
+      assert current(system, rest(system, fighter, "long_rest"), "indomitable") == 2
+    end
+
+    test "Stroke of Luck comes back on a short rest", %{system: system} do
+      rogue = at_level(system, "rogue", 20)
+      {:ok, rogue} = Characters.spend(system, rogue, "stroke_of_luck", 1)
+
+      assert current(system, rest(system, rogue, "short_rest"), "stroke_of_luck") == 1
+    end
+
+    test "Dark One's Own Luck comes back on a short rest, Hurl Through Hell on a long one",
+         %{system: system} do
+      warlock =
+        character(system, "warlock", subclass: "the_fiend", levels: List.duplicate("warlock", 13))
+
+      {:ok, warlock} = Characters.spend(system, warlock, "dark_ones_own_luck", 1)
+      {:ok, warlock} = Characters.spend(system, warlock, "hurl_through_hell", 1)
+
+      short = rest(system, warlock, "short_rest")
+      assert current(system, short, "dark_ones_own_luck") == 1
+      assert current(system, short, "hurl_through_hell") == 0
+      assert current(system, rest(system, short, "long_rest"), "hurl_through_hell") == 1
+    end
+
+    test "Superior Inspiration regains one use on rolling initiative with none left",
+         %{system: system} do
+      # Charisma 15: two uses. {level, uses spent, uses after initiative}.
+      for {level, spent, after_initiative} <- [{19, 2, 0}, {20, 2, 1}, {20, 1, 1}] do
+        {:ok, bard} =
+          Characters.spend(system, at_level(system, "bard", level), "bardic_inspiration", spent)
+
+        assert current(system, rest(system, bard, "roll_initiative"), "bardic_inspiration") ==
+                 after_initiative,
+               "level #{level}, spent #{spent}"
+      end
+    end
+
+    test "Perfect Self regains 4 ki points on rolling initiative with none left",
+         %{system: system} do
+      monk = at_level(system, "monk", 20)
+      {:ok, empty} = Characters.spend(system, monk, "ki_points", 20)
+      assert current(system, rest(system, empty, "roll_initiative"), "ki_points") == 4
+
+      {:ok, one_left} = Characters.spend(system, monk, "ki_points", 19)
+      assert current(system, rest(system, one_left, "roll_initiative"), "ki_points") == 1
+
+      {:ok, below} = Characters.spend(system, at_level(system, "monk", 19), "ki_points", 19)
+      assert current(system, rest(system, below, "roll_initiative"), "ki_points") == 0
     end
 
     test "a fighter / barbarian recovers each class's features on its own rests",

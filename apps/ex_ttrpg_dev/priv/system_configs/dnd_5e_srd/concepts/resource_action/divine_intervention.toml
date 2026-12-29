@@ -1,0 +1,13 @@
+# Divine Intervention: the call, a percentile roll at or under the cleric
+# level, spending the use its outcome locks (resource/
+# divine_intervention.toml). "At 20th level, your call for intervention
+# succeeds automatically, no roll required": the roll is still made, but
+# can't fail.
+[resource_action.divine_intervention]
+name = "Divine Intervention"
+available_when = "resource('divine_intervention').current >= 1 and resource('divine_intervention_answered').current >= 1"
+roll = "1d100"
+outcomes = [
+  {when = "roll <= class('cleric').level or class('cleric').level >= 20", spend = {resource = "divine_intervention_answered", amount = 1}},
+  {when = "true", spend = {resource = "divine_intervention", amount = 1}},
+]

@@ -169,3 +169,12 @@ always_prepared = [
   "freedom_of_movement",
   "commune", "flame_strike",
 ]
+
+# Holy Nimbus uses per long rest (20th level): an accumulator only this
+# oath contributes to, so it's 0 for a paladin of another oath.
+holy_nimbus_uses.type = "accumulator"
+holy_nimbus_uses.base = "0"
+
+[[class.oath_of_devotion.contributes]]
+target = "class('oath_of_devotion').holy_nimbus_uses"
+value = "if(class('paladin').level >= 20, 1, 0)"

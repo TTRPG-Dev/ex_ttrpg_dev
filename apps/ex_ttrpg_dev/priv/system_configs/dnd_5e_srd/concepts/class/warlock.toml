@@ -136,3 +136,19 @@ value = "class('warlock').asi_slots"
 
 [class.the_fiend]
 name = "The Fiend"
+
+# Dark One's Own Luck (6th level, short or long rest) and Hurl Through
+# Hell (14th level, long rest) uses: accumulators only this patron
+# contributes to, so they're 0 for a warlock of another patron.
+dark_ones_own_luck_uses.type = "accumulator"
+dark_ones_own_luck_uses.base = "0"
+hurl_through_hell_uses.type = "accumulator"
+hurl_through_hell_uses.base = "0"
+
+[[class.the_fiend.contributes]]
+target = "class('the_fiend').dark_ones_own_luck_uses"
+value = "if(class('warlock').level >= 6, 1, 0)"
+
+[[class.the_fiend.contributes]]
+target = "class('the_fiend').hurl_through_hell_uses"
+value = "if(class('warlock').level >= 14, 1, 0)"
