@@ -45,7 +45,8 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     - `"enum"` — a string from `"values"` *(non-empty list of strings,
       required)*.
     - `"concept"` — the ID of a concept of `"concept_type"` *(string,
-      required: a declared concept type)*. The concept must exist.
+      required: a declared concept type other than `"rolling_method"`)*.
+      The concept must exist.
     - `"list"` — a list whose elements are each an `"of"` *(field,
       required)*: a field without `"required"` or `"label"`, which mean
       nothing for an element.
@@ -69,7 +70,8 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     of the same name as a node the library adds to the type's concepts
     fails the load.
   - Rolling methods, whose keys are fixed: a `schemas/rolling_method.toml`
-    fails the load.
+    fails the load. They aren't concepts a `concept` field can name
+    either: its `concept_type` can't be `"rolling_method"`.
 
   A concept setting a metadata key that is neither a structural key nor a
   field of its type fails the load. A type without a schema file has no
@@ -350,6 +352,12 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     case spec["concept_type"] do
       nil ->
         {field, ["#{path}: missing required key \"concept_type\""]}
+
+      @rolling_method_type ->
+        {field,
+         [
+           "#{path}: concept_type can't be #{inspect(@rolling_method_type)}: rolling methods aren't concepts a field can name"
+         ]}
 
       type_id when is_binary(type_id) ->
         if MapSet.member?(declared, type_id),

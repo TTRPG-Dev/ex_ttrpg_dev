@@ -150,6 +150,15 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
              ]
     end
 
+    test "refuses a concept field naming rolling methods, which aren't concepts" do
+      assert schema_errors(%{
+               "method" => %{"type" => "concept", "concept_type" => "rolling_method"}
+             }) ==
+               [
+                 ~s|schemas/equipment.toml: field "method": concept_type can't be "rolling_method": rolling methods aren't concepts a field can name|
+               ]
+    end
+
     test "reports mistakes in nested fields with their path" do
       assert schema_errors(%{
                "damages" => %{
