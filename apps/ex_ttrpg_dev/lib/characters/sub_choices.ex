@@ -31,7 +31,14 @@ defmodule ExTTRPGDev.Characters.SubChoices do
   (`RuleModule.level_fields/1`), as in `t:context/0`. See
   `ExTTRPGDev.Characters.sub_choice_options/2` for documentation.
   """
-  @spec options(%{concept_metadata: map(), level_fields: map()}, map()) :: [term()]
+  @spec options(
+          %{
+            required(:concept_metadata) => map(),
+            required(:level_fields) => %{String.t() => String.t()},
+            optional(atom()) => term()
+          },
+          map()
+        ) :: [term()]
   def options(%{concept_metadata: concept_metadata, level_fields: level_fields}, choice_def) do
     type = choice_def["type"]
 
