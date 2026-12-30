@@ -116,13 +116,18 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   - a `[[metadata_contributions]]` entry's `from_field`: a field of its
     `from_type`; each of its `label_filters`' `filter_field`: a field of
     its `to_type`;
-  - an inventory preparation's `level_field` and its pools'
-    `class_filter_field`: a field of the inventory type;
+  - a `[[concept_type]]`'s `level_field`, and an inventory preparation's
+    `level_field`: an `integer` field of the type (the inventory type);
+  - an inventory preparation pool's `class_filter_field`: a field of the
+    inventory type;
   - a roll's `dice_field`: a field of its `target_type`, or a node of
     one of its concepts;
   - a choice's or progression's `filter.field_includes` `field`, and a
     progression's `filter.active_in` `field`: a `list` field of the type
-    offered, since a filter matches nothing else.
+    offered, since a filter matches nothing else;
+  - a choice's or progression's `filter.level`, and a progression's
+    `filter.min_level` and `filter.max_level_node`, read the offered
+    type's `level_field`, which it must name.
 
   ## Errors
 
@@ -165,6 +170,10 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   @rolling_method_type Vocabulary.rolling_method_type()
   @multiclass_key Vocabulary.multiclass_key()
   @roll_type Vocabulary.roll_type()
+  @level_filter_keys ~w(level min_level max_level_node)
+  # Reserved for the class-level and applied-level nodes; a concept's own
+  # level is its type's level_field.
+  @level_key "level"
 
   @types ~w(string integer number boolean dice enum concept list table)
   @type_keys %{
@@ -484,9 +493,10 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     errors =
       character_list_errors(rule_module, declared?) ++
         contribution_errors(rule_module, declared?) ++
-        preparation_errors(inventory_rules, declared?) ++
+        level_field_errors(rule_module, fields_by_type) ++
+        preparation_errors(inventory_rules, {declared?, fields_by_type}) ++
         roll_errors(data, declared?) ++
-        filter_errors(data, fields_by_type)
+        filter_errors(data, {fields_by_type, RuleModule.level_fields(rule_module)})
 
     if errors == [], do: :ok, else: {:error, {:unknown_field_reference, errors}}
   end
@@ -534,12 +544,35 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     end)
   end
 
-  defp preparation_errors(%InventoryRules{types: types}, declared?) do
+  # A level is compared as a number, so a level field is an integer field
+  # of its type's schema; a structural key, which no schema declares,
+  # can't be one.
+  defp level_field_errors(%RuleModule{} = rule_module, fields_by_type) do
+    for {type_id, field} <- Enum.sort(RuleModule.level_fields(rule_module)),
+        problem = integer_field_problem(fields_by_type, type_id, field),
+        do: "module.toml: #{type_id}'s level_field #{inspect(field)} #{problem}"
+  end
+
+  defp integer_field_problem(fields_by_type, type_id, field) do
+    case Map.fetch(Map.get(fields_by_type, type_id, %{}), field) do
+      {:ok, %Field{type: :integer}} ->
+        nil
+
+      {:ok, %Field{type: type}} ->
+        "is a #{type} field of #{type_id}; a level field must be an integer"
+
+      :error ->
+        "isn't a field of #{type_id}"
+    end
+  end
+
+  defp preparation_errors(%InventoryRules{types: types}, {declared?, fields_by_type}) do
     for {type_id, %{preparation: %InventoryRules.PreparationConfig{} = prep}} <-
           Enum.sort(types || %{}),
         message <-
           prep_field_errors(type_id, prep, declared?) ++
-            level_field_errors(type_id, prep, declared?) ++ pool_errors(type_id, prep, declared?),
+            prep_level_field_errors(type_id, prep, fields_by_type) ++
+            pool_errors(type_id, prep, declared?),
         do: message
   end
 
@@ -558,12 +591,13 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   end
 
   # Read from each item concept's metadata, so a field of the inventory
-  # type.
-  defp level_field_errors(type_id, %{level_field: field}, declared?) do
-    if is_binary(field) and not declared?.(type_id, field),
+  # type, and a level field like the type's own.
+  defp prep_level_field_errors(type_id, %{level_field: field}, fields_by_type) do
+    problem = is_binary(field) && integer_field_problem(fields_by_type, type_id, field)
+
+    if problem,
       do: [
-        "inventory_rules.toml: #{type_id} preparation's level_field #{inspect(field)} " <>
-          "isn't a field of #{type_id}"
+        "inventory_rules.toml: #{type_id} preparation's level_field #{inspect(field)} #{problem}"
       ],
       else: []
   end
@@ -592,21 +626,45 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   end
 
   # A filter matches a field only when it's a list, so a declared field of
-  # another type would offer nothing as quietly as a misspelled one.
-  defp filter_errors(%{concept_metadata: concept_metadata}, fields_by_type) do
+  # another type would offer nothing as quietly as a misspelled one. A
+  # level filter compares the offered type's level field, which the type
+  # must name.
+  defp filter_errors(%{concept_metadata: concept_metadata}, {fields_by_type, level_fields}) do
     for %Selection{} = selection <- Selections.all(concept_metadata, []),
-        {key, field} <- filter_fields(selection, concept_metadata),
-        message <- list_field_errors(selection, key, field, fields_by_type),
+        filter = selection_filter(selection, concept_metadata),
+        message <-
+          level_filter_errors(selection, filter, level_fields) ++
+            for(
+              {key, field} <- filter_fields(selection, filter),
+              message <- list_field_errors(selection, key, field, fields_by_type),
+              do: message
+            ),
         do: message
   end
 
-  # A choice's filter refuses active_in (OptionFilter), so it's read only
-  # on progressions, whose filter Selections doesn't carry.
-  defp filter_fields(%Selection{route: :progression, from: from}, concept_metadata),
-    do: named_fields(concept_metadata[from]["filter"], ~w(field_includes active_in))
+  # A progression's filter isn't on its Selection.
+  defp selection_filter(%Selection{route: :progression, from: from}, concept_metadata),
+    do: concept_metadata[from]["filter"]
 
-  defp filter_fields(%Selection{filter: filter}, _concept_metadata),
-    do: named_fields(filter, ~w(field_includes))
+  defp selection_filter(%Selection{filter: filter}, _concept_metadata), do: filter
+
+  defp level_filter_errors(%Selection{path: path, type: type_id}, filter, level_fields)
+       when is_map(filter) and not is_map_key(level_fields, type_id) do
+    for key <- @level_filter_keys,
+        Map.has_key?(filter, key),
+        do:
+          "#{path}: filter #{key} compares #{type_id}'s level, but #{type_id} names no " <>
+            "level_field (module.toml)"
+  end
+
+  defp level_filter_errors(_selection, _filter, _level_fields), do: []
+
+  # A choice's filter refuses active_in (OptionFilter), so it's read only
+  # on progressions.
+  defp filter_fields(%Selection{route: :progression}, filter),
+    do: named_fields(filter, ~w(field_includes active_in))
+
+  defp filter_fields(%Selection{}, filter), do: named_fields(filter, ~w(field_includes))
 
   defp named_fields(filter, keys) when is_map(filter) do
     for key <- keys,
@@ -728,6 +786,12 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
 
   defp granted_names(%{granted: keys}),
     do: "a multiclass table only grants #{Enum.join(Enum.sort(keys), ", ")}"
+
+  defp key_errors(@level_key, _meta, _type_and_fields, _placement),
+    do: [
+      ~s|"level" is read by nothing: a concept's level is the field its type names | <>
+        "as level_field (module.toml)"
+    ]
 
   defp key_errors(key, meta, {type_id, fields}, placement) do
     cond do

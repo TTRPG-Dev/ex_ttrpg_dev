@@ -64,7 +64,7 @@ name = "Dagger"
 
 [spell.sanctuary]
 name = "Sanctuary"
-level = 1
+spell_level = 1
 classes = ["acolyte"]
 
 [spell.sanctuary.activation.prepared]
@@ -72,5 +72,5 @@ requires = "character_trait('alignment').neutral == 1"
 
 [spell.bless]
 name = "Bless"
-level = 1
+spell_level = 1
 classes = ["acolyte"]

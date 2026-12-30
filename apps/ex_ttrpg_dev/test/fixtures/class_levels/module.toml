@@ -44,6 +44,9 @@ value = 1
 [[concept_type]]
 id = "skill"
 name = "Skill"
+# Read by the bonus_skill progression's level filter; no skill has one,
+# so every skill is level 0.
+level_field = "skill_level"
 
 [[concept_type]]
 id = "character_progression"

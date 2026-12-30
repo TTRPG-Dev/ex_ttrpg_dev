@@ -4,9 +4,11 @@ defmodule ExTTRPGDev.RuleSystem.LevelFieldTest do
   use ExUnit.Case, async: true
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.RuleSystem.InventoryRules
+  alias ExTTRPGDev.RuleSystem.Loader
   alias ExTTRPGDev.RuleSystem.InventoryRules.{PreparationConfig, TypeConfig}
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystem.RuleModule.ConceptType
+  alias ExTTRPGDev.RuleSystem.Source
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @module %{"name" => "Test", "slug" => "test", "version" => "0.0.1"}
@@ -101,6 +103,110 @@ defmodule ExTTRPGDev.RuleSystem.LevelFieldTest do
         InventoryRules.with_level_fields(rules("circle"), %{"spell" => "spell_level"})
 
       assert types["spell"].preparation.level_field == "circle"
+    end
+  end
+
+  describe "loading" do
+    # A system of classes, spells and progressions. `spell_type` is added to
+    # the spell [[concept_type]], `spell_fields` is the spell schema and
+    # `concepts` are its concepts, after a level 0 and a level 1 spell.
+    defp load(spell_type, spell_fields, concepts \\ %{}) do
+      Loader.load_source(%Source{
+        module: %{
+          "module" => @module,
+          "concept_type" => [
+            %{"id" => "class"},
+            Map.put(spell_type, "id", "spell"),
+            %{"id" => "character_progression"}
+          ]
+        },
+        inventory_rules: %{
+          "inventory_type" => %{
+            "spell" => %{
+              "activate_command" => "prepare",
+              "activation_field" => "prepared",
+              "schema" => %{"prepared" => %{"type" => "boolean", "default" => false}},
+              "preparation" => %{"mode_field" => "prep_mode"}
+            }
+          }
+        },
+        schemas: %{
+          "class" => %{"fields" => %{"prep_mode" => %{"type" => "string"}}},
+          "spell" => %{"fields" => spell_fields}
+        },
+        concepts: [
+          {"concepts/all.toml",
+           Map.merge(
+             %{
+               "spell" => %{
+                 "light" => Map.take(%{"spell_level" => 0}, Map.keys(spell_fields)),
+                 "sleep" => Map.take(%{"spell_level" => 1}, Map.keys(spell_fields))
+               }
+             },
+             concepts
+           )}
+        ]
+      })
+    end
+
+    @level %{"spell_level" => %{"type" => "integer"}}
+    @named %{"level_field" => "spell_level"}
+
+    @filtered %{
+      "class" => %{
+        "wizard" => %{
+          "choices" => %{"cantrip" => %{"type" => "spell", "filter" => %{"level" => 0}}}
+        }
+      },
+      "character_progression" => %{
+        "wizard_spells" => %{
+          "type" => "spell",
+          "filter" => %{"min_level" => 1, "max_level_node" => "1"}
+        }
+      }
+    }
+
+    test "a type's level field fills in its preparation's" do
+      assert {:ok, data} = load(@named, @level, @filtered)
+      assert data.inventory_rules.types["spell"].preparation.level_field == "spell_level"
+    end
+
+    test "a type's level_field must be an integer field of its schema" do
+      for {fields, field, problem} <- [
+            {@level, "spell_lvl", "isn't a field of spell"},
+            {@level, "level", "isn't a field of spell"},
+            {%{"spell_level" => %{"type" => "number"}}, "spell_level",
+             "is a number field of spell; a level field must be an integer"}
+          ] do
+        assert {:error, {:unknown_field_reference, messages}} =
+                 load(%{"level_field" => field}, fields)
+
+        assert ~s|module.toml: spell's level_field "#{field}" #{problem}| in messages
+      end
+    end
+
+    test "a level filter offering a type without a level_field fails the load" do
+      assert load(%{}, @level, @filtered) ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   "character_progression('wizard_spells'): filter min_level compares spell's " <>
+                     "level, but spell names no level_field (module.toml)",
+                   "character_progression('wizard_spells'): filter max_level_node compares " <>
+                     "spell's level, but spell names no level_field (module.toml)",
+                   "class('wizard').choices.cantrip: filter level compares spell's level, " <>
+                     "but spell names no level_field (module.toml)"
+                 ]}}
+    end
+
+    test "a concept's level is refused: nothing reads it" do
+      assert load(@named, @level, %{"class" => %{"wizard" => %{"level" => 1}}}) ==
+               {:error,
+                {:invalid_metadata,
+                 [
+                   ~s|class.wizard: "level" is read by nothing: a concept's level is the | <>
+                     "field its type names as level_field (module.toml)"
+                 ]}}
     end
   end
 end

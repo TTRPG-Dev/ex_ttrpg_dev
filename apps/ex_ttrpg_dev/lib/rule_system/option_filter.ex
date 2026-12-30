@@ -55,10 +55,6 @@ defmodule ExTTRPGDev.RuleSystem.OptionFilter do
   @level_key "level"
   @choice_keys [@level_key, @field_includes_key]
 
-  # Read for a type that names no level_field, until every system names
-  # one (#373).
-  @fallback_level_field "level"
-
   @doc """
   The problem with a filter's `field_includes` value, as a message naming
   `path` (where the filter is, for the message), or `nil` when it's
@@ -179,7 +175,8 @@ defmodule ExTTRPGDev.RuleSystem.OptionFilter do
 
   @doc """
   The level of a concept with metadata `meta`, whose type holds it in
-  `level_field`: `0` when absent.
+  `level_field`: `0` when absent, or when the type names no level field
+  (which a level filter refuses at load, see `ExTTRPGDev.RuleSystem.FieldRules`).
 
   ## Examples
 
@@ -190,7 +187,8 @@ defmodule ExTTRPGDev.RuleSystem.OptionFilter do
 
   """
   @spec level_of(map(), String.t() | nil) :: term()
-  def level_of(meta, level_field), do: Map.get(meta, level_field || @fallback_level_field, 0)
+  def level_of(_meta, nil), do: 0
+  def level_of(meta, level_field), do: Map.get(meta, level_field, 0)
 
   @doc """
   Of concept ids `ids` of the type offered, those passing `filter`, in

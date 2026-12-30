@@ -268,21 +268,26 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       }
     }
 
+    @spell_type %RuleModule.ConceptType{id: "spell", level_field: "spell_level"}
+
     @spell_meta %{
-      {"spell", "fire_bolt"} => %{"level" => 0, "classes" => ["wizard"]},
-      {"spell", "mage_hand"} => %{"level" => 0, "classes" => ["wizard"]},
-      {"spell", "cure_wounds"} => %{"level" => 1, "classes" => ["cleric"]},
-      {"spell", "sacred_flame"} => %{"level" => 0, "classes" => ["cleric"]}
+      {"spell", "fire_bolt"} => %{"spell_level" => 0, "classes" => ["wizard"]},
+      {"spell", "mage_hand"} => %{"spell_level" => 0, "classes" => ["wizard"]},
+      {"spell", "cure_wounds"} => %{"spell_level" => 1, "classes" => ["cleric"]},
+      {"spell", "sacred_flame"} => %{"spell_level" => 0, "classes" => ["cleric"]}
     }
 
     defp spell_system(progressions, spell_meta) do
-      minimal_system(
-        [],
-        Map.merge(
-          Map.new(progressions, fn {id, meta} -> {{"character_progression", id}, meta} end),
-          spell_meta
+      system =
+        minimal_system(
+          [],
+          Map.merge(
+            Map.new(progressions, fn {id, meta} -> {{"character_progression", id}, meta} end),
+            spell_meta
+          )
         )
-      )
+
+      %{system | module: %RuleModule{concept_types: [@spell_type]}}
     end
 
     test "spell progression includes options filtered by level and active class" do
@@ -412,7 +417,7 @@ defmodule ExTTRPGDevTest.Characters.Progression do
     test "spell progression uses pending_choice_slots cap instead of resolved max level" do
       spell_meta =
         Map.merge(@spell_meta, %{
-          {"spell", "fireball"} => %{"level" => 3, "classes" => ["cleric"]}
+          {"spell", "fireball"} => %{"spell_level" => 3, "classes" => ["cleric"]}
         })
 
       progression = %{

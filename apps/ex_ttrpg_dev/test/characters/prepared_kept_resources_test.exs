@@ -30,6 +30,9 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
     """)
 
     File.write!(Path.join(dir, "schemas/spell.toml"), """
+    [fields.spell_level]
+    type = "integer"
+
     [fields.classes]
     type = "list"
     of = {type = "concept", concept_type = "background"}
@@ -37,7 +40,7 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
 
     File.write!(
       Path.join(dir, "module.toml"),
-      "\n[[concept_type]]\nid = \"spell\"\nname = \"Spell\"\n",
+      "\n[[concept_type]]\nid = \"spell\"\nname = \"Spell\"\nlevel_field = \"spell_level\"\n",
       [:append]
     )
 
@@ -53,7 +56,7 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
     File.write!(Path.join(dir, "concepts/spells.toml"), """
     [spell.aid]
     name = "Aid"
-    level = 1
+    spell_level = 1
     classes = ["sage"]
     requires_field = "prepared"
     contributes = [{target = "character_trait('vitality').points", value = 10}]
@@ -83,7 +86,6 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
     activation_mode = "prepared"
     pool_field      = "preparation_pool"
     cap_field       = "preparation_cap"
-    level_field     = "level"
     max_level_field = "max_spell_level"
 
     [inventory_type.spell.preparation.pool.class_spells]

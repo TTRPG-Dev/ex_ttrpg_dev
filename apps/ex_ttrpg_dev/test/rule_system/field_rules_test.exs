@@ -622,7 +622,7 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
                  ]}}
     end
 
-    test "a preparation's level_field names a field of the inventory type" do
+    test "a preparation's level_field names an integer field of the inventory type" do
       load = fn spell_fields, level_field ->
         Loader.load_source(%Source{
           module: %{
@@ -648,15 +648,22 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
 
       spell_level = %{"spell_level" => %{"type" => "integer"}}
 
-      assert {:ok, _} = load.(%{}, "level")
       assert {:ok, _} = load.(spell_level, "spell_level")
 
-      assert load.(spell_level, "spell_lvl") ==
-               {:error,
-                {:unknown_field_reference,
-                 [
-                   ~s|inventory_rules.toml: spell preparation's level_field "spell_lvl" isn't a field of spell|
-                 ]}}
+      # The structural `level` is a field of no schema.
+      for {fields, level_field, problem} <- [
+            {spell_level, "spell_lvl", "isn't a field of spell"},
+            {%{}, "level", "isn't a field of spell"},
+            {%{"spell_level" => %{"type" => "string"}}, "spell_level",
+             "is a string field of spell; a level field must be an integer"}
+          ] do
+        assert load.(fields, level_field) ==
+                 {:error,
+                  {:unknown_field_reference,
+                   [
+                     ~s|inventory_rules.toml: spell preparation's level_field "#{level_field}" #{problem}|
+                   ]}}
+      end
     end
 
     test "a filter's field_includes and active_in name a list field of the type offered" do

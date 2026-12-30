@@ -5,6 +5,7 @@ defmodule ExTTRPGDevTest.Characters.ChoiceFilter do
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.RuleSystem.Graph
+  alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   @choice %{
@@ -13,12 +14,15 @@ defmodule ExTTRPGDevTest.Characters.ChoiceFilter do
   }
 
   @system %LoadedSystem{
+    module: %RuleModule{
+      concept_types: [%RuleModule.ConceptType{id: "spell", level_field: "spell_level"}]
+    },
     concept_metadata: %{
       {"race", "high_elf"} => %{"choices" => %{"cantrip" => @choice}},
-      {"spell", "fire_bolt"} => %{"level" => 0, "classes" => ["wizard"]},
-      {"spell", "mage_hand"} => %{"level" => 0, "classes" => ["bard", "wizard"]},
-      {"spell", "sacred_flame"} => %{"level" => 0, "classes" => ["cleric"]},
-      {"spell", "magic_missile"} => %{"level" => 1, "classes" => ["wizard"]}
+      {"spell", "fire_bolt"} => %{"spell_level" => 0, "classes" => ["wizard"]},
+      {"spell", "mage_hand"} => %{"spell_level" => 0, "classes" => ["bard", "wizard"]},
+      {"spell", "sacred_flame"} => %{"spell_level" => 0, "classes" => ["cleric"]},
+      {"spell", "magic_missile"} => %{"spell_level" => 1, "classes" => ["wizard"]}
     }
   }
 
@@ -50,7 +54,7 @@ defmodule ExTTRPGDevTest.Characters.ChoiceFilter do
         {"race", "high_elf"} => %{
           "choices" => %{"cantrip" => %{"type" => "spell", "filter" => filter}}
         },
-        {"spell", "fire_bolt"} => %{"level" => 0, "classes" => ["wizard"]}
+        {"spell", "fire_bolt"} => %{"spell_level" => 0, "classes" => ["wizard"]}
       }
     })
   end

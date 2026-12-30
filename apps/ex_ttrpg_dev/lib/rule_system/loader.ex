@@ -131,7 +131,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"filter"` *(map, optional)* — filters applied when presenting options from this
     progression. All subkeys are optional:
     - `"level"` *(integer)* — exact level match; mutually exclusive with
-      `"min_level"` / `"max_level_node"`.
+      `"min_level"` / `"max_level_node"`. Each of the three compares the
+      candidate's level field: the offered type must name one
+      (`level_field`, see `ExTTRPGDev.RuleSystem.RuleModule`), or the load
+      fails.
     - `"min_level"` *(integer)* — minimum level (inclusive).
     - `"max_level_node"` *(expression string)* — expression resolving to the
       maximum allowed level.
@@ -152,8 +155,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   ### Keys on selectable concepts (any type eligible for selection)
 
-  - `"level"` *(integer, optional)* — concept level used in level-range filters.
-    Defaults to `0` when absent.
+  - A concept's level, which level filters compare, is the field its type
+    names as `level_field` (see "Level fields" in
+    `ExTTRPGDev.RuleSystem.RuleModule`); `level` itself is reserved for the
+    class-level and applied-level nodes, and fails the load as a concept's
+    metadata.
   - `"requires"` *(list of `%{"node" => expr, "min" => number}`, optional)* —
     prerequisites that must all be satisfied for the concept to be selectable.
     Each entry checks that `expr` evaluates to a value `>= min`.

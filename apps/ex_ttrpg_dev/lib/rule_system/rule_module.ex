@@ -50,7 +50,13 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     `level_field` (see `ExTTRPGDev.RuleSystem.InventoryRules`). Whether a
     system calls it a level, a circle or a rank is its own vocabulary, so
     the type names it. A candidate without it is level 0. A non-string
-    fails the load with `{:invalid_level_field, type_id, value}`.
+    fails the load with `{:invalid_level_field, type_id, value}`; a field
+    that isn't an integer field of the type's schema, or a level filter
+    offering a type that names none, fails it with
+    `{:unknown_field_reference, messages}` (see
+    `ExTTRPGDev.RuleSystem.FieldRules`). `level` itself stays reserved,
+    for the class-level and applied-level nodes: a schema can't declare
+    it, and it fails the load as a concept's metadata.
   """
 
   alias ExTTRPGDev.RuleSystem.Vocabulary
