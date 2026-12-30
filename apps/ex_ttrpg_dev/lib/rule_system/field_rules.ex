@@ -119,7 +119,10 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   - an inventory preparation's `level_field` and its pools'
     `class_filter_field`: a field of the inventory type;
   - a roll's `dice_field`: a field of its `target_type`, or a node of
-    one of its concepts.
+    one of its concepts;
+  - a choice's or progression's `filter.field_includes` `field`, and a
+    progression's `filter.active_in` `field`: a `list` field of the type
+    offered, since a filter matches nothing else.
 
   ## Errors
 
@@ -150,8 +153,11 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     InstanceRules,
     InventoryRules,
     RuleModule,
+    Selections,
     Vocabulary
   }
+
+  alias ExTTRPGDev.RuleSystem.Selections.Selection
 
   # Bound at compile time, as in the Loader: see the comment there on
   # dialyzer and cross-module MapSets.
@@ -479,7 +485,8 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
       character_list_errors(rule_module, declared?) ++
         contribution_errors(rule_module, declared?) ++
         preparation_errors(inventory_rules, declared?) ++
-        roll_errors(data, declared?)
+        roll_errors(data, declared?) ++
+        filter_errors(data, fields_by_type)
 
     if errors == [], do: :ok, else: {:error, {:unknown_field_reference, errors}}
   end
@@ -582,6 +589,49 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
         do:
           "roll.#{id}: dice_field #{inspect(field)} is neither a field of #{target} " <>
             "nor a node of one of its concepts"
+  end
+
+  # A filter matches a field only when it's a list, so a declared field of
+  # another type would offer nothing as quietly as a misspelled one.
+  defp filter_errors(%{concept_metadata: concept_metadata}, fields_by_type) do
+    for %Selection{} = selection <- Selections.all(concept_metadata, []),
+        {key, field} <- filter_fields(selection, concept_metadata),
+        message <- list_field_errors(selection, key, field, fields_by_type),
+        do: message
+  end
+
+  # A choice's filter refuses active_in (OptionFilter), so it's read only
+  # on progressions, whose filter Selections doesn't carry.
+  defp filter_fields(%Selection{route: :progression, from: from}, concept_metadata),
+    do: named_fields(concept_metadata[from]["filter"], ~w(field_includes active_in))
+
+  defp filter_fields(%Selection{filter: filter}, _concept_metadata),
+    do: named_fields(filter, ~w(field_includes))
+
+  defp named_fields(filter, keys) when is_map(filter) do
+    for key <- keys,
+        %{"field" => field} when is_binary(field) <- [filter[key]],
+        do: {key, field}
+  end
+
+  defp named_fields(_filter, _keys), do: []
+
+  defp list_field_errors(%Selection{path: path, type: type_id}, key, field, fields_by_type) do
+    case Map.fetch(Map.get(fields_by_type, type_id, %{}), field) do
+      {:ok, %Field{type: :list}} ->
+        []
+
+      {:ok, %Field{type: type}} ->
+        [
+          "#{path}: filter #{key} reads #{inspect(field)}, a #{type} field of #{type_id}, " <>
+            "but it matches only a list"
+        ]
+
+      :error ->
+        [
+          "#{path}: filter #{key} reads #{inspect(field)}, which isn't a field of #{type_id}"
+        ]
+    end
   end
 
   # What decides where a structural key may be: the reserved type owning

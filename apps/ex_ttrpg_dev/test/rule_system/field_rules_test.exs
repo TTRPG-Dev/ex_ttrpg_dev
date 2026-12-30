@@ -659,6 +659,48 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
                  ]}}
     end
 
+    test "a filter's field_includes and active_in name a list field of the type offered" do
+      types = for id <- ~w(class equipment spell roll character_progression), do: %{"id" => id}
+
+      by = fn key, field ->
+        %{key => %{"field" => field, "value" => "wizard", "type" => "class"}}
+      end
+
+      filtered = fn choice_filter, progression_filter ->
+        %{
+          "class" => %{
+            "wizard" => %{
+              "choices" => %{"cantrip" => %{"type" => "spell", "filter" => choice_filter}}
+            }
+          },
+          "character_progression" => %{
+            "wizard_spells" => %{"type" => "spell", "filter" => progression_filter}
+          }
+        }
+      end
+
+      schemas = Map.put(@prepares, "spell", Map.put(@classes, "school", %{"type" => "string"}))
+      load = &referencing(schemas, %{"concept_type" => types}, &1)
+
+      assert {:ok, _} =
+               load.(filtered.(by.("field_includes", "classes"), by.("active_in", "classes")))
+
+      assert load.(filtered.(by.("field_includes", "clases"), by.("field_includes", "school"))) ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   ~s|character_progression('wizard_spells'): filter field_includes reads "school", a string field of spell, but it matches only a list|,
+                   ~s|class('wizard').choices.cantrip: filter field_includes reads "clases", which isn't a field of spell|
+                 ]}}
+
+      assert load.(filtered.(%{}, by.("active_in", "clases"))) ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   ~s|character_progression('wizard_spells'): filter active_in reads "clases", which isn't a field of spell|
+                 ]}}
+    end
+
     test "a roll's dice_field names a field or a node of its target type" do
       roll = fn field ->
         %{

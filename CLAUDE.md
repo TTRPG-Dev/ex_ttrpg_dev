@@ -77,7 +77,7 @@ library's structural keys and node fields (mechanics) aren't in it, and a
 field can't take either's name. Any other metadata key fails the load, as
 does a structural key where nothing reads it, and config naming a
 metadata field (character lists, metadata contributions, preparation,
-`dice_field`) must name a declared one; every mistake is reported
+`dice_field`, option filters) must name a declared one; every mistake is reported
 together. There are no conditional requirements (`required_when`): they'd
 need an expression language over metadata, and a form can offer every
 optional field instead. Format and errors: `RuleSystem.FieldRules`; the
