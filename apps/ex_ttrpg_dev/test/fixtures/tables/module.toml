@@ -33,5 +33,4 @@ name = "Character Progression"
 # entries, for the CLI's character sheet tests.
 [[character_list]]
 label = "Feats"
-metadata_key = "feats"
 choice_concept_type = "feat"

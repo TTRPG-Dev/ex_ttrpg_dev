@@ -830,6 +830,23 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
     assert %Node{steps: [[1, "one d four"]]} = data.nodes[{"class", "monk", "martial_arts"}]
   end
 
+  # Loads a roll for skills, which declare a `damage` dice field, with
+  # `dice_keys` as its dice source. Returns {captured_log, loaded_data}.
+  defp load_roll(dice_keys) do
+    with_tmp_system(["roll", "skill"], fn dir ->
+      write_schema(dir, "skill", ~s([fields.damage]\ntype = "dice"\n))
+      File.mkdir_p!(Path.join(dir, "concepts"))
+
+      File.write!(Path.join(dir, "concepts/rolls.toml"), """
+      [roll.attack]
+      target_type = "skill"
+      #{dice_keys}
+      """)
+
+      with_log(fn -> Loader.load!(dir) end)
+    end)
+  end
+
   test "roll definitions warn unless they declare exactly one valid dice source" do
     cases = [
       {~s(dice = "1d20"\ndice_field = "damage"), ~s(declares both "dice" and "dice_field")},
@@ -838,26 +855,14 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
     ]
 
     for {dice_keys, expected_warning} <- cases do
-      {log, _data} =
-        load_and_capture("roll", "attack", """
-        [roll.attack]
-        target_type = "skill"
-        #{dice_keys}
-        """)
-
+      {_data, log} = load_roll(dice_keys)
       assert log =~ expected_warning
     end
   end
 
   test "well-formed roll definitions load without warnings" do
     for dice_keys <- [~s(dice = "1d20+1"), ~s(dice_field = "damage")] do
-      {log, _data} =
-        load_and_capture("roll", "attack", """
-        [roll.attack]
-        target_type = "skill"
-        #{dice_keys}
-        """)
-
+      {_data, log} = load_roll(dice_keys)
       assert log == ""
     end
   end

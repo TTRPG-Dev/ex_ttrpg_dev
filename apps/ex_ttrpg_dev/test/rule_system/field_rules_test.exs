@@ -418,4 +418,131 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
                  ]}}
     end
   end
+
+  describe "fields named by config" do
+    @prep_mode %{"prep_mode" => %{"type" => "string"}}
+    @classes %{"classes" => %{"type" => "list", "of" => %{"type" => "string"}}}
+    @strings %{"type" => "list", "of" => %{"type" => "string"}}
+
+    # A system of classes, equipment, spells and rolls, with a spell
+    # inventory preparing by the classes' prep_mode from spells' classes.
+    # `schemas` are its class and spell fields, `module` is added to its
+    # module.toml and `concepts` are its concepts.
+    defp referencing(schemas, module \\ %{}, concepts \\ %{}) do
+      Loader.load_source(%Source{
+        module:
+          Map.merge(
+            %{
+              "module" => %{"name" => "Test", "slug" => "test", "version" => "0.0.1"},
+              "concept_type" =>
+                for(id <- ~w(class equipment spell roll), do: %{"id" => id, "name" => id})
+            },
+            module
+          ),
+        inventory_rules: %{
+          "inventory_type" => %{
+            "spell" => %{
+              "activate_command" => "prepare",
+              "activation_field" => "prepared",
+              "schema" => %{"prepared" => %{"type" => "boolean", "default" => false}},
+              "preparation" => %{
+                "mode_field" => "prep_mode",
+                "pool" => %{
+                  "class_spells" => %{
+                    "class_filter_field" => "classes",
+                    "management" => "add_remove"
+                  }
+                }
+              }
+            }
+          }
+        },
+        schemas: Map.new(schemas, fn {type_id, fields} -> {type_id, %{"fields" => fields}} end),
+        concepts: [{"concepts/all.toml", concepts}]
+      })
+    end
+
+    @prepares %{"class" => @prep_mode, "spell" => @classes}
+
+    @contribution %{
+      "from_type" => "class",
+      "from_field" => "weapon_proficiencies",
+      "to_type" => "equipment",
+      "to_field" => "is_proficient",
+      "value" => 1,
+      "label_filters" => [
+        %{"label" => "Simple", "filter_field" => "weapon_category", "filter_value" => "simple"}
+      ]
+    }
+
+    test "a system naming only declared fields loads" do
+      schemas = %{
+        "class" => Map.merge(@prep_mode, %{"weapon_proficiencies" => @strings}),
+        "equipment" => %{"weapon_category" => %{"type" => "string"}},
+        "spell" => Map.merge(@classes, %{"languages" => @strings})
+      }
+
+      assert {:ok, _} =
+               referencing(schemas, %{
+                 "character_list" => [%{"label" => "Languages", "metadata_key" => "languages"}],
+                 "metadata_contributions" => [@contribution]
+               })
+    end
+
+    test "a character list may leave metadata_key out" do
+      assert {:ok, _} =
+               referencing(@prepares, %{
+                 "character_list" => [%{"label" => "Feats", "choice_concept_type" => "class"}]
+               })
+    end
+
+    test "refuses every undeclared field module.toml names" do
+      assert referencing(@prepares, %{
+               "character_list" => [%{"label" => "Languages", "metadata_key" => "languages"}],
+               "metadata_contributions" => [@contribution]
+             }) ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   ~s|module.toml: character_list "Languages" collects "languages", which no concept type's schema declares|,
+                   ~s|module.toml: metadata_contributions from class reads "weapon_proficiencies", which isn't a field of class|,
+                   ~s|module.toml: metadata_contributions to equipment filters on "weapon_category", which isn't a field of equipment|
+                 ]}}
+    end
+
+    test "refuses a preparation naming an undeclared field" do
+      assert referencing(%{"class" => @classes}) ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   ~s|inventory_rules.toml: spell preparation's mode_field "prep_mode" is a field of no concept type|,
+                   ~s|inventory_rules.toml: spell preparation pool "class_spells" filters on "classes", which isn't a field of spell|
+                 ]}}
+    end
+
+    test "a roll's dice_field names a field or a node of its target type" do
+      roll = fn field ->
+        %{
+          "roll" => %{"damage" => %{"target_type" => "equipment", "dice_field" => field}},
+          "equipment" => %{"club" => %{"bonus" => %{"type" => "accumulator", "base" => "0"}}}
+        }
+      end
+
+      assert {:ok, _} = referencing(@prepares, %{}, roll.("bonus"))
+
+      assert {:ok, _} =
+               referencing(
+                 Map.put(@prepares, "equipment", %{"damages" => %{"type" => "dice"}}),
+                 %{},
+                 roll.("damages")
+               )
+
+      assert referencing(@prepares, %{}, roll.("damages")) ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   ~s|roll.damage: dice_field "damages" is neither a field of equipment nor a node of one of its concepts|
+                 ]}}
+    end
+  end
 end

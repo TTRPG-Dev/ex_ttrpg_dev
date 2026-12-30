@@ -345,7 +345,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
          {:ok, data} <- GrantRules.add_granted_nodes(data),
          {:ok, data} <- WildcardContributions.expand(data),
          :ok <- FieldRules.check(data, rule_module),
-         {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
+         {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules),
+         :ok <- FieldRules.check_references(data, rule_module, inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)

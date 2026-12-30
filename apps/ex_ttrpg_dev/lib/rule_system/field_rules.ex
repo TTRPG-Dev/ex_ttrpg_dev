@@ -87,6 +87,24 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   would need an expression language over metadata, and a form can offer
   every optional field instead. Adding them later wouldn't break a schema.
 
+  ## Fields named by config
+
+  Config that reads a metadata field names one a schema declares (or a
+  structural key), or the load fails with `{:unknown_field_reference,
+  messages}`:
+
+  - a `[[character_list]]`'s `metadata_key`, and an inventory
+    preparation's `mode_field`, `pool_field`, `always_prepared`
+    `metadata_key` and `auto_activate_when` `class_field`: a field of
+    any type, since the concepts they read can be of any type;
+  - a `[[metadata_contributions]]` entry's `from_field`: a field of its
+    `from_type`; each of its `label_filters`' `filter_field`: a field of
+    its `to_type`;
+  - a preparation pool's `class_filter_field`: a field of the inventory
+    type;
+  - a roll's `dice_field`: a field of its `target_type`, or a node of
+    one of its concepts.
+
   ## Errors
 
   Every mistake is reported, not only the first. A schema that can't be
@@ -109,13 +127,22 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   ```
   """
 
-  alias ExTTRPGDev.RuleSystem.{AppliedRules, Dice, Field, InstanceRules, RuleModule, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{
+    AppliedRules,
+    Dice,
+    Field,
+    InstanceRules,
+    InventoryRules,
+    RuleModule,
+    Vocabulary
+  }
 
   # Bound at compile time, as in the Loader: see the comment there on
   # dialyzer and cross-module MapSets.
   @structural_keys MapSet.new(Vocabulary.structural_metadata_keys())
   @rolling_method_type Vocabulary.rolling_method_type()
   @multiclass_key Vocabulary.multiclass_key()
+  @roll_type Vocabulary.roll_type()
 
   @types ~w(string integer number boolean dice enum concept list table)
   @type_keys %{
@@ -399,6 +426,118 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
         errors -> {:error, {:invalid_metadata, errors}}
       end
     end
+  end
+
+  @doc """
+  Checks that every field module and inventory config names (see "Fields
+  named by config") is declared. Returns `:ok`, or `{:error,
+  {:unknown_field_reference, messages}}` with every one that isn't.
+  """
+  @spec check_references(
+          %{nodes: map(), concept_metadata: map()},
+          RuleModule.t(),
+          InventoryRules.t()
+        ) ::
+          :ok | {:error, {:unknown_field_reference, [String.t()]}}
+  def check_references(data, %RuleModule{} = rule_module, %InventoryRules{} = inventory_rules) do
+    fields_by_type = RuleModule.fields_by_type(rule_module)
+    declared? = &declared?(fields_by_type, &1, &2)
+
+    errors =
+      character_list_errors(rule_module, declared?) ++
+        contribution_errors(rule_module, declared?) ++
+        preparation_errors(inventory_rules, declared?) ++
+        roll_errors(data, declared?)
+
+    if errors == [], do: :ok, else: {:error, {:unknown_field_reference, errors}}
+  end
+
+  # Whether `field` is a structural key, or a field of `type_id` (`:any`:
+  # of some type).
+  defp declared?(fields_by_type, :any, field) do
+    MapSet.member?(@structural_keys, field) or
+      Enum.any?(fields_by_type, fn {_type_id, fields} -> Map.has_key?(fields, field) end)
+  end
+
+  defp declared?(fields_by_type, type_id, field) do
+    MapSet.member?(@structural_keys, field) or
+      Map.has_key?(Map.get(fields_by_type, type_id, %{}), field)
+  end
+
+  defp character_list_errors(rule_module, declared?) do
+    for %{label: label, metadata_key: key} <- rule_module.character_lists,
+        is_binary(key),
+        not declared?.(:any, key),
+        do:
+          "module.toml: character_list #{inspect(label)} collects #{inspect(key)}, " <>
+            "which no concept type's schema declares"
+  end
+
+  defp contribution_errors(rule_module, declared?) do
+    Enum.flat_map(rule_module.metadata_contributions, fn mc ->
+      from =
+        if declared?.(mc.from_type, mc.from_field),
+          do: [],
+          else: [
+            "module.toml: metadata_contributions from #{mc.from_type} reads " <>
+              "#{inspect(mc.from_field)}, which isn't a field of #{mc.from_type}"
+          ]
+
+      filters =
+        for %{filter_field: field} <- mc.label_filters,
+            is_binary(field),
+            not declared?.(mc.to_type, field),
+            do:
+              "module.toml: metadata_contributions to #{mc.to_type} filters on " <>
+                "#{inspect(field)}, which isn't a field of #{mc.to_type}"
+
+      from ++ filters
+    end)
+  end
+
+  defp preparation_errors(%InventoryRules{types: types}, declared?) do
+    for {type_id, %{preparation: %InventoryRules.PreparationConfig{} = prep}} <-
+          Enum.sort(types || %{}),
+        message <-
+          prep_field_errors(type_id, prep, declared?) ++ pool_errors(type_id, prep, declared?),
+        do: message
+  end
+
+  defp prep_field_errors(type_id, prep, declared?) do
+    for {key, field} <- [
+          mode_field: prep.mode_field,
+          pool_field: prep.pool_field,
+          always_prepared: prep.always_prepared_metadata_key,
+          auto_activate_when: prep.auto_activate_when_field
+        ],
+        is_binary(field),
+        not declared?.(:any, field),
+        do:
+          "inventory_rules.toml: #{type_id} preparation's #{key} #{inspect(field)} " <>
+            "is a field of no concept type"
+  end
+
+  defp pool_errors(type_id, prep, declared?) do
+    for {pool_id, %{class_filter_field: field}} <- Enum.sort(prep.pools || %{}),
+        is_binary(field),
+        not declared?.(type_id, field),
+        do:
+          "inventory_rules.toml: #{type_id} preparation pool #{inspect(pool_id)} filters on " <>
+            "#{inspect(field)}, which isn't a field of #{type_id}"
+  end
+
+  # A roll's dice_field may be a node of its target type instead.
+  defp roll_errors(%{nodes: nodes, concept_metadata: concept_metadata}, declared?) do
+    node_fields = MapSet.new(Map.keys(nodes), fn {type_id, _id, field} -> {type_id, field} end)
+
+    for {{@roll_type, id}, %{"dice_field" => field, "target_type" => target}} <-
+          Enum.sort(concept_metadata),
+        is_binary(field) and is_binary(target),
+        not declared?.(target, field),
+        not MapSet.member?(node_fields, {target, field}),
+        do:
+          "roll.#{id}: dice_field #{inspect(field)} is neither a field of #{target} " <>
+            "nor a node of one of its concepts"
   end
 
   # What decides where a structural key may be: the reserved type owning

@@ -66,7 +66,9 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     @moduledoc """
     Defines one named list of character attributes for display, e.g. "Languages" or "Skills".
 
-    `metadata_key` is the concept-metadata key whose values are collected.
+    `metadata_key` is the concept-metadata key whose values are collected:
+    a field of a concept type's schema (see `ExTTRPGDev.RuleSystem.FieldRules`).
+    It may be left out when `choice_concept_type` is set, to list only selections.
     `concept_type`, when set, names the type used to look up display names for those values.
     `choice_concept_type`, when set, also collects character-decision selections of that type.
     """
