@@ -162,6 +162,16 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   @typedoc "A concept type's fields, by name."
   @type fields :: %{String.t() => Field.t()}
 
+  @typedoc """
+  The data the loader builds (`ExTTRPGDev.RuleSystem.Loader`), of which
+  only the nodes and concept metadata are read.
+  """
+  @type data :: %{
+          required(:nodes) => map(),
+          required(:concept_metadata) => map(),
+          optional(atom()) => term()
+        }
+
   @doc """
   Parses every schema of a source (`schemas/<type_id>.toml`, decoded, by
   type ID) for a system declaring the concept types `declared`. Returns
@@ -420,7 +430,7 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
       ]}}
 
   """
-  @spec check(%{nodes: map(), concept_metadata: map()}, RuleModule.t()) ::
+  @spec check(data(), RuleModule.t()) ::
           :ok | {:error, {:invalid_schema | :invalid_metadata, [String.t()]}}
   def check(%{nodes: nodes, concept_metadata: concept_metadata}, %RuleModule{} = rule_module) do
     fields_by_type = RuleModule.fields_by_type(rule_module)
@@ -439,7 +449,7 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   {:unknown_field_reference, messages}}` with every one that isn't.
   """
   @spec check_references(
-          %{nodes: map(), concept_metadata: map()},
+          data(),
           RuleModule.t(),
           InventoryRules.t()
         ) ::
