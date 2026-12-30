@@ -358,6 +358,22 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
   end
 
   @doc """
+  The metadata keys a concept of `type` grants a character: those a
+  character list collects, or a metadata contribution expands from the
+  type. A class's `multiclass` table holds these in place of the class's
+  own (see "Class levels" in `ExTTRPGDev.RuleSystem.Loader`).
+  """
+  @spec granted_keys(t(), String.t()) :: [String.t()]
+  def granted_keys(%__MODULE__{} = module, type) do
+    list_keys = for %{metadata_key: key} when is_binary(key) <- module.character_lists, do: key
+
+    contribution_keys =
+      for %{from_type: ^type, from_field: field} <- module.metadata_contributions, do: field
+
+    Enum.uniq(list_keys ++ contribution_keys)
+  end
+
+  @doc """
   Every declared type's field schema, by type ID (see
   `ExTTRPGDev.RuleSystem.FieldRules`).
   """
