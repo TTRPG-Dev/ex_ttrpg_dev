@@ -1,0 +1,10 @@
+[fields.damages]
+type = "list"
+of = {type = "table", fields = {dice = {type = "dice", required = true}, type = {type = "string"}}}
+
+[fields.flat_damages]
+type = "list"
+of = {type = "table", fields = {dice = {type = "dice", required = true}, type = {type = "string"}}}
+
+[fields.versatile_damage]
+type = "dice"

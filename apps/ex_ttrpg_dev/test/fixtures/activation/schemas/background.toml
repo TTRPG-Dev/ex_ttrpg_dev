@@ -1,0 +1,8 @@
+# Backgrounds prepare spells here, standing in for classes.
+[fields.preparation_mode]
+type = "enum"
+values = ["prepared"]
+
+[fields.preparation_pool]
+type = "enum"
+values = ["class_spells", "spellbook"]
