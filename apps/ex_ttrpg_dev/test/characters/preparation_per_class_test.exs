@@ -69,7 +69,7 @@ defmodule ExTTRPGDevTest.Characters.PreparationPerClass do
       assert wizard.mode == "prepared"
       assert cleric.cap != wizard.cap
 
-      levels = &Enum.map(&1, fn id -> system.concept_metadata[{"spell", id}]["level"] end)
+      levels = &Enum.map(&1, fn id -> system.concept_metadata[{"spell", id}]["spell_level"] end)
       # A Cleric 1 prepares 1st-level cleric spells only.
       assert cleric.eligible != []
       assert Enum.uniq(levels.(cleric.eligible)) == [1]

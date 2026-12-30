@@ -1,3 +1,12 @@
+# The spell type's level_field (module.toml): what option filters and
+# preparation compare a spell's level with.
+[fields.spell_level]
+type = "integer"
+min = 0
+max = 9
+required = true
+label = "Spell Level"
+
 [fields.school]
 type = "enum"
 values = ["abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"]

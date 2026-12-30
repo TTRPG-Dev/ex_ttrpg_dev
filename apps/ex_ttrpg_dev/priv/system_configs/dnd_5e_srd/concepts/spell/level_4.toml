@@ -1,6 +1,6 @@
 [spell.arcane_eye]
 name = "Arcane Eye"
-level = 4
+spell_level = 4
 school = "divination"
 casting_time = "1 action"
 range = "30 feet"
@@ -14,7 +14,7 @@ classes = ["wizard"]
 
 [spell.banishment]
 name = "Banishment"
-level = 4
+spell_level = 4
 school = "abjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -28,7 +28,7 @@ classes = ["cleric", "paladin", "sorcerer", "warlock", "wizard"]
 
 [spell.black_tentacles]
 name = "Black Tentacles"
-level = 4
+spell_level = 4
 school = "conjuration"
 casting_time = "1 action"
 range = "90 feet"
@@ -42,7 +42,7 @@ classes = ["wizard"]
 
 [spell.blight]
 name = "Blight"
-level = 4
+spell_level = 4
 school = "necromancy"
 casting_time = "1 action"
 range = "30 feet"
@@ -56,7 +56,7 @@ classes = ["druid", "sorcerer", "warlock", "wizard"]
 
 [spell.confusion]
 name = "Confusion"
-level = 4
+spell_level = 4
 school = "enchantment"
 casting_time = "1 action"
 range = "90 feet"
@@ -70,7 +70,7 @@ classes = ["bard", "druid", "sorcerer", "wizard"]
 
 [spell.conjure_minor_elementals]
 name = "Conjure Minor Elementals"
-level = 4
+spell_level = 4
 school = "conjuration"
 casting_time = "1 minute"
 range = "90 feet"
@@ -84,7 +84,7 @@ classes = ["druid", "wizard"]
 
 [spell.conjure_woodland_beings]
 name = "Conjure Woodland Beings"
-level = 4
+spell_level = 4
 school = "conjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -98,7 +98,7 @@ classes = ["druid", "ranger"]
 
 [spell.control_water]
 name = "Control Water"
-level = 4
+spell_level = 4
 school = "transmutation"
 casting_time = "1 action"
 range = "300 feet"
@@ -112,7 +112,7 @@ classes = ["cleric", "druid", "wizard"]
 
 [spell.death_ward]
 name = "Death Ward"
-level = 4
+spell_level = 4
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -126,7 +126,7 @@ classes = ["cleric", "paladin"]
 
 [spell.dimension_door]
 name = "Dimension Door"
-level = 4
+spell_level = 4
 school = "conjuration"
 casting_time = "1 action"
 range = "500 feet"
@@ -140,7 +140,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.divination]
 name = "Divination"
-level = 4
+spell_level = 4
 school = "divination"
 casting_time = "1 action"
 range = "Self"
@@ -154,7 +154,7 @@ classes = ["cleric"]
 
 [spell.dominate_beast]
 name = "Dominate Beast"
-level = 4
+spell_level = 4
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -168,7 +168,7 @@ classes = ["druid", "sorcerer"]
 
 [spell.fabricate]
 name = "Fabricate"
-level = 4
+spell_level = 4
 school = "transmutation"
 casting_time = "10 minutes"
 range = "120 feet"
@@ -182,7 +182,7 @@ classes = ["wizard"]
 
 [spell.fire_shield]
 name = "Fire Shield"
-level = 4
+spell_level = 4
 school = "evocation"
 casting_time = "1 action"
 range = "Self"
@@ -196,7 +196,7 @@ classes = ["wizard"]
 
 [spell.freedom_of_movement]
 name = "Freedom of Movement"
-level = 4
+spell_level = 4
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -210,7 +210,7 @@ classes = ["bard", "cleric", "druid", "ranger"]
 
 [spell.giant_insect]
 name = "Giant Insect"
-level = 4
+spell_level = 4
 school = "transmutation"
 casting_time = "1 action"
 range = "30 feet"
@@ -224,7 +224,7 @@ classes = ["druid"]
 
 [spell.greater_invisibility]
 name = "Greater Invisibility"
-level = 4
+spell_level = 4
 school = "illusion"
 casting_time = "1 action"
 range = "Touch"
@@ -238,7 +238,7 @@ classes = ["bard", "sorcerer", "wizard"]
 
 [spell.hallucinatory_terrain]
 name = "Hallucinatory Terrain"
-level = 4
+spell_level = 4
 school = "illusion"
 casting_time = "10 minutes"
 range = "300 feet"
@@ -252,7 +252,7 @@ classes = ["bard", "druid", "warlock", "wizard"]
 
 [spell.ice_storm]
 name = "Ice Storm"
-level = 4
+spell_level = 4
 school = "evocation"
 casting_time = "1 action"
 range = "300 feet"
@@ -266,7 +266,7 @@ classes = ["druid", "sorcerer", "wizard"]
 
 [spell.secret_chest]
 name = "Secret Chest"
-level = 4
+spell_level = 4
 school = "conjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -280,7 +280,7 @@ classes = ["wizard"]
 
 [spell.locate_creature]
 name = "Locate Creature"
-level = 4
+spell_level = 4
 school = "divination"
 casting_time = "1 action"
 range = "Self"
@@ -294,7 +294,7 @@ classes = ["bard", "cleric", "druid", "paladin", "ranger", "wizard"]
 
 [spell.faithful_hound]
 name = "Faithful Hound"
-level = 4
+spell_level = 4
 school = "conjuration"
 casting_time = "1 action"
 range = "30 feet"
@@ -308,7 +308,7 @@ classes = ["wizard"]
 
 [spell.private_sanctum]
 name = "Private Sanctum"
-level = 4
+spell_level = 4
 school = "abjuration"
 casting_time = "10 minutes"
 range = "120 feet"
@@ -322,7 +322,7 @@ classes = ["wizard"]
 
 [spell.resilient_sphere]
 name = "Resilient Sphere"
-level = 4
+spell_level = 4
 school = "evocation"
 casting_time = "1 action"
 range = "30 feet"
@@ -336,7 +336,7 @@ classes = ["wizard"]
 
 [spell.phantasmal_killer]
 name = "Phantasmal Killer"
-level = 4
+spell_level = 4
 school = "illusion"
 casting_time = "1 action"
 range = "120 feet"
@@ -350,7 +350,7 @@ classes = ["wizard"]
 
 [spell.polymorph]
 name = "Polymorph"
-level = 4
+spell_level = 4
 school = "transmutation"
 casting_time = "1 action"
 range = "60 feet"
@@ -364,7 +364,7 @@ classes = ["bard", "druid", "sorcerer", "wizard"]
 
 [spell.stone_shape]
 name = "Stone Shape"
-level = 4
+spell_level = 4
 school = "transmutation"
 casting_time = "1 action"
 range = "Touch"
@@ -378,7 +378,7 @@ classes = ["cleric", "druid", "wizard"]
 
 [spell.stoneskin]
 name = "Stoneskin"
-level = 4
+spell_level = 4
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -392,7 +392,7 @@ classes = ["druid", "ranger", "sorcerer", "wizard"]
 
 [spell.wall_of_fire]
 name = "Wall of Fire"
-level = 4
+spell_level = 4
 school = "evocation"
 casting_time = "1 action"
 range = "120 feet"

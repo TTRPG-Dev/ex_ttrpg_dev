@@ -1,6 +1,6 @@
 [spell.conjure_celestial]
 name = "Conjure Celestial"
-level = 7
+spell_level = 7
 school = "conjuration"
 casting_time = "1 minute"
 range = "90 feet"
@@ -14,7 +14,7 @@ classes = ["cleric"]
 
 [spell.delayed_blast_fireball]
 name = "Delayed Blast Fireball"
-level = 7
+spell_level = 7
 school = "evocation"
 casting_time = "1 action"
 range = "150 feet"
@@ -28,7 +28,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.divine_word]
 name = "Divine Word"
-level = 7
+spell_level = 7
 school = "evocation"
 casting_time = "1 bonus action"
 range = "30 feet"
@@ -42,7 +42,7 @@ classes = ["cleric"]
 
 [spell.etherealness]
 name = "Etherealness"
-level = 7
+spell_level = 7
 school = "transmutation"
 casting_time = "1 action"
 range = "Self"
@@ -56,7 +56,7 @@ classes = ["bard", "cleric", "sorcerer", "warlock", "wizard"]
 
 [spell.finger_of_death]
 name = "Finger of Death"
-level = 7
+spell_level = 7
 school = "necromancy"
 casting_time = "1 action"
 range = "60 feet"
@@ -70,7 +70,7 @@ classes = ["sorcerer", "warlock", "wizard"]
 
 [spell.fire_storm]
 name = "Fire Storm"
-level = 7
+spell_level = 7
 school = "evocation"
 casting_time = "1 action"
 range = "150 feet"
@@ -84,7 +84,7 @@ classes = ["cleric", "druid", "sorcerer"]
 
 [spell.forcecage]
 name = "Forcecage"
-level = 7
+spell_level = 7
 school = "evocation"
 casting_time = "1 action"
 range = "100 feet"
@@ -98,7 +98,7 @@ classes = ["bard", "warlock", "wizard"]
 
 [spell.mirage_arcane]
 name = "Mirage Arcane"
-level = 7
+spell_level = 7
 school = "illusion"
 casting_time = "10 minutes"
 range = "Sight"
@@ -112,7 +112,7 @@ classes = ["bard", "druid", "wizard"]
 
 [spell.magnificent_mansion]
 name = "Magnificent Mansion"
-level = 7
+spell_level = 7
 school = "conjuration"
 casting_time = "1 minute"
 range = "300 feet"
@@ -126,7 +126,7 @@ classes = ["bard", "wizard"]
 
 [spell.arcane_sword]
 name = "Arcane Sword"
-level = 7
+spell_level = 7
 school = "evocation"
 casting_time = "1 action"
 range = "60 feet"
@@ -140,7 +140,7 @@ classes = ["bard", "wizard"]
 
 [spell.plane_shift]
 name = "Plane Shift"
-level = 7
+spell_level = 7
 school = "conjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -154,7 +154,7 @@ classes = ["cleric", "druid", "sorcerer", "warlock", "wizard"]
 
 [spell.prismatic_spray]
 name = "Prismatic Spray"
-level = 7
+spell_level = 7
 school = "evocation"
 casting_time = "1 action"
 range = "Self (60-foot cone)"
@@ -168,7 +168,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.project_image]
 name = "Project Image"
-level = 7
+spell_level = 7
 school = "illusion"
 casting_time = "1 action"
 range = "500 miles"
@@ -182,7 +182,7 @@ classes = ["bard", "wizard"]
 
 [spell.regenerate]
 name = "Regenerate"
-level = 7
+spell_level = 7
 school = "transmutation"
 casting_time = "1 minute"
 range = "Touch"
@@ -196,7 +196,7 @@ classes = ["bard", "cleric", "druid"]
 
 [spell.resurrection]
 name = "Resurrection"
-level = 7
+spell_level = 7
 school = "necromancy"
 casting_time = "1 hour"
 range = "Touch"
@@ -210,7 +210,7 @@ classes = ["bard", "cleric"]
 
 [spell.reverse_gravity]
 name = "Reverse Gravity"
-level = 7
+spell_level = 7
 school = "transmutation"
 casting_time = "1 action"
 range = "100 feet"
@@ -224,7 +224,7 @@ classes = ["druid", "sorcerer", "wizard"]
 
 [spell.sequester]
 name = "Sequester"
-level = 7
+spell_level = 7
 school = "transmutation"
 casting_time = "1 action"
 range = "Touch"
@@ -238,7 +238,7 @@ classes = ["wizard"]
 
 [spell.simulacrum]
 name = "Simulacrum"
-level = 7
+spell_level = 7
 school = "illusion"
 casting_time = "12 hours"
 range = "Touch"
@@ -252,7 +252,7 @@ classes = ["wizard"]
 
 [spell.symbol]
 name = "Symbol"
-level = 7
+spell_level = 7
 school = "abjuration"
 casting_time = "1 minute"
 range = "Touch"
@@ -266,7 +266,7 @@ classes = ["bard", "cleric", "wizard"]
 
 [spell.teleport]
 name = "Teleport"
-level = 7
+spell_level = 7
 school = "conjuration"
 casting_time = "1 action"
 range = "10 feet"

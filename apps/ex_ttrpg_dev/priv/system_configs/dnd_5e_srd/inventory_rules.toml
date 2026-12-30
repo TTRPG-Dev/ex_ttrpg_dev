@@ -95,7 +95,6 @@ mode_field      = "preparation_mode"
 activation_mode = "prepared"
 pool_field      = "preparation_pool"
 cap_field      = "preparation_cap"
-level_field    = "level"
 # The preparing class's own highest spell level (class('wizard').max_spell_level).
 max_level_field = "max_spell_level"
 

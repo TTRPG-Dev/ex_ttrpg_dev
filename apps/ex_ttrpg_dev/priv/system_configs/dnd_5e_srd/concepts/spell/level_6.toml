@@ -1,6 +1,6 @@
 [spell.blade_barrier]
 name = "Blade Barrier"
-level = 6
+spell_level = 6
 school = "evocation"
 casting_time = "1 action"
 range = "90 feet"
@@ -14,7 +14,7 @@ classes = ["cleric"]
 
 [spell.chain_lightning]
 name = "Chain Lightning"
-level = 6
+spell_level = 6
 school = "evocation"
 casting_time = "1 action"
 range = "150 feet"
@@ -28,7 +28,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.circle_of_death]
 name = "Circle of Death"
-level = 6
+spell_level = 6
 school = "necromancy"
 casting_time = "1 action"
 range = "150 feet"
@@ -42,7 +42,7 @@ classes = ["sorcerer", "warlock", "wizard"]
 
 [spell.conjure_fey]
 name = "Conjure Fey"
-level = 6
+spell_level = 6
 school = "conjuration"
 casting_time = "1 minute"
 range = "90 feet"
@@ -56,7 +56,7 @@ classes = ["druid", "warlock"]
 
 [spell.contingency]
 name = "Contingency"
-level = 6
+spell_level = 6
 school = "evocation"
 casting_time = "10 minutes"
 range = "Self"
@@ -70,7 +70,7 @@ classes = ["wizard"]
 
 [spell.create_undead]
 name = "Create Undead"
-level = 6
+spell_level = 6
 school = "necromancy"
 casting_time = "1 minute"
 range = "10 feet"
@@ -84,7 +84,7 @@ classes = ["cleric", "warlock", "wizard"]
 
 [spell.disintegrate]
 name = "Disintegrate"
-level = 6
+spell_level = 6
 school = "transmutation"
 casting_time = "1 action"
 range = "60 feet"
@@ -98,7 +98,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.instant_summons]
 name = "Instant Summons"
-level = 6
+spell_level = 6
 school = "conjuration"
 casting_time = "1 minute"
 range = "Touch"
@@ -112,7 +112,7 @@ classes = ["wizard"]
 
 [spell.eyebite]
 name = "Eyebite"
-level = 6
+spell_level = 6
 school = "necromancy"
 casting_time = "1 action"
 range = "Self"
@@ -126,7 +126,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.find_the_path]
 name = "Find the Path"
-level = 6
+spell_level = 6
 school = "divination"
 casting_time = "1 minute"
 range = "Self"
@@ -140,7 +140,7 @@ classes = ["bard", "cleric", "druid"]
 
 [spell.flesh_to_stone]
 name = "Flesh to Stone"
-level = 6
+spell_level = 6
 school = "transmutation"
 casting_time = "1 action"
 range = "60 feet"
@@ -154,7 +154,7 @@ classes = ["wizard"]
 
 [spell.forbiddance]
 name = "Forbiddance"
-level = 6
+spell_level = 6
 school = "abjuration"
 casting_time = "10 minutes"
 range = "Touch"
@@ -168,7 +168,7 @@ classes = ["cleric"]
 
 [spell.freezing_sphere]
 name = "Freezing Sphere"
-level = 6
+spell_level = 6
 school = "evocation"
 casting_time = "1 action"
 range = "300 feet"
@@ -182,7 +182,7 @@ classes = ["wizard"]
 
 [spell.globe_of_invulnerability]
 name = "Globe of Invulnerability"
-level = 6
+spell_level = 6
 school = "abjuration"
 casting_time = "1 action"
 range = "Self (10-foot radius)"
@@ -196,7 +196,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.guards_and_wards]
 name = "Guards and Wards"
-level = 6
+spell_level = 6
 school = "abjuration"
 casting_time = "10 minutes"
 range = "Touch"
@@ -210,7 +210,7 @@ classes = ["bard", "wizard"]
 
 [spell.harm]
 name = "Harm"
-level = 6
+spell_level = 6
 school = "necromancy"
 casting_time = "1 action"
 range = "60 feet"
@@ -224,7 +224,7 @@ classes = ["cleric"]
 
 [spell.heal]
 name = "Heal"
-level = 6
+spell_level = 6
 school = "evocation"
 casting_time = "1 action"
 range = "60 feet"
@@ -238,7 +238,7 @@ classes = ["cleric", "druid"]
 
 [spell.heroes_feast]
 name = "Heroes' Feast"
-level = 6
+spell_level = 6
 school = "conjuration"
 casting_time = "10 minutes"
 range = "30 feet"
@@ -252,7 +252,7 @@ classes = ["cleric", "druid"]
 
 [spell.magic_jar]
 name = "Magic Jar"
-level = 6
+spell_level = 6
 school = "necromancy"
 casting_time = "1 minute"
 range = "Self"
@@ -266,7 +266,7 @@ classes = ["wizard"]
 
 [spell.mass_suggestion]
 name = "Mass Suggestion"
-level = 6
+spell_level = 6
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -280,7 +280,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.move_earth]
 name = "Move Earth"
-level = 6
+spell_level = 6
 school = "transmutation"
 casting_time = "1 action"
 range = "120 feet"
@@ -294,7 +294,7 @@ classes = ["druid", "sorcerer", "wizard"]
 
 [spell.irresistible_dance]
 name = "Irresistible Dance"
-level = 6
+spell_level = 6
 school = "enchantment"
 casting_time = "1 action"
 range = "30 feet"
@@ -308,7 +308,7 @@ classes = ["bard", "wizard"]
 
 [spell.planar_ally]
 name = "Planar Ally"
-level = 6
+spell_level = 6
 school = "conjuration"
 casting_time = "10 minutes"
 range = "60 feet"
@@ -322,7 +322,7 @@ classes = ["cleric"]
 
 [spell.programmed_illusion]
 name = "Programmed Illusion"
-level = 6
+spell_level = 6
 school = "illusion"
 casting_time = "1 action"
 range = "120 feet"
@@ -336,7 +336,7 @@ classes = ["bard", "wizard"]
 
 [spell.sunbeam]
 name = "Sunbeam"
-level = 6
+spell_level = 6
 school = "evocation"
 casting_time = "1 action"
 range = "Self (60-foot line)"
@@ -350,7 +350,7 @@ classes = ["druid", "sorcerer", "wizard"]
 
 [spell.transport_via_plants]
 name = "Transport via Plants"
-level = 6
+spell_level = 6
 school = "conjuration"
 casting_time = "1 action"
 range = "10 feet"
@@ -364,7 +364,7 @@ classes = ["druid"]
 
 [spell.true_seeing]
 name = "True Seeing"
-level = 6
+spell_level = 6
 school = "divination"
 casting_time = "1 action"
 range = "Touch"
@@ -378,7 +378,7 @@ classes = ["bard", "cleric", "sorcerer", "warlock", "wizard"]
 
 [spell.wall_of_ice]
 name = "Wall of Ice"
-level = 6
+spell_level = 6
 school = "evocation"
 casting_time = "1 action"
 range = "120 feet"
@@ -392,7 +392,7 @@ classes = ["wizard"]
 
 [spell.wall_of_thorns]
 name = "Wall of Thorns"
-level = 6
+spell_level = 6
 school = "conjuration"
 casting_time = "1 action"
 range = "120 feet"
@@ -406,7 +406,7 @@ classes = ["druid"]
 
 [spell.wind_walk]
 name = "Wind Walk"
-level = 6
+spell_level = 6
 school = "transmutation"
 casting_time = "1 minute"
 range = "30 feet"
@@ -420,7 +420,7 @@ classes = ["druid"]
 
 [spell.word_of_recall]
 name = "Word of Recall"
-level = 6
+spell_level = 6
 school = "conjuration"
 casting_time = "1 action"
 range = "5 feet"

@@ -1,6 +1,6 @@
 [spell.acid_splash]
 name = "Acid Splash"
-level = 0
+spell_level = 0
 school = "conjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -14,7 +14,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.chill_touch]
 name = "Chill Touch"
-level = 0
+spell_level = 0
 school = "necromancy"
 casting_time = "1 action"
 range = "120 feet"
@@ -28,7 +28,7 @@ classes = ["sorcerer", "warlock", "wizard"]
 
 [spell.dancing_lights]
 name = "Dancing Lights"
-level = 0
+spell_level = 0
 school = "evocation"
 casting_time = "1 action"
 range = "120 feet"
@@ -42,7 +42,7 @@ classes = ["bard", "sorcerer", "wizard"]
 
 [spell.guidance]
 name = "Guidance"
-level = 0
+spell_level = 0
 school = "divination"
 casting_time = "1 action"
 range = "Touch"
@@ -56,7 +56,7 @@ classes = ["cleric", "druid"]
 
 [spell.light]
 name = "Light"
-level = 0
+spell_level = 0
 school = "evocation"
 casting_time = "1 action"
 range = "Touch"
@@ -70,7 +70,7 @@ classes = ["bard", "cleric", "sorcerer", "wizard"]
 
 [spell.mage_hand]
 name = "Mage Hand"
-level = 0
+spell_level = 0
 school = "conjuration"
 casting_time = "1 action"
 range = "30 feet"
@@ -84,7 +84,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.mending]
 name = "Mending"
-level = 0
+spell_level = 0
 school = "transmutation"
 casting_time = "1 minute"
 range = "Touch"
@@ -98,7 +98,7 @@ classes = ["bard", "cleric", "druid", "sorcerer", "wizard"]
 
 [spell.message]
 name = "Message"
-level = 0
+spell_level = 0
 school = "transmutation"
 casting_time = "1 action"
 range = "120 feet"
@@ -112,7 +112,7 @@ classes = ["bard", "sorcerer", "wizard"]
 
 [spell.minor_illusion]
 name = "Minor Illusion"
-level = 0
+spell_level = 0
 school = "illusion"
 casting_time = "1 action"
 range = "30 feet"
@@ -126,7 +126,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.prestidigitation]
 name = "Prestidigitation"
-level = 0
+spell_level = 0
 school = "transmutation"
 casting_time = "1 action"
 range = "10 feet"
@@ -140,7 +140,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.produce_flame]
 name = "Produce Flame"
-level = 0
+spell_level = 0
 school = "conjuration"
 casting_time = "1 action"
 range = "Self"
@@ -154,7 +154,7 @@ classes = ["druid"]
 
 [spell.ray_of_frost]
 name = "Ray of Frost"
-level = 0
+spell_level = 0
 school = "evocation"
 casting_time = "1 action"
 range = "60 feet"
@@ -168,7 +168,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.resistance]
 name = "Resistance"
-level = 0
+spell_level = 0
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -182,7 +182,7 @@ classes = ["cleric", "druid"]
 
 [spell.sacred_flame]
 name = "Sacred Flame"
-level = 0
+spell_level = 0
 school = "evocation"
 casting_time = "1 action"
 range = "60 feet"
@@ -196,7 +196,7 @@ classes = ["cleric"]
 
 [spell.shillelagh]
 name = "Shillelagh"
-level = 0
+spell_level = 0
 school = "transmutation"
 casting_time = "1 bonus action"
 range = "Touch"
@@ -210,7 +210,7 @@ classes = ["druid"]
 
 [spell.shocking_grasp]
 name = "Shocking Grasp"
-level = 0
+spell_level = 0
 school = "evocation"
 casting_time = "1 action"
 range = "Touch"
@@ -224,7 +224,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.thaumaturgy]
 name = "Thaumaturgy"
-level = 0
+spell_level = 0
 school = "transmutation"
 casting_time = "1 action"
 range = "30 feet"
@@ -238,7 +238,7 @@ classes = ["cleric"]
 
 [spell.true_strike]
 name = "True Strike"
-level = 0
+spell_level = 0
 school = "divination"
 casting_time = "1 action"
 range = "30 feet"
