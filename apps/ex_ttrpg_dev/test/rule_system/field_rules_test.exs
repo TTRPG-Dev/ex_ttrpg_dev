@@ -317,9 +317,17 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
     end
 
     test "checks a class's multiclass granted lists against the class schema" do
+      tools = %{"type" => "list", "of" => %{"type" => "string"}}
+
+      # Tools and armour are granted (character lists collect them); the
+      # schema declares tools and hit_die.
       module = %{
-        rule_module(%{"tools" => %{"type" => "list", "of" => %{"type" => "string"}}})
-        | class_concept_type: "equipment"
+        rule_module(%{"tools" => tools, "hit_die" => %{"type" => "dice"}})
+        | class_concept_type: "equipment",
+          character_lists: [
+            %RuleModule.CharacterListCategory{label: "Tools", metadata_key: "tools"},
+            %RuleModule.CharacterListCategory{label: "Armour", metadata_key: "armour"}
+          ]
       }
 
       data = %{
@@ -330,7 +338,8 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
               "prerequisite" => "true",
               "choices" => [],
               "tools" => "Thieves' Tools",
-              "armour" => ["Shield"]
+              "armour" => ["Shield"],
+              "hit_die" => "d4"
             }
           }
         }
@@ -340,8 +349,28 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
                {:error,
                 {:invalid_metadata,
                  [
-                   ~s|equipment.sword: unknown field "multiclass".armour (equipment declares: tools)|,
+                   ~s|equipment.sword: unknown field "multiclass".armour (equipment declares: hit_die, tools)|,
+                   ~s|equipment.sword: "multiclass".hit_die is never read: a multiclass table only grants armour, tools|,
                    ~s|equipment.sword: field "multiclass".tools is "Thieves' Tools", expected a list|
+                 ]}}
+    end
+
+    test "a multiclass table grants nothing when nothing reads a granted list" do
+      module = %{
+        rule_module(%{"tools" => %{"type" => "list", "of" => %{"type" => "string"}}})
+        | class_concept_type: "equipment"
+      }
+
+      data = %{
+        nodes: %{},
+        concept_metadata: %{{"equipment", "sword"} => %{"multiclass" => %{"tools" => []}}}
+      }
+
+      assert FieldRules.check(data, module) ==
+               {:error,
+                {:invalid_metadata,
+                 [
+                   ~s|equipment.sword: "multiclass".tools is never read: no character list or metadata contribution makes a multiclass table grant anything|
                  ]}}
     end
 

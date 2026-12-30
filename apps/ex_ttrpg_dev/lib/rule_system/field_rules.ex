@@ -91,8 +91,14 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
 
   A class's `multiclass` table (see "Class levels" in
   `ExTTRPGDev.RuleSystem.Loader`) may also hold the class's granted
-  lists, read in place of the class's own: each must be a field of the
-  class type's schema, holding what the field holds. There are no conditional requirements (a
+  lists, read in place of the class's own: the keys a character list
+  collects or a metadata contribution expands from the class type
+  (`ExTTRPGDev.RuleSystem.RuleModule.granted_keys/2`). Each must be a
+  field of the class type's schema, holding what the field holds. Any
+  other key fails the load, since nothing reads it there (a
+  `hit_die` in the table is never the additional class's).
+
+  There are no conditional requirements (a
   `weapon_category` required only when `category` is `"weapon"`): they
   would need an expression language over metadata, and a form can offer
   every optional field instead. Adding them later wouldn't break a schema.
@@ -590,9 +596,15 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
           do: {key, owner}
         ),
       class_type: rule_module.class_concept_type,
+      granted: granted(rule_module),
       appliable: AppliedRules.appliable_types(rule_module)
     }
   end
+
+  defp granted(%RuleModule{class_concept_type: nil}), do: []
+
+  defp granted(rule_module),
+    do: RuleModule.granted_keys(rule_module, rule_module.class_concept_type)
 
   defp check_node_collisions(nodes, fields_by_type) do
     nodes
@@ -639,23 +651,33 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
 
   defp multiclass_errors(
          %{@multiclass_key => %{} = table},
-         {type_id, fields},
+         {type_id, _fields} = type,
          placement,
          concepts
        )
        when type_id == placement.class_type do
-    path = &~s("#{@multiclass_key}".#{&1})
-
     for {key, value} <- table |> Map.drop(@multiclass_keys) |> Enum.sort(),
-        message <-
-          (case fields do
-             %{^key => field} -> value_errors(value, field, path.(key), concepts)
-             _ -> ["unknown field #{path.(key)} (#{declares(type_id, fields)})"]
-           end),
+        message <- multiclass_key_errors({key, value}, type, placement, concepts),
         do: message
   end
 
   defp multiclass_errors(_meta, _type_and_fields, _placement, _concepts), do: []
+
+  defp multiclass_key_errors({key, value}, {type_id, fields}, placement, concepts) do
+    path = ~s("#{@multiclass_key}".#{key})
+
+    cond do
+      key not in placement.granted -> ["#{path} is never read: #{granted_names(placement)}"]
+      Map.has_key?(fields, key) -> value_errors(value, fields[key], path, concepts)
+      true -> ["unknown field #{path} (#{declares(type_id, fields)})"]
+    end
+  end
+
+  defp granted_names(%{granted: []}),
+    do: "no character list or metadata contribution makes a multiclass table grant anything"
+
+  defp granted_names(%{granted: keys}),
+    do: "a multiclass table only grants #{Enum.join(Enum.sort(keys), ", ")}"
 
   defp key_errors(key, meta, {type_id, fields}, placement) do
     cond do
