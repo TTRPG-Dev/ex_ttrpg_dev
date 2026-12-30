@@ -51,6 +51,13 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     name: see `ExTTRPGDev.RuleSystem.FieldRules`. Empty when the system
     declares none for the type, which then allows structural keys only.
     """
+    @type t :: %__MODULE__{
+            id: String.t(),
+            name: String.t() | nil,
+            display_template: String.t() | nil,
+            fields: %{String.t() => ExTTRPGDev.RuleSystem.Field.t()}
+          }
+
     defstruct [:id, :name, :display_template, fields: %{}]
   end
 

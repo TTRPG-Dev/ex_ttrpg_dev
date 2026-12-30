@@ -23,6 +23,7 @@ defmodule ExTTRPGDev.RuleSystems do
   alias ExTTRPGDev.Globals
   alias ExTTRPGDev.Characters.{Character, Metadata}
   alias ExTTRPGDev.RuleSystem.{Graph, Loader, Store}
+  alias ExTTRPGDev.RuleSystem.RuleModule.ConceptType
   alias ExTTRPGDev.RuleSystems.{Bundled, Installed, LoadedSystem}
 
   @doc """
@@ -547,5 +548,32 @@ defmodule ExTTRPGDev.RuleSystems do
   """
   def load_system_for!(%Character{metadata: %Metadata{} = metadata}) do
     load_system!(metadata.rule_system, metadata.rule_system_version)
+  end
+
+  @doc """
+  A loaded system's concept type, with the fields its concepts carry
+  (`fields`, by name, as `ExTTRPGDev.RuleSystem.Field` structs; see
+  `ExTTRPGDev.RuleSystem.FieldRules`): what a form for a new concept of
+  the type asks for. A type without a schema has no fields.
+
+  Returns `{:ok, %ConceptType{}}`, or `{:error, {:unknown_concept_type,
+  type_id}}` for a type the system doesn't declare.
+
+  ## Examples
+      iex> system = ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")
+      iex> {:ok, spell} = ExTTRPGDev.RuleSystems.concept_type(system, "spell")
+      iex> spell.fields["school"].type
+      :enum
+      iex> ExTTRPGDev.RuleSystems.concept_type(system, "potion")
+      {:error, {:unknown_concept_type, "potion"}}
+
+  """
+  @spec concept_type(LoadedSystem.t(), String.t()) ::
+          {:ok, ConceptType.t()} | {:error, {:unknown_concept_type, String.t()}}
+  def concept_type(%LoadedSystem{module: module}, type_id) when is_binary(type_id) do
+    case Enum.find(module.concept_types, &(&1.id == type_id)) do
+      nil -> {:error, {:unknown_concept_type, type_id}}
+      concept_type -> {:ok, concept_type}
+    end
   end
 end
