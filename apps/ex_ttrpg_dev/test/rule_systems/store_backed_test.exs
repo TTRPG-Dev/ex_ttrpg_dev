@@ -5,6 +5,7 @@ defmodule ExTTRPGDev.RuleSystems.StoreBackedTest do
   import ExUnit.CaptureLog
   alias ExTTRPGDev.Characters
   alias ExTTRPGDev.Characters.{Character, Metadata}
+  alias ExTTRPGDev.RuleSystem.Field
   alias ExTTRPGDev.RuleSystem.Store.{Entry, FileSystem}
   alias ExTTRPGDev.RuleSystems
   alias ExTTRPGDev.RuleSystems.{Bundled, Dependents, LoadedSystem}
@@ -532,12 +533,52 @@ defmodule ExTTRPGDev.RuleSystems.StoreBackedTest do
       assert concept_types("homebrew") == []
     end
 
+    test "stores the type's fields as its schema" do
+      cost = %{"type" => "integer", "min" => 0}
+
+      assert {:ok, "feat"} =
+               RuleSystems.add_concept_type("homebrew", %{
+                 "name" => "Feat",
+                 "fields" => %{"cost" => cost}
+               })
+
+      {:ok, source} = FileSystem.fetch("homebrew", "1.0.0")
+      assert source.schemas == %{"feat" => %{"fields" => %{"cost" => cost}}}
+
+      assert {:ok, %{fields: %{"cost" => %Field{type: :integer, min: 0}}}} =
+               RuleSystems.concept_type(RuleSystems.load_system!("homebrew"), "feat")
+    end
+
+    test "writes no schema for empty fields" do
+      {:ok, "feat"} =
+        RuleSystems.add_concept_type("homebrew", %{"name" => "Feat", "fields" => %{}})
+
+      {:ok, source} = FileSystem.fetch("homebrew", "1.0.0")
+      assert source.schemas == %{}
+    end
+
+    test "refuses fields the load refuses, with every mistake, storing nothing" do
+      assert {:error, {:invalid_update, {:invalid_schema, messages}}} =
+               RuleSystems.add_concept_type("homebrew", %{
+                 "name" => "Feat",
+                 "fields" => %{"cost" => %{"type" => "money"}, "level" => %{"type" => "integer"}}
+               })
+
+      assert messages == [
+               ~s|schemas/feat.toml: field "cost": unknown type "money" (expected one of: string, integer, number, boolean, dice, enum, concept, list, table)|,
+               ~s|schemas/feat.toml: field "level" is a structural key, which the library reads itself|
+             ]
+
+      assert concept_types("homebrew") == []
+    end
+
     test "refuses bad fields" do
       for {fields, reason} <- [
             {%{}, {:missing_required_key, "name"}},
             {%{"name" => "  "}, {:missing_required_key, "name"}},
             {%{"name" => "Feat", "id" => "x"}, {:unknown_key, "id"}},
-            {%{"name" => 7}, {:not_a_string, "name", 7}}
+            {%{"name" => 7}, {:not_a_string, "name", 7}},
+            {%{"name" => "Feat", "fields" => ["cost"]}, {:not_a_table, "fields", ["cost"]}}
           ] do
         assert {:error, {:invalid_concept_type, ^reason}} =
                  RuleSystems.add_concept_type("homebrew", fields)

@@ -144,21 +144,35 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
   end
 
   # The fields add_concept_type/2 accepts. "display_template" is flattened
-  # from module.toml's display.template, since that's the only display key.
-  @concept_type_keys ~w(name display_template)
+  # from module.toml's display.template, since that's the only display key;
+  # "fields" is the type's schema, stored as schemas/<id>.toml.
+  @concept_type_keys ~w(name display_template fields)
 
   # The fields are checked before the system is resolved, so a bad name is
   # reported without touching the store. The duplicate check is inside the
-  # edit, against the source the update is made from.
+  # edit, against the source the update is made from. The schema is
+  # checked by the load every update makes, so its errors are the load's.
   def add_concept_type(slug, fields) when is_map(fields) do
+    {schema_fields, strings} = Map.pop(fields, "fields")
+
     with :ok <- check_known_keys(fields, @concept_type_keys, :invalid_concept_type),
-         {:ok, present} <- present_values(fields, :invalid_concept_type),
+         {:ok, schema} <- schema_from_fields(schema_fields),
+         {:ok, present} <- present_values(strings, :invalid_concept_type),
          {:ok, name} <- fetch_concept_type_name(present),
          {:ok, id} <- concept_type_id(name),
-         :ok <- edit_system(slug, &put_concept_type(&1, id, present)) do
+         :ok <- edit_system(slug, &put_concept_type(&1, id, present, schema)) do
       {:ok, id}
     end
   end
+
+  # An empty schema is written as no file: a type without one has no
+  # fields either.
+  defp schema_from_fields(nil), do: {:ok, nil}
+  defp schema_from_fields(fields) when fields == %{}, do: {:ok, nil}
+  defp schema_from_fields(fields) when is_map(fields), do: {:ok, %{"fields" => fields}}
+
+  defp schema_from_fields(other),
+    do: {:error, {:invalid_concept_type, {:not_a_table, "fields", other}}}
 
   defp fetch_concept_type_name(%{"name" => name}), do: {:ok, name}
 
@@ -177,7 +191,7 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
       else: {:error, {:invalid_concept_type_id, id}}
   end
 
-  defp put_concept_type(%Source{module: module_map} = source, id, present) do
+  defp put_concept_type(%Source{module: module_map} = source, id, present, schema) do
     existing = Map.get(module_map, "concept_type", [])
 
     if Enum.any?(existing, &(&1["id"] == id)) do
@@ -187,10 +201,14 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
        %{
          source
          | module:
-             Map.put(module_map, "concept_type", existing ++ [new_concept_type(id, present)])
+             Map.put(module_map, "concept_type", existing ++ [new_concept_type(id, present)]),
+           schemas: put_schema(source.schemas, id, schema)
        }}
     end
   end
+
+  defp put_schema(schemas, _id, nil), do: schemas
+  defp put_schema(schemas, id, schema), do: Map.put(schemas, id, schema)
 
   defp new_concept_type(id, present) do
     concept_type = %{"id" => id, "name" => present["name"]}

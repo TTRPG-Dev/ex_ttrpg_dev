@@ -447,8 +447,12 @@ defmodule ExTTRPGDev.RuleSystems do
     it by `slug_from_name/1`.
   - `"display_template"` *(optional)* — stored as the type's
     `display.template`, e.g. `"{{name}} (Cost: {{cost}})"`.
+  - `"fields"` *(optional)* — the type's field schema, the table under
+    `fields` in `schemas/<id>.toml` (see `ExTTRPGDev.RuleSystem.FieldRules`),
+    e.g. `%{"cost" => %{"type" => "integer", "min" => 0}}`. Stored as that
+    file; left out or empty, the type has no fields.
 
-  Values are trimmed; a `nil` or blank display template is omitted rather
+  String values are trimmed; a `nil` or blank display template is omitted rather
   than stored empty. The new type is appended after the system's existing
   ones. This is an `update_system/2`, so the same rules apply: the system
   must be modifiable and must still load afterwards.
@@ -461,7 +465,10 @@ defmodule ExTTRPGDev.RuleSystems do
     formula (`type('concept').field`): it's empty (the name has no letters
     or digits) or has letters outside ASCII.
   - `{:invalid_concept_type, reason}` for a missing name, an unknown key,
-    or a non-string value.
+    a non-string name or display template, or `"fields"` that isn't a
+    map.
+  - `{:invalid_update, {:invalid_schema, messages}}` for fields the load
+    refuses, with every mistake, as loading the system would report them.
   - `{:not_configured, slug}`, `{:not_modifiable, :clone_required}` or
     `{:invalid_update, reason}`, as for `update_system/2`.
 
