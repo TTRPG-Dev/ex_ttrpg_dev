@@ -1,0 +1,23 @@
+# A minimal system whose races refine each other: a root race, subraces
+# chosen under it, and a sub-subrace under one of those, some setting
+# their own size, for reading single-value fields through a concept chain.
+[module]
+name = "Concept Chains Test System"
+slug = "concept_chains_test"
+version = "0.0.1"
+
+[[concept_type]]
+id = "rolling_method"
+name = "Rolling Method"
+
+[[concept_type]]
+id = "ability"
+name = "Ability"
+
+[[concept_type]]
+id = "race"
+name = "Race"
+
+[[concept_type]]
+id = "background"
+name = "Background"

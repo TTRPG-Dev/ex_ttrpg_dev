@@ -23,6 +23,7 @@ Code.require_file("support/rolls_fixture.exs", __DIR__)
 Code.require_file("support/death_saves_fixture.exs", __DIR__)
 Code.require_file("support/grants_fixture.exs", __DIR__)
 Code.require_file("support/activation_fixture.exs", __DIR__)
+Code.require_file("support/concept_chains_fixture.exs", __DIR__)
 Code.require_file("support/evaluated.exs", __DIR__)
 
 ExUnit.start()
