@@ -105,8 +105,8 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   - a `[[metadata_contributions]]` entry's `from_field`: a field of its
     `from_type`; each of its `label_filters`' `filter_field`: a field of
     its `to_type`;
-  - a preparation pool's `class_filter_field`: a field of the inventory
-    type;
+  - an inventory preparation's `level_field` and its pools'
+    `class_filter_field`: a field of the inventory type;
   - a roll's `dice_field`: a field of its `target_type`, or a node of
     one of its concepts.
 
@@ -514,7 +514,8 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     for {type_id, %{preparation: %InventoryRules.PreparationConfig{} = prep}} <-
           Enum.sort(types || %{}),
         message <-
-          prep_field_errors(type_id, prep, declared?) ++ pool_errors(type_id, prep, declared?),
+          prep_field_errors(type_id, prep, declared?) ++
+            level_field_errors(type_id, prep, declared?) ++ pool_errors(type_id, prep, declared?),
         do: message
   end
 
@@ -530,6 +531,17 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
         do:
           "inventory_rules.toml: #{type_id} preparation's #{key} #{inspect(field)} " <>
             "is a field of no concept type"
+  end
+
+  # Read from each item concept's metadata, so a field of the inventory
+  # type.
+  defp level_field_errors(type_id, %{level_field: field}, declared?) do
+    if is_binary(field) and not declared?.(type_id, field),
+      do: [
+        "inventory_rules.toml: #{type_id} preparation's level_field #{inspect(field)} " <>
+          "isn't a field of #{type_id}"
+      ],
+      else: []
   end
 
   defp pool_errors(type_id, prep, declared?) do

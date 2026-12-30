@@ -549,6 +549,43 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
                  ]}}
     end
 
+    test "a preparation's level_field names a field of the inventory type" do
+      load = fn spell_fields, level_field ->
+        Loader.load_source(%Source{
+          module: %{
+            "module" => %{"name" => "Test", "slug" => "test", "version" => "0.0.1"},
+            "concept_type" => [%{"id" => "class"}, %{"id" => "spell"}]
+          },
+          inventory_rules: %{
+            "inventory_type" => %{
+              "spell" => %{
+                "activate_command" => "prepare",
+                "activation_field" => "prepared",
+                "schema" => %{"prepared" => %{"type" => "boolean", "default" => false}},
+                "preparation" => %{"mode_field" => "prep_mode", "level_field" => level_field}
+              }
+            }
+          },
+          schemas: %{
+            "class" => %{"fields" => @prep_mode},
+            "spell" => %{"fields" => spell_fields}
+          }
+        })
+      end
+
+      spell_level = %{"spell_level" => %{"type" => "integer"}}
+
+      assert {:ok, _} = load.(%{}, "level")
+      assert {:ok, _} = load.(spell_level, "spell_level")
+
+      assert load.(spell_level, "spell_lvl") ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   ~s|inventory_rules.toml: spell preparation's level_field "spell_lvl" isn't a field of spell|
+                 ]}}
+    end
+
     test "a roll's dice_field names a field or a node of its target type" do
       roll = fn field ->
         %{
