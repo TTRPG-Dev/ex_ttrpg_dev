@@ -23,6 +23,7 @@ defmodule ExTTRPGDev.Characters do
   alias ExTTRPGDev.Characters.Advancement
   alias ExTTRPGDev.Characters.AppliedConcepts
   alias ExTTRPGDev.Characters.ClassLevels
+  alias ExTTRPGDev.Characters.ConceptChain
   alias ExTTRPGDev.Characters.Effects
   alias ExTTRPGDev.Characters.Generation
   alias ExTTRPGDev.Characters.Instantiation
@@ -773,6 +774,47 @@ defmodule ExTTRPGDev.Characters do
   `key` is `{type_id, concept_id}`; an unknown key yields `%{}`.
   """
   defdelegate concept_metadata(system, character, key), to: ClassLevels
+
+  @doc """
+  The IDs of a character's chain of concepts of `type_id`, root first: its
+  root concept of the type (a race), then each concept of the type chosen
+  under it (a subrace), and so on. See `ExTTRPGDev.Characters.ConceptChain`.
+
+  ## Examples
+
+      iex> system = ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")
+      iex> character = %ExTTRPGDev.Characters.Character{
+      ...>   decisions: [
+      ...>     %ExTTRPGDev.Characters.Decision{choice: "race", selection: "elf"},
+      ...>     %ExTTRPGDev.Characters.Decision{scope: {"race", "elf"}, choice: "subrace", selection: "high_elf"}
+      ...>   ]
+      ...> }
+      iex> ExTTRPGDev.Characters.concept_chain(system, character, "race")
+      ["elf", "high_elf"]
+
+  """
+  defdelegate concept_chain(system, character, type_id), to: ConceptChain, as: :ids
+
+  @doc """
+  Reads a single-value field (a size) through a character's chain of
+  `type_id` concepts (`concept_chain/3`): the most specific concept that
+  sets it wins, so a subrace without the field has its race's value.
+  Returns `{:ok, value}`, or `:error` when no concept in the chain sets it.
+
+  ## Examples
+
+      iex> system = ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")
+      iex> character = %ExTTRPGDev.Characters.Character{
+      ...>   decisions: [
+      ...>     %ExTTRPGDev.Characters.Decision{choice: "race", selection: "elf"},
+      ...>     %ExTTRPGDev.Characters.Decision{scope: {"race", "elf"}, choice: "subrace", selection: "high_elf"}
+      ...>   ]
+      ...> }
+      iex> ExTTRPGDev.Characters.chain_field(system, character, "race", "size")
+      {:ok, "Medium"}
+
+  """
+  defdelegate chain_field(system, character, type_id, field), to: ConceptChain, as: :field
 
   @doc """
   Returns the combined effects list for a character against a system.

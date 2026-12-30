@@ -1,0 +1,10 @@
+[fields.hit_die]
+type = "dice"
+
+[fields.armor_proficiencies]
+type = "list"
+of = {type = "string"}
+
+[fields.weapon_proficiencies]
+type = "list"
+of = {type = "string"}

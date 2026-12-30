@@ -1,0 +1,29 @@
+[fields.size]
+type = "enum"
+values = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]
+label = "Size"
+
+[fields.languages]
+type = "list"
+of = {type = "concept", concept_type = "language"}
+label = "Languages"
+
+[fields.skill_proficiencies]
+type = "list"
+of = {type = "concept", concept_type = "skill"}
+label = "Skill Proficiencies"
+
+[fields.weapon_proficiencies]
+type = "list"
+of = {type = "string"}
+label = "Weapon Proficiencies"
+
+[fields.tool_proficiencies]
+type = "list"
+of = {type = "string"}
+label = "Tool Proficiencies"
+
+[fields.damage_resistances]
+type = "list"
+of = {type = "concept", concept_type = "damage_type"}
+label = "Damage Resistances"

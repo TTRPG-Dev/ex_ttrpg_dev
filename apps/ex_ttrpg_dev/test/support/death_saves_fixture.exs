@@ -17,7 +17,12 @@ defmodule ExTTRPGDevTest.DeathSavesFixture do
   # what Loader.load/1 does.
   def load_with(relative_path, from, to), do: load_with(relative_path, [{from, to}])
 
-  def load_with(relative_path, replacements) do
+  def load_with(relative_path, replacements),
+    do: load_with_files(relative_path, replacements, %{})
+
+  # load_with/2, with each of `files` (relative path => contents) written
+  # too.
+  def load_with_files(relative_path, replacements, files) do
     dir =
       Path.join(System.tmp_dir!(), "ex_ttrpg_death_saves_#{System.unique_integer([:positive])}")
 
@@ -26,6 +31,11 @@ defmodule ExTTRPGDevTest.DeathSavesFixture do
     try do
       for {from, to} <- replacements,
           do: ClassLevelsFixture.replace_in(dir, relative_path, from, to)
+
+      for {file, contents} <- files do
+        File.mkdir_p!(Path.dirname(Path.join(dir, file)))
+        File.write!(Path.join(dir, file), contents)
+      end
 
       Loader.load(dir)
     after

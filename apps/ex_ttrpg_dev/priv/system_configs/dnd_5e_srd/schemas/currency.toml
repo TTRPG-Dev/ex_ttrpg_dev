@@ -1,0 +1,10 @@
+[fields.abbreviation]
+type = "string"
+required = true
+label = "Abbreviation"
+
+[fields.in_copper]
+type = "integer"
+min = 1
+required = true
+label = "Value in Copper"

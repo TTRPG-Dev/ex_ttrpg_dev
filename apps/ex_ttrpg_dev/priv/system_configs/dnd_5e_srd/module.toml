@@ -1,7 +1,7 @@
 [module]
 name = "Dungeons and Dragons 5th Edition SRD"
 slug = "dnd_5e_srd"
-version = "3.5.0"
+version = "3.6.0"
 library_requirement = "~> 0.17.0"
 family = "dungeons_and_dragons"
 series = "dungeons_and_dragons_5e"
@@ -9,36 +9,6 @@ publisher = "Wizards of the Coast, Inc."
 level_node = "character_trait('character_level').level"
 class_concept_type = "class"
 appliable_concept_types = ["condition"]
-custom_metadata_keys = [
-  # ability / skill display
-  "abbreviation", "description",
-  # background / race
-  "skill_proficiencies", "damage_resistances", "languages",
-  # character_trait
-  "unit",
-  # class / race
-  "armor_proficiencies", "hit_die", "tool_proficiencies",
-  # currency
-  "in_copper",
-  # equipment — physical properties
-  "category", "cost", "weight", "description",
-  "armor_type", "ac_base", "ac_bonus", "ac_dex_bonus", "ac_dex_max",
-  "stealth_disadvantage", "strength_requirement",
-  "weapon_type", "damages", "properties", "versatile_damage",
-  "range_normal", "range_long", "tool_type",
-  # language
-  "script",
-  # draconic ancestry
-  "damage_type", "breath_weapon_area", "breath_weapon_save",
-  # spell display / rules
-  "school", "casting_time", "duration", "range",
-  "concentration", "ritual", "verbal", "somatic", "material",
-  # creature stat blocks (size also on races)
-  "size", "creature_type", "alignment", "hit_dice", "other_speeds",
-  "traits", "actions",
-  # challenge rating
-  "xp"
-]
 
 [[concept_type]]
 id = "ability"

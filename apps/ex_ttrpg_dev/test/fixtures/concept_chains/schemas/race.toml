@@ -1,0 +1,6 @@
+[fields.size]
+type = "enum"
+values = ["Tiny", "Small", "Medium"]
+
+[fields.speed]
+type = "integer"

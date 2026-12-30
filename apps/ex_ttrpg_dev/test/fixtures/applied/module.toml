@@ -5,7 +5,6 @@ name = "Applied Concepts Test System"
 slug = "applied_test"
 version = "0.0.1"
 appliable_concept_types = ["condition"]
-custom_metadata_keys = ["damage_resistances"]
 
 [[concept_type]]
 id = "rolling_method"

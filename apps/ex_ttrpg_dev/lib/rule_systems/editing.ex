@@ -12,7 +12,7 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
 
   # The [module] keys create_system/1 accepts. Deliberately not every key
   # module.toml allows: library_requirement would make the system look
-  # canonical, and the structural keys (level_node, custom_metadata_keys...)
+  # canonical, and the structural keys (level_node, class_concept_type...)
   # only mean something once there's content, which is authored afterwards.
   @creatable_keys ~w(name slug version publisher family series)
   @default_version "1.0.0"
@@ -144,21 +144,45 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
   end
 
   # The fields add_concept_type/2 accepts. "display_template" is flattened
-  # from module.toml's display.template, since that's the only display key.
-  @concept_type_keys ~w(name display_template)
+  # from module.toml's display.template, since that's the only display key;
+  # "fields" is the type's schema, stored as schemas/<id>.toml.
+  @concept_type_keys ~w(name display_template fields)
 
   # The fields are checked before the system is resolved, so a bad name is
   # reported without touching the store. The duplicate check is inside the
-  # edit, against the source the update is made from.
+  # edit, against the source the update is made from. The schema is
+  # checked by the load every update makes, so its errors are the load's.
   def add_concept_type(slug, fields) when is_map(fields) do
+    {schema_fields, strings} = Map.pop(fields, "fields")
+
     with :ok <- check_known_keys(fields, @concept_type_keys, :invalid_concept_type),
-         {:ok, present} <- present_values(fields, :invalid_concept_type),
+         {:ok, schema} <- schema_from_fields(schema_fields),
+         {:ok, present} <- present_values(strings, :invalid_concept_type),
          {:ok, name} <- fetch_concept_type_name(present),
          {:ok, id} <- concept_type_id(name),
-         :ok <- edit_system(slug, &put_concept_type(&1, id, present)) do
+         :ok <- edit_system(slug, &put_concept_type(&1, id, present, schema)) do
       {:ok, id}
     end
   end
+
+  # An empty schema is written as no file: a type without one has no
+  # fields either.
+  defp schema_from_fields(nil), do: {:ok, nil}
+  defp schema_from_fields(fields) when fields == %{}, do: {:ok, nil}
+
+  defp schema_from_fields(fields) when is_map(fields) do
+    case non_string_key(fields) do
+      nil -> fields |> drop_nils() |> present_schema()
+      key -> {:error, {:invalid_concept_type, {:not_a_string_key, "fields", key}}}
+    end
+  end
+
+  defp schema_from_fields(other),
+    do: {:error, {:invalid_concept_type, {:not_a_table, "fields", other}}}
+
+  # Dropping nils can leave no fields, which is no schema, as above.
+  defp present_schema(fields) when fields == %{}, do: {:ok, nil}
+  defp present_schema(fields), do: {:ok, %{"fields" => fields}}
 
   defp fetch_concept_type_name(%{"name" => name}), do: {:ok, name}
 
@@ -177,7 +201,7 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
       else: {:error, {:invalid_concept_type_id, id}}
   end
 
-  defp put_concept_type(%Source{module: module_map} = source, id, present) do
+  defp put_concept_type(%Source{module: module_map} = source, id, present, schema) do
     existing = Map.get(module_map, "concept_type", [])
 
     if Enum.any?(existing, &(&1["id"] == id)) do
@@ -187,10 +211,40 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
        %{
          source
          | module:
-             Map.put(module_map, "concept_type", existing ++ [new_concept_type(id, present)])
+             Map.put(module_map, "concept_type", existing ++ [new_concept_type(id, present)]),
+           schemas: put_schema(source.schemas, id, schema)
        }}
     end
   end
+
+  # The schema is checked in memory but stored as TOML, which writes an
+  # atom key as a string: `:level` would pass the structural-key check
+  # (it compares strings) and then fail the next load as "level". So
+  # every key, however deep, must already be a string.
+  defp non_string_key(map) when is_map(map) do
+    Enum.find_value(map, fn
+      {key, _value} when not is_binary(key) -> key
+      {_key, value} -> non_string_key(value)
+    end)
+  end
+
+  defp non_string_key(list) when is_list(list), do: Enum.find_value(list, &non_string_key/1)
+  defp non_string_key(_value), do: nil
+
+  # A nil setting (JSON null) is one not given, as for name and display
+  # template: TOML has no null, so it can't be stored. A nil type is then
+  # reported as a missing type by the load check.
+  defp drop_nils(map) when is_map(map) do
+    for {key, value} <- map, value != nil, into: %{}, do: {key, drop_nils(value)}
+  end
+
+  defp drop_nils(list) when is_list(list),
+    do: for(value <- list, value != nil, do: drop_nils(value))
+
+  defp drop_nils(value), do: value
+
+  defp put_schema(schemas, _id, nil), do: schemas
+  defp put_schema(schemas, id, schema), do: Map.put(schemas, id, schema)
 
   defp new_concept_type(id, present) do
     concept_type = %{"id" => id, "name" => present["name"]}

@@ -1,6 +1,5 @@
 defmodule ExTTRPGDev.RuleSystem.ClassLevelNodesTest do
   use ExUnit.Case, async: true
-  import ExUnit.CaptureLog
 
   alias ExTTRPGDev.RuleSystem.{Graph, Loader, Node}
   alias ExTTRPGDevTest.ClassLevelsFixture
@@ -37,10 +36,18 @@ defmodule ExTTRPGDev.RuleSystem.ClassLevelNodesTest do
            )
   end
 
+  # Without a class_concept_type a class can't take a multiclass table
+  # either, so the fixture's are taken out with it.
   test "no level nodes are added without a class_concept_type" do
     {:ok, data} =
       load_modified_fixture(fn dir ->
         ClassLevelsFixture.replace_in(dir, "module.toml", ~s(class_concept_type = "class"), "")
+        classes = Path.join(dir, "concepts/classes.toml")
+
+        classes
+        |> File.read!()
+        |> String.replace(~r/^\[class\.\w+\.multiclass\]\n(?:[^\[\n].*\n)*/m, "")
+        |> then(&File.write!(classes, &1))
 
         ClassLevelsFixture.replace_in(
           dir,
@@ -65,22 +72,20 @@ defmodule ExTTRPGDev.RuleSystem.ClassLevelNodesTest do
              end)
   end
 
-  test "a multiclass table outside the class concept type is warned about" do
-    log =
-      capture_log(fn ->
-        {:ok, _data} =
-          load_modified_fixture(fn dir ->
-            ClassLevelsFixture.replace_in(
-              dir,
-              "concepts/core.toml",
-              ~s([skill.arcana]\nname = "Arcana"),
-              ~s([skill.arcana]\nname = "Arcana"\n\n[skill.arcana.multiclass]\nprerequisite = "true")
-            )
-          end)
-      end)
-
-    assert log =~ ~s|"multiclass" table on "skill" concept(s)|
-    assert log =~ "arcana"
+  test "a multiclass table outside the class concept type fails the load" do
+    assert load_modified_fixture(fn dir ->
+             ClassLevelsFixture.replace_in(
+               dir,
+               "concepts/core.toml",
+               ~s([skill.arcana]\nname = "Arcana"),
+               ~s([skill.arcana]\nname = "Arcana"\n\n[skill.arcana.multiclass]\nprerequisite = "true")
+             )
+           end) ==
+             {:error,
+              {:invalid_metadata,
+               [
+                 ~s|skill.arcana: "multiclass" is read only on concepts of the class_concept_type, "class"|
+               ]}}
   end
 
   test "a class that authors its own level field is rejected" do

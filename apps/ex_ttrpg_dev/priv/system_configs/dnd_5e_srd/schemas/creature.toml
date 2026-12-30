@@ -1,0 +1,45 @@
+[fields.size]
+type = "enum"
+values = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]
+required = true
+label = "Size"
+
+[fields.creature_type]
+type = "string"
+required = true
+label = "Creature Type"
+
+[fields.alignment]
+type = "string"
+required = true
+label = "Alignment"
+
+[fields.hit_dice]
+type = "dice"
+required = true
+label = "Hit Dice"
+
+[fields.other_speeds]
+type = "table"
+fields = {burrow = {type = "integer", min = 0}, climb = {type = "integer", min = 0}, fly = {type = "integer", min = 0}, swim = {type = "integer", min = 0}}
+label = "Other Speeds"
+
+[fields.skill_proficiencies]
+type = "list"
+of = {type = "concept", concept_type = "skill"}
+label = "Skills"
+
+[fields.languages]
+type = "list"
+of = {type = "concept", concept_type = "language"}
+label = "Languages"
+
+[fields.traits]
+type = "list"
+of = {type = "table", fields = {name = {type = "string", required = true}, description = {type = "string", required = true}}}
+label = "Traits"
+
+[fields.actions]
+type = "list"
+of = {type = "table", fields = {name = {type = "string", required = true}, description = {type = "string", required = true}}}
+label = "Actions"

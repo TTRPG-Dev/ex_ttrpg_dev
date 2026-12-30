@@ -1,0 +1,39 @@
+# Elves are Medium. A high elf keeps that; a wood elf is still Medium but
+# faster; a sprite elf is Small, and its tiniest clan Tiny.
+[race.elf]
+name = "Elf"
+size = "Medium"
+speed = 30
+
+[race.elf.choices.subrace]
+type = "race"
+options = ["high_elf", "wood_elf", "sprite_elf"]
+
+[race.high_elf]
+name = "High Elf"
+
+[race.wood_elf]
+name = "Wood Elf"
+speed = 35
+
+[race.sprite_elf]
+name = "Sprite Elf"
+size = "Small"
+
+[race.sprite_elf.choices.clan]
+type = "race"
+options = ["thimble_clan"]
+
+[race.thimble_clan]
+name = "Thimble Clan"
+size = "Tiny"
+
+# A race that sets no size, and refines into nothing.
+[race.wanderer]
+name = "Wanderer"
+
+# A background's size is of another type's chain: it never stands in for
+# a race's.
+[background.giant_raised]
+name = "Raised by Giants"
+size = "Medium"

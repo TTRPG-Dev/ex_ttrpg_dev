@@ -1,8 +1,6 @@
 defmodule ExTTRPGDev.RuleSystem.ResourceNodesTest do
   use ExUnit.Case, async: true
 
-  import ExUnit.CaptureLog
-
   alias ExTTRPGDev.RuleSystem.{Evaluator, Graph, Loader, Node}
   alias ExTTRPGDevTest.ResourcesFixture
 
@@ -129,53 +127,25 @@ defmodule ExTTRPGDev.RuleSystem.ResourceNodesTest do
   end
 
   describe "resource keys on other concept types" do
-    test "warn that they're ignored" do
-      log =
-        capture_log(fn ->
-          ResourcesFixture.load_modified(fn dir ->
-            ResourcesFixture.replace_in(
-              dir,
-              "concepts/core.toml",
-              "[character_trait.max_hit_points]\n",
-              "[character_trait.max_hit_points]\nmax = 3\nduring = [\"short_rest\"]\n"
-            )
-          end)
-        end)
-
-      assert log =~ ~s("max" on "character_trait" concept(s\))
-      assert log =~ ~s(only "resource" concepts read it)
-      assert log =~ ~s("during" on "character_trait" concept(s\))
-      assert log =~ ~s(only "resource_action" concepts read it)
+    test "fail the load" do
+      assert ResourcesFixture.load_modified(fn dir ->
+               ResourcesFixture.replace_in(
+                 dir,
+                 "concepts/core.toml",
+                 "[character_trait.max_hit_points]\n",
+                 "[character_trait.max_hit_points]\nmax = 3\nduring = [\"short_rest\"]\n"
+               )
+             end) ==
+               {:error,
+                {:invalid_metadata,
+                 [
+                   ~s|character_trait.max_hit_points: "during" is read only on resource_action concepts|,
+                   ~s|character_trait.max_hit_points: "max" is read only on resource concepts|
+                 ]}}
     end
 
-    test "don't warn on their own types" do
-      log = capture_log(fn -> Loader.load(ResourcesFixture.path()) end)
-
-      refute log =~ ~s(only "resource" concepts read it)
-      refute log =~ ~s(only "resource_action" concepts read it)
-    end
-
-    test "don't warn when the system claims the key as custom metadata" do
-      log =
-        capture_log(fn ->
-          ResourcesFixture.load_modified(fn dir ->
-            ResourcesFixture.replace_in(
-              dir,
-              "module.toml",
-              "version = \"0.0.1\"\n",
-              "version = \"0.0.1\"\ncustom_metadata_keys = [\"max\"]\n"
-            )
-
-            ResourcesFixture.replace_in(
-              dir,
-              "concepts/core.toml",
-              "[character_trait.max_hit_points]\n",
-              "[character_trait.max_hit_points]\nmax = 3\n"
-            )
-          end)
-        end)
-
-      refute log =~ ~s("max" on "character_trait" concept(s\))
+    test "load on their own types" do
+      assert {:ok, _} = Loader.load(ResourcesFixture.path())
     end
   end
 end

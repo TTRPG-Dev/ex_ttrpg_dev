@@ -16,6 +16,7 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
   alias ExTTRPGDev.Characters.Progression
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.Expression
+  alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystem.Vocabulary
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
@@ -202,7 +203,7 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
     meta = Map.get(system.concept_metadata, key, %{})
 
     if key in additional_classes(system, character) do
-      granted = granted_keys(system.module, type)
+      granted = RuleModule.granted_keys(system.module, type)
       multiclass = Map.get(meta, Vocabulary.multiclass_key(), %{})
 
       meta
@@ -211,17 +212,6 @@ defmodule ExTTRPGDev.Characters.ClassLevels do
     else
       meta
     end
-  end
-
-  # The metadata keys a concept of `type` grants a character: those a
-  # character list collects, or a metadata contribution expands from it.
-  defp granted_keys(module, type) do
-    list_keys = Enum.map(module.character_lists, & &1.metadata_key)
-
-    contribution_keys =
-      for %{from_type: ^type, from_field: field} <- module.metadata_contributions, do: field
-
-    Enum.uniq(list_keys ++ contribution_keys)
   end
 
   @doc false

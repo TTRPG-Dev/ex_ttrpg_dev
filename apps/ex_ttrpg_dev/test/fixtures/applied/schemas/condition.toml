@@ -1,0 +1,3 @@
+[fields.damage_resistances]
+type = "list"
+of = {type = "string"}

@@ -23,6 +23,7 @@ defmodule ExTTRPGDev.RuleSystems do
   alias ExTTRPGDev.Globals
   alias ExTTRPGDev.Characters.{Character, Metadata}
   alias ExTTRPGDev.RuleSystem.{Graph, Loader, Store}
+  alias ExTTRPGDev.RuleSystem.RuleModule.ConceptType
   alias ExTTRPGDev.RuleSystems.{Bundled, Installed, LoadedSystem}
 
   @doc """
@@ -446,8 +447,13 @@ defmodule ExTTRPGDev.RuleSystems do
     it by `slug_from_name/1`.
   - `"display_template"` *(optional)* — stored as the type's
     `display.template`, e.g. `"{{name}} (Cost: {{cost}})"`.
+  - `"fields"` *(optional)* — the type's field schema, the table under
+    `fields` in `schemas/<id>.toml` (see `ExTTRPGDev.RuleSystem.FieldRules`),
+    e.g. `%{"cost" => %{"type" => "integer", "min" => 0}}`. Stored as that
+    file; left out or empty, the type has no fields. A `nil` setting, at
+    any depth, is one not given (a `nil` `"type"` is a missing type).
 
-  Values are trimmed; a `nil` or blank display template is omitted rather
+  String values are trimmed; a `nil` or blank display template is omitted rather
   than stored empty. The new type is appended after the system's existing
   ones. This is an `update_system/2`, so the same rules apply: the system
   must be modifiable and must still load afterwards.
@@ -460,7 +466,11 @@ defmodule ExTTRPGDev.RuleSystems do
     formula (`type('concept').field`): it's empty (the name has no letters
     or digits) or has letters outside ASCII.
   - `{:invalid_concept_type, reason}` for a missing name, an unknown key,
-    or a non-string value.
+    a non-string name or display template, or `"fields"` that isn't a
+    map or has a key that isn't a string, at any depth
+    (`{:not_a_string_key, "fields", key}`).
+  - `{:invalid_update, {:invalid_schema, messages}}` for fields the load
+    refuses, with every mistake, as loading the system would report them.
   - `{:not_configured, slug}`, `{:not_modifiable, :clone_required}` or
     `{:invalid_update, reason}`, as for `update_system/2`.
 
@@ -547,5 +557,32 @@ defmodule ExTTRPGDev.RuleSystems do
   """
   def load_system_for!(%Character{metadata: %Metadata{} = metadata}) do
     load_system!(metadata.rule_system, metadata.rule_system_version)
+  end
+
+  @doc """
+  A loaded system's concept type, with the fields its concepts carry
+  (`fields`, by name, as `ExTTRPGDev.RuleSystem.Field` structs; see
+  `ExTTRPGDev.RuleSystem.FieldRules`): what a form for a new concept of
+  the type asks for. A type without a schema has no fields.
+
+  Returns `{:ok, %ConceptType{}}`, or `{:error, {:unknown_concept_type,
+  type_id}}` for a type the system doesn't declare.
+
+  ## Examples
+      iex> system = ExTTRPGDev.RuleSystems.load_system!("dnd_5e_srd")
+      iex> {:ok, spell} = ExTTRPGDev.RuleSystems.concept_type(system, "spell")
+      iex> spell.fields["school"].type
+      :enum
+      iex> ExTTRPGDev.RuleSystems.concept_type(system, "potion")
+      {:error, {:unknown_concept_type, "potion"}}
+
+  """
+  @spec concept_type(LoadedSystem.t(), String.t()) ::
+          {:ok, ConceptType.t()} | {:error, {:unknown_concept_type, String.t()}}
+  def concept_type(%LoadedSystem{module: module}, type_id) when is_binary(type_id) do
+    case Enum.find(module.concept_types, &(&1.id == type_id)) do
+      nil -> {:error, {:unknown_concept_type, type_id}}
+      concept_type -> {:ok, concept_type}
+    end
   end
 end

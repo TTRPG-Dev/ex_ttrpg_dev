@@ -5,7 +5,6 @@ slug = "class_levels_test"
 version = "0.0.1"
 level_node = "character_trait('character_level').level"
 class_concept_type = "class"
-custom_metadata_keys = ["hit_die", "armor_proficiencies", "weapon_proficiencies"]
 
 [[concept_type]]
 id = "rolling_method"

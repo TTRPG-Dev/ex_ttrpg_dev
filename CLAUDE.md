@@ -65,7 +65,25 @@ files and the keys without a rules module of their own in
 `RuleSystem.Loader`, each feature's keys in its rules module
 (`RollRules`, `ResourceRules`, `GrantRules`, `AppliedRules`, `TimeRules`,
 `TableRules`, `InstanceRules`, `InventoryRules`, `ActivationRules`,
-`PcAvailability`, `WildcardContributions`, `ProgressionRules`, `OptionFilter`). Edit the format there, not here.
+`PcAvailability`, `WildcardContributions`, `ProgressionRules`, `OptionFilter`,
+`FieldRules`). Edit the format there, not here.
+
+### Field schemas
+
+A concept type declares its concepts' metadata in `schemas/<type_id>.toml`:
+each field's type (string, integer, number, boolean, dice, enum, concept,
+list, table) and whether it's required. A schema covers data only: the
+library's structural keys and node fields (mechanics) aren't in it, and a
+field can't take either's name. Any other metadata key fails the load, as
+does a structural key where nothing reads it, and config naming a
+metadata field (character lists, metadata contributions, preparation,
+`dice_field`, option filters) must name a declared one; every mistake is reported
+together. There are no conditional requirements (`required_when`): they'd
+need an expression language over metadata, and a form can offer every
+optional field instead. Format and errors: `RuleSystem.FieldRules`; the
+reader for forms is `RuleSystems.concept_type/2`. A single-value field
+refined along a chain of same-type concepts (race, then subrace) is read
+with `Characters.chain_field/4`; content-pack validation is #282.
 
 `hidden = true` (read by the CLI) keeps a concept off the character sheet,
 for intermediate nodes such as `full_caster_slots`.

@@ -1,0 +1,96 @@
+[fields.category]
+type = "enum"
+values = ["weapon", "armor", "adventuring_gear", "tool", "trade_good"]
+required = true
+label = "Category"
+
+[fields.description]
+type = "string"
+label = "Description"
+
+[fields.cost]
+type = "table"
+fields = {amount = {type = "number", min = 0, required = true}, currency = {type = "enum", values = ["cp", "sp", "ep", "gp", "pp"], required = true}}
+required = true
+label = "Cost"
+
+[fields.weight]
+type = "number"
+min = 0
+label = "Weight (lb.)"
+
+# Weapons
+[fields.weapon_category]
+type = "enum"
+values = ["simple", "martial"]
+label = "Weapon Category"
+
+[fields.weapon_type]
+type = "enum"
+values = ["melee", "ranged"]
+label = "Weapon Type"
+
+# Read by the weapon damage rolls' dice_field (concepts/roll/rolls.toml).
+[fields.damages]
+type = "list"
+of = {type = "table", fields = {dice = {type = "dice", required = true}, type = {type = "concept", concept_type = "damage_type", required = true}}}
+label = "Damage"
+
+[fields.versatile_damage]
+type = "list"
+of = {type = "table", fields = {dice = {type = "dice", required = true}, type = {type = "concept", concept_type = "damage_type", required = true}}}
+label = "Versatile Damage"
+
+[fields.properties]
+type = "list"
+of = {type = "enum", values = ["ammunition", "finesse", "heavy", "light", "loading", "reach", "special", "thrown", "two-handed", "versatile"]}
+label = "Properties"
+
+[fields.range_normal]
+type = "integer"
+min = 0
+label = "Normal Range (ft.)"
+
+[fields.range_long]
+type = "integer"
+min = 0
+label = "Long Range (ft.)"
+
+# Armor
+[fields.armor_type]
+type = "enum"
+values = ["light", "medium", "heavy", "shield"]
+label = "Armor Type"
+
+[fields.ac_base]
+type = "integer"
+min = 0
+label = "Base AC"
+
+[fields.ac_bonus]
+type = "integer"
+label = "AC Bonus"
+
+[fields.ac_dex_bonus]
+type = "boolean"
+label = "Adds Dexterity Modifier"
+
+[fields.ac_dex_max]
+type = "integer"
+min = 0
+label = "Maximum Dexterity Bonus"
+
+[fields.strength_requirement]
+type = "integer"
+min = 0
+label = "Strength Requirement"
+
+[fields.stealth_disadvantage]
+type = "boolean"
+label = "Stealth Disadvantage"
+
+# Tools
+[fields.tool_type]
+type = "enum"
+values = ["artisans_tool", "gaming_set", "kit", "musical_instrument"]
+label = "Tool Type"

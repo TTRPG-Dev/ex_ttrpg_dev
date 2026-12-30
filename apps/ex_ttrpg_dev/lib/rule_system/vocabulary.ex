@@ -59,9 +59,9 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @granted_field "granted"
   @progression_source_key "source"
 
-  # All concept metadata keys read by the library at runtime. Keys not in
-  # this set and not otherwise declared trigger a Logger.warning at load
-  # time (see Loader.warn_unknown_metadata_keys/3). Kept as a plain list;
+  # All concept metadata keys read by the library at runtime. Any other
+  # key must be a field of its type's schema, or the load fails (see
+  # FieldRules.check/2). Kept as a plain list;
   # the MapSet is built at call time because embedding a compile-time
   # MapSet literal violates its opaque type under dialyzer.
   @structural_metadata_keys ~w(

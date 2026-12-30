@@ -44,8 +44,21 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
   defmodule ConceptType do
-    @moduledoc "A declared concept type within a rule system module."
-    defstruct [:id, :name, :display_template]
+    @moduledoc """
+    A declared concept type within a rule system module.
+
+    `fields` is the type's field schema (`schemas/<id>.toml`), by field
+    name: see `ExTTRPGDev.RuleSystem.FieldRules`. Empty when the system
+    declares none for the type, which then allows structural keys only.
+    """
+    @type t :: %__MODULE__{
+            id: String.t(),
+            name: String.t() | nil,
+            display_template: String.t() | nil,
+            fields: %{String.t() => ExTTRPGDev.RuleSystem.Field.t()}
+          }
+
+    defstruct [:id, :name, :display_template, fields: %{}]
   end
 
   defmodule CharacterChoice do
@@ -60,7 +73,9 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     @moduledoc """
     Defines one named list of character attributes for display, e.g. "Languages" or "Skills".
 
-    `metadata_key` is the concept-metadata key whose values are collected.
+    `metadata_key` is the concept-metadata key whose values are collected:
+    a field of a concept type's schema (see `ExTTRPGDev.RuleSystem.FieldRules`).
+    It may be left out when `choice_concept_type` is set, to list only selections.
     `concept_type`, when set, names the type used to look up display names for those values.
     `choice_concept_type`, when set, also collects character-decision selections of that type.
     """
@@ -112,8 +127,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     character_building_choices: [],
     character_lists: [],
     display_config: nil,
-    metadata_contributions: [],
-    custom_metadata_keys: []
+    metadata_contributions: []
   ]
 
   @type t :: %__MODULE__{
@@ -131,8 +145,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
           character_building_choices: [%CharacterChoice{}],
           character_lists: [%CharacterListCategory{}],
           display_config: %DisplayConfig{} | nil,
-          metadata_contributions: [%MetadataContribution{}],
-          custom_metadata_keys: [String.t()]
+          metadata_contributions: [%MetadataContribution{}]
         }
 
   @required_keys ["name", "slug", "version"]
@@ -167,8 +180,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
          concept_types: parse_concept_types(concept_types_raw),
          character_lists: parse_character_lists(map),
          display_config: parse_display_config(map),
-         metadata_contributions: parse_metadata_contributions(metadata_contributions_raw),
-         custom_metadata_keys: Map.get(module_map, "custom_metadata_keys", [])
+         metadata_contributions: parse_metadata_contributions(metadata_contributions_raw)
        }}
     end
   end
@@ -343,6 +355,30 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
       value: mc["value"],
       label_filters: label_filters
     }
+  end
+
+  @doc """
+  The metadata keys a concept of `type` grants a character: those a
+  character list collects, or a metadata contribution expands from the
+  type. A class's `multiclass` table holds these in place of the class's
+  own (see "Class levels" in `ExTTRPGDev.RuleSystem.Loader`).
+  """
+  @spec granted_keys(t(), String.t()) :: [String.t()]
+  def granted_keys(%__MODULE__{} = module, type) do
+    list_keys = for %{metadata_key: key} when is_binary(key) <- module.character_lists, do: key
+
+    contribution_keys =
+      for %{from_type: ^type, from_field: field} <- module.metadata_contributions, do: field
+
+    Enum.uniq(list_keys ++ contribution_keys)
+  end
+
+  @doc """
+  Every declared type's field schema, by type ID (see
+  `ExTTRPGDev.RuleSystem.FieldRules`).
+  """
+  def fields_by_type(%__MODULE__{concept_types: concept_types}) do
+    Map.new(concept_types, &{&1.id, &1.fields})
   end
 
   @doc """

@@ -537,7 +537,20 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
 
   # Writes a minimal class+equipment system with label_filter-based
   # metadata_contributions for testing the expansion path.
+  defp write_schema(dir, type_id, toml) do
+    File.mkdir_p!(Path.join(dir, "schemas"))
+    File.write!(Path.join([dir, "schemas", "#{type_id}.toml"]), toml)
+  end
+
+  @weapon_proficiencies_schema """
+  [fields.weapon_proficiencies]
+  type = "list"
+  of = {type = "string"}
+  """
+
   defp write_label_filter_contribution_system(dir) do
+    write_schema(dir, "class", @weapon_proficiencies_schema)
+    write_schema(dir, "equipment", ~s([fields.weapon_category]\ntype = "string"\n))
     File.mkdir_p!(Path.join([dir, "concepts", "class"]))
     File.mkdir_p!(Path.join([dir, "concepts", "equipment"]))
 
@@ -590,6 +603,7 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
   # Writes a minimal class+equipment system with empty label_filters to test
   # the name-based fallback matching path.
   defp write_name_match_contribution_system(dir) do
+    write_schema(dir, "class", @weapon_proficiencies_schema)
     File.mkdir_p!(Path.join([dir, "concepts", "class"]))
     File.mkdir_p!(Path.join([dir, "concepts", "equipment"]))
 
@@ -655,20 +669,34 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
            "Unexpected metadata key warnings when loading dnd_5e_srd:\n#{log}"
   end
 
-  test "unknown top-level metadata key produces a warning" do
-    log =
-      capture_load_with_concept("ability", "strength", """
-      [ability.strength]
-      name = "Strength"
-      bogus_field = "this should warn"
-      """)
+  test "a metadata key its type's schema doesn't declare fails the load" do
+    result =
+      with_tmp_system(["ability"], fn dir ->
+        File.mkdir_p!(Path.join(dir, "concepts/ability"))
 
-    assert log =~ ~s(Unknown metadata key "bogus_field" on 1 "ability" concept)
-    assert log =~ "strength"
-    assert log =~ "custom_metadata_keys"
+        File.write!(Path.join(dir, "concepts/ability/attrs.toml"), """
+        [ability.strength]
+        name = "Strength"
+        bogus = true
+
+        [ability.dexterity]
+        name = "Dexterity"
+        bogus = true
+        """)
+
+        Loader.load(dir)
+      end)
+
+    assert result ==
+             {:error,
+              {:invalid_metadata,
+               [
+                 ~s|ability.dexterity: unknown field "bogus" (ability declares no fields)|,
+                 ~s|ability.strength: unknown field "bogus" (ability declares no fields)|
+               ]}}
   end
 
-  test "structural vocabulary keys do not produce warnings" do
+  test "structural vocabulary keys need no schema" do
     log =
       capture_load_with_concept("ability", "strength", """
       [ability.strength]
@@ -677,76 +705,7 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
       requires = []
       """)
 
-    refute log =~ "Unknown metadata key"
-  end
-
-  test "metadata_contributions from_field keys do not produce warnings" do
-    log =
-      with_tmp_system(["class", "equipment"], fn dir ->
-        File.write!(Path.join(dir, "module.toml"), """
-        [module]
-        name = "Test System"
-        slug = "test_system"
-        version = "0.0.1"
-
-        [[concept_type]]
-        id = "class"
-        name = "Class"
-
-        [[concept_type]]
-        id = "equipment"
-        name = "Equipment"
-
-        [[metadata_contributions]]
-        from_type = "class"
-        from_field = "weapon_proficiencies"
-        to_type = "equipment"
-        to_field = "is_proficient"
-        value = 1
-        label_filters = []
-        """)
-
-        File.mkdir_p!(Path.join(dir, "concepts/class"))
-
-        File.write!(Path.join(dir, "concepts/class/fighter.toml"), """
-        [class.fighter]
-        name = "Fighter"
-        weapon_proficiencies = ["Longsword"]
-        """)
-
-        capture_log(fn -> Loader.load!(dir) end)
-      end)
-
-    refute log =~ ~s("weapon_proficiencies")
-  end
-
-  test "custom_metadata_keys declared in module.toml suppress warnings" do
-    log =
-      with_tmp_system(fn dir ->
-        File.write!(Path.join(dir, "module.toml"), """
-        [module]
-        name = "Test System"
-        slug = "test_system"
-        version = "0.0.1"
-        custom_metadata_keys = ["my_custom_field"]
-
-        [[concept_type]]
-        id = "ability"
-        name = "Ability"
-        """)
-
-        File.mkdir_p!(Path.join(dir, "concepts/ability"))
-
-        File.write!(Path.join(dir, "concepts/ability/strength.toml"), """
-        [ability.strength]
-        name = "Strength"
-        my_custom_field = "intentional domain key"
-        """)
-
-        capture_log(fn -> Loader.load!(dir) end)
-      end)
-
-    refute log =~ "Unknown metadata key"
+    assert log == ""
   end
 
   # --- Required node field validation ---
@@ -871,6 +830,23 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
     assert %Node{steps: [[1, "one d four"]]} = data.nodes[{"class", "monk", "martial_arts"}]
   end
 
+  # Loads a roll for skills, which declare a `damage` dice field, with
+  # `dice_keys` as its dice source. Returns {captured_log, loaded_data}.
+  defp load_roll(dice_keys) do
+    with_tmp_system(["roll", "skill"], fn dir ->
+      write_schema(dir, "skill", ~s([fields.damage]\ntype = "dice"\n))
+      File.mkdir_p!(Path.join(dir, "concepts"))
+
+      File.write!(Path.join(dir, "concepts/rolls.toml"), """
+      [roll.attack]
+      target_type = "skill"
+      #{dice_keys}
+      """)
+
+      with_log(fn -> Loader.load!(dir) end)
+    end)
+  end
+
   test "roll definitions warn unless they declare exactly one valid dice source" do
     cases = [
       {~s(dice = "1d20"\ndice_field = "damage"), ~s(declares both "dice" and "dice_field")},
@@ -879,26 +855,14 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
     ]
 
     for {dice_keys, expected_warning} <- cases do
-      {log, _data} =
-        load_and_capture("roll", "attack", """
-        [roll.attack]
-        target_type = "skill"
-        #{dice_keys}
-        """)
-
+      {_data, log} = load_roll(dice_keys)
       assert log =~ expected_warning
     end
   end
 
   test "well-formed roll definitions load without warnings" do
     for dice_keys <- [~s(dice = "1d20+1"), ~s(dice_field = "damage")] do
-      {log, _data} =
-        load_and_capture("roll", "attack", """
-        [roll.attack]
-        target_type = "skill"
-        #{dice_keys}
-        """)
-
+      {_data, log} = load_roll(dice_keys)
       assert log == ""
     end
   end
@@ -912,29 +876,6 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
       """)
 
     assert log =~ ~s(Rolling method "broken" is missing required field "dice")
-  end
-
-  test "warnings group by key and type — one warning per (key, type_id) pair" do
-    log =
-      with_tmp_system(fn dir ->
-        File.mkdir_p!(Path.join(dir, "concepts/ability"))
-
-        File.write!(Path.join(dir, "concepts/ability/attrs.toml"), """
-        [ability.strength]
-        name = "Strength"
-        bogus = true
-
-        [ability.dexterity]
-        name = "Dexterity"
-        bogus = true
-        """)
-
-        capture_log(fn -> Loader.load!(dir) end)
-      end)
-
-    occurrences = log |> String.split("\n") |> Enum.count(&String.contains?(&1, ~s("bogus")))
-    assert occurrences == 1, "Expected one grouped warning for 'bogus', got #{occurrences}"
-    assert log =~ "2 \"ability\" concepts"
   end
 
   # --- Config error surfacing ---
@@ -1034,6 +975,8 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
 
         File.mkdir_p!(Path.join(dir, "concepts/class"))
         File.mkdir_p!(Path.join(dir, "concepts/equipment"))
+
+        write_schema(dir, "class", ~s([fields.weapon_proficiencies]\ntype = "string"\n))
 
         File.write!(Path.join(dir, "concepts/class/fighter.toml"), """
         [class.fighter]

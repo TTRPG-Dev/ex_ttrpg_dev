@@ -1,0 +1,52 @@
+[fields.school]
+type = "enum"
+values = ["abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"]
+required = true
+label = "School"
+
+[fields.casting_time]
+type = "string"
+required = true
+label = "Casting Time"
+
+[fields.range]
+type = "string"
+required = true
+label = "Range"
+
+[fields.duration]
+type = "string"
+required = true
+label = "Duration"
+
+[fields.verbal]
+type = "boolean"
+required = true
+label = "Verbal"
+
+[fields.somatic]
+type = "boolean"
+required = true
+label = "Somatic"
+
+[fields.material]
+type = "boolean"
+required = true
+label = "Material"
+
+[fields.concentration]
+type = "boolean"
+required = true
+label = "Concentration"
+
+[fields.ritual]
+type = "boolean"
+required = true
+label = "Ritual"
+
+# Read by the spell inventory's preparation pools (inventory_rules.toml).
+[fields.classes]
+type = "list"
+of = {type = "concept", concept_type = "class"}
+required = true
+label = "Classes"

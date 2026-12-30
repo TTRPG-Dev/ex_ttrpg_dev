@@ -1,0 +1,7 @@
+[fields.abbreviation]
+type = "string"
+label = "Abbreviation"
+
+[fields.description]
+type = "string"
+label = "Description"

@@ -1,0 +1,3 @@
+[fields.size]
+type = "enum"
+values = ["Tiny", "Small", "Medium"]

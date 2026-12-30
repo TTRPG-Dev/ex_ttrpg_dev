@@ -73,7 +73,7 @@ name = "Kobold"
 size = "Small"
 creature_type = "humanoid (kobold)"
 alignment = "lawful evil"
-hit_dice = "2d6 - 2"
+hit_dice = "2d6-2"
 languages = ["common", "draconic"]
 decisions = [
   {choice = "race", selection = "kobold"},

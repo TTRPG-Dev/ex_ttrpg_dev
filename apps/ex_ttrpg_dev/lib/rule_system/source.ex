@@ -6,6 +6,9 @@ defmodule ExTTRPGDev.RuleSystem.Source do
   - `character_building` — the decoded `character_building.toml` map, or
     `nil` if the system has none.
   - `inventory_rules` — the decoded `inventory_rules.toml` map, or `nil`.
+  - `schemas` — the decoded field schemas, by concept type ID: one file per
+    type, `schemas/<type_id>.toml` (see `ExTTRPGDev.RuleSystem.FieldRules`).
+    `%{}` when the system has none.
   - `concepts` — `{name, map}` pairs, one per concept file, in a stable
     order. `name` is the file's path relative to the system root (e.g.
     `"concepts/abilities.toml"`), kept so content can be written back to the
@@ -19,13 +22,15 @@ defmodule ExTTRPGDev.RuleSystem.Source do
   @character_building_file "character_building.toml"
   @inventory_rules_file "inventory_rules.toml"
   @concepts_glob "concepts/**/*.toml"
+  @schemas_dir "schemas"
 
-  defstruct [:module, character_building: nil, inventory_rules: nil, concepts: []]
+  defstruct [:module, character_building: nil, inventory_rules: nil, schemas: %{}, concepts: []]
 
   @type t :: %__MODULE__{
           module: map(),
           character_building: map() | nil,
           inventory_rules: map() | nil,
+          schemas: %{String.t() => map()},
           concepts: [{String.t(), map()}]
         }
 
@@ -43,12 +48,14 @@ defmodule ExTTRPGDev.RuleSystem.Source do
            read_optional(path, @character_building_file, :character_building_error),
          {:ok, inventory_rules} <-
            read_optional(path, @inventory_rules_file, :inventory_rules_error),
+         {:ok, schemas} <- read_schemas(path),
          {:ok, concepts} <- read_concepts(path) do
       {:ok,
        %__MODULE__{
          module: module,
          character_building: character_building,
          inventory_rules: inventory_rules,
+         schemas: schemas,
          concepts: concepts
        }}
     end
@@ -67,6 +74,22 @@ defmodule ExTTRPGDev.RuleSystem.Source do
       {:error, :enoent} -> {:ok, nil}
       {:error, reason} -> {:error, {error_tag, reason}}
     end
+  end
+
+  # One file per concept type, named for it. Only the directory's own
+  # files are read: a type is a flat ID, so a nested file couldn't name
+  # one.
+  defp read_schemas(path) do
+    path
+    |> Path.join(@schemas_dir <> "/*.toml")
+    |> Path.wildcard()
+    |> Enum.sort()
+    |> Enum.reduce_while({:ok, %{}}, fn file_path, {:ok, acc} ->
+      case read_toml(file_path) do
+        {:ok, map} -> {:cont, {:ok, Map.put(acc, Path.basename(file_path, ".toml"), map)}}
+        {:error, reason} -> {:halt, {:error, {:file_parse_error, file_path, reason}}}
+      end
+    end)
   end
 
   defp read_concepts(path) do
@@ -102,7 +125,7 @@ defmodule ExTTRPGDev.RuleSystem.Source do
       {@module_file, source.module},
       {@character_building_file, source.character_building},
       {@inventory_rules_file, source.inventory_rules}
-      | source.concepts
+      | schema_files(source.schemas) ++ source.concepts
     ]
     |> Enum.reject(fn {_name, map} -> is_nil(map) end)
     |> Enum.reduce_while(:ok, fn {name, map}, :ok ->
@@ -111,6 +134,12 @@ defmodule ExTTRPGDev.RuleSystem.Source do
         {:error, reason} -> {:halt, {:error, {name, reason}}}
       end
     end)
+  end
+
+  defp schema_files(schemas) do
+    schemas
+    |> Enum.sort()
+    |> Enum.map(fn {type_id, map} -> {Path.join(@schemas_dir, type_id <> ".toml"), map} end)
   end
 
   defp write_toml(file_path, map) do

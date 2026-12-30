@@ -1,0 +1,21 @@
+[fields.damage_type]
+type = "concept"
+concept_type = "damage_type"
+required = true
+label = "Damage Type"
+
+[fields.breath_weapon_area]
+type = "string"
+required = true
+label = "Breath Weapon Area"
+
+[fields.breath_weapon_save]
+type = "concept"
+concept_type = "ability"
+required = true
+label = "Breath Weapon Save"
+
+[fields.damage_resistances]
+type = "list"
+of = {type = "concept", concept_type = "damage_type"}
+label = "Damage Resistances"

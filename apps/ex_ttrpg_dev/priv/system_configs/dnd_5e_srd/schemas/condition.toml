@@ -1,0 +1,8 @@
+[fields.description]
+type = "string"
+label = "Description"
+
+[fields.damage_resistances]
+type = "list"
+of = {type = "concept", concept_type = "damage_type"}
+label = "Damage Resistances"

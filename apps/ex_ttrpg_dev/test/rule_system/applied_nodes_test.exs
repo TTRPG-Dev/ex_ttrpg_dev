@@ -56,6 +56,8 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
       end
     end
 
+    # The keys only appliable concepts take go too, since they'd fail the
+    # load anywhere else.
     test "no nodes are added for a system without appliable types" do
       {{:ok, data}, _log} =
         with_log(fn ->
@@ -66,6 +68,15 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
               ~s(appliable_concept_types = ["condition"]),
               ""
             )
+
+            for file <- ~w(concepts/conditions.toml concepts/timed_conditions.toml) do
+              path = Path.join(dir, file)
+
+              path
+              |> File.read!()
+              |> String.replace(~r/^(levels|ends_on|reduced_on|lasts) = .*\n/m, "")
+              |> then(&File.write!(path, &1))
+            end
 
             AppliedFixture.replace_in(
               dir,
@@ -97,21 +108,20 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
       end
     end
 
-    test "is warned about outside an appliable type" do
-      log =
-        capture_log(fn ->
-          {:ok, _} =
-            load_modified(fn dir ->
-              AppliedFixture.replace_in(
-                dir,
-                "concepts/core.toml",
-                ~s(name = "Soldier"),
-                ~s|name = "Soldier"\nlevels = 2|
-              )
-            end)
-        end)
-
-      assert log =~ ~s{"levels" on "background" concept(s)}
+    test "fails the load outside an appliable type" do
+      assert load_modified(fn dir ->
+               AppliedFixture.replace_in(
+                 dir,
+                 "concepts/core.toml",
+                 ~s(name = "Soldier"),
+                 ~s|name = "Soldier"\nlevels = 2|
+               )
+             end) ==
+               {:error,
+                {:invalid_metadata,
+                 [
+                   ~s|background.soldier: "levels" is read only on concepts of an appliable_concept_types type|
+                 ]}}
     end
   end
 
@@ -180,22 +190,21 @@ defmodule ExTTRPGDev.RuleSystem.AppliedNodesTest do
       assert message =~ "condition('doomed').reduced_on is set, but the concept has no levels"
     end
 
-    test "are warned about outside an appliable type" do
-      log =
-        capture_log(fn ->
-          {:ok, _} =
-            load_modified(fn dir ->
-              AppliedFixture.replace_in(
-                dir,
-                "concepts/core.toml",
-                ~s(name = "Soldier"),
-                ~s|name = "Soldier"\nends_on = ["long_rest"]\nreduced_on = []|
-              )
-            end)
-        end)
-
-      assert log =~ ~s{"ends_on" on "background" concept(s)}
-      assert log =~ ~s{"reduced_on" on "background" concept(s)}
+    test "fail the load outside an appliable type" do
+      assert load_modified(fn dir ->
+               AppliedFixture.replace_in(
+                 dir,
+                 "concepts/core.toml",
+                 ~s(name = "Soldier"),
+                 ~s|name = "Soldier"\nends_on = ["long_rest"]\nreduced_on = []|
+               )
+             end) ==
+               {:error,
+                {:invalid_metadata,
+                 [
+                   ~s|background.soldier: "ends_on" is read only on concepts of an appliable_concept_types type|,
+                   ~s|background.soldier: "reduced_on" is read only on concepts of an appliable_concept_types type|
+                 ]}}
     end
   end
 
