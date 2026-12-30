@@ -46,7 +46,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   selected into the inventory: a choice without `grants_to = "inventory"`,
   a table entry, a creature or its decisions, or a building choice reaching
   it fails the load, since any of them would make it active, its effects
-  applying with no item (`validate_required_field_selections/2`).
+  applying with no item (`validate_required_field_selections/3`).
 
   ```toml
   [equipment.cloak_of_protection]
@@ -61,8 +61,10 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   fields of that concept: how many items it may prepare
   (`class('wizard').preparation_cap`) and the highest item level it may
   prepare (`class('wizard').max_spell_level`), compared with each item
-  concept's `level_field`. Without `max_level_field`, or when the concept
-  lacks that node, nothing above level 0 is eligible. A preparation still
+  concept's `level_field`. `level_field` is optional: left out, it's the
+  inventory type's own `level_field` (see "Level fields" in
+  `ExTTRPGDev.RuleSystem.RuleModule`). Without `max_level_field`, or when
+  the concept lacks that node, nothing above level 0 is eligible. A preparation still
   naming `max_level_node`, which this replaced, fails the load with
   `{:invalid_preparation, message}`.
 
@@ -86,7 +88,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
   # The routes that make a selected concept active, which a requires_field
-  # concept may not be selected by (validate_required_field_selections/2).
+  # concept may not be selected by (validate_required_field_selections/3).
   # Inventory choices select items, a progression's picks aren't active,
   # and grants can't go to inventory types (GrantRules). A table choice
   # selects through its table's entries, checked as entries.
@@ -248,6 +250,24 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   end
 
   @doc """
+  `rules` with each preparation lacking a `level_field` given its
+  inventory type's, from `level_fields` (`RuleModule.level_fields/1`).
+  """
+  @spec with_level_fields(t(), %{String.t() => String.t()}) :: t()
+  def with_level_fields(%__MODULE__{types: types} = rules, level_fields) do
+    types =
+      Map.new(types || %{}, fn
+        {type_id, %TypeConfig{preparation: %PreparationConfig{level_field: nil} = prep} = config} ->
+          {type_id, %{config | preparation: %{prep | level_field: level_fields[type_id]}}}
+
+        entry ->
+          entry
+      end)
+
+    %{rules | types: types}
+  end
+
+  @doc """
   The activation cap formula of field `field` of inventory type `type_id`,
   or `nil` when it has none.
   """
@@ -319,9 +339,9 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   types (`GrantRules`). `:ok`, or
   `{:error, {:invalid_requires_field, message}}` for the first.
   """
-  @spec validate_required_field_selections(map(), [String.t()]) ::
+  @spec validate_required_field_selections(map(), [String.t()], %{String.t() => String.t()}) ::
           :ok | {:error, {:invalid_requires_field, String.t()}}
-  def validate_required_field_selections(concept_metadata, building_types) do
+  def validate_required_field_selections(concept_metadata, building_types, level_fields) do
     key = Vocabulary.requires_field_key()
 
     required =
@@ -329,17 +349,17 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
 
     if required == %{},
       do: :ok,
-      else: find_required_selection(concept_metadata, building_types, required)
+      else: find_required_selection(concept_metadata, {building_types, level_fields}, required)
   end
 
-  defp find_required_selection(concept_metadata, building_types, required) do
+  defp find_required_selection(concept_metadata, {building_types, level_fields}, required) do
     problem =
       concept_metadata
       |> Selections.all(building_types)
       |> Enum.filter(&(&1.route in @activating_routes))
       |> Enum.find_value(fn selection ->
         selection
-        |> Selections.concepts(concept_metadata)
+        |> Selections.concepts(concept_metadata, level_fields)
         |> Enum.find_value(&required_selection_error(selection.path, &1, required[&1]))
       end)
 

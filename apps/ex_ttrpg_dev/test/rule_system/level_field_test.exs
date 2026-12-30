@@ -1,0 +1,106 @@
+defmodule ExTTRPGDev.RuleSystem.LevelFieldTest do
+  # A concept type's level_field: what option filters and an inventory
+  # preparation compare a concept's level with.
+  use ExUnit.Case, async: true
+  alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.RuleSystem.InventoryRules
+  alias ExTTRPGDev.RuleSystem.InventoryRules.{PreparationConfig, TypeConfig}
+  alias ExTTRPGDev.RuleSystem.RuleModule
+  alias ExTTRPGDev.RuleSystem.RuleModule.ConceptType
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
+
+  @module %{"name" => "Test", "slug" => "test", "version" => "0.0.1"}
+
+  @spells %{
+    {"spell", "fire_bolt"} => %{"spell_level" => 0},
+    {"spell", "magic_missile"} => %{"spell_level" => 1},
+    {"spell", "fireball"} => %{"spell_level" => 3},
+    {"spell", "unlevelled"} => %{}
+  }
+
+  defp system(level_field) do
+    %LoadedSystem{
+      concept_metadata: @spells,
+      module: %RuleModule{concept_types: [%ConceptType{id: "spell", level_field: level_field}]}
+    }
+  end
+
+  describe "[[concept_type]] level_field" do
+    test "is read onto the concept type, and listed by type" do
+      {:ok, module} =
+        RuleModule.from_map(%{
+          "module" => @module,
+          "concept_type" => [
+            %{"id" => "spell", "level_field" => "spell_level"},
+            %{"id" => "feat"}
+          ]
+        })
+
+      assert [%ConceptType{level_field: "spell_level"}, %ConceptType{level_field: nil}] =
+               module.concept_types
+
+      assert RuleModule.level_fields(module) == %{"spell" => "spell_level"}
+    end
+
+    test "must be a string" do
+      assert RuleModule.from_map(%{
+               "module" => @module,
+               "concept_type" => [%{"id" => "spell", "level_field" => 3}]
+             }) == {:error, {:invalid_level_field, "spell", 3}}
+    end
+  end
+
+  test "a choice's filter level compares the type's level field" do
+    choice = %{"type" => "spell", "filter" => %{"level" => 0}}
+
+    assert Characters.sub_choice_options(system("spell_level"), choice) ==
+             ["fire_bolt", "unlevelled"]
+
+    assert Characters.sub_choice_options(
+             system("spell_level"),
+             put_in(choice["filter"]["level"], 1)
+           ) ==
+             ["magic_missile"]
+  end
+
+  test "a progression's level filters compare the type's level field" do
+    exact = %{"type" => "spell", "filter" => %{"level" => 1}}
+
+    ranged = %{
+      "type" => "spell",
+      "filter" => %{"min_level" => 1, "max_level_node" => "character_trait('caster').max_level"}
+    }
+
+    resolved = %{{"character_trait", "caster", "max_level"} => 3}
+
+    assert Characters.concept_options(exact, system("spell_level"), MapSet.new(), %{}) ==
+             ["magic_missile"]
+
+    assert Characters.concept_options(ranged, system("spell_level"), MapSet.new(), resolved) ==
+             ["fireball", "magic_missile"]
+  end
+
+  describe "a preparation's level_field" do
+    defp rules(level_field) do
+      %InventoryRules{
+        types: %{
+          "spell" => %TypeConfig{preparation: %PreparationConfig{level_field: level_field}},
+          "equipment" => %TypeConfig{}
+        }
+      }
+    end
+
+    test "defaults to its inventory type's" do
+      %{types: types} = InventoryRules.with_level_fields(rules(nil), %{"spell" => "spell_level"})
+      assert types["spell"].preparation.level_field == "spell_level"
+      assert types["equipment"].preparation == nil
+    end
+
+    test "is kept when named" do
+      %{types: types} =
+        InventoryRules.with_level_fields(rules("circle"), %{"spell" => "spell_level"})
+
+      assert types["spell"].preparation.level_field == "circle"
+    end
+  end
+end

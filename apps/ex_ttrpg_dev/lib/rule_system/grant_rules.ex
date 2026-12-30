@@ -266,11 +266,13 @@ defmodule ExTTRPGDev.RuleSystem.GrantRules do
   reads. Which option a character picks isn't known here, so every option
   counts (every concept of the type, for a choice without `options`); a
   choice granting to the inventory selects items, which aren't active, and
-  is left out. Only edges between `nodes` are given.
+  is left out. Only edges between `nodes` are given. Choice filters read
+  each type's level field from `level_fields` (`RuleModule.level_fields/1`).
   """
-  @spec edges(map(), map(), [Effect.t()]) :: [{Effect.node_key(), Effect.node_key()}]
-  def edges(concept_metadata, nodes, effects) do
-    gates = static_gates(concept_metadata)
+  @spec edges(map(), map(), [Effect.t()], %{String.t() => String.t()}) ::
+          [{Effect.node_key(), Effect.node_key()}]
+  def edges(concept_metadata, nodes, effects, level_fields) do
+    gates = static_gates(concept_metadata, level_fields)
     effects_by_source = Enum.group_by(effects, &source_key(&1.source))
 
     when_edges =
@@ -291,13 +293,13 @@ defmodule ExTTRPGDev.RuleSystem.GrantRules do
   end
 
   # The granted nodes each concept a grant reaches depends on.
-  defp static_gates(concept_metadata) do
+  defp static_gates(concept_metadata, level_fields) do
     concept_metadata
     |> granted_concepts()
     |> Enum.reduce(%{}, fn granted, acc ->
       gate = granted_key(granted)
 
-      concept_metadata
+      {concept_metadata, level_fields}
       |> reach([granted], %{})
       |> Enum.reduce(acc, fn key, acc -> Map.update(acc, key, [gate], &[gate | &1]) end)
     end)
@@ -305,15 +307,16 @@ defmodule ExTTRPGDev.RuleSystem.GrantRules do
 
   # The concepts reached, as keys of `seen`: a map rather than a MapSet,
   # whose opaque type dialyzer loses across the recursion.
-  defp reach(_metadata, [], seen), do: Map.keys(seen)
+  defp reach(_content, [], seen), do: Map.keys(seen)
 
-  defp reach(metadata, [key | rest], seen) do
+  # `content` is the concept metadata and the types' level fields.
+  defp reach({metadata, level_fields} = content, [key | rest], seen) do
     if Map.has_key?(seen, key),
-      do: reach(metadata, rest, seen),
+      do: reach(content, rest, seen),
       else:
         reach(
-          metadata,
-          Selections.choice_targets(metadata, key) ++ rest,
+          content,
+          Selections.choice_targets(metadata, key, level_fields) ++ rest,
           Map.put(seen, key, true)
         )
   end

@@ -186,6 +186,7 @@ defmodule ExTTRPGDev.Characters.Advancement do
     with {:ok, resolved} <- gate_nodes(system, character, choice_def) do
       context = %{
         concept_metadata: system.concept_metadata,
+        level_fields: LoadedSystem.level_fields(system),
         decisions: character.decisions,
         resolved: resolved
       }
@@ -207,7 +208,14 @@ defmodule ExTTRPGDev.Characters.Advancement do
   See `ExTTRPGDev.Characters.sub_choice_options/2` for documentation.
   """
   def sub_choice_options(system, choice_def),
-    do: SubChoices.options(system.concept_metadata, choice_def)
+    do:
+      SubChoices.options(
+        %{
+          concept_metadata: system.concept_metadata,
+          level_fields: LoadedSystem.level_fields(system)
+        },
+        choice_def
+      )
 
   defp consume_slot(pending_choice_slots, progression_id) do
     case Enum.split_while(pending_choice_slots, &(&1.progression_id != progression_id)) do

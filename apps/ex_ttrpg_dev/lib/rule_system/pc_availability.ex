@@ -64,8 +64,9 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
   Returns `:ok`, or `{:error, {:invalid_pc_available, message}}` for the
   first problem found.
   """
-  @spec validate(map(), [String.t()]) :: :ok | {:error, {:invalid_pc_available, String.t()}}
-  def validate(concept_metadata, building_types) do
+  @spec validate(map(), [String.t()], %{String.t() => String.t()}) ::
+          :ok | {:error, {:invalid_pc_available, String.t()}}
+  def validate(concept_metadata, building_types, level_fields) do
     choices =
       concept_metadata
       |> Selections.all([])
@@ -73,7 +74,7 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
 
     with :ok <- check_values(concept_metadata),
          :ok <- check_roots(concept_metadata, building_types) do
-      check_choices(concept_metadata, choices)
+      check_choices(concept_metadata, choices, level_fields)
     end
   end
 
@@ -104,17 +105,18 @@ defmodule ExTTRPGDev.RuleSystem.PcAvailability do
 
   # Choices on a concept that isn't offered, or that is instantiable (a
   # creature), aren't checked: only creatures reach them.
-  defp check_choices(concept_metadata, choices) do
+  defp check_choices(concept_metadata, choices, level_fields) do
     Enum.find_value(choices, :ok, fn %Selection{from: from} = choice ->
       meta = concept_metadata[from]
 
       if available?(meta) and not InstanceRules.instantiable?(meta),
-        do: check_choice(concept_metadata, choice)
+        do: check_choice(concept_metadata, choice, level_fields)
     end)
   end
 
-  defp check_choice(concept_metadata, %Selection{path: path, type: type} = choice) do
-    options = for {_type, id} <- Selections.concepts(choice, concept_metadata), do: id
+  defp check_choice(concept_metadata, %Selection{path: path, type: type} = choice, level_fields) do
+    options =
+      for {_type, id} <- Selections.concepts(choice, concept_metadata, level_fields), do: id
 
     if options != [] and not Enum.any?(options, &available?(concept_metadata, type, &1)) do
       error(

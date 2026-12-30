@@ -39,6 +39,18 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     `character_choice` in `character_building.toml`) can't be appliable:
     those concepts are a character's through its build, not applied to it.
     Defaults to none.
+
+  ## Level fields
+
+  - `"level_field"` *(string, optional, on a `[[concept_type]]`)* — the
+    field of the type's concepts holding their level (a spell's
+    `"spell_level"`), which option filters' `level`, `min_level` and
+    `max_level_node` compare (see `ExTTRPGDev.RuleSystem.OptionFilter`) and
+    an inventory preparation of the type reads unless it names its own
+    `level_field` (see `ExTTRPGDev.RuleSystem.InventoryRules`). Whether a
+    system calls it a level, a circle or a rank is its own vocabulary, so
+    the type names it. A candidate without it is level 0. A non-string
+    fails the load with `{:invalid_level_field, type_id, value}`.
   """
 
   alias ExTTRPGDev.RuleSystem.Vocabulary
@@ -50,15 +62,18 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     `fields` is the type's field schema (`schemas/<id>.toml`), by field
     name: see `ExTTRPGDev.RuleSystem.FieldRules`. Empty when the system
     declares none for the type, which then allows structural keys only.
+    `level_field` is the field holding its concepts' level (see "Level
+    fields" in `ExTTRPGDev.RuleSystem.RuleModule`), or `nil`.
     """
     @type t :: %__MODULE__{
             id: String.t(),
             name: String.t() | nil,
             display_template: String.t() | nil,
+            level_field: String.t() | nil,
             fields: %{String.t() => ExTTRPGDev.RuleSystem.Field.t()}
           }
 
-    defstruct [:id, :name, :display_template, fields: %{}]
+    defstruct [:id, :name, :display_template, :level_field, fields: %{}]
   end
 
   defmodule CharacterChoice do
@@ -232,7 +247,8 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
       %ConceptType{
         id: et["id"],
         name: et["name"],
-        display_template: get_in(et, ["display", "template"])
+        display_template: get_in(et, ["display", "template"]),
+        level_field: et["level_field"]
       }
     end)
   end
@@ -263,8 +279,15 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
 
   defp validate_concept_types(list) do
     case Enum.find_index(list, fn et -> is_nil(et["id"]) end) do
-      nil -> :ok
+      nil -> validate_level_fields(list)
       idx -> {:error, {:concept_type_missing_id, idx}}
+    end
+  end
+
+  defp validate_level_fields(list) do
+    case Enum.find(list, &(not (is_nil(&1["level_field"]) or is_binary(&1["level_field"])))) do
+      nil -> :ok
+      et -> {:error, {:invalid_level_field, et["id"], et["level_field"]}}
     end
   end
 
@@ -379,6 +402,17 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
   """
   def fields_by_type(%__MODULE__{concept_types: concept_types}) do
     Map.new(concept_types, &{&1.id, &1.fields})
+  end
+
+  @doc """
+  Each declared type's `level_field`, by type ID, for the types naming
+  one (see "Level fields").
+  """
+  @spec level_fields(t()) :: %{String.t() => String.t()}
+  def level_fields(%__MODULE__{concept_types: concept_types}) do
+    for %ConceptType{id: id, level_field: field} when is_binary(field) <- concept_types,
+        into: %{},
+        do: {id, field}
   end
 
   @doc """

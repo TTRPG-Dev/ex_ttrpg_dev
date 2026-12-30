@@ -16,7 +16,7 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
       selects items rather than making the concept active
     - `:table_choice` — a choice that rolls on a table (`type = "table"`);
       `options` names the table, and what it selects are the table's
-      concept entries (see `concepts/2`)
+      concept entries (see `concepts/3`)
     - `:table_entry` — a concept entry of a table (`from` is the table)
     - `:creature` — an instantiable concept (one with `fixed_values`),
       which selects itself
@@ -32,9 +32,9 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
   - `type` — the concept type selected
   - `options` — the concept ids it can select: a list, or `:any` for every
     concept of `type` (a choice without `options`, a building choice, a
-    progression). `concepts/2` expands it.
+    progression). `concepts/3` expands it.
   - `filter` — a choice's `filter` (see `ExTTRPGDev.RuleSystem.OptionFilter`),
-    which `concepts/2` applies to its options, or `nil`.
+    which `concepts/3` applies to its options, or `nil`.
 
   The metadata needn't be validated: malformed choices, entries and
   decisions are left out, for their own checks to report.
@@ -113,16 +113,17 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
   @doc """
   The concepts, as `{type_id, concept_id}`, a selection can select: its
   options, every concept of its type for `:any`, and for a table choice
-  the table's concept entries. A choice's `filter` narrows them.
+  the table's concept entries. A choice's `filter` narrows them, reading
+  each type's level field from `level_fields` (`RuleModule.level_fields/1`).
   """
-  @spec concepts(Selection.t(), map()) :: [{String.t(), term()}]
-  def concepts(%Selection{route: :table_choice, options: [table_id]}, concept_metadata),
+  @spec concepts(Selection.t(), map(), %{String.t() => String.t()}) :: [{String.t(), term()}]
+  def concepts(%Selection{route: :table_choice, options: [table_id]}, concept_metadata, _),
     do: table_entries(concept_metadata[{@table_type, table_id}])
 
-  def concepts(%Selection{type: type, filter: filter} = selection, concept_metadata) do
+  def concepts(%Selection{type: type, filter: filter} = selection, concept_metadata, level_fields) do
     selection
     |> option_ids(concept_metadata)
-    |> OptionFilter.filter_ids(type, concept_metadata, filter)
+    |> OptionFilter.filter_ids({type, level_fields[type]}, concept_metadata, filter)
     |> Enum.map(&{type, &1})
   end
 
@@ -135,13 +136,15 @@ defmodule ExTTRPGDev.RuleSystem.Selections do
   The concepts concept `key`'s choices could make active: its choices'
   and table choices' concepts. Inventory choices select items, which make
   no choices, so they're left out, as is everything `key` selects other
-  than through a choice (its grants, a progression's options).
+  than through a choice (its grants, a progression's options). Filters
+  read `level_fields`, as in `concepts/3`.
   """
-  @spec choice_targets(map(), {String.t(), String.t()}) :: [{String.t(), term()}]
-  def choice_targets(concept_metadata, key) do
+  @spec choice_targets(map(), {String.t(), String.t()}, %{String.t() => String.t()}) ::
+          [{String.t(), term()}]
+  def choice_targets(concept_metadata, key, level_fields) do
     for %Selection{route: route} = selection <- of(concept_metadata, key),
         route in [:choice, :table_choice],
-        {_type, id} = concept <- concepts(selection, concept_metadata),
+        {_type, id} = concept <- concepts(selection, concept_metadata, level_fields),
         is_binary(id),
         do: concept
   end

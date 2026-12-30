@@ -57,7 +57,7 @@ defmodule ExTTRPGDev.Characters.Progression do
               meta_with_roll,
               character.decisions,
               resolved,
-              system.concept_metadata,
+              system,
               active,
               character.pending_choice_slots
             )
@@ -71,6 +71,7 @@ defmodule ExTTRPGDev.Characters.Progression do
     context = %{
       decisions: character.decisions,
       concept_metadata: system.concept_metadata,
+      level_fields: LoadedSystem.level_fields(system),
       resolved: resolved
     }
 
@@ -190,9 +191,15 @@ defmodule ExTTRPGDev.Characters.Progression do
 
   See `ExTTRPGDev.Characters.concept_options/4` for documentation.
   """
-  def concept_options(meta, concept_metadata, active, resolved) do
+  def concept_options(
+        meta,
+        %LoadedSystem{concept_metadata: concept_metadata} = system,
+        active,
+        resolved
+      ) do
     filter = meta["filter"] || %{}
     concept_type = meta["type"]
+    level_field = LoadedSystem.level_fields(system)[concept_type]
     level_fn = level_filter(filter, resolved)
     active_in = filter["active_in"]
 
@@ -200,7 +207,7 @@ defmodule ExTTRPGDev.Characters.Progression do
     |> Enum.filter(fn {{type, _id}, concept_meta} ->
       type == concept_type and
         PcAvailability.available?(concept_meta) and
-        level_fn.(concept_meta["level"] || 0) and
+        level_fn.(OptionFilter.level_of(concept_meta, level_field)) and
         passes_active_in_filter?(concept_meta, active_in, active) and
         OptionFilter.field_includes?(concept_meta, filter["field_includes"]) and
         passes_requires?(concept_meta["requires"], resolved)
@@ -493,7 +500,7 @@ defmodule ExTTRPGDev.Characters.Progression do
          %{"required_count" => required_str} = meta,
          decisions,
          resolved,
-         concept_metadata,
+         system,
          active,
          pending_choice_slots
        ) do
@@ -509,7 +516,7 @@ defmodule ExTTRPGDev.Characters.Progression do
               meta,
               decisions,
               resolved,
-              concept_metadata,
+              system,
               active,
               pending_choice_slots,
               pending_count
@@ -530,7 +537,7 @@ defmodule ExTTRPGDev.Characters.Progression do
          _meta,
          _decisions,
          _resolved,
-         _concept_metadata,
+         _system,
          _active,
          _pending_choice_slots
        ),
@@ -541,7 +548,7 @@ defmodule ExTTRPGDev.Characters.Progression do
          meta,
          decisions,
          resolved,
-         concept_metadata,
+         system,
          active,
          pending_choice_slots,
          pending_count
@@ -555,7 +562,7 @@ defmodule ExTTRPGDev.Characters.Progression do
     capped_resolved = apply_slot_cap(resolved, meta, max_level_cap)
 
     options =
-      concept_options(meta, concept_metadata, active, capped_resolved)
+      concept_options(meta, system, active, capped_resolved)
       |> Enum.reject(&MapSet.member?(already_selected, &1))
 
     %{

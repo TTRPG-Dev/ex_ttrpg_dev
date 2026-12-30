@@ -1574,16 +1574,18 @@ defmodule ExTTRPGDev.Characters do
   defdelegate compute_pending_choice_slots(system, character), to: Progression
 
   @doc """
-  Returns the sorted concept IDs that are valid options for a selection
-  progression's metadata (`meta`), given the currently active concepts and
-  the character's resolved node values.
+  Returns the sorted concept IDs of `system` that are valid options for a
+  selection progression's metadata (`meta`), given the currently active
+  concepts and the character's resolved node values.
 
   Filters by the progression's `type`, its `filter.level`/`min_level`/
-  `max_level_node`, its `filter.active_in` and `filter.field_includes`, and
-  each candidate concept's own `requires` and `pc_available` (a concept with
-  `pc_available = false` is never an option).
+  `max_level_node` (compared with the type's `level_field`, see "Level
+  fields" in `ExTTRPGDev.RuleSystem.RuleModule`), its `filter.active_in`
+  and `filter.field_includes`, and each candidate concept's own `requires`
+  and `pc_available` (a concept with `pc_available = false` is never an
+  option).
   """
-  defdelegate concept_options(meta, concept_metadata, active, resolved), to: Progression
+  defdelegate concept_options(meta, system, active, resolved), to: Progression
 
   @doc """
   Overrides the `max_level_node` binding in `resolved` with `cap` so that

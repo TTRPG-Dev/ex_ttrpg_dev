@@ -6,6 +6,7 @@ defmodule ExTTRPGDevTest.Characters.Progression do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystems
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   defp minimal_system(effects, concept_metadata) do
     %ExTTRPGDev.RuleSystems.LoadedSystem{
@@ -607,7 +608,7 @@ defmodule ExTTRPGDevTest.Characters.Progression do
     defp feat_options(system, str_score) do
       meta = %{"type" => "feat", "required_count" => "1"}
       resolved = %{{"ability", "strength", "total_score"} => str_score}
-      Characters.concept_options(meta, system.concept_metadata, MapSet.new(), resolved)
+      Characters.concept_options(meta, system, MapSet.new(), resolved)
     end
 
     test "grappler requires STR >= 13 and ability_score_improvement is always available",
@@ -630,7 +631,9 @@ defmodule ExTTRPGDevTest.Characters.Progression do
         {"feat", "lucky"} => %{"name" => "Lucky", "pc_available" => true}
       }
 
-      assert Characters.concept_options(@feat_progression, concept_metadata, MapSet.new(), %{}) ==
+      system = %LoadedSystem{concept_metadata: concept_metadata}
+
+      assert Characters.concept_options(@feat_progression, system, MapSet.new(), %{}) ==
                ["alert", "lucky"]
     end
   end

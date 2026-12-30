@@ -48,14 +48,16 @@ defmodule ExTTRPGDevTest.RuleSystem.Selections do
           }
         }
       },
-      {"spell", "fire_bolt"} => %{"level" => 0, "classes" => ["wizard"]},
-      {"spell", "sacred_flame"} => %{"level" => 0, "classes" => ["cleric"]},
-      {"spell", "magic_missile"} => %{"level" => 1, "classes" => ["wizard"]}
+      {"spell", "fire_bolt"} => %{"spell_level" => 0, "classes" => ["wizard"]},
+      {"spell", "sacred_flame"} => %{"spell_level" => 0, "classes" => ["cleric"]},
+      {"spell", "magic_missile"} => %{"spell_level" => 1, "classes" => ["wizard"]}
     }
 
     [selection] = Selections.of(metadata, {"race", "high_elf"})
     assert selection.options == :any
-    assert Selections.concepts(selection, metadata) == [{"spell", "fire_bolt"}]
+
+    assert Selections.concepts(selection, metadata, %{"spell" => "spell_level"}) ==
+             [{"spell", "fire_bolt"}]
   end
 
   defp of_route(route),
@@ -87,7 +89,7 @@ defmodule ExTTRPGDevTest.RuleSystem.Selections do
     assert [%Selection{path: "background('acolyte').choices.bond", options: ["boons"]} = choice] =
              of_route(:table_choice)
 
-    assert Selections.concepts(choice, @metadata) == [{"feat", "lucky"}]
+    assert Selections.concepts(choice, @metadata, %{}) == [{"feat", "lucky"}]
   end
 
   test "a table's concept entries" do
@@ -128,7 +130,10 @@ defmodule ExTTRPGDevTest.RuleSystem.Selections do
              } = progression
            ] = of_route(:progression)
 
-    assert Selections.concepts(progression, @metadata) == [{"feat", "alert"}, {"feat", "lucky"}]
+    assert Selections.concepts(progression, @metadata, %{}) == [
+             {"feat", "alert"},
+             {"feat", "lucky"}
+           ]
   end
 
   test "a grant" do
@@ -143,7 +148,7 @@ defmodule ExTTRPGDevTest.RuleSystem.Selections do
   end
 
   test "choice targets are what a concept's choices could make active" do
-    assert Enum.sort(Selections.choice_targets(@metadata, {"background", "acolyte"})) == [
+    assert Enum.sort(Selections.choice_targets(@metadata, {"background", "acolyte"}, %{})) == [
              {"feat", "alert"},
              {"feat", "lucky"},
              {"skill", "insight"},
