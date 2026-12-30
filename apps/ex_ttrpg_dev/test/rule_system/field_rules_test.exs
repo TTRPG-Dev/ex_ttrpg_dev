@@ -428,6 +428,41 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
              }
     end
 
+    test "reads a declared table field as data, even with a type key of its own" do
+      damage = %{
+        "fields" => %{
+          "damage" => %{
+            "type" => "table",
+            "required" => true,
+            "fields" => %{"dice" => %{"type" => "dice"}, "type" => %{"type" => "string"}}
+          }
+        }
+      }
+
+      {:ok, data} =
+        Loader.load_source(
+          source(%{"equipment" => damage}, %{
+            "equipment" => %{"club" => %{"damage" => %{"dice" => "1d4", "type" => "bludgeoning"}}}
+          })
+        )
+
+      assert data.concept_metadata[{"equipment", "club"}]["damage"] ==
+               %{"dice" => "1d4", "type" => "bludgeoning"}
+
+      refute Map.has_key?(data.nodes, {"equipment", "club", "damage"})
+    end
+
+    test "an undeclared table with a type key is still a node" do
+      {:ok, data} =
+        Loader.load_source(
+          source(%{}, %{
+            "equipment" => %{"club" => %{"bonus" => %{"type" => "accumulator", "base" => "0"}}}
+          })
+        )
+
+      assert Map.has_key?(data.nodes, {"equipment", "club", "bonus"})
+    end
+
     test "fails on a schema that doesn't parse" do
       assert {:error, {:invalid_schema, [_]}} =
                Loader.load_source(source(%{"potion" => %{}}, %{}))

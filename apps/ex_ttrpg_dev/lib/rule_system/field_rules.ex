@@ -63,8 +63,11 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     `ExTTRPGDev.RuleSystem.Loader`). The library reads and checks those
     itself, so a schema can't declare a field of the same name.
   - Node fields (a table with a `type` of `generated`, `accumulator`,
-    `formula` or `mapping`): mechanics, not data. A schema field of the
-    same name as a node on a concept of the type fails the load.
+    `formula` or `mapping`): mechanics, not data. A field the schema
+    declares is always read as data, even a table with a `type` or
+    `formula` key of its own, so it can't also be a node; a schema field
+    of the same name as a node the library adds to the type's concepts
+    fails the load.
   - Rolling methods, whose keys are fixed: a `schemas/rolling_method.toml`
     fails the load.
 

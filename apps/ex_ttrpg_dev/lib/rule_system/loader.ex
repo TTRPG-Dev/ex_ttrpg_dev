@@ -580,10 +580,13 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     type_ids = RuleModule.concept_type_ids(rule_module)
     initial = %{nodes: %{}, rolling_methods: %{}, concept_metadata: %{}, effects: []}
 
+    # Every declared type, with its schema's fields.
+    schemas = RuleModule.fields_by_type(rule_module)
+
     with :ok <- check_concepts_are_tables(concepts, type_ids) do
       acc =
         Enum.reduce(concepts, initial, fn {_name, toml_map}, acc ->
-          process_toml_map(toml_map, acc, type_ids)
+          process_toml_map(toml_map, acc, schemas)
         end)
 
       # process_concept/4 builds `effects` by prepending each concept's effects
@@ -618,17 +621,19 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     end)
   end
 
-  defp process_toml_map(toml_map, acc, type_ids) do
+  defp process_toml_map(toml_map, acc, schemas) do
     Enum.reduce(toml_map, acc, fn {type_id, concepts}, acc ->
-      if MapSet.member?(type_ids, type_id) and is_map(concepts) do
-        process_type(type_id, concepts, acc)
-      else
-        acc
+      case schemas do
+        %{^type_id => fields} when is_map(concepts) ->
+          process_type(type_id, concepts, acc, fields)
+
+        _undeclared ->
+          acc
       end
     end)
   end
 
-  defp process_type(@rolling_method_type, concepts, acc) do
+  defp process_type(@rolling_method_type, concepts, acc, _fields) do
     rolling_methods =
       Enum.reduce(concepts, acc.rolling_methods, fn {id, fields}, rm ->
         method = parse_rolling_method(fields)
@@ -643,14 +648,15 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     %{acc | rolling_methods: rolling_methods}
   end
 
-  defp process_type(type_id, concepts, acc) do
+  defp process_type(type_id, concepts, acc, schema_fields) do
     Enum.reduce(concepts, acc, fn {concept_id, fields}, acc ->
-      process_concept(type_id, concept_id, fields, acc)
+      process_concept({type_id, schema_fields}, concept_id, fields, acc)
     end)
   end
 
-  defp process_concept(type_id, concept_id, fields, acc) when is_map(fields) do
-    {nodes, metadata, effects} = parse_concept_fields(type_id, concept_id, fields)
+  defp process_concept({type_id, _schema_fields} = type, concept_id, fields, acc)
+       when is_map(fields) do
+    {nodes, metadata, effects} = parse_concept_fields(type, concept_id, fields)
 
     %{
       acc
@@ -660,7 +666,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     }
   end
 
-  defp parse_concept_fields(type_id, concept_id, fields) do
+  defp parse_concept_fields({type_id, _schema_fields} = type, concept_id, fields) do
     Enum.reduce(fields, {%{}, %{}, []}, fn {field_name, value}, {nodes, meta, effects} ->
       cond do
         field_name == "contributes" and is_list(value) ->
@@ -671,7 +677,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
           {nodes, Map.put(meta, field_name, value), effects ++ new_effects}
 
-        node_definition?(type_id, field_name, value) ->
+        node_definition?(type, field_name, value) ->
           {add_parsed_node(nodes, {type_id, concept_id, field_name}, value), meta, effects}
 
         true ->
@@ -684,10 +690,13 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   # key the library reads on that reserved concept type: those are its own
   # structural tables, whatever keys they hold. A key that is also the name
   # of a node the loader synthesizes there (a resource's `max`) stays a
-  # node, so authoring one fails as a reserved field.
-  defp node_definition?(type_id, field_name, value) do
+  # node, so authoring one fails as a reserved field. A field the type's
+  # schema declares is data, never a node: a table field may well have a
+  # `type` key of its own (`damage = {dice = "1d4", type = "bludgeoning"}`).
+  defp node_definition?({type_id, schema_fields}, field_name, value) do
     is_map(value) and (Map.has_key?(value, "type") or Map.has_key?(value, "formula")) and
-      field_name not in structural_table_keys(type_id)
+      field_name not in structural_table_keys(type_id) and
+      not Map.has_key?(schema_fields, field_name)
   end
 
   defp structural_table_keys(type_id) do
