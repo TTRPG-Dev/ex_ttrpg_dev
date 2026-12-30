@@ -172,13 +172,17 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
 
   defp schema_from_fields(fields) when is_map(fields) do
     case non_string_key(fields) do
-      nil -> {:ok, %{"fields" => fields}}
+      nil -> fields |> drop_nils() |> present_schema()
       key -> {:error, {:invalid_concept_type, {:not_a_string_key, "fields", key}}}
     end
   end
 
   defp schema_from_fields(other),
     do: {:error, {:invalid_concept_type, {:not_a_table, "fields", other}}}
+
+  # Dropping nils can leave no fields, which is no schema, as above.
+  defp present_schema(fields) when fields == %{}, do: {:ok, nil}
+  defp present_schema(fields), do: {:ok, %{"fields" => fields}}
 
   defp fetch_concept_type_name(%{"name" => name}), do: {:ok, name}
 
@@ -226,6 +230,18 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
 
   defp non_string_key(list) when is_list(list), do: Enum.find_value(list, &non_string_key/1)
   defp non_string_key(_value), do: nil
+
+  # A nil setting (JSON null) is one not given, as for name and display
+  # template: TOML has no null, so it can't be stored. A nil type is then
+  # reported as a missing type by the load check.
+  defp drop_nils(map) when is_map(map) do
+    for {key, value} <- map, value != nil, into: %{}, do: {key, drop_nils(value)}
+  end
+
+  defp drop_nils(list) when is_list(list),
+    do: for(value <- list, value != nil, do: drop_nils(value))
+
+  defp drop_nils(value), do: value
 
   defp put_schema(schemas, _id, nil), do: schemas
   defp put_schema(schemas, id, schema), do: Map.put(schemas, id, schema)

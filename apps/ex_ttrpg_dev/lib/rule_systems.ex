@@ -450,7 +450,8 @@ defmodule ExTTRPGDev.RuleSystems do
   - `"fields"` *(optional)* — the type's field schema, the table under
     `fields` in `schemas/<id>.toml` (see `ExTTRPGDev.RuleSystem.FieldRules`),
     e.g. `%{"cost" => %{"type" => "integer", "min" => 0}}`. Stored as that
-    file; left out or empty, the type has no fields.
+    file; left out or empty, the type has no fields. A `nil` setting, at
+    any depth, is one not given (a `nil` `"type"` is a missing type).
 
   String values are trimmed; a `nil` or blank display template is omitted rather
   than stored empty. The new type is appended after the system's existing

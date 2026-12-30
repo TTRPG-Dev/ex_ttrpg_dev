@@ -118,6 +118,49 @@ defmodule ExTTRPGDev.RuleSystems.AddConceptTypeTest do
              RuleSystems.concept_type(RuleSystems.load_system!("homebrew"), "feat")
   end
 
+  test "drops nil settings at any depth, as not given" do
+    assert {:ok, "feat"} =
+             RuleSystems.add_concept_type("homebrew", %{
+               "name" => "Feat",
+               "fields" => %{
+                 "cost" => %{"type" => "integer", "label" => nil, "min" => 0},
+                 "rank" => %{"type" => "enum", "values" => ["low", nil, "high"]},
+                 "extra" => %{
+                   "type" => "table",
+                   "fields" => %{"note" => %{"type" => "string", "required" => nil}}
+                 },
+                 "unused" => nil
+               }
+             })
+
+    {:ok, source} = FileSystem.fetch("homebrew", "1.0.0")
+
+    assert source.schemas["feat"]["fields"] == %{
+             "cost" => %{"type" => "integer", "min" => 0},
+             "rank" => %{"type" => "enum", "values" => ["low", "high"]},
+             "extra" => %{"type" => "table", "fields" => %{"note" => %{"type" => "string"}}}
+           }
+  end
+
+  test "writes no schema for fields that are all nil" do
+    {:ok, "feat"} =
+      RuleSystems.add_concept_type("homebrew", %{"name" => "Feat", "fields" => %{"cost" => nil}})
+
+    {:ok, source} = FileSystem.fetch("homebrew", "1.0.0")
+    assert source.schemas == %{}
+  end
+
+  test "a nil type is a missing type, storing nothing" do
+    assert {:error, {:invalid_update, {:invalid_schema, messages}}} =
+             RuleSystems.add_concept_type("homebrew", %{
+               "name" => "Feat",
+               "fields" => %{"cost" => %{"type" => nil}}
+             })
+
+    assert messages == [~s|schemas/feat.toml: field "cost": missing required key "type"|]
+    assert concept_types("homebrew") == []
+  end
+
   test "writes no schema for empty fields" do
     {:ok, "feat"} =
       RuleSystems.add_concept_type("homebrew", %{"name" => "Feat", "fields" => %{}})
