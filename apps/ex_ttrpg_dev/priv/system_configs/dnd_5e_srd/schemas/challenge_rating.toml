@@ -1,0 +1,5 @@
+[fields.xp]
+type = "integer"
+min = 0
+required = true
+label = "XP"

@@ -1,0 +1,35 @@
+# Subclasses are class concepts too, so a class field is never required.
+[fields.hit_die]
+type = "dice"
+label = "Hit Die"
+
+[fields.armor_proficiencies]
+type = "list"
+of = {type = "string"}
+label = "Armor Proficiencies"
+
+[fields.weapon_proficiencies]
+type = "list"
+of = {type = "string"}
+label = "Weapon Proficiencies"
+
+[fields.tool_proficiencies]
+type = "list"
+of = {type = "string"}
+label = "Tool Proficiencies"
+
+# Read by the spell inventory's preparation (inventory_rules.toml).
+[fields.preparation_mode]
+type = "enum"
+values = ["all", "prepared"]
+label = "Spell Preparation"
+
+[fields.preparation_pool]
+type = "enum"
+values = ["class_spells", "spellbook"]
+label = "Spells Prepared From"
+
+[fields.always_prepared]
+type = "list"
+of = {type = "concept", concept_type = "spell"}
+label = "Always Prepared Spells"

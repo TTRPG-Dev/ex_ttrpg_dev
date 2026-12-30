@@ -1,0 +1,4 @@
+[fields.skill_proficiencies]
+type = "list"
+of = {type = "concept", concept_type = "skill"}
+label = "Skill Proficiencies"
