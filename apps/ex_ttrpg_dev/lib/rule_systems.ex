@@ -466,7 +466,8 @@ defmodule ExTTRPGDev.RuleSystems do
     or digits) or has letters outside ASCII.
   - `{:invalid_concept_type, reason}` for a missing name, an unknown key,
     a non-string name or display template, or `"fields"` that isn't a
-    map.
+    map or has a key that isn't a string, at any depth
+    (`{:not_a_string_key, "fields", key}`).
   - `{:invalid_update, {:invalid_schema, messages}}` for fields the load
     refuses, with every mistake, as loading the system would report them.
   - `{:not_configured, slug}`, `{:not_modifiable, :clone_required}` or

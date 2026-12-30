@@ -578,11 +578,28 @@ defmodule ExTTRPGDev.RuleSystems.StoreBackedTest do
             {%{"name" => "  "}, {:missing_required_key, "name"}},
             {%{"name" => "Feat", "id" => "x"}, {:unknown_key, "id"}},
             {%{"name" => 7}, {:not_a_string, "name", 7}},
-            {%{"name" => "Feat", "fields" => ["cost"]}, {:not_a_table, "fields", ["cost"]}}
+            {%{"name" => "Feat", "fields" => ["cost"]}, {:not_a_table, "fields", ["cost"]}},
+            {%{"name" => "Feat", "fields" => %{level: %{"type" => "integer"}}},
+             {:not_a_string_key, "fields", :level}},
+            {%{
+               "name" => "Feat",
+               "fields" => %{"cost" => %{"type" => "table", "fields" => %{level: %{}}}}
+             }, {:not_a_string_key, "fields", :level}}
           ] do
         assert {:error, {:invalid_concept_type, ^reason}} =
                  RuleSystems.add_concept_type("homebrew", fields)
       end
+    end
+
+    test "a refused field key stores nothing" do
+      assert {:error, {:invalid_concept_type, {:not_a_string_key, "fields", :level}}} =
+               RuleSystems.add_concept_type("homebrew", %{
+                 "name" => "Feat",
+                 "fields" => %{level: %{"type" => "integer"}}
+               })
+
+      assert concept_types("homebrew") == []
+      assert {:ok, _} = RuleSystems.load_system("homebrew")
     end
 
     test "refuses unknown and non-modifiable systems" do

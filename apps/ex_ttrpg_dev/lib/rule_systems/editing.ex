@@ -169,7 +169,13 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
   # fields either.
   defp schema_from_fields(nil), do: {:ok, nil}
   defp schema_from_fields(fields) when fields == %{}, do: {:ok, nil}
-  defp schema_from_fields(fields) when is_map(fields), do: {:ok, %{"fields" => fields}}
+
+  defp schema_from_fields(fields) when is_map(fields) do
+    case non_string_key(fields) do
+      nil -> {:ok, %{"fields" => fields}}
+      key -> {:error, {:invalid_concept_type, {:not_a_string_key, "fields", key}}}
+    end
+  end
 
   defp schema_from_fields(other),
     do: {:error, {:invalid_concept_type, {:not_a_table, "fields", other}}}
@@ -206,6 +212,20 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
        }}
     end
   end
+
+  # The schema is checked in memory but stored as TOML, which writes an
+  # atom key as a string: `:level` would pass the structural-key check
+  # (it compares strings) and then fail the next load as "level". So
+  # every key, however deep, must already be a string.
+  defp non_string_key(map) when is_map(map) do
+    Enum.find_value(map, fn
+      {key, _value} when not is_binary(key) -> key
+      {_key, value} -> non_string_key(value)
+    end)
+  end
+
+  defp non_string_key(list) when is_list(list), do: Enum.find_value(list, &non_string_key/1)
+  defp non_string_key(_value), do: nil
 
   defp put_schema(schemas, _id, nil), do: schemas
   defp put_schema(schemas, id, schema), do: Map.put(schemas, id, schema)
