@@ -38,6 +38,27 @@ defmodule ExTTRPGDev.RuleSystem.SourceTest do
     assert {:error, {:file_parse_error, ^bad, _}} = Source.read(dir)
   end
 
+  test "read/1 reads each schemas/ file as the schema of the type it's named for" do
+    dir = tmp_dir()
+    File.write!(Path.join(dir, "module.toml"), ~s([module]\nname = "X"\n))
+    File.mkdir_p!(Path.join(dir, "schemas"))
+    File.write!(Path.join(dir, "schemas/spell.toml"), ~s([fields.school]\ntype = "string"\n))
+
+    assert {:ok,
+            %Source{schemas: %{"spell" => %{"fields" => %{"school" => %{"type" => "string"}}}}}} =
+             Source.read(dir)
+  end
+
+  test "read/1 names the schema file that failed to decode" do
+    dir = tmp_dir()
+    File.write!(Path.join(dir, "module.toml"), ~s([module]\nname = "X"\n))
+    File.mkdir_p!(Path.join(dir, "schemas"))
+    bad = Path.join(dir, "schemas/spell.toml")
+    File.write!(bad, "not = = toml")
+
+    assert {:error, {:file_parse_error, ^bad, _}} = Source.read(dir)
+  end
+
   test "read/1 reports a missing module.toml" do
     assert {:error, {:module_parse_error, :enoent}} = Source.read(tmp_dir())
   end
@@ -56,6 +77,16 @@ defmodule ExTTRPGDev.RuleSystem.SourceTest do
 
     assert :ok = Source.write(source, dir)
     assert File.ls!(dir) == ["module.toml"]
+  end
+
+  test "write/2 writes each schema to schemas/<type_id>.toml" do
+    dir = tmp_dir()
+    schema = %{"fields" => %{"school" => %{"type" => "string"}}}
+    source = %Source{module: %{"module" => %{"name" => "X"}}, schemas: %{"spell" => schema}}
+
+    assert :ok = Source.write(source, dir)
+    assert File.ls!(Path.join(dir, "schemas")) == ["spell.toml"]
+    assert {:ok, %Source{schemas: %{"spell" => ^schema}}} = Source.read(dir)
   end
 
   test "Loader.load_source/1 builds the same system as Loader.load/1" do
