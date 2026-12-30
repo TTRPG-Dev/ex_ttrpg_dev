@@ -19,7 +19,7 @@ name = "Mastiff"
 size = "Medium"
 creature_type = "beast"
 alignment = "unaligned"
-hit_dice = "1d8 + 1"
+hit_dice = "1d8+1"
 skill_proficiencies = ["perception"]
 decisions = [{choice = "challenge_rating", selection = "cr_1_8"}]
 traits = [
@@ -54,7 +54,7 @@ name = "Riding Horse"
 size = "Large"
 creature_type = "beast"
 alignment = "unaligned"
-hit_dice = "2d10 + 2"
+hit_dice = "2d10+2"
 decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
 actions = [
   {name = "Hooves", description = "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 8 (2d4 + 3) bludgeoning damage."},
@@ -81,7 +81,7 @@ name = "Wolf"
 size = "Medium"
 creature_type = "beast"
 alignment = "unaligned"
-hit_dice = "2d8 + 2"
+hit_dice = "2d8+2"
 skill_proficiencies = ["perception", "stealth"]
 decisions = [{choice = "challenge_rating", selection = "cr_1_4"}]
 traits = [
@@ -126,7 +126,7 @@ name = "Brown Bear"
 size = "Large"
 creature_type = "beast"
 alignment = "unaligned"
-hit_dice = "4d10 + 12"
+hit_dice = "4d10+12"
 other_speeds = {climb = 30}
 skill_proficiencies = ["perception"]
 decisions = [{choice = "challenge_rating", selection = "cr_1"}]
@@ -171,7 +171,7 @@ name = "Mammoth"
 size = "Huge"
 creature_type = "beast"
 alignment = "unaligned"
-hit_dice = "11d12 + 55"
+hit_dice = "11d12+55"
 decisions = [{choice = "challenge_rating", selection = "cr_6"}]
 traits = [
   {name = "Trampling Charge", description = "If the mammoth moves at least 20 feet straight toward a creature and then hits it with a gore attack on the same turn, that target must succeed on a DC 18 Strength saving throw or be knocked prone. If the target is prone, the mammoth can make one stomp attack against it as a bonus action."},

@@ -27,7 +27,7 @@ defmodule ExTTRPGDev.CLI.InstanceSheetTest do
       assert sheet.details == [
                %{label: "Alignment", value: "unaligned"},
                %{label: "Creature Type", value: "beast"},
-               %{label: "Hit Dice", value: "2d8 + 2"},
+               %{label: "Hit Dice", value: "2d8+2"},
                %{label: "Size", value: "Medium"}
              ]
 
