@@ -22,7 +22,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   ## Concept files
 
-  A system is a `module.toml` plus concept files under `concepts/**/*.toml`.
+  A system is a `module.toml` plus concept files under `concepts/**/*.toml`,
+  and the field schemas of its concept types under `schemas/` (see
+  `ExTTRPGDev.RuleSystem.FieldRules`).
   Each concept is a table keyed by its type and ID. A field that's a table
   with a `type` or a `formula` is a node of the DAG (see
   `ExTTRPGDev.RuleSystem.Node`), unless it's one of the structural keys a
@@ -288,6 +290,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     Dice,
     Effect,
     Expression,
+    FieldRules,
     GrantRules,
     InstanceRules,
     InventoryRules,
@@ -332,12 +335,14 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   """
   def load_source(%Source{} = source) do
     with {:ok, rule_module} <- build_module(source),
+         {:ok, rule_module} <- put_schemas(rule_module, source.schemas),
          {:ok, data} <- build_concepts(source.concepts, rule_module),
          {:ok, data} <- add_class_level_nodes(data, rule_module),
          {:ok, data} <- add_resource_nodes(data),
          {:ok, data} <- add_applied_nodes(data, rule_module),
          {:ok, data} <- GrantRules.add_granted_nodes(data),
          {:ok, data} <- WildcardContributions.expand(data),
+         :ok <- FieldRules.check(data, RuleModule.fields_by_type(rule_module)),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
       warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
@@ -348,6 +353,18 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)
       {:ok, data |> Map.put(:module, rule_module) |> Map.put(:inventory_rules, inventory_rules)}
+    end
+  end
+
+  # Read here rather than in build_module/1, so a system whose schemas
+  # don't parse still has metadata to show.
+  defp put_schemas(rule_module, schemas) do
+    with {:ok, by_type} <-
+           FieldRules.parse_schemas(schemas, RuleModule.concept_type_ids(rule_module)) do
+      concept_types =
+        Enum.map(rule_module.concept_types, &%{&1 | fields: Map.get(by_type, &1.id)})
+
+      {:ok, %{rule_module | concept_types: concept_types}}
     end
   end
 
@@ -924,8 +941,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   defp warn_unknown_metadata_keys(concept_metadata, rule_module, inventory_rules) do
     allowed = build_allowed_keys(rule_module, inventory_rules)
+    # FieldRules.check/2 has already refused unknown keys on these.
+    with_schema = RuleModule.fields_by_type(rule_module)
 
     concept_metadata
+    |> Enum.reject(fn {{type_id, _id}, _meta} -> Map.has_key?(with_schema, type_id) end)
     |> Enum.flat_map(fn {{type_id, concept_id}, meta} ->
       meta
       |> Map.keys()

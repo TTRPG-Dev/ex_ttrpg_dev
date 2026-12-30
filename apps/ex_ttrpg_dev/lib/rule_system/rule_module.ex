@@ -44,8 +44,14 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
   alias ExTTRPGDev.RuleSystem.Vocabulary
 
   defmodule ConceptType do
-    @moduledoc "A declared concept type within a rule system module."
-    defstruct [:id, :name, :display_template]
+    @moduledoc """
+    A declared concept type within a rule system module.
+
+    `fields` is the type's field schema (`schemas/<id>.toml`), by field
+    name: see `ExTTRPGDev.RuleSystem.FieldRules`. `nil` when the system
+    declares none for the type.
+    """
+    defstruct [:id, :name, :display_template, fields: nil]
   end
 
   defmodule CharacterChoice do
@@ -343,6 +349,15 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
       value: mc["value"],
       label_filters: label_filters
     }
+  end
+
+  @doc """
+  The field schemas of the types that declare one, by type ID.
+  """
+  def fields_by_type(%__MODULE__{concept_types: concept_types}) do
+    for %ConceptType{id: id, fields: fields} <- concept_types, fields != nil, into: %{} do
+      {id, fields}
+    end
   end
 
   @doc """

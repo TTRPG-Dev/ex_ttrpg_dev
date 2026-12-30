@@ -1,0 +1,384 @@
+defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
+  use ExUnit.Case, async: true
+  import ExUnit.CaptureLog
+
+  alias ExTTRPGDev.RuleSystem.{Field, FieldRules, Loader, RuleModule, Source}
+
+  doctest FieldRules
+
+  @declared MapSet.new(~w(equipment damage_type spell rolling_method))
+
+  defp parse(fields, type_id \\ "equipment") do
+    FieldRules.parse_schemas(%{type_id => %{"fields" => fields}}, @declared)
+  end
+
+  defp schema_errors(fields, type_id \\ "equipment") do
+    {:error, {:invalid_schema, errors}} = parse(fields, type_id)
+    errors
+  end
+
+  # The metadata errors for `concepts` (`%{{type, id} => meta}`) against
+  # an equipment schema of `fields`.
+  defp metadata_errors(fields, concepts) do
+    {:ok, by_type} = parse(fields)
+    data = %{nodes: %{}, concept_metadata: concepts}
+
+    case FieldRules.check(data, by_type) do
+      :ok -> []
+      {:error, {:invalid_metadata, errors}} -> errors
+    end
+  end
+
+  defp equipment(meta), do: %{{"equipment", "sword"} => meta}
+
+  describe "parse_schemas/2" do
+    test "parses every field type, with its keys" do
+      assert {:ok, %{"equipment" => fields}} =
+               parse(%{
+                 "label" => %{"type" => "string", "label" => "Label", "required" => true},
+                 "count" => %{"type" => "integer", "min" => 0, "max" => 10},
+                 "weight" => %{"type" => "number", "min" => 0.5},
+                 "magic" => %{"type" => "boolean"},
+                 "damage" => %{"type" => "dice"},
+                 "category" => %{"type" => "enum", "values" => ["weapon", "armor"]},
+                 "damage_type" => %{"type" => "concept", "concept_type" => "damage_type"},
+                 "tags" => %{"type" => "list", "of" => %{"type" => "string"}},
+                 "cost" => %{
+                   "type" => "table",
+                   "fields" => %{"amount" => %{"type" => "integer", "required" => true}}
+                 }
+               })
+
+      assert fields["label"] == %Field{type: :string, label: "Label", required: true}
+      assert fields["count"] == %Field{type: :integer, min: 0, max: 10}
+      assert fields["weight"] == %Field{type: :number, min: 0.5}
+      assert fields["magic"] == %Field{type: :boolean}
+      assert fields["damage"] == %Field{type: :dice}
+      assert fields["category"] == %Field{type: :enum, values: ["weapon", "armor"]}
+      assert fields["damage_type"] == %Field{type: :concept, concept_type: "damage_type"}
+      assert fields["tags"] == %Field{type: :list, of: %Field{type: :string}}
+
+      assert fields["cost"] == %Field{
+               type: :table,
+               fields: %{"amount" => %Field{type: :integer, required: true}}
+             }
+    end
+
+    test "a schema with no fields parses to none" do
+      assert {:ok, %{"equipment" => %{}}} =
+               FieldRules.parse_schemas(%{"equipment" => %{}}, @declared)
+    end
+
+    test "refuses a schema for an undeclared type, or for rolling methods" do
+      assert schema_errors(%{}, "potion") == [
+               ~s|schemas/potion.toml: no concept type "potion" is declared in module.toml|
+             ]
+
+      assert schema_errors(%{}, "rolling_method") == [
+               "schemas/rolling_method.toml: rolling methods have fixed keys, so they take no schema"
+             ]
+    end
+
+    test "refuses a field named for a structural key" do
+      assert schema_errors(%{"level" => %{"type" => "integer"}}) == [
+               ~s|schemas/equipment.toml: field "level" is a structural key, which the library reads itself|
+             ]
+    end
+
+    test "refuses unknown keys of a schema and of a field" do
+      assert {:error, {:invalid_schema, errors}} =
+               FieldRules.parse_schemas(
+                 %{"equipment" => %{"fields" => %{}, "extra" => 1}},
+                 @declared
+               )
+
+      assert errors == [~s|schemas/equipment.toml: unknown key "extra" (a schema takes: fields)|]
+
+      assert schema_errors(%{"weight" => %{"type" => "string", "min" => 0}}) == [
+               ~s|schemas/equipment.toml: field "weight": unknown key "min" (a string field takes: type, required, label)|
+             ]
+    end
+
+    test "refuses a field without a known type" do
+      assert schema_errors(%{"a" => %{"label" => "A"}, "b" => %{"type" => "text"}, "c" => 3}) == [
+               ~s|schemas/equipment.toml: field "a": missing required key "type"|,
+               ~s|schemas/equipment.toml: field "b": unknown type "text" (expected one of: string, integer, number, boolean, dice, enum, concept, list, table)|,
+               ~s|schemas/equipment.toml: field "c": expected a table, got: 3|
+             ]
+    end
+
+    test "refuses bad required, label and bounds" do
+      assert schema_errors(%{
+               "a" => %{"type" => "integer", "required" => "yes", "label" => 1},
+               "b" => %{"type" => "integer", "min" => 1.5},
+               "c" => %{"type" => "number", "min" => 5, "max" => 1}
+             }) == [
+               ~s|schemas/equipment.toml: field "a": required must be true or false, got: "yes"|,
+               ~s|schemas/equipment.toml: field "a": label must be a string, got: 1|,
+               ~s|schemas/equipment.toml: field "b": min must be an integer, got: 1.5|,
+               ~s|schemas/equipment.toml: field "c": min 5 is greater than max 1|
+             ]
+    end
+
+    test "refuses an enum, concept, list or table missing what it needs" do
+      assert schema_errors(%{
+               "a" => %{"type" => "enum"},
+               "b" => %{"type" => "enum", "values" => ["x", "x"]},
+               "c" => %{"type" => "concept"},
+               "d" => %{"type" => "concept", "concept_type" => "potion"},
+               "e" => %{"type" => "list"},
+               "f" => %{"type" => "table"},
+               "g" => %{"type" => "table", "fields" => %{}}
+             }) == [
+               ~s|schemas/equipment.toml: field "a": missing required key "values"|,
+               ~s|schemas/equipment.toml: field "b": values must be distinct strings, got: ["x", "x"]|,
+               ~s|schemas/equipment.toml: field "c": missing required key "concept_type"|,
+               ~s|schemas/equipment.toml: field "d": concept_type "potion" isn't a declared type|,
+               ~s|schemas/equipment.toml: field "e": missing required key "of"|,
+               ~s|schemas/equipment.toml: field "f": missing required key "fields"|,
+               ~s|schemas/equipment.toml: field "g": fields must be a non-empty table, got: %{}|
+             ]
+    end
+
+    test "reports mistakes in nested fields with their path" do
+      assert schema_errors(%{
+               "damages" => %{
+                 "type" => "list",
+                 "of" => %{
+                   "type" => "table",
+                   "required" => true,
+                   "fields" => %{"dice" => %{"type" => "dicee"}}
+                 }
+               }
+             }) == [
+               ~s|schemas/equipment.toml: field "damages".of: unknown key "required" (a table field takes: type, fields)|,
+               ~s|schemas/equipment.toml: field "damages".of.fields.dice: unknown type "dicee" (expected one of: string, integer, number, boolean, dice, enum, concept, list, table)|
+             ]
+    end
+  end
+
+  describe "check/2" do
+    test "accepts values of every type" do
+      assert metadata_errors(
+               %{
+                 "label" => %{"type" => "string"},
+                 "count" => %{"type" => "integer", "min" => 0},
+                 "weight" => %{"type" => "number"},
+                 "magic" => %{"type" => "boolean"},
+                 "damage" => %{"type" => "dice"},
+                 "category" => %{"type" => "enum", "values" => ["weapon"]},
+                 "damage_type" => %{"type" => "concept", "concept_type" => "damage_type"},
+                 "tags" => %{"type" => "list", "of" => %{"type" => "string"}},
+                 "cost" => %{"type" => "table", "fields" => %{"amount" => %{"type" => "integer"}}}
+               },
+               %{
+                 {"damage_type", "fire"} => %{},
+                 {"equipment", "sword"} => %{
+                   "name" => "Sword",
+                   "label" => "A sword",
+                   "count" => 0,
+                   "weight" => 2.5,
+                   "magic" => false,
+                   "damage" => "1d8+1",
+                   "category" => "weapon",
+                   "damage_type" => "fire",
+                   "tags" => [],
+                   "cost" => %{"amount" => 15}
+                 }
+               }
+             ) == []
+    end
+
+    test "a dice field takes dice notation or a whole number" do
+      fields = %{"damage" => %{"type" => "dice"}}
+
+      for ok <- ["1d8", "d8", "2d6+3", "1", 1, 0] do
+        assert metadata_errors(fields, equipment(%{"damage" => ok})) == [], inspect(ok)
+      end
+
+      for bad <- ["-1", -1, "1.5", 1.5, "lots"] do
+        assert [_] = metadata_errors(fields, equipment(%{"damage" => bad})), inspect(bad)
+      end
+    end
+
+    test "a number field takes an integer or a float" do
+      fields = %{"weight" => %{"type" => "number", "max" => 3}}
+
+      assert metadata_errors(fields, equipment(%{"weight" => 3})) == []
+      assert metadata_errors(fields, equipment(%{"weight" => 2.5})) == []
+
+      assert metadata_errors(fields, equipment(%{"weight" => 3.5})) == [
+               ~s|equipment.sword: field "weight" is 3.5, expected at most 3|
+             ]
+    end
+
+    test "names the concept, field and expectation of each wrong value, all together" do
+      fields = %{
+        "label" => %{"type" => "string"},
+        "count" => %{"type" => "integer", "min" => 1},
+        "magic" => %{"type" => "boolean"},
+        "damage" => %{"type" => "dice"},
+        "category" => %{"type" => "enum", "values" => ["simple", "martial"]},
+        "damage_type" => %{"type" => "concept", "concept_type" => "damage_type"}
+      }
+
+      assert metadata_errors(
+               fields,
+               equipment(%{
+                 "label" => 3,
+                 "count" => 0,
+                 "magic" => "yes",
+                 "damage" => "2d10 + 2",
+                 "category" => "exotic",
+                 "damage_type" => "slashy"
+               })
+             ) == [
+               ~s|equipment.sword: field "category" is "exotic", expected one of: simple, martial|,
+               ~s|equipment.sword: field "count" is 0, expected at least 1|,
+               ~s|equipment.sword: field "damage" is "2d10 + 2", expected dice notation (e.g. "2d6+3") or a whole number|,
+               ~s|equipment.sword: field "damage_type" names damage_type "slashy", which isn't declared|,
+               ~s|equipment.sword: field "label" is 3, expected a string|,
+               ~s|equipment.sword: field "magic" is "yes", expected true or false|
+             ]
+    end
+
+    test "refuses unknown fields, naming the type's, and missing required ones" do
+      fields = %{
+        "category" => %{"type" => "string", "required" => true},
+        "rarity" => %{"type" => "string"}
+      }
+
+      assert metadata_errors(fields, equipment(%{"name" => "Sword", "rarty" => "rare"})) == [
+               ~s|equipment.sword: unknown field "rarty" (equipment declares: category, rarity)|,
+               ~s|equipment.sword: missing required field "category"|
+             ]
+
+      assert metadata_errors(%{}, equipment(%{"rarty" => "rare"})) == [
+               ~s|equipment.sword: unknown field "rarty" (equipment declares no fields)|
+             ]
+    end
+
+    test "checks list elements and table keys, with their path" do
+      fields = %{
+        "damages" => %{
+          "type" => "list",
+          "of" => %{
+            "type" => "table",
+            "fields" => %{
+              "dice" => %{"type" => "dice", "required" => true},
+              "type" => %{"type" => "concept", "concept_type" => "damage_type"}
+            }
+          }
+        }
+      }
+
+      assert metadata_errors(
+               fields,
+               equipment(%{
+                 "damages" => [%{"dice" => "1d8"}, %{"type" => "slashy", "colour" => 1}, 3]
+               })
+             ) == [
+               ~s|equipment.sword: unknown field "damages"[1].colour (expected: dice, type)|,
+               ~s|equipment.sword: missing required field "damages"[1].dice|,
+               ~s|equipment.sword: field "damages"[1].type names damage_type "slashy", which isn't declared|,
+               ~s|equipment.sword: field "damages"[2] is 3, expected a table|
+             ]
+
+      assert metadata_errors(fields, equipment(%{"damages" => "1d8"})) == [
+               ~s|equipment.sword: field "damages" is "1d8", expected a list|
+             ]
+    end
+
+    test "only checks concepts of types with a schema" do
+      {:ok, by_type} = parse(%{})
+      data = %{nodes: %{}, concept_metadata: %{{"spell", "light"} => %{"anything" => 1}}}
+
+      assert FieldRules.check(data, by_type) == :ok
+    end
+
+    test "refuses a schema field that is also a node" do
+      {:ok, by_type} = parse(%{"bonus" => %{"type" => "integer"}})
+
+      data = %{
+        nodes: %{{"equipment", "sword", "bonus"} => %{}, {"equipment", "axe", "bonus"} => %{}},
+        concept_metadata: %{}
+      }
+
+      assert FieldRules.check(data, by_type) ==
+               {:error,
+                {:invalid_schema,
+                 [
+                   ~s|schemas/equipment.toml: field "bonus" is also a node on equipment.axe, equipment.sword|
+                 ]}}
+    end
+  end
+
+  describe "loading a system with schemas" do
+    defp source(schemas, concepts) do
+      %Source{
+        module: %{
+          "module" => %{"name" => "Test", "slug" => "test", "version" => "0.0.1"},
+          "concept_type" => [
+            %{"id" => "equipment", "name" => "Equipment"},
+            %{"id" => "spell", "name" => "Spell"}
+          ]
+        },
+        schemas: schemas,
+        concepts: [{"concepts/all.toml", concepts}]
+      }
+    end
+
+    @equipment_schema %{"fields" => %{"weight" => %{"type" => "number", "required" => true}}}
+
+    test "puts each type's fields on its concept type" do
+      {:ok, data} =
+        Loader.load_source(
+          source(%{"equipment" => @equipment_schema}, %{
+            "equipment" => %{"sword" => %{"weight" => 3}}
+          })
+        )
+
+      assert [%{id: "equipment", fields: %{"weight" => %Field{type: :number}}}, %{fields: nil}] =
+               data.module.concept_types
+
+      assert RuleModule.fields_by_type(data.module) == %{
+               "equipment" => %{"weight" => %Field{type: :number, required: true}}
+             }
+    end
+
+    test "fails on a schema that doesn't parse" do
+      assert {:error, {:invalid_schema, [_]}} =
+               Loader.load_source(source(%{"potion" => %{}}, %{}))
+    end
+
+    test "fails on concepts that don't match their type's schema" do
+      assert Loader.load_source(
+               source(%{"equipment" => @equipment_schema}, %{
+                 "equipment" => %{"sword" => %{"weight" => "heavy"}, "axe" => %{}}
+               })
+             ) ==
+               {:error,
+                {:invalid_metadata,
+                 [
+                   ~s|equipment.axe: missing required field "weight"|,
+                   ~s|equipment.sword: field "weight" is "heavy", expected a number|
+                 ]}}
+    end
+
+    test "a type with a schema isn't also warned about, one without still is" do
+      log =
+        capture_log(fn ->
+          assert {:ok, _} =
+                   Loader.load_source(
+                     source(%{"equipment" => @equipment_schema}, %{
+                       "equipment" => %{"sword" => %{"weight" => 3}},
+                       "spell" => %{"light" => %{"school" => "evocation"}}
+                     })
+                   )
+        end)
+
+      assert log =~ ~s(Unknown metadata key "school" on 1 "spell" concept)
+      refute log =~ "weight"
+    end
+  end
+end

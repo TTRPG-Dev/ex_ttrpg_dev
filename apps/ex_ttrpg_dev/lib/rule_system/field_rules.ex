@@ -1,0 +1,533 @@
+defmodule ExTTRPGDev.RuleSystem.FieldRules do
+  @moduledoc """
+  Reads a system's field schemas and checks concept metadata against them
+  (see "Field schemas" below).
+
+  `parse_schemas/2` runs when the system is loaded, and `check/2` once its
+  concepts are read. The parsed fields are each concept type's `fields`
+  (`ExTTRPGDev.RuleSystem.RuleModule.ConceptType`), as
+  `ExTTRPGDev.RuleSystem.Field` structs.
+
+  ## Field schemas
+
+  A concept type declares the fields its concepts carry in its own file,
+  `schemas/<type_id>.toml` next to `module.toml`: the metadata a form would
+  ask for (a weapon's damage, a spell's school). Each entry under
+  `fields` names a metadata key and says what it holds:
+
+  ```toml
+  # schemas/equipment.toml
+  [fields.category]
+  type = "enum"
+  values = ["weapon", "armor", "adventuring_gear", "tool", "trade_good"]
+  required = true
+  label = "Category"
+
+  [fields.weight]
+  type = "number"
+  min = 0
+
+  [fields.damages]
+  type = "list"
+  of = {type = "table", fields = {dice = {type = "dice", required = true}, type = {type = "concept", concept_type = "damage_type", required = true}}}
+  ```
+
+  Keys of a field:
+
+  - `"type"` *(string, required)* — one of:
+    - `"string"`, `"boolean"`.
+    - `"integer"`, `"number"` (an integer or a float), with optional
+      `"min"` and `"max"` bounds, inclusive.
+    - `"dice"` — dice notation, as `ExTTRPGDev.RuleSystem.Dice.parse/1`
+      reads it (`"2d6+3"`, `"d8"`), or a whole number, as an integer or a
+      string: a flat amount, which a roll's `dice_field` reads as one too
+      (the SRD blowgun's `"1"` piercing damage).
+    - `"enum"` — a string from `"values"` *(non-empty list of strings,
+      required)*.
+    - `"concept"` — the ID of a concept of `"concept_type"` *(string,
+      required: a declared concept type)*. The concept must exist.
+    - `"list"` — a list whose elements are each an `"of"` *(field,
+      required)*: a field without `"required"` or `"label"`, which mean
+      nothing for an element.
+    - `"table"` — a table whose keys are its `"fields"` *(table of
+      fields, required)*. A key it doesn't declare is refused, as on a
+      concept.
+  - `"required"` *(boolean, optional, default `false`)* — every concept
+    of the type (or every table, for a table's field) must set it.
+  - `"label"` *(string, optional)* — a display name.
+
+  What a schema doesn't cover:
+
+  - The library's structural keys (`name`, `hidden`, `pc_available`,
+    `contributes`, `choices`, `levels` and the rest listed in
+    `ExTTRPGDev.RuleSystem.Loader`). The library reads and checks those
+    itself, so a schema can't declare a field of the same name.
+  - Node fields (a table with a `type` of `generated`, `accumulator`,
+    `formula` or `mapping`): mechanics, not data. A schema field of the
+    same name as a node on a concept of the type fails the load.
+  - Rolling methods, whose keys are fixed: a `schemas/rolling_method.toml`
+    fails the load.
+
+  A type with a schema allows no other metadata keys: a concept setting
+  one fails the load. There are no conditional requirements (a
+  `weapon_category` required only when `category` is `"weapon"`): they
+  would need an expression language over metadata, and a form can offer
+  every optional field instead. Adding them later wouldn't break a schema.
+
+  ## Errors
+
+  Every mistake is reported, not only the first. A schema that can't be
+  read fails the load with `{:invalid_schema, messages}`:
+
+  ```
+  schemas/equipment.toml: field "weight": unknown type "num" (expected one of: string, integer, ...)
+  schemas/equipment.toml: field "level" is a structural key, which the library reads itself
+  ```
+
+  Concepts that don't match their type's schema fail it with
+  `{:invalid_metadata, messages}`, each naming the concept, the field and
+  what was expected:
+
+  ```
+  equipment.naveket: field "weapon_category" is "exotic", expected one of: simple, martial
+  equipment.naveket: field "damages"[0].type names damage_type "slashy", which isn't declared
+  equipment.naveket: unknown field "rarty" (equipment declares: category, cost, damages, rarity)
+  equipment.naveket: missing required field "category"
+  ```
+  """
+
+  alias ExTTRPGDev.RuleSystem.{Dice, Field, Vocabulary}
+
+  # Bound at compile time, as in the Loader: see the comment there on
+  # dialyzer and cross-module MapSets.
+  @structural_keys MapSet.new(Vocabulary.structural_metadata_keys())
+  @rolling_method_type Vocabulary.rolling_method_type()
+
+  @types ~w(string integer number boolean dice enum concept list table)
+  @type_keys %{
+    "integer" => ~w(min max),
+    "number" => ~w(min max),
+    "enum" => ~w(values),
+    "concept" => ~w(concept_type),
+    "list" => ~w(of),
+    "table" => ~w(fields)
+  }
+
+  @typedoc "A concept type's fields, by name."
+  @type fields :: %{String.t() => Field.t()}
+
+  @doc """
+  Parses every schema of a source (`schemas/<type_id>.toml`, decoded, by
+  type ID) for a system declaring the concept types `declared`. Returns
+  `{:ok, %{type_id => fields}}`, or `{:error, {:invalid_schema, messages}}`
+  with every mistake found.
+
+  ## Examples
+
+      iex> ExTTRPGDev.RuleSystem.FieldRules.parse_schemas(
+      ...>   %{"spell" => %{"fields" => %{"school" => %{"type" => "string", "required" => true}}}},
+      ...>   MapSet.new(["spell"])
+      ...> )
+      {:ok, %{"spell" => %{"school" => %ExTTRPGDev.RuleSystem.Field{type: :string, required: true}}}}
+
+      iex> ExTTRPGDev.RuleSystem.FieldRules.parse_schemas(
+      ...>   %{"spell" => %{"fields" => %{"school" => %{"type" => "text"}}}},
+      ...>   MapSet.new(["spell"])
+      ...> )
+      {:error, {:invalid_schema, [~s|schemas/spell.toml: field "school": unknown type "text" (expected one of: string, integer, number, boolean, dice, enum, concept, list, table)|]}}
+
+  """
+  @spec parse_schemas(%{String.t() => map()}, MapSet.t()) ::
+          {:ok, %{String.t() => fields()}} | {:error, {:invalid_schema, [String.t()]}}
+  def parse_schemas(schemas, declared) do
+    results = schemas |> Enum.sort() |> Enum.map(&parse_schema(&1, declared))
+
+    case Enum.flat_map(results, &schema_errors/1) do
+      [] -> {:ok, Map.new(results, fn {:ok, type_id, fields} -> {type_id, fields} end)}
+      errors -> {:error, {:invalid_schema, errors}}
+    end
+  end
+
+  defp schema_errors({:ok, _type_id, _fields}), do: []
+  defp schema_errors({:error, errors}), do: errors
+
+  defp parse_schema({type_id, schema}, declared) do
+    file = "schemas/#{type_id}.toml"
+
+    cond do
+      not MapSet.member?(declared, type_id) ->
+        {:error, ["#{file}: no concept type #{inspect(type_id)} is declared in module.toml"]}
+
+      type_id == @rolling_method_type ->
+        {:error, ["#{file}: rolling methods have fixed keys, so they take no schema"]}
+
+      true ->
+        parse_schema_fields(file, type_id, schema, declared)
+    end
+  end
+
+  defp parse_schema_fields(file, type_id, schema, declared) do
+    unknown =
+      for key <- schema |> Map.keys() |> Enum.sort(),
+          key != "fields",
+          do: "#{file}: unknown key #{inspect(key)} (a schema takes: fields)"
+
+    {fields, errors} = parse_top_fields(file, Map.get(schema, "fields", %{}), declared)
+
+    case unknown ++ errors do
+      [] -> {:ok, type_id, fields}
+      all -> {:error, all}
+    end
+  end
+
+  defp parse_top_fields(file, specs, declared) when is_map(specs) do
+    collect_fields(specs, fn name, spec ->
+      path = "#{file}: field #{inspect(name)}"
+
+      if MapSet.member?(@structural_keys, name),
+        do: {:error, ["#{path} is a structural key, which the library reads itself"]},
+        else: parse_field(spec, path, declared, false)
+    end)
+  end
+
+  defp parse_top_fields(file, other, _declared),
+    do: {%{}, ["#{file}: fields must be a table, got: #{inspect(other)}"]}
+
+  # `element?` is true for a list's `of`, which can't be required or
+  # labelled: those belong to the list.
+  defp parse_field(%{"type" => type} = spec, path, declared, element?) when type in @types do
+    allowed = allowed_keys(type, element?)
+
+    unknown =
+      for key <- spec |> Map.keys() |> Enum.sort(),
+          key not in allowed,
+          do:
+            "#{path}: unknown key #{inspect(key)} (a #{type} field takes: #{Enum.join(allowed, ", ")})"
+
+    {field, errors} = build_field(type, spec, path, declared)
+
+    case unknown ++ common_errors(spec, path) ++ errors do
+      [] -> {:ok, field}
+      all -> {:error, all}
+    end
+  end
+
+  defp parse_field(%{"type" => type}, path, _declared, _element?) do
+    {:error,
+     ["#{path}: unknown type #{inspect(type)} (expected one of: #{Enum.join(@types, ", ")})"]}
+  end
+
+  defp parse_field(spec, path, _declared, _element?) when is_map(spec),
+    do: {:error, ["#{path}: missing required key \"type\""]}
+
+  defp parse_field(spec, path, _declared, _element?),
+    do: {:error, ["#{path}: expected a table, got: #{inspect(spec)}"]}
+
+  defp allowed_keys(type, true), do: ["type" | Map.get(@type_keys, type, [])]
+  defp allowed_keys(type, false), do: ~w(type required label) ++ Map.get(@type_keys, type, [])
+
+  defp common_errors(spec, path) do
+    required =
+      case Map.get(spec, "required", false) do
+        flag when is_boolean(flag) -> []
+        other -> ["#{path}: required must be true or false, got: #{inspect(other)}"]
+      end
+
+    label =
+      case Map.get(spec, "label") do
+        label when is_binary(label) or is_nil(label) -> []
+        other -> ["#{path}: label must be a string, got: #{inspect(other)}"]
+      end
+
+    required ++ label
+  end
+
+  defp build_field(type, spec, path, declared) do
+    field = %Field{
+      type: String.to_existing_atom(type),
+      required: Map.get(spec, "required", false) == true,
+      label: if(is_binary(spec["label"]), do: spec["label"])
+    }
+
+    build_typed(field, spec, path, declared)
+  end
+
+  defp build_typed(%Field{type: type} = field, spec, path, _declared)
+       when type in [:integer, :number] do
+    bound? = if type == :integer, do: &is_integer/1, else: &is_number/1
+    noun = if type == :integer, do: "an integer", else: "a number"
+
+    errors =
+      for key <- ~w(min max),
+          value = spec[key],
+          value != nil and not bound?.(value),
+          do: "#{path}: #{key} must be #{noun}, got: #{inspect(value)}"
+
+    errors =
+      if errors == [] and is_number(spec["min"]) and is_number(spec["max"]) and
+           spec["min"] > spec["max"],
+         do: ["#{path}: min #{spec["min"]} is greater than max #{spec["max"]}"],
+         else: errors
+
+    {%{field | min: spec["min"], max: spec["max"]}, errors}
+  end
+
+  defp build_typed(%Field{type: :enum} = field, spec, path, _declared) do
+    case spec["values"] do
+      [_ | _] = values ->
+        if Enum.all?(values, &is_binary/1) and Enum.uniq(values) == values,
+          do: {%{field | values: values}, []},
+          else: {field, ["#{path}: values must be distinct strings, got: #{inspect(values)}"]}
+
+      nil ->
+        {field, ["#{path}: missing required key \"values\""]}
+
+      other ->
+        {field, ["#{path}: values must be a non-empty list of strings, got: #{inspect(other)}"]}
+    end
+  end
+
+  defp build_typed(%Field{type: :concept} = field, spec, path, declared) do
+    case spec["concept_type"] do
+      nil ->
+        {field, ["#{path}: missing required key \"concept_type\""]}
+
+      type_id when is_binary(type_id) ->
+        if MapSet.member?(declared, type_id),
+          do: {%{field | concept_type: type_id}, []},
+          else: {field, ["#{path}: concept_type #{inspect(type_id)} isn't a declared type"]}
+
+      other ->
+        {field, ["#{path}: concept_type must be a string, got: #{inspect(other)}"]}
+    end
+  end
+
+  defp build_typed(%Field{type: :list} = field, spec, path, declared) do
+    case spec["of"] do
+      nil ->
+        {field, ["#{path}: missing required key \"of\""]}
+
+      of ->
+        case parse_field(of, "#{path}.of", declared, true) do
+          {:ok, element} -> {%{field | of: element}, []}
+          {:error, errors} -> {field, errors}
+        end
+    end
+  end
+
+  defp build_typed(%Field{type: :table} = field, spec, path, declared) do
+    case spec["fields"] do
+      specs when is_map(specs) and map_size(specs) > 0 ->
+        {fields, errors} = parse_table_fields(specs, path, declared)
+        {%{field | fields: fields}, errors}
+
+      nil ->
+        {field, ["#{path}: missing required key \"fields\""]}
+
+      other ->
+        {field, ["#{path}: fields must be a non-empty table, got: #{inspect(other)}"]}
+    end
+  end
+
+  defp build_typed(field, _spec, _path, _declared), do: {field, []}
+
+  defp parse_table_fields(specs, path, declared) do
+    collect_fields(specs, &parse_field(&2, "#{path}.fields.#{&1}", declared, false))
+  end
+
+  # Parses each of `specs` with `parse_fun` (name, spec), returning the
+  # fields that parsed and every error, in name order.
+  defp collect_fields(specs, parse_fun) do
+    specs
+    |> Enum.sort()
+    |> Enum.reduce({%{}, []}, fn {name, spec}, {fields, errors} ->
+      case parse_fun.(name, spec) do
+        {:ok, field} -> {Map.put(fields, name, field), errors}
+        {:error, field_errors} -> {fields, errors ++ field_errors}
+      end
+    end)
+  end
+
+  @doc """
+  Checks a loaded system's concepts against the schemas in
+  `fields_by_type` (`%{type_id => fields}`; a type without a schema isn't
+  checked). Returns `:ok`, `{:error, {:invalid_schema, messages}}` when a
+  schema field shares its name with a node, or `{:error,
+  {:invalid_metadata, messages}}` with every mistake in the concepts'
+  metadata.
+
+  ## Examples
+
+      iex> alias ExTTRPGDev.RuleSystem.{Field, FieldRules}
+      iex> fields = %{"spell" => %{"school" => %Field{type: :enum, values: ["evocation"], required: true}}}
+      iex> data = %{nodes: %{}, concept_metadata: %{{"spell", "light"} => %{"school" => "evocation"}}}
+      iex> FieldRules.check(data, fields)
+      :ok
+      iex> data = %{nodes: %{}, concept_metadata: %{{"spell", "light"} => %{"name" => "Light", "colour" => 3}}}
+      iex> FieldRules.check(data, fields)
+      {:error, {:invalid_metadata, [
+        ~s|spell.light: unknown field "colour" (spell declares: school)|,
+        ~s|spell.light: missing required field "school"|
+      ]}}
+
+  """
+  @spec check(%{nodes: map(), concept_metadata: map()}, %{String.t() => fields()}) ::
+          :ok | {:error, {:invalid_schema | :invalid_metadata, [String.t()]}}
+  def check(%{nodes: nodes, concept_metadata: concept_metadata}, fields_by_type) do
+    with :ok <- check_node_collisions(nodes, fields_by_type) do
+      case validate_metadata(concept_metadata, fields_by_type) do
+        [] -> :ok
+        errors -> {:error, {:invalid_metadata, errors}}
+      end
+    end
+  end
+
+  defp check_node_collisions(nodes, fields_by_type) do
+    nodes
+    |> Map.keys()
+    |> Enum.filter(fn {type_id, _id, field} ->
+      Map.has_key?(fields_by_type[type_id] || %{}, field)
+    end)
+    |> Enum.group_by(fn {type_id, _id, field} -> {type_id, field} end, &elem(&1, 1))
+    |> Enum.sort()
+    |> Enum.map(fn {{type_id, field}, ids} ->
+      "schemas/#{type_id}.toml: field #{inspect(field)} is also a node on " <>
+        Enum.map_join(Enum.sort(ids), ", ", &"#{type_id}.#{&1}")
+    end)
+    |> case do
+      [] -> :ok
+      errors -> {:error, {:invalid_schema, errors}}
+    end
+  end
+
+  defp validate_metadata(concept_metadata, fields_by_type) do
+    concepts = concept_metadata |> Map.keys() |> MapSet.new()
+
+    for {{type_id, id}, meta} <- Enum.sort(concept_metadata),
+        fields = fields_by_type[type_id],
+        fields != nil,
+        message <- concept_errors(meta, fields, type_id, concepts),
+        do: "#{type_id}.#{id}: #{message}"
+  end
+
+  defp concept_errors(meta, fields, type_id, concepts) do
+    unknown =
+      for key <- meta |> Map.keys() |> Enum.sort(),
+          not MapSet.member?(@structural_keys, key),
+          not Map.has_key?(fields, key),
+          do: "unknown field #{inspect(key)} (#{declares(type_id, fields)})"
+
+    unknown ++ fields_errors(meta, fields, &inspect/1, concepts)
+  end
+
+  defp declares(type_id, fields) when map_size(fields) == 0, do: "#{type_id} declares no fields"
+
+  defp declares(type_id, fields),
+    do: "#{type_id} declares: #{fields |> Map.keys() |> Enum.sort() |> Enum.join(", ")}"
+
+  # The errors for every declared field of `map`, a concept's metadata or
+  # a table value. `path` renders a field's name as it's shown in a
+  # message: `"damages"` at the top, `"damages"[0].dice` inside a table.
+  defp fields_errors(map, fields, path, concepts) do
+    for {name, field} <- Enum.sort(fields),
+        message <- field_errors(Map.get(map, name), field, path.(name), concepts),
+        do: message
+  end
+
+  defp field_errors(nil, %Field{required: true}, path, _concepts),
+    do: ["missing required field #{path}"]
+
+  defp field_errors(nil, _field, _path, _concepts), do: []
+  defp field_errors(value, field, path, concepts), do: value_errors(value, field, path, concepts)
+
+  defp value_errors(value, %Field{type: :string}, _path, _concepts) when is_binary(value), do: []
+
+  defp value_errors(value, %Field{type: :boolean}, _path, _concepts) when is_boolean(value),
+    do: []
+
+  defp value_errors(value, %Field{type: :integer} = field, path, _concepts)
+       when is_integer(value),
+       do: bound_errors(value, field, path)
+
+  defp value_errors(value, %Field{type: :number} = field, path, _concepts) when is_number(value),
+    do: bound_errors(value, field, path)
+
+  defp value_errors(value, %Field{type: :dice}, _path, _concepts)
+       when is_integer(value) and value >= 0,
+       do: []
+
+  defp value_errors(value, %Field{type: :dice} = field, path, _concepts) when is_binary(value) do
+    if dice_notation?(value), do: [], else: mismatch(value, field, path)
+  end
+
+  defp value_errors(value, %Field{type: :enum, values: values}, path, _concepts)
+       when is_binary(value) do
+    if value in values,
+      do: [],
+      else: ["field #{path} is #{inspect(value)}, expected one of: #{Enum.join(values, ", ")}"]
+  end
+
+  defp value_errors(value, %Field{type: :concept, concept_type: type_id}, path, concepts)
+       when is_binary(value) do
+    if MapSet.member?(concepts, {type_id, value}),
+      do: [],
+      else: ["field #{path} names #{type_id} #{inspect(value)}, which isn't declared"]
+  end
+
+  defp value_errors(value, %Field{type: :list, of: element}, path, concepts)
+       when is_list(value) do
+    value
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {item, index} ->
+      value_errors(item, element, "#{path}[#{index}]", concepts)
+    end)
+  end
+
+  defp value_errors(value, %Field{type: :table, fields: fields}, path, concepts)
+       when is_map(value) do
+    unknown =
+      for key <- value |> Map.keys() |> Enum.sort(),
+          not Map.has_key?(fields, key),
+          do:
+            "unknown field #{path}.#{key} (expected: #{fields |> Map.keys() |> Enum.sort() |> Enum.join(", ")})"
+
+    unknown ++ fields_errors(value, fields, &"#{path}.#{&1}", concepts)
+  end
+
+  defp value_errors(value, field, path, _concepts), do: mismatch(value, field, path)
+
+  defp dice_notation?(value) do
+    case {Integer.parse(value), Dice.parse(value)} do
+      {{amount, ""}, _dice} -> amount >= 0
+      {_not_whole, {:ok, _dice}} -> true
+      _neither -> false
+    end
+  end
+
+  defp mismatch(value, field, path),
+    do: ["field #{path} is #{inspect(value)}, expected #{expectation(field)}"]
+
+  defp expectation(%Field{type: :string}), do: "a string"
+  defp expectation(%Field{type: :integer}), do: "an integer"
+  defp expectation(%Field{type: :number}), do: "a number"
+  defp expectation(%Field{type: :boolean}), do: "true or false"
+  defp expectation(%Field{type: :dice}), do: "dice notation (e.g. \"2d6+3\") or a whole number"
+  defp expectation(%Field{type: :enum, values: values}), do: "one of: #{Enum.join(values, ", ")}"
+  defp expectation(%Field{type: :concept, concept_type: type_id}), do: "a #{type_id} ID"
+  defp expectation(%Field{type: :list}), do: "a list"
+  defp expectation(%Field{type: :table}), do: "a table"
+
+  defp bound_errors(value, %Field{min: min, max: max}, path) do
+    below_min(value, min, path) ++ above_max(value, max, path)
+  end
+
+  defp below_min(value, min, path) when is_number(min) and value < min,
+    do: ["field #{path} is #{inspect(value)}, expected at least #{min}"]
+
+  defp below_min(_value, _min, _path), do: []
+
+  defp above_max(value, max, path) when is_number(max) and value > max,
+    do: ["field #{path} is #{inspect(value)}, expected at most #{max}"]
+
+  defp above_max(_value, _max, _path), do: []
+end
