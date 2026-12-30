@@ -307,6 +307,35 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
       assert FieldRules.check(data, module) == :ok
     end
 
+    test "checks a class's multiclass granted lists against the class schema" do
+      module = %{
+        rule_module(%{"tools" => %{"type" => "list", "of" => %{"type" => "string"}}})
+        | class_concept_type: "equipment"
+      }
+
+      data = %{
+        nodes: %{},
+        concept_metadata: %{
+          {"equipment", "sword"} => %{
+            "multiclass" => %{
+              "prerequisite" => "true",
+              "choices" => [],
+              "tools" => "Thieves' Tools",
+              "armour" => ["Shield"]
+            }
+          }
+        }
+      }
+
+      assert FieldRules.check(data, module) ==
+               {:error,
+                {:invalid_metadata,
+                 [
+                   ~s|equipment.sword: unknown field "multiclass".armour (equipment declares: tools)|,
+                   ~s|equipment.sword: field "multiclass".tools is "Thieves' Tools", expected a list|
+                 ]}}
+    end
+
     test "checks list elements and table keys, with their path" do
       fields = %{
         "damages" => %{

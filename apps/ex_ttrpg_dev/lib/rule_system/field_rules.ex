@@ -82,7 +82,12 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   - `multiclass` on a concept not of the `class_concept_type`;
   - `levels`, `ends_on`, `reduced_on` and `lasts` on a concept not of an
     `appliable_concept_types` type;
-  - `decisions` on a concept without `fixed_values`. There are no conditional requirements (a
+  - `decisions` on a concept without `fixed_values`.
+
+  A class's `multiclass` table (see "Class levels" in
+  `ExTTRPGDev.RuleSystem.Loader`) may also hold the class's granted
+  lists, read in place of the class's own: each must be a field of the
+  class type's schema, holding what the field holds. There are no conditional requirements (a
   `weapon_category` required only when `category` is `"weapon"`): they
   would need an expression language over metadata, and a form can offer
   every optional field instead. Adding them later wouldn't break a schema.
@@ -590,8 +595,34 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
       |> Enum.sort()
       |> Enum.flat_map(&key_errors(&1, meta, {type_id, fields}, placement))
 
-    key_errors ++ fields_errors(meta, fields, &inspect/1, concepts)
+    key_errors ++
+      fields_errors(meta, fields, &inspect/1, concepts) ++
+      multiclass_errors(meta, {type_id, fields}, placement, concepts)
   end
+
+  # A multiclass table's own keys; the rest are granted lists, read in
+  # place of the class's fields of the same name.
+  @multiclass_keys ~w(prerequisite choices)
+
+  defp multiclass_errors(
+         %{@multiclass_key => %{} = table},
+         {type_id, fields},
+         placement,
+         concepts
+       )
+       when type_id == placement.class_type do
+    path = &~s("#{@multiclass_key}".#{&1})
+
+    for {key, value} <- table |> Map.drop(@multiclass_keys) |> Enum.sort(),
+        message <-
+          (case fields do
+             %{^key => field} -> value_errors(value, field, path.(key), concepts)
+             _ -> ["unknown field #{path.(key)} (#{declares(type_id, fields)})"]
+           end),
+        do: message
+  end
+
+  defp multiclass_errors(_meta, _type_and_fields, _placement, _concepts), do: []
 
   defp key_errors(key, meta, {type_id, fields}, placement) do
     cond do
