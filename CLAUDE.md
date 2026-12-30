@@ -77,13 +77,20 @@ library's structural keys and node fields (mechanics) aren't in it, and a
 field can't take either's name. Any other metadata key fails the load, as
 does a structural key where nothing reads it, and config naming a
 metadata field (character lists, metadata contributions, preparation,
-`dice_field`, option filters) must name a declared one; every mistake is reported
+`dice_field`, option filters, level fields) must name a declared one; every mistake is reported
 together. There are no conditional requirements (`required_when`): they'd
 need an expression language over metadata, and a form can offer every
 optional field instead. Format and errors: `RuleSystem.FieldRules`; the
 reader for forms is `RuleSystems.concept_type/2`. A single-value field
 refined along a chain of same-type concepts (race, then subrace) is read
 with `Characters.chain_field/4`; content-pack validation is #282.
+
+A concept's level is the integer field its type names as `level_field`
+in `module.toml` (the SRD's `spell_level`): level filters and inventory
+preparation compare it, and a level filter on a type naming none fails the
+load. `level` itself is reserved for the class-level and applied-level
+nodes, so it's refused as concept metadata. Format: "Level fields" in
+`RuleSystem.RuleModule`.
 
 `hidden = true` (read by the CLI) keeps a concept off the character sheet,
 for intermediate nodes such as `full_caster_slots`.
