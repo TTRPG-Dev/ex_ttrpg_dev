@@ -68,8 +68,9 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   - Rolling methods, whose keys are fixed: a `schemas/rolling_method.toml`
     fails the load.
 
-  A type with a schema allows no other metadata keys: a concept setting
-  one fails the load. There are no conditional requirements (a
+  A concept setting a metadata key that is neither a structural key nor a
+  field of its type fails the load. A type without a schema file has no
+  fields, so its concepts may set structural keys only. There are no conditional requirements (a
   `weapon_category` required only when `category` is `"weapon"`): they
   would need an expression language over metadata, and a form can offer
   every optional field instead. Adding them later wouldn't break a schema.
@@ -350,8 +351,8 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
 
   @doc """
   Checks a loaded system's concepts against the schemas in
-  `fields_by_type` (`%{type_id => fields}`; a type without a schema isn't
-  checked). Returns `:ok`, `{:error, {:invalid_schema, messages}}` when a
+  `fields_by_type` (`%{type_id => fields}`; a type missing from it has no
+  fields). Returns `:ok`, `{:error, {:invalid_schema, messages}}` when a
   schema field shares its name with a node, or `{:error,
   {:invalid_metadata, messages}}` with every mistake in the concepts'
   metadata.
@@ -404,8 +405,7 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     concepts = concept_metadata |> Map.keys() |> MapSet.new()
 
     for {{type_id, id}, meta} <- Enum.sort(concept_metadata),
-        fields = fields_by_type[type_id],
-        fields != nil,
+        fields = Map.get(fields_by_type, type_id, %{}),
         message <- concept_errors(meta, fields, type_id, concepts),
         do: "#{type_id}.#{id}: #{message}"
   end

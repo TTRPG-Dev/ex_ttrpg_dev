@@ -154,28 +154,5 @@ defmodule ExTTRPGDev.RuleSystem.ResourceNodesTest do
       refute log =~ ~s(only "resource" concepts read it)
       refute log =~ ~s(only "resource_action" concepts read it)
     end
-
-    test "don't warn when the system claims the key as custom metadata" do
-      log =
-        capture_log(fn ->
-          ResourcesFixture.load_modified(fn dir ->
-            ResourcesFixture.replace_in(
-              dir,
-              "module.toml",
-              "version = \"0.0.1\"\n",
-              "version = \"0.0.1\"\ncustom_metadata_keys = [\"max\"]\n"
-            )
-
-            ResourcesFixture.replace_in(
-              dir,
-              "concepts/core.toml",
-              "[character_trait.max_hit_points]\n",
-              "[character_trait.max_hit_points]\nmax = 3\n"
-            )
-          end)
-        end)
-
-      refute log =~ ~s("max" on "character_trait" concept(s\))
-    end
   end
 end

@@ -185,8 +185,7 @@ defmodule ExTTRPGDev.RuleSystem.ResourceRules do
   The resource keys (`max`, `temporary`, `keeps`, `depletes_on`, `recovers_on`,
   `temporary_expires_on`, `unlimited_when`, `on_depleted`, `on_replenished`) and resource
   action keys (`during`, `spends`, `restores`, `applies`, `outcomes`) mean
-  nothing on other concept types; finding one there logs a warning, unless
-  the system lists it in `custom_metadata_keys`.
+  nothing on other concept types; finding one there logs a warning.
 
   None of these concepts is ever active (they aren't chosen), so they may
   not declare `contributes`. Mistakes in these keys fail the load with

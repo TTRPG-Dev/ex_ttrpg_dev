@@ -52,7 +52,7 @@ defmodule ExTTRPGDev.RuleSystem.TableRules do
   whether directly or through that entry's own choices.
 
   `"entries"` means nothing on other concept types; finding it there logs
-  a warning, unless the system lists it in `custom_metadata_keys`.
+  a warning.
   Mistakes in a table fail the load with `{:invalid_table, message}`, and
   in a table choice with `{:invalid_table_choice, message}`.
   """

@@ -48,10 +48,10 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     A declared concept type within a rule system module.
 
     `fields` is the type's field schema (`schemas/<id>.toml`), by field
-    name: see `ExTTRPGDev.RuleSystem.FieldRules`. `nil` when the system
-    declares none for the type.
+    name: see `ExTTRPGDev.RuleSystem.FieldRules`. Empty when the system
+    declares none for the type, which then allows structural keys only.
     """
-    defstruct [:id, :name, :display_template, fields: nil]
+    defstruct [:id, :name, :display_template, fields: %{}]
   end
 
   defmodule CharacterChoice do
@@ -118,8 +118,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     character_building_choices: [],
     character_lists: [],
     display_config: nil,
-    metadata_contributions: [],
-    custom_metadata_keys: []
+    metadata_contributions: []
   ]
 
   @type t :: %__MODULE__{
@@ -137,8 +136,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
           character_building_choices: [%CharacterChoice{}],
           character_lists: [%CharacterListCategory{}],
           display_config: %DisplayConfig{} | nil,
-          metadata_contributions: [%MetadataContribution{}],
-          custom_metadata_keys: [String.t()]
+          metadata_contributions: [%MetadataContribution{}]
         }
 
   @required_keys ["name", "slug", "version"]
@@ -173,8 +171,7 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
          concept_types: parse_concept_types(concept_types_raw),
          character_lists: parse_character_lists(map),
          display_config: parse_display_config(map),
-         metadata_contributions: parse_metadata_contributions(metadata_contributions_raw),
-         custom_metadata_keys: Map.get(module_map, "custom_metadata_keys", [])
+         metadata_contributions: parse_metadata_contributions(metadata_contributions_raw)
        }}
     end
   end
@@ -352,12 +349,11 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
   end
 
   @doc """
-  The field schemas of the types that declare one, by type ID.
+  Every declared type's field schema, by type ID (see
+  `ExTTRPGDev.RuleSystem.FieldRules`).
   """
   def fields_by_type(%__MODULE__{concept_types: concept_types}) do
-    for %ConceptType{id: id, fields: fields} <- concept_types, fields != nil, into: %{} do
-      {id, fields}
-    end
+    Map.new(concept_types, &{&1.id, &1.fields})
   end
 
   @doc """

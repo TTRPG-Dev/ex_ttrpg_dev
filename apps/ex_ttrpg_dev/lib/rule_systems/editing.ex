@@ -12,7 +12,7 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
 
   # The [module] keys create_system/1 accepts. Deliberately not every key
   # module.toml allows: library_requirement would make the system look
-  # canonical, and the structural keys (level_node, custom_metadata_keys...)
+  # canonical, and the structural keys (level_node, class_concept_type...)
   # only mean something once there's content, which is authored afterwards.
   @creatable_keys ~w(name slug version publisher family series)
   @default_version "1.0.0"

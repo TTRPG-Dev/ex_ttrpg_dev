@@ -1,6 +1,5 @@
 defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
   use ExUnit.Case, async: true
-  import ExUnit.CaptureLog
 
   alias ExTTRPGDev.RuleSystem.{Field, FieldRules, Loader, RuleModule, Source}
 
@@ -289,11 +288,18 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
              ]
     end
 
-    test "only checks concepts of types with a schema" do
+    test "a type without a schema allows structural keys only" do
       {:ok, by_type} = parse(%{})
-      data = %{nodes: %{}, concept_metadata: %{{"spell", "light"} => %{"anything" => 1}}}
 
-      assert FieldRules.check(data, by_type) == :ok
+      data = %{
+        nodes: %{},
+        concept_metadata: %{{"spell", "light"} => %{"name" => "Light", "anything" => 1}}
+      }
+
+      assert FieldRules.check(data, by_type) ==
+               {:error,
+                {:invalid_metadata,
+                 [~s|spell.light: unknown field "anything" (spell declares no fields)|]}}
     end
 
     test "refuses a schema field that is also a node" do
@@ -338,11 +344,12 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
           })
         )
 
-      assert [%{id: "equipment", fields: %{"weight" => %Field{type: :number}}}, %{fields: nil}] =
+      assert [%{id: "equipment", fields: %{"weight" => %Field{type: :number}}}, %{fields: %{}}] =
                data.module.concept_types
 
       assert RuleModule.fields_by_type(data.module) == %{
-               "equipment" => %{"weight" => %Field{type: :number, required: true}}
+               "equipment" => %{"weight" => %Field{type: :number, required: true}},
+               "spell" => %{}
              }
     end
 
@@ -363,22 +370,6 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
                    ~s|equipment.axe: missing required field "weight"|,
                    ~s|equipment.sword: field "weight" is "heavy", expected a number|
                  ]}}
-    end
-
-    test "a type with a schema isn't also warned about, one without still is" do
-      log =
-        capture_log(fn ->
-          assert {:ok, _} =
-                   Loader.load_source(
-                     source(%{"equipment" => @equipment_schema}, %{
-                       "equipment" => %{"sword" => %{"weight" => 3}},
-                       "spell" => %{"light" => %{"school" => "evocation"}}
-                     })
-                   )
-        end)
-
-      assert log =~ ~s(Unknown metadata key "school" on 1 "spell" concept)
-      refute log =~ "weight"
     end
   end
 end

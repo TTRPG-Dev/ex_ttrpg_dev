@@ -61,8 +61,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   The library reads the following keys from `concept_metadata` values. These are
   the library's own language for interpreting concept definitions — they are *not*
-  domain names from any specific rule system, and they are fixed. Keys not in this
-  list are ignored by the library (but may be used by caller code).
+  domain names from any specific rule system, and they are fixed. Any other
+  metadata key must be a field of its concept type's schema (see
+  `ExTTRPGDev.RuleSystem.FieldRules`), which the library doesn't read but
+  checks, for caller code to use.
 
   ### Reserved concept type IDs
 
@@ -308,7 +310,6 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   @rolling_method_type Vocabulary.rolling_method_type()
   @roll_type Vocabulary.roll_type()
   @resource_type Vocabulary.resource_type()
-  @structural_metadata_keys MapSet.new(Vocabulary.structural_metadata_keys())
 
   @doc """
   Reads a rule system directory and builds it, returning `{:ok, data}` or
@@ -345,7 +346,6 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
          :ok <- FieldRules.check(data, RuleModule.fields_by_type(rule_module)),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
-      warn_unknown_metadata_keys(data.concept_metadata, rule_module, inventory_rules)
       warn_misplaced_multiclass_tables(data.concept_metadata, rule_module)
       warn_misplaced_type_scoped_keys(data.concept_metadata, rule_module)
       warn_misplaced_appliable_keys(data.concept_metadata, rule_module)
@@ -362,7 +362,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     with {:ok, by_type} <-
            FieldRules.parse_schemas(schemas, RuleModule.concept_type_ids(rule_module)) do
       concept_types =
-        Enum.map(rule_module.concept_types, &%{&1 | fields: Map.get(by_type, &1.id)})
+        Enum.map(rule_module.concept_types, &%{&1 | fields: Map.get(by_type, &1.id, %{})})
 
       {:ok, %{rule_module | concept_types: concept_types}}
     end
@@ -939,39 +939,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     end
   end
 
-  defp warn_unknown_metadata_keys(concept_metadata, rule_module, inventory_rules) do
-    allowed = build_allowed_keys(rule_module, inventory_rules)
-    # FieldRules.check/2 has already refused unknown keys on these.
-    with_schema = RuleModule.fields_by_type(rule_module)
-
-    concept_metadata
-    |> Enum.reject(fn {{type_id, _id}, _meta} -> Map.has_key?(with_schema, type_id) end)
-    |> Enum.flat_map(fn {{type_id, concept_id}, meta} ->
-      meta
-      |> Map.keys()
-      |> Enum.reject(&MapSet.member?(allowed, &1))
-      |> Enum.map(&{&1, type_id, concept_id})
-    end)
-    |> Enum.group_by(fn {key, type_id, _concept_id} -> {key, type_id} end)
-    |> Enum.sort_by(fn {{key, type_id}, _} -> {type_id, key} end)
-    |> Enum.each(fn {{key, type_id}, instances} ->
-      ids = instances |> Enum.map(fn {_, _, id} -> id end) |> Enum.sort()
-      {shown, rest} = Enum.split(ids, 5)
-      id_str = Enum.join(shown, ", ") <> if(rest == [], do: "", else: " and #{length(rest)} more")
-      count = length(ids)
-      noun = if count == 1, do: "concept", else: "concepts"
-
-      Logger.warning(
-        "Unknown metadata key #{inspect(key)} on #{count} #{inspect(type_id)} #{noun} " <>
-          "in system #{inspect(rule_module.slug)}: #{id_str}. " <>
-          "If intentional, add #{inspect(key)} to custom_metadata_keys in module.toml. " <>
-          "See ExTTRPGDev.RuleSystem.Loader for the structural vocabulary."
-      )
-    end)
-  end
-
-  # `multiclass` is structural vocabulary, so the unknown-key warning lets
-  # it through anywhere. It only means something on the class concept type,
+  # `multiclass` is structural vocabulary, so it's allowed anywhere. It only means something on the class concept type,
   # though, and on any other concept it's silently ignored.
   defp warn_misplaced_multiclass_tables(concept_metadata, rule_module) do
     key = Vocabulary.multiclass_key()
@@ -997,16 +965,13 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     end)
   end
 
-  # Structural keys such as `max` or `during` pass the unknown-key warning
-  # on every concept, but the library reads them only on resources and
-  # resource actions. Elsewhere they're silently ignored, so a misplaced
-  # one is warned about, unless the system claims the key for its own use.
+  # Structural keys such as `max` or `during` are allowed on every
+  # concept, but the library reads them only on resources and resource
+  # actions. Elsewhere they're silently ignored, so a misplaced one is
+  # warned about.
   defp warn_misplaced_type_scoped_keys(concept_metadata, rule_module) do
-    custom = MapSet.new(rule_module.custom_metadata_keys)
-
     for {owner_type, keys} <- Vocabulary.type_scoped_metadata_keys(),
         key <- keys,
-        not MapSet.member?(custom, key),
         {{type_id, id}, meta} <- concept_metadata,
         type_id != owner_type and Map.has_key?(meta, key) do
       {key, owner_type, type_id, id}
@@ -1017,8 +982,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       Logger.warning(
         "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
           "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-          "It's ignored: only #{inspect(owner_type)} concepts read it. If intentional, " <>
-          "add #{inspect(key)} to custom_metadata_keys in module.toml."
+          "It's ignored: only #{inspect(owner_type)} concepts read it."
       )
     end)
   end
@@ -1029,7 +993,6 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     types = AppliedRules.appliable_types(rule_module)
 
     for key <- Vocabulary.appliable_metadata_keys(),
-        key not in rule_module.custom_metadata_keys,
         {{type_id, id}, meta} <- concept_metadata,
         type_id not in types and Map.has_key?(meta, key) do
       {key, type_id, id}
@@ -1040,8 +1003,7 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
       Logger.warning(
         "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
           "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-          "It's ignored: only concepts of an appliable_concept_types type read it. " <>
-          "If intentional, add #{inspect(key)} to custom_metadata_keys in module.toml."
+          "It's ignored: only concepts of an appliable_concept_types type read it."
       )
     end)
   end
@@ -1051,53 +1013,18 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   # instantiate/3 also reports), but a system may use the key for its own
   # data, so this warns rather than failing the load.
   defp warn_uninstantiable_decisions(concept_metadata, rule_module) do
-    unless "decisions" in rule_module.custom_metadata_keys do
-      for {{type_id, id}, meta} <- concept_metadata,
-          Map.has_key?(meta, "decisions") and not InstanceRules.instantiable?(meta) do
-        {type_id, id}
-      end
-      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-      |> Enum.sort()
-      |> Enum.each(fn {type_id, ids} ->
-        Logger.warning(
-          "\"decisions\" on #{inspect(type_id)} concept(s) without fixed_values in system " <>
-            "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-            "It's ignored: only a concept with fixed_values reads it. If intentional, " <>
-            "add \"decisions\" to custom_metadata_keys in module.toml."
-        )
-      end)
+    for {{type_id, id}, meta} <- concept_metadata,
+        Map.has_key?(meta, "decisions") and not InstanceRules.instantiable?(meta) do
+      {type_id, id}
     end
-  end
-
-  defp build_allowed_keys(rule_module, inventory_rules) do
-    from_contributions =
-      Enum.flat_map(rule_module.metadata_contributions, fn mc ->
-        [mc.from_field | Enum.map(mc.label_filters, & &1.filter_field)]
-      end)
-
-    [
-      from_contributions,
-      rule_module.custom_metadata_keys,
-      extract_inventory_rules_keys(inventory_rules)
-    ]
-    |> Enum.concat()
-    |> MapSet.new()
-    |> MapSet.union(@structural_metadata_keys)
-  end
-
-  defp extract_inventory_rules_keys(%InventoryRules{types: nil}), do: []
-
-  defp extract_inventory_rules_keys(%InventoryRules{types: types}) do
-    Enum.flat_map(types, fn {_type_id, config} ->
-      case config.preparation do
-        nil ->
-          []
-
-        prep ->
-          base = [prep.mode_field, prep.pool_field, prep.always_prepared_metadata_key]
-          pool_keys = (prep.pools || %{}) |> Map.values() |> Enum.map(& &1.class_filter_field)
-          Enum.filter(base ++ pool_keys, & &1)
-      end
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.sort()
+    |> Enum.each(fn {type_id, ids} ->
+      Logger.warning(
+        "\"decisions\" on #{inspect(type_id)} concept(s) without fixed_values in system " <>
+          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
+          "It's ignored: only a concept with fixed_values reads it."
+      )
     end)
   end
 

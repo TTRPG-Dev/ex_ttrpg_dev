@@ -9,7 +9,6 @@ defmodule ExTTRPGDev.RuleSystem.WildcardContributionsTest do
   name = "Wildcard Test"
   slug = "wildcard_test"
   version = "0.0.1"
-  custom_metadata_keys = ["weapon_type", "properties"]
 
   [[concept_type]]
   id = "equipment"
@@ -18,6 +17,15 @@ defmodule ExTTRPGDev.RuleSystem.WildcardContributionsTest do
   [[concept_type]]
   id = "feat"
   name = "Feat"
+  """
+
+  @equipment_schema """
+  [fields.weapon_type]
+  type = "string"
+
+  [fields.properties]
+  type = "list"
+  of = {type = "string"}
   """
 
   # Weapons with an attack_bonus node, and a shield without one.
@@ -51,6 +59,8 @@ defmodule ExTTRPGDev.RuleSystem.WildcardContributionsTest do
     File.mkdir_p!(Path.join(dir, "concepts"))
     File.write!(Path.join(dir, "module.toml"), @module)
     File.write!(Path.join([dir, "concepts", "equipment.toml"]), @equipment)
+    File.mkdir_p!(Path.join(dir, "schemas"))
+    File.write!(Path.join([dir, "schemas", "equipment.toml"]), @equipment_schema)
 
     value = if Enum.any?(lines, &String.starts_with?(&1, "value")), do: [], else: ["value = 2"]
 

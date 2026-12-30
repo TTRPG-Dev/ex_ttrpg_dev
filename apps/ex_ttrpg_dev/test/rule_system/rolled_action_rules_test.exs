@@ -8,6 +8,14 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
   @roll ~s|roll = "1d20"|
   @fallback ~s|{when = "true",       spend = {resource = "death_save_failures", amount = 1}}|
 
+  # The fixture's death save outcomes, whole, so a test can replace them.
+  @outcomes File.read!(Path.join(DeathSavesFixture.path(), @resources))
+            |> String.split("outcomes = [", parts: 2)
+            |> List.last()
+            |> String.split("\n]\n", parts: 2)
+            |> List.first()
+            |> then(&("outcomes = [" <> &1 <> "\n]\n"))
+
   defp build_with(from, to) do
     {:ok, data} = DeathSavesFixture.load_with(@resources, from, to)
     Graph.build(data)
@@ -42,7 +50,7 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
     end
 
     test "roll needs outcomes" do
-      assert action_error("outcomes = [", "unused = [") =~ "outcomes is required with roll"
+      assert action_error(@outcomes, "") =~ "outcomes is required with roll"
     end
 
     test "outcomes need roll" do
@@ -90,14 +98,24 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
                ~s|roll "saving_throw" reads saving_throw('death').modifier, which isn't defined|
     end
 
+    @save_dice_schema """
+    [fields.save_dice]
+    type = "list"
+    of = {type = "table", fields = {dice = {type = "dice"}, type = {type = "string"}}}
+    """
+
     # A dice_field may name the target's metadata (typed entries such as a
     # weapon's damages) instead of a node.
     test "a made roll's dice_field may be the target's metadata" do
       dice_from = fn death_fields ->
-        DeathSavesFixture.load_with("concepts/saving_throws.toml", [
-          {~s|dice = "1d20"\ntarget_type|, ~s|dice_field = "save_dice"\ntarget_type|},
-          {~s|name = "Death"\n|, ~s|name = "Death"\n#{death_fields}|}
-        ])
+        DeathSavesFixture.load_with_files(
+          "concepts/saving_throws.toml",
+          [
+            {~s|dice = "1d20"\ntarget_type|, ~s|dice_field = "save_dice"\ntarget_type|},
+            {~s|name = "Death"\n|, ~s|name = "Death"\n#{death_fields}|}
+          ],
+          %{"schemas/saving_throw.toml" => @save_dice_schema}
+        )
       end
 
       {:ok, data} = dice_from.(~s|save_dice = [{dice = "1d20", type = "luck"}]\n|)
@@ -136,10 +154,7 @@ defmodule ExTTRPGDev.RuleSystem.RolledActionRulesTest do
 
   describe "outcomes" do
     test "must be a non-empty list" do
-      assert action_error(
-               ~s|outcomes = [                                  # first match wins|,
-               ~s|outcomes = []\nignored = [|
-             ) =~ "outcomes must be a non-empty list"
+      assert action_error(@outcomes, "outcomes = []\n") =~ "outcomes must be a non-empty list"
     end
 
     test "need a when" do

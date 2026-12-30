@@ -19,9 +19,20 @@ defmodule ExTTRPGDev.Characters.PreparedKeptResourcesTest do
     File.cp_r!(Path.expand("../fixtures/attunement", __DIR__), dir)
     on_exit(fn -> File.rm_rf!(dir) end)
 
-    replace_in(dir, "module.toml", ~s(version = "0.0.1"\n), """
-    version = "0.0.1"
-    custom_metadata_keys = ["preparation_mode", "preparation_pool", "classes"]
+    File.mkdir_p!(Path.join(dir, "schemas"))
+
+    File.write!(Path.join(dir, "schemas/background.toml"), """
+    [fields.preparation_mode]
+    type = "string"
+
+    [fields.preparation_pool]
+    type = "string"
+    """)
+
+    File.write!(Path.join(dir, "schemas/spell.toml"), """
+    [fields.classes]
+    type = "list"
+    of = {type = "concept", concept_type = "background"}
     """)
 
     File.write!(

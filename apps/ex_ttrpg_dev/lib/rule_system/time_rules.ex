@@ -34,7 +34,7 @@ defmodule ExTTRPGDev.RuleSystem.TimeRules do
   malformed `equals`, one naming an undeclared unit, a chain of `equals`
   that loops, or a count of base units other than one fails the load with
   `{:invalid_time_unit, message}`. `"equals"` on a concept of another type
-  logs a warning, unless the system lists it in `custom_metadata_keys`.
+  logs a warning.
   """
 
   alias ExTTRPGDev.RuleSystem.Vocabulary

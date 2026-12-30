@@ -26,8 +26,7 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRules do
     optional)* — root decisions the instantiated character starts with,
     which make those concepts active (e.g. a size or a challenge rating).
     Each must select a defined concept. On a concept without
-    `fixed_values` it's ignored, with a warning unless the system lists
-    `"decisions"` in `custom_metadata_keys`.
+    `fixed_values` it's ignored, with a warning.
     - `apply` *(boolean, optional, default `true`)* — `false` attributes
       the concept to the character without applying it, for a concept
       whose mechanics the stat block already includes (a drow is an elf).
@@ -55,9 +54,7 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRules do
   ```
 
   Mistakes in either key on an instantiable concept fail the load with
-  `{:invalid_instantiable_concept, message}`. Listing `"decisions"` in
-  `custom_metadata_keys` doesn't change that: on a concept with
-  `fixed_values` it is always read as the instance's decisions.
+  `{:invalid_instantiable_concept, message}`.
   """
 
   alias ExTTRPGDev.RuleSystem.{Expression, Node}
