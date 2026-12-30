@@ -228,7 +228,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   A class concept may declare a `"multiclass"` table governing taking it as
   a character's second or later class (see `ExTTRPGDev.Characters.level_up/3`).
-  A class without one can only be a character's first class. Keys:
+  A class without one can only be a character's first class. On a concept
+  of any other type the table fails the load (see
+  `ExTTRPGDev.RuleSystem.FieldRules`). Keys:
 
   - `"prerequisite"` *(formula string, optional)* — must evaluate truthy
     for a character to take the class as an additional class, and for a
@@ -294,7 +296,6 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     Expression,
     FieldRules,
     GrantRules,
-    InstanceRules,
     InventoryRules,
     Node,
     RuleModule,
@@ -343,13 +344,9 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
          {:ok, data} <- add_applied_nodes(data, rule_module),
          {:ok, data} <- GrantRules.add_granted_nodes(data),
          {:ok, data} <- WildcardContributions.expand(data),
-         :ok <- FieldRules.check(data, RuleModule.fields_by_type(rule_module)),
+         :ok <- FieldRules.check(data, rule_module),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
-      warn_misplaced_multiclass_tables(data.concept_metadata, rule_module)
-      warn_misplaced_type_scoped_keys(data.concept_metadata, rule_module)
-      warn_misplaced_appliable_keys(data.concept_metadata, rule_module)
-      warn_uninstantiable_decisions(data.concept_metadata, rule_module)
       warn_rolling_method_issues(data)
       warn_roll_definition_issues(data.concept_metadata)
       {:ok, data |> Map.put(:module, rule_module) |> Map.put(:inventory_rules, inventory_rules)}
@@ -937,95 +934,6 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
         end)
         |> Enum.map(fn {{_type, id}, _meta} -> id end)
     end
-  end
-
-  # `multiclass` is structural vocabulary, so it's allowed anywhere. It only means something on the class concept type,
-  # though, and on any other concept it's silently ignored.
-  defp warn_misplaced_multiclass_tables(concept_metadata, rule_module) do
-    key = Vocabulary.multiclass_key()
-    class_type = rule_module.class_concept_type
-
-    concept_metadata
-    |> Enum.filter(fn {{type_id, _id}, meta} ->
-      type_id != class_type and Map.has_key?(meta, key)
-    end)
-    |> Enum.group_by(fn {{type_id, _id}, _meta} -> type_id end, fn {{_, id}, _} -> id end)
-    |> Enum.sort()
-    |> Enum.each(fn {type_id, ids} ->
-      reason =
-        if class_type,
-          do: "only concepts of the class_concept_type #{inspect(class_type)} take one",
-          else: "the system declares no class_concept_type"
-
-      Logger.warning(
-        "#{inspect(key)} table on #{inspect(type_id)} concept(s) in system " <>
-          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-          "It's ignored: #{reason}."
-      )
-    end)
-  end
-
-  # Structural keys such as `max` or `during` are allowed on every
-  # concept, but the library reads them only on resources and resource
-  # actions. Elsewhere they're silently ignored, so a misplaced one is
-  # warned about.
-  defp warn_misplaced_type_scoped_keys(concept_metadata, rule_module) do
-    for {owner_type, keys} <- Vocabulary.type_scoped_metadata_keys(),
-        key <- keys,
-        {{type_id, id}, meta} <- concept_metadata,
-        type_id != owner_type and Map.has_key?(meta, key) do
-      {key, owner_type, type_id, id}
-    end
-    |> Enum.group_by(fn {key, owner, type_id, _id} -> {key, owner, type_id} end, &elem(&1, 3))
-    |> Enum.sort()
-    |> Enum.each(fn {{key, owner_type, type_id}, ids} ->
-      Logger.warning(
-        "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
-          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-          "It's ignored: only #{inspect(owner_type)} concepts read it."
-      )
-    end)
-  end
-
-  # `levels`, `ends_on` and `reduced_on` are read only on concepts of an
-  # appliable type; elsewhere they're silently ignored.
-  defp warn_misplaced_appliable_keys(concept_metadata, rule_module) do
-    types = AppliedRules.appliable_types(rule_module)
-
-    for key <- Vocabulary.appliable_metadata_keys(),
-        {{type_id, id}, meta} <- concept_metadata,
-        type_id not in types and Map.has_key?(meta, key) do
-      {key, type_id, id}
-    end
-    |> Enum.group_by(fn {key, type_id, _id} -> {key, type_id} end, &elem(&1, 2))
-    |> Enum.sort()
-    |> Enum.each(fn {{key, type_id}, ids} ->
-      Logger.warning(
-        "#{inspect(key)} on #{inspect(type_id)} concept(s) in system " <>
-          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-          "It's ignored: only concepts of an appliable_concept_types type read it."
-      )
-    end)
-  end
-
-  # `decisions` is read only on a concept with `fixed_values`. Elsewhere
-  # it's most likely a creature missing its fixed_values (which
-  # instantiate/3 also reports), but a system may use the key for its own
-  # data, so this warns rather than failing the load.
-  defp warn_uninstantiable_decisions(concept_metadata, rule_module) do
-    for {{type_id, id}, meta} <- concept_metadata,
-        Map.has_key?(meta, "decisions") and not InstanceRules.instantiable?(meta) do
-      {type_id, id}
-    end
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-    |> Enum.sort()
-    |> Enum.each(fn {type_id, ids} ->
-      Logger.warning(
-        "\"decisions\" on #{inspect(type_id)} concept(s) without fixed_values in system " <>
-          "#{inspect(rule_module.slug)}: #{ids |> Enum.sort() |> Enum.join(", ")}. " <>
-          "It's ignored: only a concept with fixed_values reads it."
-      )
-    end)
   end
 
   defp parse_effect(source, %{"target" => target, "value" => value} = entry) do

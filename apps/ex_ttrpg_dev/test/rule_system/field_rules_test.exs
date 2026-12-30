@@ -19,16 +19,27 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
   # The metadata errors for `concepts` (`%{{type, id} => meta}`) against
   # an equipment schema of `fields`.
   defp metadata_errors(fields, concepts) do
-    {:ok, by_type} = parse(fields)
     data = %{nodes: %{}, concept_metadata: concepts}
 
-    case FieldRules.check(data, by_type) do
+    case FieldRules.check(data, rule_module(fields)) do
       :ok -> []
       {:error, {:invalid_metadata, errors}} -> errors
     end
   end
 
   defp equipment(meta), do: %{{"equipment", "sword"} => meta}
+
+  # A system declaring @declared's types, with an equipment schema of
+  # `fields`.
+  defp rule_module(fields) do
+    {:ok, by_type} = parse(fields)
+
+    concept_types =
+      for id <- Enum.sort(@declared),
+          do: %RuleModule.ConceptType{id: id, fields: Map.get(by_type, id, %{})}
+
+    %RuleModule{slug: "test", concept_types: concept_types}
+  end
 
   describe "parse_schemas/2" do
     test "parses every field type, with its keys" do
@@ -257,6 +268,45 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
              ]
     end
 
+    test "refuses a structural key where nothing would read it" do
+      concepts = %{
+        {"equipment", "sword"} => %{
+          "max" => 1,
+          "multiclass" => %{},
+          "levels" => 2,
+          "decisions" => [],
+          "entries" => []
+        },
+        {"spell", "light"} => %{"decisions" => [], "fixed_values" => %{}}
+      }
+
+      assert metadata_errors(%{}, concepts) == [
+               ~s|equipment.sword: "decisions" is read only on a concept with fixed_values|,
+               ~s|equipment.sword: "entries" is read only on table concepts|,
+               ~s|equipment.sword: "levels" is read only on concepts of an appliable_concept_types type|,
+               ~s|equipment.sword: "max" is read only on resource concepts|,
+               ~s|equipment.sword: "multiclass" is read only on concepts of a class_concept_type, which the system doesn't declare|
+             ]
+    end
+
+    test "allows a structural key where it's read" do
+      module = %{
+        rule_module(%{})
+        | class_concept_type: "equipment",
+          appliable_concept_types: ["spell"]
+      }
+
+      data = %{
+        nodes: %{},
+        concept_metadata: %{
+          {"equipment", "sword"} => %{"multiclass" => %{}},
+          {"spell", "light"} => %{"levels" => 2}
+        }
+      }
+
+      assert FieldRules.check(data, module) == :ok
+    end
+
     test "checks list elements and table keys, with their path" do
       fields = %{
         "damages" => %{
@@ -289,28 +339,24 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
     end
 
     test "a type without a schema allows structural keys only" do
-      {:ok, by_type} = parse(%{})
-
       data = %{
         nodes: %{},
         concept_metadata: %{{"spell", "light"} => %{"name" => "Light", "anything" => 1}}
       }
 
-      assert FieldRules.check(data, by_type) ==
+      assert FieldRules.check(data, rule_module(%{})) ==
                {:error,
                 {:invalid_metadata,
                  [~s|spell.light: unknown field "anything" (spell declares no fields)|]}}
     end
 
     test "refuses a schema field that is also a node" do
-      {:ok, by_type} = parse(%{"bonus" => %{"type" => "integer"}})
-
       data = %{
         nodes: %{{"equipment", "sword", "bonus"} => %{}, {"equipment", "axe", "bonus"} => %{}},
         concept_metadata: %{}
       }
 
-      assert FieldRules.check(data, by_type) ==
+      assert FieldRules.check(data, rule_module(%{"bonus" => %{"type" => "integer"}})) ==
                {:error,
                 {:invalid_schema,
                  [

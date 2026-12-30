@@ -1,8 +1,6 @@
 defmodule ExTTRPGDev.RuleSystem.TableRulesTest do
   use ExUnit.Case, async: true
 
-  import ExUnit.CaptureLog
-
   alias ExTTRPGDev.RuleSystem.{Graph, Loader, TableRules}
   alias ExTTRPGDevTest.TablesFixture
 
@@ -208,20 +206,16 @@ defmodule ExTTRPGDev.RuleSystem.TableRulesTest do
     end
   end
 
-  test "entries on a concept that isn't a table are warned about" do
-    log =
-      capture_log(fn ->
-        {:ok, _} =
-          TablesFixture.load_modified(fn dir ->
-            File.write!(
-              Path.join(dir, "concepts/core.toml"),
-              "\n[feat.odd]\nname = \"Odd\"\nentries = [\"a\"]\n",
-              [:append]
-            )
-          end)
-      end)
-
-    assert log =~ ~s|"entries" on "feat" concept(s)|
+  test "entries on a concept that isn't a table fail the load" do
+    assert TablesFixture.load_modified(fn dir ->
+             File.write!(
+               Path.join(dir, "concepts/core.toml"),
+               "\n[feat.odd]\nname = \"Odd\"\nentries = [\"a\"]\n",
+               [:append]
+             )
+           end) ==
+             {:error,
+              {:invalid_metadata, [~s|feat.odd: "entries" is read only on table concepts|]}}
   end
 
   describe "rows/1" do

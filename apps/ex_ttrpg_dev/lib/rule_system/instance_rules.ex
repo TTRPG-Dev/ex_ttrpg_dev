@@ -26,7 +26,8 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRules do
     optional)* — root decisions the instantiated character starts with,
     which make those concepts active (e.g. a size or a challenge rating).
     Each must select a defined concept. On a concept without
-    `fixed_values` it's ignored, with a warning.
+    `fixed_values` it fails the load, since nothing would read it (see
+    `ExTTRPGDev.RuleSystem.FieldRules`).
     - `apply` *(boolean, optional, default `true`)* — `false` attributes
       the concept to the character without applying it, for a concept
       whose mechanics the stat block already includes (a drow is an elf).

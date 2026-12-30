@@ -70,7 +70,19 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
 
   A concept setting a metadata key that is neither a structural key nor a
   field of its type fails the load. A type without a schema file has no
-  fields, so its concepts may set structural keys only. There are no conditional requirements (a
+  fields, so its concepts may set structural keys only.
+
+  Some structural keys are read only on some concepts, and fail the load
+  anywhere else, where they would silently do nothing:
+
+  - a resource's, resource action's, event's, roll's, table's, time
+    unit's or progression's own keys (`max`, `during`, `takes`,
+    `crit_range`, `entries`, `equals`, `source`, ...) on a concept of
+    another type;
+  - `multiclass` on a concept not of the `class_concept_type`;
+  - `levels`, `ends_on`, `reduced_on` and `lasts` on a concept not of an
+    `appliable_concept_types` type;
+  - `decisions` on a concept without `fixed_values`. There are no conditional requirements (a
   `weapon_category` required only when `category` is `"weapon"`): they
   would need an expression language over metadata, and a form can offer
   every optional field instead. Adding them later wouldn't break a schema.
@@ -97,12 +109,13 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   ```
   """
 
-  alias ExTTRPGDev.RuleSystem.{Dice, Field, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.{AppliedRules, Dice, Field, InstanceRules, RuleModule, Vocabulary}
 
   # Bound at compile time, as in the Loader: see the comment there on
   # dialyzer and cross-module MapSets.
   @structural_keys MapSet.new(Vocabulary.structural_metadata_keys())
   @rolling_method_type Vocabulary.rolling_method_type()
+  @multiclass_key Vocabulary.multiclass_key()
 
   @types ~w(string integer number boolean dice enum concept list table)
   @type_keys %{
@@ -350,37 +363,58 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   end
 
   @doc """
-  Checks a loaded system's concepts against the schemas in
-  `fields_by_type` (`%{type_id => fields}`; a type missing from it has no
-  fields). Returns `:ok`, `{:error, {:invalid_schema, messages}}` when a
-  schema field shares its name with a node, or `{:error,
-  {:invalid_metadata, messages}}` with every mistake in the concepts'
-  metadata.
+  Checks a loaded system's concepts against its concept types' schemas
+  (`ExTTRPGDev.RuleSystem.RuleModule.ConceptType`'s `fields`) and where
+  its structural keys may be. Returns `:ok`, `{:error, {:invalid_schema,
+  messages}}` when a schema field shares its name with a node, or
+  `{:error, {:invalid_metadata, messages}}` with every mistake in the
+  concepts' metadata.
 
   ## Examples
 
-      iex> alias ExTTRPGDev.RuleSystem.{Field, FieldRules}
-      iex> fields = %{"spell" => %{"school" => %Field{type: :enum, values: ["evocation"], required: true}}}
+      iex> alias ExTTRPGDev.RuleSystem.{Field, FieldRules, RuleModule}
+      iex> school = %Field{type: :enum, values: ["evocation"], required: true}
+      iex> spell = %RuleModule.ConceptType{id: "spell", fields: %{"school" => school}}
+      iex> rule_module = %RuleModule{concept_types: [spell]}
       iex> data = %{nodes: %{}, concept_metadata: %{{"spell", "light"} => %{"school" => "evocation"}}}
-      iex> FieldRules.check(data, fields)
+      iex> FieldRules.check(data, rule_module)
       :ok
-      iex> data = %{nodes: %{}, concept_metadata: %{{"spell", "light"} => %{"name" => "Light", "colour" => 3}}}
-      iex> FieldRules.check(data, fields)
+      iex> data = %{nodes: %{}, concept_metadata: %{{"spell", "light"} => %{"colour" => 3, "max" => 1}}}
+      iex> FieldRules.check(data, rule_module)
       {:error, {:invalid_metadata, [
         ~s|spell.light: unknown field "colour" (spell declares: school)|,
+        ~s|spell.light: "max" is read only on resource concepts|,
         ~s|spell.light: missing required field "school"|
       ]}}
 
   """
-  @spec check(%{nodes: map(), concept_metadata: map()}, %{String.t() => fields()}) ::
+  @spec check(%{nodes: map(), concept_metadata: map()}, RuleModule.t()) ::
           :ok | {:error, {:invalid_schema | :invalid_metadata, [String.t()]}}
-  def check(%{nodes: nodes, concept_metadata: concept_metadata}, fields_by_type) do
+  def check(%{nodes: nodes, concept_metadata: concept_metadata}, %RuleModule{} = rule_module) do
+    fields_by_type = RuleModule.fields_by_type(rule_module)
+
     with :ok <- check_node_collisions(nodes, fields_by_type) do
-      case validate_metadata(concept_metadata, fields_by_type) do
+      case validate_metadata(concept_metadata, fields_by_type, placement(rule_module)) do
         [] -> :ok
         errors -> {:error, {:invalid_metadata, errors}}
       end
     end
+  end
+
+  # What decides where a structural key may be: the reserved type owning
+  # each type-scoped key, the class type and the appliable types.
+  defp placement(rule_module) do
+    %{
+      owners:
+        for(
+          {owner, keys} <- Vocabulary.type_scoped_metadata_keys(),
+          key <- keys,
+          into: %{},
+          do: {key, owner}
+        ),
+      class_type: rule_module.class_concept_type,
+      appliable: AppliedRules.appliable_types(rule_module)
+    }
   end
 
   defp check_node_collisions(nodes, fields_by_type) do
@@ -401,23 +435,65 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     end
   end
 
-  defp validate_metadata(concept_metadata, fields_by_type) do
+  defp validate_metadata(concept_metadata, fields_by_type, placement) do
     concepts = concept_metadata |> Map.keys() |> MapSet.new()
 
     for {{type_id, id}, meta} <- Enum.sort(concept_metadata),
         fields = Map.get(fields_by_type, type_id, %{}),
-        message <- concept_errors(meta, fields, type_id, concepts),
+        message <- concept_errors(meta, {type_id, fields}, placement, concepts),
         do: "#{type_id}.#{id}: #{message}"
   end
 
-  defp concept_errors(meta, fields, type_id, concepts) do
-    unknown =
-      for key <- meta |> Map.keys() |> Enum.sort(),
-          not MapSet.member?(@structural_keys, key),
-          not Map.has_key?(fields, key),
-          do: "unknown field #{inspect(key)} (#{declares(type_id, fields)})"
+  defp concept_errors(meta, {type_id, fields}, placement, concepts) do
+    key_errors =
+      meta
+      |> Map.keys()
+      |> Enum.sort()
+      |> Enum.flat_map(&key_errors(&1, meta, {type_id, fields}, placement))
 
-    unknown ++ fields_errors(meta, fields, &inspect/1, concepts)
+    key_errors ++ fields_errors(meta, fields, &inspect/1, concepts)
+  end
+
+  defp key_errors(key, meta, {type_id, fields}, placement) do
+    cond do
+      MapSet.member?(@structural_keys, key) -> misplaced(key, type_id, meta, placement)
+      Map.has_key?(fields, key) -> []
+      true -> ["unknown field #{inspect(key)} (#{declares(type_id, fields)})"]
+    end
+  end
+
+  # A structural key is allowed on every concept, but some are read only
+  # on some concepts; anywhere else they'd silently do nothing.
+  defp misplaced(key, type_id, meta, placement) do
+    case misplacement(key, type_id, meta, placement) do
+      nil -> []
+      where -> ["#{inspect(key)} is read only on #{where}"]
+    end
+  end
+
+  defp misplacement(@multiclass_key, type_id, _meta, %{class_type: class_type})
+       when type_id != class_type do
+    if class_type,
+      do: "concepts of the class_concept_type, #{inspect(class_type)}",
+      else: "concepts of a class_concept_type, which the system doesn't declare"
+  end
+
+  defp misplacement("decisions", _type_id, meta, _placement) do
+    unless InstanceRules.instantiable?(meta), do: "a concept with fixed_values"
+  end
+
+  defp misplacement(key, type_id, _meta, %{owners: owners, appliable: appliable}) do
+    owned_elsewhere(Map.get(owners, key), type_id) || outside_appliable(key, type_id, appliable)
+  end
+
+  defp owned_elsewhere(nil, _type_id), do: nil
+  defp owned_elsewhere(type_id, type_id), do: nil
+  defp owned_elsewhere(owner, _type_id), do: "#{owner} concepts"
+
+  defp outside_appliable(key, type_id, appliable) do
+    if key in Vocabulary.appliable_metadata_keys() do
+      unless type_id in appliable, do: "concepts of an appliable_concept_types type"
+    end
   end
 
   defp declares(type_id, fields) when map_size(fields) == 0, do: "#{type_id} declares no fields"

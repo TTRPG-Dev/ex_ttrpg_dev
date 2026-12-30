@@ -151,19 +151,18 @@ defmodule ExTTRPGDev.RuleSystem.InstanceRulesTest do
       assert InstanceRules.validate(system.nodes, system.concept_metadata, "size") == :ok
     end
 
-    test "decisions without fixed_values load, with a warning, since nothing reads them" do
-      log =
-        capture_log(fn ->
-          assert {:ok, _} =
-                   build_with(
-                     "concepts/core.toml",
-                     ~s|[background.farmer]\nname = "Farmer"|,
-                     ~s|[background.farmer]\nname = "Farmer"\ndecisions = ["spare"]|
-                   )
-        end)
-
-      assert log =~ ~s|"decisions" on "background" concept(s) without fixed_values|
-      assert log =~ "farmer"
+    test "decisions without fixed_values fail the load, since nothing would read them" do
+      assert CreaturesFixture.load_modified(fn dir ->
+               CreaturesFixture.replace_in(
+                 dir,
+                 "concepts/core.toml",
+                 ~s|[background.farmer]\nname = "Farmer"|,
+                 ~s|[background.farmer]\nname = "Farmer"\ndecisions = ["spare"]|
+               )
+             end) ==
+               {:error,
+                {:invalid_metadata,
+                 [~s|background.farmer: "decisions" is read only on a concept with fixed_values|]}}
     end
   end
 

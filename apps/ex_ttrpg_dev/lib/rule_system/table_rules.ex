@@ -51,8 +51,8 @@ defmodule ExTTRPGDev.RuleSystem.TableRules do
   have a concept entry that leads back to the concept rolling on it,
   whether directly or through that entry's own choices.
 
-  `"entries"` means nothing on other concept types; finding it there logs
-  a warning.
+  `"entries"` means nothing on other concept types; finding it there
+  fails the load (see `ExTTRPGDev.RuleSystem.FieldRules`).
   Mistakes in a table fail the load with `{:invalid_table, message}`, and
   in a table choice with `{:invalid_table_choice, message}`.
   """

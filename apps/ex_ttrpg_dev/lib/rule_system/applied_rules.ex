@@ -42,8 +42,8 @@ defmodule ExTTRPGDev.RuleSystem.AppliedRules do
     positive integer), removing it at 0: exhaustion's
     `reduced_on = [{event = "long_rest", amount = 1}]`.
 
-  Found on a concept of any other type, these keys are ignored with a
-  warning. An `ends_on` or `reduced_on` naming an event the system doesn't
+  Found on a concept of any other type, these keys fail the load (see
+  `ExTTRPGDev.RuleSystem.FieldRules`). An `ends_on` or `reduced_on` naming an event the system doesn't
   declare, or otherwise malformed, fails the load with
   `{:invalid_ends_on, message}` or `{:invalid_reduced_on, message}`, as
   does a `reduced_on` on a concept without `levels`. A `lasts` naming an
