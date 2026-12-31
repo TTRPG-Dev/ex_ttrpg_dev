@@ -10,7 +10,7 @@ by adding `dice_lib` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:dice_lib, "~> 0.1.0"}
+    {:dice_lib, "~> 0.2.0"}
   ]
 end
 ```
