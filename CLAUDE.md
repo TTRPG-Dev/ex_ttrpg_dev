@@ -81,7 +81,8 @@ metadata field (character lists, metadata contributions, preparation,
 together. There are no conditional requirements (`required_when`): they'd
 need an expression language over metadata, and a form can offer every
 optional field instead. Format and errors: `RuleSystem.FieldRules`; the
-reader for forms is `RuleSystems.concept_type/2`. A single-value field
+reader for forms is `RuleSystems.concept_type/2`, which the engine serves
+as `systems.show` with a `concept_type` (`CLI.FieldSchema`). A single-value field
 refined along a chain of same-type concepts (race, then subrace) is read
 with `Characters.chain_field/4`; content-pack validation is #282.
 
