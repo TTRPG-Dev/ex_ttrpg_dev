@@ -30,9 +30,25 @@ This is an Elixir umbrella project with three independently versioned apps:
 
 - **`apps/dice_lib/`** — Dice library, published to Hex.pm as its own package (`dice_lib`). Parses `XdY` notation and rolls, with per-die options (`die_mod`, `drop_lowest`, `reroll`). Generic: nothing TTRPG-rule-specific. Moved in from TTRPG-Dev/dice_lib with its history (#233); its `ARCHITECTURE.md` describes its modules and is updated when they change.
 - **`apps/ex_ttrpg_dev/`** — Library published to Hex.pm. Core TTRPG utilities: dice rolling, rule system loading/evaluation, character generation and persistence.
-  It depends on dice_lib in-umbrella, but on the Hex release (`~> 0.2`) under `HEX_PUBLISH=true`, since a Hex package can't depend on an umbrella app: dice_lib changes it relies on must be released first.
+  It depends on dice_lib in-umbrella, but on the Hex release under `HEX_PUBLISH=true`, since a Hex package can't depend on an umbrella app: dice_lib changes it relies on must be released first (see Releases).
 - **`apps/ttrpg_dev_cli/`** — Burrito-compiled engine binary (`ttrpg-dev-engine`). Exposes the library over a newline-delimited JSON protocol (`--server` mode) for the Rust frontend.
 - **`cli/`** — Rust CLI frontend (`ttrpg-dev`). reedline-based REPL with history and tab completion. Spawns `ttrpg-dev-engine` as a subprocess.
+
+### Releases
+
+The Release workflow (`.github/workflows/release.yml`, run by hand)
+takes a bump for each package: `cli_bump` (the engine, the Rust CLI and
+the umbrella share one version, tagged `vX.Y.Z`), and `lib_bump` and
+`dice_lib_bump` (`none` skips that package's Hex release; tagged
+`lib/vX.Y.Z` and `dice_lib/vX.Y.Z`, each with a git-cliff changelog
+scoped to its app). dice_lib is published first. A release of
+ex_ttrpg_dev sets its dice_lib requirement to the in-umbrella
+dice_lib's release line (`~> 0.Y.0` while 0.x), then builds and tests
+against Hex dice_lib before publishing, so it fails rather than
+publish a package relying on an unreleased dice_lib. The CI job
+"ex_ttrpg_dev against Hex dice_lib" runs that build on every PR and
+only warns: a PR changing both libraries fails it until they're
+released together.
 
 ### Rule Systems (TOML-driven DAG)
 
