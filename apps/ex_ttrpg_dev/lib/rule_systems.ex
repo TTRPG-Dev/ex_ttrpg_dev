@@ -447,14 +447,18 @@ defmodule ExTTRPGDev.RuleSystems do
     it by `slug_from_name/1`.
   - `"display_template"` *(optional)* — stored as the type's
     `display.template`, e.g. `"{{name}} (Cost: {{cost}})"`.
+  - `"level_field"` *(optional)* — the field holding the type's
+    concepts' level, stored as the type's `level_field` (see "Level
+    fields" in `ExTTRPGDev.RuleSystem.RuleModule`): an `integer` field of
+    `"fields"`.
   - `"fields"` *(optional)* — the type's field schema, the table under
     `fields` in `schemas/<id>.toml` (see `ExTTRPGDev.RuleSystem.FieldRules`),
     e.g. `%{"cost" => %{"type" => "integer", "min" => 0}}`. Stored as that
     file; left out or empty, the type has no fields. A `nil` setting, at
     any depth, is one not given (a `nil` `"type"` is a missing type).
 
-  String values are trimmed; a `nil` or blank display template is omitted rather
-  than stored empty. The new type is appended after the system's existing
+  String values are trimmed; a `nil` or blank display template or level
+  field is omitted rather than stored empty. The new type is appended after the system's existing
   ones. This is an `update_system/2`, so the same rules apply: the system
   must be modifiable and must still load afterwards.
 
@@ -466,11 +470,13 @@ defmodule ExTTRPGDev.RuleSystems do
     formula (`type('concept').field`): it's empty (the name has no letters
     or digits) or has letters outside ASCII.
   - `{:invalid_concept_type, reason}` for a missing name, an unknown key,
-    a non-string name or display template, or `"fields"` that isn't a
+    a non-string name, display template or level field, or `"fields"` that isn't a
     map or has a key that isn't a string, at any depth
     (`{:not_a_string_key, "fields", key}`).
   - `{:invalid_update, {:invalid_schema, messages}}` for fields the load
-    refuses, with every mistake, as loading the system would report them.
+    refuses, with every mistake, as loading the system would report them,
+    and `{:invalid_update, {:unknown_field_reference, messages}}` for a
+    level field that isn't an integer field of them.
   - `{:not_configured, slug}`, `{:not_modifiable, :clone_required}` or
     `{:invalid_update, reason}`, as for `update_system/2`.
 

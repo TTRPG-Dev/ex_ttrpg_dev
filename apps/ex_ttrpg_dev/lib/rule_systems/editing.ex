@@ -145,8 +145,9 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
 
   # The fields add_concept_type/2 accepts. "display_template" is flattened
   # from module.toml's display.template, since that's the only display key;
-  # "fields" is the type's schema, stored as schemas/<id>.toml.
-  @concept_type_keys ~w(name display_template fields)
+  # "fields" is the type's schema, stored as schemas/<id>.toml; and
+  # "level_field" names one of them, as on a [[concept_type]].
+  @concept_type_keys ~w(name display_template level_field fields)
 
   # The fields are checked before the system is resolved, so a bad name is
   # reported without touching the store. The duplicate check is inside the
@@ -247,13 +248,16 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
   defp put_schema(schemas, id, schema), do: Map.put(schemas, id, schema)
 
   defp new_concept_type(id, present) do
-    concept_type = %{"id" => id, "name" => present["name"]}
-
-    case present["display_template"] do
-      nil -> concept_type
-      template -> Map.put(concept_type, "display", %{"template" => template})
-    end
+    %{"id" => id, "name" => present["name"]}
+    |> put_present("level_field", present["level_field"])
+    |> put_present(
+      "display",
+      present["display_template"] && %{"template" => present["display_template"]}
+    )
   end
+
+  defp put_present(map, _key, nil), do: map
+  defp put_present(map, key, value), do: Map.put(map, key, value)
 
   # Deliberately doesn't go through Installed.resolve/2: that seeds an
   # uninstalled bundled slug, and deleting must never install anything.
