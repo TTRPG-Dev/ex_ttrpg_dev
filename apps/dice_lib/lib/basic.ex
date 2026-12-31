@@ -25,6 +25,9 @@ defmodule DiceLib.Basic do
       iex> DiceLib.Basic.roll("3d8")
       [4, 8, 5]
 
+      iex> DiceLib.Basic.roll(0, 6)
+      []
+
       iex> DiceLib.Basic.roll("bad_input")
       ** (RuntimeError) Improper dice format. Dice must be given in xdy where x and y are both integers
 
@@ -36,8 +39,10 @@ defmodule DiceLib.Basic do
 
   def roll({number_of_dice, sides}), do: roll(number_of_dice, sides)
 
+  # `//1` makes the range ascending only: plain 1..0 counts down, so zero
+  # dice would roll two.
   def roll(number_of_dice, dice_sides) do
-    Enum.map(1..number_of_dice, fn _ -> roll_d(dice_sides) end)
+    Enum.map(1..number_of_dice//1, fn _ -> roll_d(dice_sides) end)
   end
 
   @doc """
