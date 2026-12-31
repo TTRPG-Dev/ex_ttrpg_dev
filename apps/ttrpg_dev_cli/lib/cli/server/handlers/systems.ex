@@ -95,16 +95,17 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Systems do
   # A type the system doesn't declare is refused, not shown as empty: a
   # host building a form from it would otherwise build one with no fields.
   defp show(system, type_id, concept_id) when is_binary(type_id) do
-    with {:ok, _concept_type} <- RuleSystems.concept_type(system, type_id) do
-      {:ok, show_type(system, type_id, concept_id)}
+    with {:ok, concept_type} <- RuleSystems.concept_type(system, type_id) do
+      {:ok, show_type(system, concept_type, concept_id)}
     end
   end
 
   defp show(_system, type_id, _concept_id), do: {:error, {:unknown_concept_type, type_id}}
 
-  defp show_type(system, type_id, nil), do: Serializer.serialize_concepts(system, type_id)
+  defp show_type(system, concept_type, nil),
+    do: Serializer.serialize_concepts(system, concept_type)
 
-  defp show_type(system, type_id, concept_id) do
+  defp show_type(system, %{id: type_id}, concept_id) do
     meta = system.concept_metadata[{type_id, concept_id}] || %{}
     %{id: concept_id, concept_type: type_id, fields: meta}
   end

@@ -11,10 +11,12 @@ defmodule ExTTRPGDev.CLI.Serializer do
   alias ExTTRPGDev.Characters.{Character, Decision, InventoryItem, SubChoices}
   alias ExTTRPGDev.CLI.AppliedSheet
   alias ExTTRPGDev.CLI.ConceptDisplay
+  alias ExTTRPGDev.CLI.FieldSchema
   alias ExTTRPGDev.CLI.InstanceSheet
   alias ExTTRPGDev.CLI.ResourcesSheet
   alias ExTTRPGDev.CLI.Server.Errors
   alias ExTTRPGDev.RuleSystem.{GrantRules, InventoryRules, TableRules, Vocabulary}
+  alias ExTTRPGDev.RuleSystem.RuleModule.ConceptType
   alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   def serialize_system(%LoadedSystem{module: mod}) do
@@ -29,16 +31,24 @@ defmodule ExTTRPGDev.CLI.Serializer do
     }
   end
 
-  def serialize_concepts(%LoadedSystem{concept_metadata: meta}, concept_type) do
+  # A concept type with its concepts, and its schema (`fields`) and
+  # `level_field` for a form adding one.
+  def serialize_concepts(%LoadedSystem{concept_metadata: meta}, %ConceptType{} = concept_type) do
     concepts =
       meta
-      |> Enum.filter(fn {{type, _id}, _} -> type == concept_type end)
+      |> Enum.filter(fn {{type, _id}, _} -> type == concept_type.id end)
       |> Enum.sort_by(fn {{_type, id}, _} -> id end)
       |> Enum.map(fn {{_type, id}, fields} ->
         %{id: id, name: Map.get(fields, "name", id)}
       end)
 
-    %{concept_type: concept_type, concepts: concepts}
+    %{
+      concept_type: concept_type.id,
+      name: concept_type.name,
+      level_field: concept_type.level_field,
+      fields: FieldSchema.serialize(concept_type.fields),
+      concepts: concepts
+    }
   end
 
   def serialize_character(
