@@ -5,13 +5,18 @@ defmodule DiceLib.MixProject do
     [
       app: :dice_lib,
       version: "0.2.0",
+      build_path: "../../_build",
+      config_path: "../../config/config.exs",
+      deps_path: "../../deps",
+      lockfile: "../../mix.lock",
       elixir: "~> 1.19",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       description: description(),
       package: package(),
       name: "DiceLib",
-      source_url: "https://github.com/TTRPG-Dev/dice_lib",
+      source_url: "https://github.com/TTRPG-Dev/ex_ttrpg_dev",
+      homepage_url: "https://github.com/TTRPG-Dev/ex_ttrpg_dev/tree/main/apps/dice_lib"
     ]
   end
 
@@ -38,7 +43,9 @@ defmodule DiceLib.MixProject do
   defp package do
     [
       licenses: ["MIT"],
-      links: %{"GitHub" => "https://github.com/TTRPG-Dev/dice_lib"}
+      links: %{
+        "GitHub" => "https://github.com/TTRPG-Dev/ex_ttrpg_dev/tree/main/apps/dice_lib"
+      }
     ]
   end
 end

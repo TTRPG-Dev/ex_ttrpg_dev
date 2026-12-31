@@ -14,6 +14,7 @@ defmodule ExTtrpgDevUmbrella.MixProject do
       dialyzer: [
         plt_file: {:no_warn, "priv/plts/dialyzer.plt"},
         paths: [
+          "_build/dev/lib/dice_lib/ebin",
           "_build/dev/lib/ex_ttrpg_dev/ebin",
           "_build/dev/lib/ttrpg_dev_cli/ebin"
         ]
