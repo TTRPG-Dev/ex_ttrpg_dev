@@ -73,7 +73,7 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   [inventory_type.spell.preparation]
   mode_field      = "preparation_mode"
   cap_field       = "preparation_cap"
-  level_field     = "level"
+  level_field     = "spell_level"
   max_level_field = "max_spell_level"
   ```
 

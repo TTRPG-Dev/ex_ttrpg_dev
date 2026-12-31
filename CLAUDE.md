@@ -87,8 +87,9 @@ with `Characters.chain_field/4`; content-pack validation is #282.
 
 A concept's level is the integer field its type names as `level_field`
 in `module.toml` (the SRD's `spell_level`): level filters and inventory
-preparation compare it, and a level filter on a type naming none fails the
-load. `level` itself is reserved for the class-level and applied-level
+preparation compare it. On a type naming none every concept is level 0,
+so a level filter that can't match 0 fails the load, as does a
+preparation with `max_level_field`. `level` itself is reserved for the class-level and applied-level
 nodes, so it's refused as concept metadata. Format: "Level fields" in
 `RuleSystem.RuleModule`.
 
