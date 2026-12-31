@@ -53,6 +53,47 @@ jobs:
     - name: Run dialyzer
       run: mix dialyzer --format github
 
+  # ex_ttrpg_dev builds against the in-umbrella dice_lib, but is published
+  # requiring dice_lib from Hex (HEX_PUBLISH, apps/ex_ttrpg_dev/mix.exs).
+  # This builds and tests it that way, to show when a change relies on
+  # dice_lib changes Hex doesn't have yet. It warns rather than fails: a
+  # PR changing both libraries is expected to (#233), and the release
+  # runs the same build against the dice_lib it has just published
+  # before publishing ex_ttrpg_dev (release.yml).
+  hex-dice-lib:
+    name: ex_ttrpg_dev against Hex dice_lib (warns only)
+    runs-on: ubuntu-latest
+    env:
+      HEX_PUBLISH: 'true'
+    defaults:
+      run:
+        working-directory: apps/ex_ttrpg_dev
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Elixir
+      uses: erlef/setup-beam@v1
+      with:
+        elixir-version: '1.19.5'
+        otp-version: '28.3.1'
+    - name: Restore dependencies cache
+      uses: actions/cache@v4
+      with:
+        path: apps/ex_ttrpg_dev/deps
+        key: ${{ runner.os }}-mix-hex-dice-lib-${{ hashFiles('apps/ex_ttrpg_dev/mix.exs', 'mix.lock') }}
+        restore-keys: ${{ runner.os }}-mix-hex-dice-lib-
+    - name: Build and test against Hex dice_lib
+      id: hex
+      continue-on-error: true
+      run: |
+        mix deps.get
+        mix compile --warnings-as-errors
+        mix test
+    - name: Warn when it relies on unreleased dice_lib changes
+      if: steps.hex.outcome == 'failure'
+      run: |
+        echo "::warning title=Relies on unreleased dice_lib::ex_ttrpg_dev doesn't build or pass its tests against the dice_lib on Hex. If it relies on dice_lib changes in this branch, release both together (dice_lib_bump and lib_bump in one Release run), which publishes dice_lib first."
+
   rust:
     name: Build and lint (Rust)
     runs-on: ubuntu-latest
