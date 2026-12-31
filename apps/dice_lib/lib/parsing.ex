@@ -1,4 +1,10 @@
 defmodule DiceLib.Parsing do
+  @moduledoc """
+  Parses dice notation in the `XdY` form (`"3d4"`: three four-sided dice)
+  into `{number_of_dice, sides}`, the die spec `DiceLib.Basic` and
+  `DiceLib.Options` work with.
+  """
+
   @dice_regex ~r/^([0-9]+)d([0-9]+)$/
 
   @doc """
