@@ -1,14 +1,15 @@
 # The directory Mix will write compiled artifacts to.
 /_build/
 
-# If you run "mix test --cover", coverage assets end up here.
-/cover/
+# If you run "mix test --cover", coverage assets end up here (in the
+# root, or in an app when it's run from there or by coveralls).
+cover/
 
 # The directory Mix downloads your dependencies sources to.
 /deps/
 
-# Where third-party dependencies like ExDoc output generated docs.
-/doc/
+# Where ExDoc outputs generated docs, in the root or in an app.
+doc/
 
 # Ignore .fetch files in case you like to edit your project deps locally.
 /.fetch

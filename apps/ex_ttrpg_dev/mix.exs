@@ -48,8 +48,18 @@ defmodule ExTTRPGDev.MixProject do
       {:toml_elixir, "~> 3.1"},
       {:abacus, "~> 2.1"},
       {:libgraph, "~> 0.16"},
-      {:dice_lib, "~>0.1"}
+      dice_lib_dep()
     ]
+  end
+
+  # In-umbrella for development and CI; the published version when
+  # publishing to Hex, which can't express an umbrella dependency (it
+  # would leave dice_lib out of the package's requirements). Releasing
+  # in that order is #234.
+  defp dice_lib_dep do
+    if System.get_env("HEX_PUBLISH") == "true",
+      do: {:dice_lib, "~> 0.2"},
+      else: {:dice_lib, in_umbrella: true}
   end
 
   defp description do
