@@ -35,6 +35,7 @@ name = "Equipment"
 [[concept_type]]
 id = "spell"
 name = "Spell"
+level_field = "spell_level"
 
 [[concept_type]]
 id = "condition"

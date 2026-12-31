@@ -1,6 +1,6 @@
 [spell.aid]
 name = "Aid"
-level = 2
+spell_level = 2
 school = "abjuration"
 casting_time = "1 action"
 range = "30 feet"
@@ -14,7 +14,7 @@ classes = ["cleric", "paladin"]
 
 [spell.alter_self]
 name = "Alter Self"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "Self"
@@ -28,7 +28,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.animal_messenger]
 name = "Animal Messenger"
-level = 2
+spell_level = 2
 school = "enchantment"
 casting_time = "1 action"
 range = "30 feet"
@@ -42,7 +42,7 @@ classes = ["bard", "druid", "ranger"]
 
 [spell.arcane_lock]
 name = "Arcane Lock"
-level = 2
+spell_level = 2
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -56,7 +56,7 @@ classes = ["wizard"]
 
 [spell.augury]
 name = "Augury"
-level = 2
+spell_level = 2
 school = "divination"
 casting_time = "1 minute"
 range = "Self"
@@ -70,7 +70,7 @@ classes = ["cleric"]
 
 [spell.barkskin]
 name = "Barkskin"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "Touch"
@@ -84,7 +84,7 @@ classes = ["druid", "ranger"]
 
 [spell.blindness_deafness]
 name = "Blindness/Deafness"
-level = 2
+spell_level = 2
 school = "necromancy"
 casting_time = "1 action"
 range = "30 feet"
@@ -98,7 +98,7 @@ classes = ["bard", "cleric", "sorcerer", "wizard"]
 
 [spell.blur]
 name = "Blur"
-level = 2
+spell_level = 2
 school = "illusion"
 casting_time = "1 action"
 range = "Self"
@@ -112,7 +112,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.calm_emotions]
 name = "Calm Emotions"
-level = 2
+spell_level = 2
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -126,7 +126,7 @@ classes = ["bard", "cleric"]
 
 [spell.continual_flame]
 name = "Continual Flame"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 action"
 range = "Touch"
@@ -140,7 +140,7 @@ classes = ["cleric", "wizard"]
 
 [spell.darkness]
 name = "Darkness"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 action"
 range = "60 feet"
@@ -154,7 +154,7 @@ classes = ["sorcerer", "warlock", "wizard"]
 
 [spell.darkvision]
 name = "Darkvision"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "Touch"
@@ -168,7 +168,7 @@ classes = ["druid", "ranger", "sorcerer", "wizard"]
 
 [spell.detect_thoughts]
 name = "Detect Thoughts"
-level = 2
+spell_level = 2
 school = "divination"
 casting_time = "1 action"
 range = "Self"
@@ -182,7 +182,7 @@ classes = ["bard", "sorcerer", "wizard"]
 
 [spell.enhance_ability]
 name = "Enhance Ability"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "Touch"
@@ -196,7 +196,7 @@ classes = ["bard", "cleric", "druid", "sorcerer"]
 
 [spell.enlarge_reduce]
 name = "Enlarge/Reduce"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "30 feet"
@@ -210,7 +210,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.enthrall]
 name = "Enthrall"
-level = 2
+spell_level = 2
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -224,7 +224,7 @@ classes = ["bard", "warlock"]
 
 [spell.find_steed]
 name = "Find Steed"
-level = 2
+spell_level = 2
 school = "conjuration"
 casting_time = "10 minutes"
 range = "30 feet"
@@ -238,7 +238,7 @@ classes = ["paladin"]
 
 [spell.find_traps]
 name = "Find Traps"
-level = 2
+spell_level = 2
 school = "divination"
 casting_time = "1 action"
 range = "120 feet"
@@ -252,7 +252,7 @@ classes = ["cleric", "druid", "ranger"]
 
 [spell.flame_blade]
 name = "Flame Blade"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 bonus action"
 range = "Self"
@@ -266,7 +266,7 @@ classes = ["druid"]
 
 [spell.flaming_sphere]
 name = "Flaming Sphere"
-level = 2
+spell_level = 2
 school = "conjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -280,7 +280,7 @@ classes = ["druid", "wizard"]
 
 [spell.gentle_repose]
 name = "Gentle Repose"
-level = 2
+spell_level = 2
 school = "necromancy"
 casting_time = "1 action"
 range = "Touch"
@@ -294,7 +294,7 @@ classes = ["cleric", "wizard"]
 
 [spell.gust_of_wind]
 name = "Gust of Wind"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 action"
 range = "Self (60-foot line)"
@@ -308,7 +308,7 @@ classes = ["druid", "sorcerer", "wizard"]
 
 [spell.heat_metal]
 name = "Heat Metal"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "60 feet"
@@ -322,7 +322,7 @@ classes = ["bard", "druid"]
 
 [spell.hold_person]
 name = "Hold Person"
-level = 2
+spell_level = 2
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -336,7 +336,7 @@ classes = ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]
 
 [spell.invisibility]
 name = "Invisibility"
-level = 2
+spell_level = 2
 school = "illusion"
 casting_time = "1 action"
 range = "Touch"
@@ -350,7 +350,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.knock]
 name = "Knock"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "60 feet"
@@ -364,7 +364,7 @@ classes = ["bard", "sorcerer", "wizard"]
 
 [spell.lesser_restoration]
 name = "Lesser Restoration"
-level = 2
+spell_level = 2
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -378,7 +378,7 @@ classes = ["bard", "cleric", "druid", "paladin", "ranger"]
 
 [spell.levitate]
 name = "Levitate"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "60 feet"
@@ -392,7 +392,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.locate_animals_or_plants]
 name = "Locate Animals or Plants"
-level = 2
+spell_level = 2
 school = "divination"
 casting_time = "1 action"
 range = "Self"
@@ -406,7 +406,7 @@ classes = ["bard", "druid", "ranger"]
 
 [spell.locate_object]
 name = "Locate Object"
-level = 2
+spell_level = 2
 school = "divination"
 casting_time = "1 action"
 range = "Self"
@@ -420,7 +420,7 @@ classes = ["bard", "cleric", "druid", "paladin", "ranger", "wizard"]
 
 [spell.magic_mouth]
 name = "Magic Mouth"
-level = 2
+spell_level = 2
 school = "illusion"
 casting_time = "1 minute"
 range = "30 feet"
@@ -434,7 +434,7 @@ classes = ["bard", "wizard"]
 
 [spell.magic_weapon]
 name = "Magic Weapon"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 bonus action"
 range = "Touch"
@@ -448,7 +448,7 @@ classes = ["paladin", "wizard"]
 
 [spell.misty_step]
 name = "Misty Step"
-level = 2
+spell_level = 2
 school = "conjuration"
 casting_time = "1 bonus action"
 range = "Self"
@@ -462,7 +462,7 @@ classes = ["sorcerer", "warlock", "wizard"]
 
 [spell.moonbeam]
 name = "Moonbeam"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 action"
 range = "120 feet"
@@ -476,7 +476,7 @@ classes = ["druid"]
 
 [spell.arcanists_magic_aura]
 name = "Arcanist's Magic Aura"
-level = 2
+spell_level = 2
 school = "illusion"
 casting_time = "1 action"
 range = "Touch"
@@ -490,7 +490,7 @@ classes = ["wizard"]
 
 [spell.pass_without_trace]
 name = "Pass without Trace"
-level = 2
+spell_level = 2
 school = "abjuration"
 casting_time = "1 action"
 range = "Self"
@@ -504,7 +504,7 @@ classes = ["druid", "ranger"]
 
 [spell.prayer_of_healing]
 name = "Prayer of Healing"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "10 minutes"
 range = "30 feet"
@@ -518,7 +518,7 @@ classes = ["cleric"]
 
 [spell.protection_from_poison]
 name = "Protection from Poison"
-level = 2
+spell_level = 2
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -532,7 +532,7 @@ classes = ["cleric", "druid", "paladin", "ranger"]
 
 [spell.ray_of_enfeeblement]
 name = "Ray of Enfeeblement"
-level = 2
+spell_level = 2
 school = "necromancy"
 casting_time = "1 action"
 range = "60 feet"
@@ -546,7 +546,7 @@ classes = ["warlock", "wizard"]
 
 [spell.rope_trick]
 name = "Rope Trick"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "Touch"
@@ -560,7 +560,7 @@ classes = ["wizard"]
 
 [spell.scorching_ray]
 name = "Scorching Ray"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 action"
 range = "120 feet"
@@ -574,7 +574,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.see_invisibility]
 name = "See Invisibility"
-level = 2
+spell_level = 2
 school = "divination"
 casting_time = "1 action"
 range = "Self"
@@ -588,7 +588,7 @@ classes = ["bard", "sorcerer", "wizard"]
 
 [spell.shatter]
 name = "Shatter"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 action"
 range = "60 feet"
@@ -602,7 +602,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.silence]
 name = "Silence"
-level = 2
+spell_level = 2
 school = "illusion"
 casting_time = "1 action"
 range = "120 feet"
@@ -616,7 +616,7 @@ classes = ["bard", "cleric", "ranger"]
 
 [spell.spider_climb]
 name = "Spider Climb"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "Touch"
@@ -630,7 +630,7 @@ classes = ["sorcerer", "warlock", "wizard"]
 
 [spell.spike_growth]
 name = "Spike Growth"
-level = 2
+spell_level = 2
 school = "transmutation"
 casting_time = "1 action"
 range = "150 feet"
@@ -644,7 +644,7 @@ classes = ["druid", "ranger"]
 
 [spell.spiritual_weapon]
 name = "Spiritual Weapon"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 bonus action"
 range = "60 feet"
@@ -658,7 +658,7 @@ classes = ["cleric"]
 
 [spell.suggestion]
 name = "Suggestion"
-level = 2
+spell_level = 2
 school = "enchantment"
 casting_time = "1 action"
 range = "30 feet"
@@ -672,7 +672,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.warding_bond]
 name = "Warding Bond"
-level = 2
+spell_level = 2
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -686,7 +686,7 @@ classes = ["cleric"]
 
 [spell.web]
 name = "Web"
-level = 2
+spell_level = 2
 school = "conjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -700,7 +700,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.zone_of_truth]
 name = "Zone of Truth"
-level = 2
+spell_level = 2
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -714,7 +714,7 @@ classes = ["bard", "cleric"]
 
 [spell.acid_arrow]
 name = "Acid Arrow"
-level = 2
+spell_level = 2
 school = "evocation"
 casting_time = "1 action"
 range = "90 feet"
@@ -728,7 +728,7 @@ classes = ["wizard"]
 
 [spell.mirror_image]
 name = "Mirror Image"
-level = 2
+spell_level = 2
 school = "illusion"
 casting_time = "1 action"
 range = "Self"

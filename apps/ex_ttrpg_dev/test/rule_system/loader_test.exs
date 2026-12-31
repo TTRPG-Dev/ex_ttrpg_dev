@@ -701,7 +701,7 @@ defmodule ExTTRPGDev.RuleSystem.LoaderTest do
       capture_load_with_concept("ability", "strength", """
       [ability.strength]
       name = "Strength"
-      level = 1
+      hidden = true
       requires = []
       """)
 

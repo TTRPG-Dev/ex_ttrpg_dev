@@ -37,8 +37,9 @@ defmodule ExTTRPGDev.RuleSystem.OptionFilter do
   A choice's filter takes only the keys that read the candidate's own
   metadata:
 
-  - `"level"` *(integer)* — the candidate's `level` (`0` when absent) is
-    exactly this;
+  - `"level"` *(integer)* — the candidate's level is exactly this: the
+    value of its type's `level_field` (see "Level fields" in
+    `ExTTRPGDev.RuleSystem.RuleModule`), `0` when absent;
   - `"field_includes"` — as above.
 
   A progression's other filter keys read the character (`max_level_node`,
@@ -144,42 +145,64 @@ defmodule ExTTRPGDev.RuleSystem.OptionFilter do
 
   @doc """
   Whether a concept with metadata `meta` passes a choice's `filter` (`nil`
-  passes everything).
+  passes everything). `level_field` is the field of its type holding its
+  level (the type's `level_field`).
 
   ## Examples
 
       iex> alias ExTTRPGDev.RuleSystem.OptionFilter
       iex> filter = %{"level" => 0, "field_includes" => %{"field" => "classes", "value" => "wizard"}}
-      iex> OptionFilter.matches?(%{"level" => 0, "classes" => ["wizard"]}, filter)
+      iex> OptionFilter.matches?(%{"spell_level" => 0, "classes" => ["wizard"]}, filter, "spell_level")
       true
-      iex> OptionFilter.matches?(%{"level" => 1, "classes" => ["wizard"]}, filter)
+      iex> OptionFilter.matches?(%{"spell_level" => 1, "classes" => ["wizard"]}, filter, "spell_level")
       false
-      iex> OptionFilter.matches?(%{"classes" => ["wizard"]}, filter)
+      iex> OptionFilter.matches?(%{"classes" => ["wizard"]}, filter, "spell_level")
       true
 
   """
-  @spec matches?(map(), map() | nil) :: boolean()
-  def matches?(_meta, nil), do: true
+  @spec matches?(map(), map() | nil, String.t() | nil) :: boolean()
+  def matches?(_meta, nil, _level_field), do: true
 
-  def matches?(meta, filter) do
-    level_matches?(meta, filter[@level_key]) and
+  def matches?(meta, filter, level_field) do
+    level_matches?(meta, filter[@level_key], level_field) and
       field_includes?(meta, filter[@field_includes_key])
   end
 
-  defp level_matches?(_meta, nil), do: true
-  defp level_matches?(meta, level), do: Map.get(meta, @level_key, 0) == level
+  defp level_matches?(_meta, nil, _level_field), do: true
+
+  defp level_matches?(meta, level, level_field),
+    do: level_of(meta, level_field) == level
 
   @doc """
-  Of concept ids `ids` of `type`, those passing `filter`, in order. An id
-  with no metadata is kept only when there's no filter.
-  """
-  @spec filter_ids([term()], String.t(), map(), map() | nil) :: [term()]
-  def filter_ids(ids, _type, _concept_metadata, nil), do: ids
+  The level of a concept with metadata `meta`, whose type holds it in
+  `level_field`: `0` when absent, or when the type names no level field
+  (which a level filter refuses at load, see `ExTTRPGDev.RuleSystem.FieldRules`).
 
-  def filter_ids(ids, type, concept_metadata, filter) do
+  ## Examples
+
+      iex> ExTTRPGDev.RuleSystem.OptionFilter.level_of(%{"spell_level" => 3}, "spell_level")
+      3
+      iex> ExTTRPGDev.RuleSystem.OptionFilter.level_of(%{}, "spell_level")
+      0
+
+  """
+  @spec level_of(map(), String.t() | nil) :: term()
+  def level_of(_meta, nil), do: 0
+  def level_of(meta, level_field), do: Map.get(meta, level_field, 0)
+
+  @doc """
+  Of concept ids `ids` of the type offered, those passing `filter`, in
+  order. `offered` is the type and its level field, `{type,
+  level_field}`. An id with no metadata is kept only when there's no
+  filter.
+  """
+  @spec filter_ids([term()], {String.t(), String.t() | nil}, map(), map() | nil) :: [term()]
+  def filter_ids(ids, _offered, _concept_metadata, nil), do: ids
+
+  def filter_ids(ids, {type, level_field}, concept_metadata, filter) do
     Enum.filter(ids, fn id ->
       case Map.fetch(concept_metadata, {type, id}) do
-        {:ok, meta} -> matches?(meta, filter)
+        {:ok, meta} -> matches?(meta, filter, level_field)
         :error -> false
       end
     end)

@@ -36,7 +36,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     reported as itself rather than as an error in the action (#347).
   - Within `validate_inventory_rules`,
     `InventoryRules.validate_required_fields/2` runs before
-    `InventoryRules.validate_required_field_selections/2`, so a malformed
+    `InventoryRules.validate_required_field_selections/3`, so a malformed
     `requires_field` is reported as such rather than inside a selection
     error that quotes it.
   - Before any of these, the loader has checked each appliable concept's
@@ -50,7 +50,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   `AppliedRules.validate_contributions/2`, `TableRules.validate/1`,
   `GrantRules.validate/4`, `InstanceRules.validate/3`,
   `ProgressionRules.validate/1` and
-  `PcAvailability.validate/2` (the selection checks read through
+  `PcAvailability.validate/3` (the selection checks read through
   `Selections`, which skips malformed choices, entries and decisions), and
   the graph steps `add_effect_edges` and `add_grant_edges` (each skips a
   value that isn't a formula string).
@@ -103,7 +103,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     # Order: see "Validation order" in the moduledoc. Each step's comment
     # names what it relies on; a step without one is order-free.
     # First: later steps enumerate `choices` and would crash on a bad one.
-    with :ok <- validate_choice_options(concept_metadata, nodes),
+    with :ok <- validate_choice_options(concept_metadata, nodes, level_fields(loader_data)),
          # Before add_node_edges, which crashes on a formula that isn't a string.
          :ok <-
            FormulaRules.validate(
@@ -152,7 +152,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
          :ok <-
            GrantRules.validate(concept_metadata, nodes, effects, grant_restrictions(loader_data)),
          :ok <- InstanceRules.validate(nodes, concept_metadata, class_type(loader_data)),
-         :ok <- PcAvailability.validate(concept_metadata, building_types(loader_data)),
+         :ok <- validate_pc_available(loader_data),
          :ok <- ProgressionRules.validate(concept_metadata),
          # After FormulaRules.
          {:ok, graph} <- add_node_edges(graph, nodes),
@@ -160,7 +160,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
          # After validate_choice_options.
          {:ok, graph} <- add_choice_contributes_edges(graph, nodes, concept_metadata),
          {:ok, graph} <- add_class_level_edges(graph, nodes, Map.get(loader_data, :module)) do
-      graph = add_grant_edges(graph, concept_metadata, nodes, effects)
+      graph = add_grant_edges(graph, loader_data, nodes, effects)
 
       if Graph.is_acyclic?(graph) do
         {:ok,
@@ -200,12 +200,27 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     }
   end
 
-  # See GrantRules.edges/3: what a granted concept brings depends on its
+  # See GrantRules.edges/4: what a granted concept brings depends on its
   # `granted` node, which depends on what the grant's `when` reads.
-  defp add_grant_edges(graph, concept_metadata, nodes, effects) do
-    concept_metadata
-    |> GrantRules.edges(nodes, effects)
+  defp add_grant_edges(graph, loader_data, nodes, effects) do
+    loader_data.concept_metadata
+    |> GrantRules.edges(nodes, effects, level_fields(loader_data))
     |> Enum.reduce(graph, fn {from, to}, g -> Graph.add_edge(g, from, to) end)
+  end
+
+  defp validate_pc_available(loader_data),
+    do:
+      PcAvailability.validate(
+        loader_data.concept_metadata,
+        building_types(loader_data),
+        level_fields(loader_data)
+      )
+
+  defp level_fields(loader_data) do
+    case Map.get(loader_data, :module) do
+      %RuleModule{} = module -> RuleModule.level_fields(module)
+      _ -> %{}
+    end
   end
 
   defp building_types(loader_data) do
@@ -359,7 +374,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
     end
   end
 
-  defp validate_choice_options(concept_metadata, nodes) do
+  defp validate_choice_options(concept_metadata, nodes, level_fields) do
     valid_type_ids =
       concept_metadata
       |> Map.keys()
@@ -371,7 +386,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
           concept_key,
           Map.get(meta, "choices", %{}),
           valid_type_ids,
-          {concept_metadata, nodes}
+          {concept_metadata, nodes, level_fields}
         )
       end)
 
@@ -393,7 +408,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
          {type_id, concept_id},
          choices,
          valid_type_ids,
-         {concept_metadata, nodes}
+         {concept_metadata, nodes, level_fields}
        ) do
     Enum.find_value(choices, fn {choice_id, choice_def} ->
       choice_path = {type_id, concept_id, choice_id}
@@ -406,7 +421,7 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
               inspect(choice_def)}}
 
         choice_def["type"] == @table_type ->
-          check_table_choice(choice_path, choice_def, concept_metadata)
+          check_table_choice(choice_path, choice_def, {concept_metadata, level_fields})
 
         true ->
           check_concept_choice(choice_path, choice_def, valid_type_ids, {concept_metadata, nodes})
@@ -430,7 +445,12 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
   @table_choice_excluded_keys ~w(options grants_to contributes_field contributes_value) ++
                                 [@option_gate_key]
 
-  defp check_table_choice({type_id, concept_id, choice_id}, choice_def, concept_metadata) do
+  # `offered` is the concept metadata and the types' level fields.
+  defp check_table_choice(
+         {type_id, concept_id, choice_id},
+         choice_def,
+         {concept_metadata, _level_fields} = offered
+       ) do
     path = "#{type_id}('#{concept_id}').choices.#{choice_id}"
     table_id = choice_def["table"]
 
@@ -454,14 +474,14 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
             inspect(choice_def["allow_custom_text"])}}
 
       true ->
-        check_table_cycle(path, table_id, {type_id, concept_id}, concept_metadata)
+        check_table_cycle(path, table_id, {type_id, concept_id}, offered)
     end
   end
 
   # A table entry that leads back to the concept rolling on it would let a
   # concept select itself, making a character's choices endless.
-  defp check_table_cycle(path, table_id, scope, concept_metadata) do
-    case TableRules.entry_leading_back(concept_metadata, table_id, scope) do
+  defp check_table_cycle(path, table_id, scope, {concept_metadata, level_fields}) do
+    case TableRules.entry_leading_back(concept_metadata, table_id, scope, level_fields) do
       nil ->
         nil
 
@@ -595,7 +615,8 @@ defmodule ExTTRPGDev.RuleSystem.Graph do
          :ok <-
            InventoryRules.validate_required_field_selections(
              metadata,
-             building_types(loader_data)
+             building_types(loader_data),
+             level_fields(loader_data)
            ),
          do: InventoryRules.validate_starting_equipment(rules, metadata)
   end

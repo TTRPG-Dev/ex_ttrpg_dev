@@ -6,6 +6,7 @@ defmodule ExTTRPGDevTest.Characters.Progression do
   alias ExTTRPGDev.RuleSystem.Effect
   alias ExTTRPGDev.RuleSystem.RuleModule
   alias ExTTRPGDev.RuleSystems
+  alias ExTTRPGDev.RuleSystems.LoadedSystem
 
   defp minimal_system(effects, concept_metadata) do
     %ExTTRPGDev.RuleSystems.LoadedSystem{
@@ -267,21 +268,26 @@ defmodule ExTTRPGDevTest.Characters.Progression do
       }
     }
 
+    @spell_type %RuleModule.ConceptType{id: "spell", level_field: "spell_level"}
+
     @spell_meta %{
-      {"spell", "fire_bolt"} => %{"level" => 0, "classes" => ["wizard"]},
-      {"spell", "mage_hand"} => %{"level" => 0, "classes" => ["wizard"]},
-      {"spell", "cure_wounds"} => %{"level" => 1, "classes" => ["cleric"]},
-      {"spell", "sacred_flame"} => %{"level" => 0, "classes" => ["cleric"]}
+      {"spell", "fire_bolt"} => %{"spell_level" => 0, "classes" => ["wizard"]},
+      {"spell", "mage_hand"} => %{"spell_level" => 0, "classes" => ["wizard"]},
+      {"spell", "cure_wounds"} => %{"spell_level" => 1, "classes" => ["cleric"]},
+      {"spell", "sacred_flame"} => %{"spell_level" => 0, "classes" => ["cleric"]}
     }
 
     defp spell_system(progressions, spell_meta) do
-      minimal_system(
-        [],
-        Map.merge(
-          Map.new(progressions, fn {id, meta} -> {{"character_progression", id}, meta} end),
-          spell_meta
+      system =
+        minimal_system(
+          [],
+          Map.merge(
+            Map.new(progressions, fn {id, meta} -> {{"character_progression", id}, meta} end),
+            spell_meta
+          )
         )
-      )
+
+      %{system | module: %RuleModule{concept_types: [@spell_type]}}
     end
 
     test "spell progression includes options filtered by level and active class" do
@@ -411,7 +417,7 @@ defmodule ExTTRPGDevTest.Characters.Progression do
     test "spell progression uses pending_choice_slots cap instead of resolved max level" do
       spell_meta =
         Map.merge(@spell_meta, %{
-          {"spell", "fireball"} => %{"level" => 3, "classes" => ["cleric"]}
+          {"spell", "fireball"} => %{"spell_level" => 3, "classes" => ["cleric"]}
         })
 
       progression = %{
@@ -607,7 +613,7 @@ defmodule ExTTRPGDevTest.Characters.Progression do
     defp feat_options(system, str_score) do
       meta = %{"type" => "feat", "required_count" => "1"}
       resolved = %{{"ability", "strength", "total_score"} => str_score}
-      Characters.concept_options(meta, system.concept_metadata, MapSet.new(), resolved)
+      Characters.concept_options(meta, system, MapSet.new(), resolved)
     end
 
     test "grappler requires STR >= 13 and ability_score_improvement is always available",
@@ -630,7 +636,9 @@ defmodule ExTTRPGDevTest.Characters.Progression do
         {"feat", "lucky"} => %{"name" => "Lucky", "pc_available" => true}
       }
 
-      assert Characters.concept_options(@feat_progression, concept_metadata, MapSet.new(), %{}) ==
+      system = %LoadedSystem{concept_metadata: concept_metadata}
+
+      assert Characters.concept_options(@feat_progression, system, MapSet.new(), %{}) ==
                ["alert", "lucky"]
     end
   end

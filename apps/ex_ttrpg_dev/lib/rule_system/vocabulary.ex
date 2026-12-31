@@ -59,9 +59,12 @@ defmodule ExTTRPGDev.RuleSystem.Vocabulary do
   @granted_field "granted"
   @progression_source_key "source"
 
-  # All concept metadata keys read by the library at runtime. Any other
-  # key must be a field of its type's schema, or the load fails (see
-  # FieldRules.check/2). Kept as a plain list;
+  # All concept metadata keys read by the library at runtime, and `level`,
+  # which nothing reads as metadata (a concept's level is its type's
+  # level_field) but which stays reserved for the class-level and
+  # applied-level nodes, so no schema can declare it; FieldRules refuses
+  # it on a concept. Any other key must be a field of its type's schema,
+  # or the load fails (see FieldRules.check/2). Kept as a plain list;
   # the MapSet is built at call time because embedding a compile-time
   # MapSet literal violates its opaque type under dialyzer.
   @structural_metadata_keys ~w(

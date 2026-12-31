@@ -1,5 +1,5 @@
 defmodule ExTTRPGDev.RuleSystem.RequiredFieldSelectionsTest do
-  # InventoryRules.validate_required_field_selections/2: a requires_field
+  # InventoryRules.validate_required_field_selections/3: a requires_field
   # concept may only be selected into the inventory.
   use ExUnit.Case, async: true
   alias ExTTRPGDev.RuleSystem.Graph
@@ -11,7 +11,7 @@ defmodule ExTTRPGDev.RuleSystem.RequiredFieldSelectionsTest do
   defp check_selections(metadata, building_types \\ []) do
     %{{"equipment", "cloak"} => @cloak, {"equipment", "rope"} => %{}}
     |> Map.merge(metadata)
-    |> InventoryRules.validate_required_field_selections(building_types)
+    |> InventoryRules.validate_required_field_selections(building_types, %{})
   end
 
   defp selection_error(path) do

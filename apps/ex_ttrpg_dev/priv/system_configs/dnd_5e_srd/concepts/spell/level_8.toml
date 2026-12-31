@@ -1,6 +1,6 @@
 [spell.animal_shapes]
 name = "Animal Shapes"
-level = 8
+spell_level = 8
 school = "transmutation"
 casting_time = "1 action"
 range = "30 feet"
@@ -14,7 +14,7 @@ classes = ["druid"]
 
 [spell.antimagic_field]
 name = "Antimagic Field"
-level = 8
+spell_level = 8
 school = "abjuration"
 casting_time = "1 action"
 range = "Self (10-foot-radius sphere)"
@@ -28,7 +28,7 @@ classes = ["cleric", "wizard"]
 
 [spell.antipathy_sympathy]
 name = "Antipathy/Sympathy"
-level = 8
+spell_level = 8
 school = "enchantment"
 casting_time = "1 hour"
 range = "60 feet"
@@ -42,7 +42,7 @@ classes = ["druid", "wizard"]
 
 [spell.clone]
 name = "Clone"
-level = 8
+spell_level = 8
 school = "necromancy"
 casting_time = "1 hour"
 range = "Touch"
@@ -56,7 +56,7 @@ classes = ["wizard"]
 
 [spell.control_weather]
 name = "Control Weather"
-level = 8
+spell_level = 8
 school = "transmutation"
 casting_time = "10 minutes"
 range = "Self (5-mile radius)"
@@ -70,7 +70,7 @@ classes = ["cleric", "druid", "wizard"]
 
 [spell.demiplane]
 name = "Demiplane"
-level = 8
+spell_level = 8
 school = "conjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -84,7 +84,7 @@ classes = ["warlock", "wizard"]
 
 [spell.dominate_monster]
 name = "Dominate Monster"
-level = 8
+spell_level = 8
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -98,7 +98,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.earthquake]
 name = "Earthquake"
-level = 8
+spell_level = 8
 school = "evocation"
 casting_time = "1 action"
 range = "500 feet"
@@ -112,7 +112,7 @@ classes = ["cleric", "druid", "sorcerer"]
 
 [spell.feeblemind]
 name = "Feeblemind"
-level = 8
+spell_level = 8
 school = "enchantment"
 casting_time = "1 action"
 range = "150 feet"
@@ -126,7 +126,7 @@ classes = ["bard", "druid", "warlock", "wizard"]
 
 [spell.glibness]
 name = "Glibness"
-level = 8
+spell_level = 8
 school = "transmutation"
 casting_time = "1 action"
 range = "Self"
@@ -140,7 +140,7 @@ classes = ["bard", "warlock"]
 
 [spell.holy_aura]
 name = "Holy Aura"
-level = 8
+spell_level = 8
 school = "abjuration"
 casting_time = "1 action"
 range = "Self (30-foot radius)"
@@ -154,7 +154,7 @@ classes = ["cleric"]
 
 [spell.incendiary_cloud]
 name = "Incendiary Cloud"
-level = 8
+spell_level = 8
 school = "conjuration"
 casting_time = "1 action"
 range = "150 feet"
@@ -168,7 +168,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.maze]
 name = "Maze"
-level = 8
+spell_level = 8
 school = "conjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -182,7 +182,7 @@ classes = ["wizard"]
 
 [spell.mind_blank]
 name = "Mind Blank"
-level = 8
+spell_level = 8
 school = "abjuration"
 casting_time = "1 action"
 range = "Touch"
@@ -196,7 +196,7 @@ classes = ["bard", "wizard"]
 
 [spell.power_word_stun]
 name = "Power Word Stun"
-level = 8
+spell_level = 8
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -210,7 +210,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.sunburst]
 name = "Sunburst"
-level = 8
+spell_level = 8
 school = "evocation"
 casting_time = "1 action"
 range = "150 feet"

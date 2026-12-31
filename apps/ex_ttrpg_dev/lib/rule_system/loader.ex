@@ -131,7 +131,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
   - `"filter"` *(map, optional)* — filters applied when presenting options from this
     progression. All subkeys are optional:
     - `"level"` *(integer)* — exact level match; mutually exclusive with
-      `"min_level"` / `"max_level_node"`.
+      `"min_level"` / `"max_level_node"`. Each of the three compares the
+      candidate's level field (`level_field`, see
+      `ExTTRPGDev.RuleSystem.RuleModule`); on a type naming none every
+      candidate is level 0, and a filter that can't match 0 fails the
+      load.
     - `"min_level"` *(integer)* — minimum level (inclusive).
     - `"max_level_node"` *(expression string)* — expression resolving to the
       maximum allowed level.
@@ -152,8 +156,11 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
 
   ### Keys on selectable concepts (any type eligible for selection)
 
-  - `"level"` *(integer, optional)* — concept level used in level-range filters.
-    Defaults to `0` when absent.
+  - A concept's level, which level filters compare, is the field its type
+    names as `level_field` (see "Level fields" in
+    `ExTTRPGDev.RuleSystem.RuleModule`); `level` itself is reserved for the
+    class-level and applied-level nodes, and fails the load as a concept's
+    metadata.
   - `"requires"` *(list of `%{"node" => expr, "min" => number}`, optional)* —
     prerequisites that must all be satisfied for the concept to be selectable.
     Each entry checks that `expr` evaluates to a value `>= min`.
@@ -346,6 +353,8 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
          {:ok, data} <- WildcardContributions.expand(data),
          :ok <- FieldRules.check(data, rule_module),
          {:ok, inventory_rules} <- build_inventory_rules(source.inventory_rules),
+         inventory_rules =
+           InventoryRules.with_level_fields(inventory_rules, RuleModule.level_fields(rule_module)),
          :ok <- FieldRules.check_references(data, rule_module, inventory_rules) do
       data = expand_metadata_contributions(data, rule_module)
       warn_rolling_method_issues(data)

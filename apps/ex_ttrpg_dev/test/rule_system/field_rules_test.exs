@@ -622,7 +622,7 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
                  ]}}
     end
 
-    test "a preparation's level_field names a field of the inventory type" do
+    test "a preparation's level_field names an integer field of the inventory type" do
       load = fn spell_fields, level_field ->
         Loader.load_source(%Source{
           module: %{
@@ -648,15 +648,22 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
 
       spell_level = %{"spell_level" => %{"type" => "integer"}}
 
-      assert {:ok, _} = load.(%{}, "level")
       assert {:ok, _} = load.(spell_level, "spell_level")
 
-      assert load.(spell_level, "spell_lvl") ==
-               {:error,
-                {:unknown_field_reference,
-                 [
-                   ~s|inventory_rules.toml: spell preparation's level_field "spell_lvl" isn't a field of spell|
-                 ]}}
+      # The structural `level` is a field of no schema.
+      for {fields, level_field, problem} <- [
+            {spell_level, "spell_lvl", "isn't a field of spell"},
+            {%{}, "level", "isn't a field of spell"},
+            {%{"spell_level" => %{"type" => "string"}}, "spell_level",
+             "is a string field of spell; a level field must be an integer"}
+          ] do
+        assert load.(fields, level_field) ==
+                 {:error,
+                  {:unknown_field_reference,
+                   [
+                     ~s|inventory_rules.toml: spell preparation's level_field "#{level_field}" #{problem}|
+                   ]}}
+      end
     end
 
     test "a filter's field_includes and active_in name a list field of the type offered" do
@@ -699,6 +706,42 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
                  [
                    ~s|character_progression('wizard_spells'): filter active_in reads "clases", which isn't a field of spell|
                  ]}}
+    end
+
+    test "config can't read level, which no concept carries, except a roll from a level node" do
+      level_contribution =
+        @contribution
+        |> Map.put("from_field", "level")
+        |> Map.put("label_filters", [
+          %{"label" => "One", "filter_field" => "level", "filter_value" => 1}
+        ])
+
+      roll = fn node ->
+        %{
+          "roll" => %{"damage" => %{"target_type" => "equipment", "dice_field" => "level"}},
+          "equipment" => %{"club" => node}
+        }
+      end
+
+      assert referencing(
+               @prepares,
+               %{
+                 "character_list" => [%{"label" => "Levels", "metadata_key" => "level"}],
+                 "metadata_contributions" => [level_contribution]
+               },
+               roll.(%{})
+             ) ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   ~s|module.toml: character_list "Levels" collects "level", which no concept type's schema declares|,
+                   ~s|module.toml: metadata_contributions from class reads "level", which isn't a field of class|,
+                   ~s|module.toml: metadata_contributions to equipment filters on "level", which isn't a field of equipment|,
+                   ~s|roll.damage: dice_field "level" is neither a field of equipment nor a node of one of its concepts|
+                 ]}}
+
+      level_node = %{"level" => %{"type" => "accumulator", "base" => "1"}}
+      assert {:ok, _} = referencing(@prepares, %{}, roll.(level_node))
     end
 
     test "a roll's dice_field names a field or a node of its target type" do

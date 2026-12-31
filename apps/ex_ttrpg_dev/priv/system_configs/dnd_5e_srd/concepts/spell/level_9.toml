@@ -1,6 +1,6 @@
 [spell.astral_projection]
 name = "Astral Projection"
-level = 9
+spell_level = 9
 school = "necromancy"
 casting_time = "1 hour"
 range = "10 feet"
@@ -14,7 +14,7 @@ classes = ["cleric", "warlock", "wizard"]
 
 [spell.foresight]
 name = "Foresight"
-level = 9
+spell_level = 9
 school = "divination"
 casting_time = "1 minute"
 range = "Touch"
@@ -28,7 +28,7 @@ classes = ["bard", "druid", "warlock", "wizard"]
 
 [spell.gate]
 name = "Gate"
-level = 9
+spell_level = 9
 school = "conjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -42,7 +42,7 @@ classes = ["cleric", "sorcerer", "wizard"]
 
 [spell.imprisonment]
 name = "Imprisonment"
-level = 9
+spell_level = 9
 school = "abjuration"
 casting_time = "1 minute"
 range = "30 feet"
@@ -56,7 +56,7 @@ classes = ["warlock", "wizard"]
 
 [spell.mass_heal]
 name = "Mass Heal"
-level = 9
+spell_level = 9
 school = "evocation"
 casting_time = "1 action"
 range = "60 feet"
@@ -70,7 +70,7 @@ classes = ["cleric"]
 
 [spell.meteor_swarm]
 name = "Meteor Swarm"
-level = 9
+spell_level = 9
 school = "evocation"
 casting_time = "1 action"
 range = "1 mile"
@@ -84,7 +84,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.power_word_kill]
 name = "Power Word Kill"
-level = 9
+spell_level = 9
 school = "enchantment"
 casting_time = "1 action"
 range = "60 feet"
@@ -98,7 +98,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.prismatic_wall]
 name = "Prismatic Wall"
-level = 9
+spell_level = 9
 school = "abjuration"
 casting_time = "1 action"
 range = "60 feet"
@@ -112,7 +112,7 @@ classes = ["wizard"]
 
 [spell.shapechange]
 name = "Shapechange"
-level = 9
+spell_level = 9
 school = "transmutation"
 casting_time = "1 action"
 range = "Self"
@@ -126,7 +126,7 @@ classes = ["druid", "wizard"]
 
 [spell.storm_of_vengeance]
 name = "Storm of Vengeance"
-level = 9
+spell_level = 9
 school = "conjuration"
 casting_time = "1 action"
 range = "Sight"
@@ -140,7 +140,7 @@ classes = ["druid"]
 
 [spell.time_stop]
 name = "Time Stop"
-level = 9
+spell_level = 9
 school = "transmutation"
 casting_time = "1 action"
 range = "Self"
@@ -154,7 +154,7 @@ classes = ["sorcerer", "wizard"]
 
 [spell.true_polymorph]
 name = "True Polymorph"
-level = 9
+spell_level = 9
 school = "transmutation"
 casting_time = "1 action"
 range = "30 feet"
@@ -168,7 +168,7 @@ classes = ["bard", "sorcerer", "warlock", "wizard"]
 
 [spell.true_resurrection]
 name = "True Resurrection"
-level = 9
+spell_level = 9
 school = "necromancy"
 casting_time = "1 hour"
 range = "Touch"
@@ -182,7 +182,7 @@ classes = ["cleric", "druid"]
 
 [spell.weird]
 name = "Weird"
-level = 9
+spell_level = 9
 school = "illusion"
 casting_time = "1 action"
 range = "120 feet"
@@ -196,7 +196,7 @@ classes = ["wizard"]
 
 [spell.wish]
 name = "Wish"
-level = 9
+spell_level = 9
 school = "conjuration"
 casting_time = "1 action"
 range = "Self"

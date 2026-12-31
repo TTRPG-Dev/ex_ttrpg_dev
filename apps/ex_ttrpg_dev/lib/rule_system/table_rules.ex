@@ -153,29 +153,35 @@ defmodule ExTTRPGDev.RuleSystem.TableRules do
   A choice on `scope` that rolls on such a table could select its own
   concept again, so `ExTTRPGDev.RuleSystem.Graph` rejects it. The
   metadata doesn't have to be validated yet: malformed choices and
-  unknown tables just lead nowhere.
+  unknown tables just lead nowhere. Choice filters read each type's
+  level field from `level_fields` (`RuleModule.level_fields/1`).
   """
-  @spec entry_leading_back(map(), String.t(), {String.t(), String.t()}) ::
-          {String.t(), String.t()} | nil
-  def entry_leading_back(concept_metadata, table_id, scope) do
+  @spec entry_leading_back(
+          map(),
+          String.t(),
+          {String.t(), String.t()},
+          %{String.t() => String.t()}
+        ) :: {String.t(), String.t()} | nil
+  def entry_leading_back(concept_metadata, table_id, scope, level_fields) do
     concept_metadata
     |> Map.get({@table_type, table_id})
     |> concept_entries()
-    |> Enum.find(&reaches?(concept_metadata, [&1], scope, %{}))
+    |> Enum.find(&reaches?({concept_metadata, level_fields}, [&1], scope, %{}))
   end
 
   # Breadth-first over the concepts each choice can select. `seen` (keys
   # of a map) makes a cycle that doesn't pass through `target` still end.
-  defp reaches?(_metadata, [], _target, _seen), do: false
-  defp reaches?(_metadata, [target | _], target, _seen), do: true
+  # `content` is the concept metadata and the types' level fields.
+  defp reaches?(_content, [], _target, _seen), do: false
+  defp reaches?(_content, [target | _], target, _seen), do: true
 
-  defp reaches?(metadata, [key | rest], target, seen) do
+  defp reaches?({metadata, level_fields} = content, [key | rest], target, seen) do
     if Map.has_key?(seen, key),
-      do: reaches?(metadata, rest, target, seen),
+      do: reaches?(content, rest, target, seen),
       else:
         reaches?(
-          metadata,
-          rest ++ Selections.choice_targets(metadata, key),
+          content,
+          rest ++ Selections.choice_targets(metadata, key, level_fields),
           target,
           Map.put(seen, key, true)
         )

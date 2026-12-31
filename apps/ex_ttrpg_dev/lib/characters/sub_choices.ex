@@ -27,15 +27,31 @@ defmodule ExTTRPGDev.Characters.SubChoices do
   @doc """
   The raw option list for a sub-choice definition.
 
-  See `ExTTRPGDev.Characters.sub_choice_options/2` for documentation.
+  Reads the system's concept metadata and its types' level fields
+  (`RuleModule.level_fields/1`), as in `t:context/0`. See
+  `ExTTRPGDev.Characters.sub_choice_options/2` for documentation.
   """
-  def options(concept_metadata, choice_def) do
+  @spec options(
+          %{
+            required(:concept_metadata) => map(),
+            required(:level_fields) => %{String.t() => String.t()},
+            optional(atom()) => term()
+          },
+          map()
+        ) :: [term()]
+  def options(%{concept_metadata: concept_metadata, level_fields: level_fields}, choice_def) do
+    type = choice_def["type"]
+
     if TableRules.table_choice?(choice_def),
       do: [],
       else:
         concept_metadata
         |> declared_or_all_options(choice_def)
-        |> OptionFilter.filter_ids(choice_def["type"], concept_metadata, choice_def["filter"])
+        |> OptionFilter.filter_ids(
+          {type, level_fields[type]},
+          concept_metadata,
+          choice_def["filter"]
+        )
   end
 
   @doc """
@@ -46,11 +62,13 @@ defmodule ExTTRPGDev.Characters.SubChoices do
 
   @typedoc """
   What finding a character's valid options reads: the system's concept
-  metadata, the character's decisions, and its resolved nodes. `resolved` is
+  metadata and its types' level fields (`RuleModule.level_fields/1`), the
+  character's decisions, and its resolved nodes. `resolved` is
   only read for a gated choice (see `gated?/1`), and may be `nil` otherwise.
   """
   @type context :: %{
           concept_metadata: map(),
+          level_fields: %{String.t() => String.t()},
           decisions: [Decision.t()],
           resolved: map() | nil
         }
@@ -67,7 +85,7 @@ defmodule ExTTRPGDev.Characters.SubChoices do
   """
   @spec valid(context(), {String.t(), String.t()}, map()) :: {[String.t()], [gate_error()]}
   def valid(%{concept_metadata: concept_metadata} = context, scope, choice_def) do
-    concept_metadata
+    context
     |> options(choice_def)
     |> Enum.filter(&PcAvailability.available?(concept_metadata, choice_def["type"], &1))
     |> reject_sibling_selections(concept_metadata, scope, choice_def, context.decisions)

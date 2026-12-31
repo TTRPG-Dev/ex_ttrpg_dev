@@ -15,4 +15,17 @@ defmodule ExTTRPGDev.RuleSystems.LoadedSystem do
     :effects,
     :inventory_rules
   ]
+
+  alias ExTTRPGDev.RuleSystem.RuleModule
+
+  @doc """
+  Each of the system's concept types' `level_field`, by type ID (see
+  `ExTTRPGDev.RuleSystem.RuleModule.level_fields/1`); none for a system
+  built without a module.
+  """
+  @spec level_fields(t()) :: %{String.t() => String.t()}
+  def level_fields(%__MODULE__{module: %RuleModule{} = module}),
+    do: RuleModule.level_fields(module)
+
+  def level_fields(%__MODULE__{}), do: %{}
 end

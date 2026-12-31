@@ -1,7 +1,7 @@
 [module]
 name = "Dungeons and Dragons 5th Edition SRD"
 slug = "dnd_5e_srd"
-version = "3.6.0"
+version = "3.7.0"
 library_requirement = "~> 0.17.0"
 family = "dungeons_and_dragons"
 series = "dungeons_and_dragons_5e"
@@ -82,7 +82,8 @@ name = "Damage Type"
 [[concept_type]]
 id = "spell"
 name = "Spell"
-display.template = "{{name}}: Level {{level}}, {{school}} ({{?verbal:V}}{{?somatic:S}}{{?material:M}})"
+level_field = "spell_level"
+display.template = "{{name}}: Level {{spell_level}}, {{school}} ({{?verbal:V}}{{?somatic:S}}{{?material:M}})"
 
 [[concept_type]]
 id = "feat"

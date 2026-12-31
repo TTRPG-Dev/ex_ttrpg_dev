@@ -1,3 +1,6 @@
+[fields.spell_level]
+type = "integer"
+
 [fields.classes]
 type = "list"
 of = {type = "concept", concept_type = "background"}
