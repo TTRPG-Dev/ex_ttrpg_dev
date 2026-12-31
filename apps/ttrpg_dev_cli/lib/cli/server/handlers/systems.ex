@@ -16,25 +16,15 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Systems do
   end
 
   def handle(%{"command" => "systems.show", "system" => slug} = cmd, state) do
-    concept_type = Map.get(cmd, "concept_type")
-    concept_id = Map.get(cmd, "concept_id")
-
     system = RuleSystems.load_system!(slug)
 
-    data =
-      cond do
-        concept_id != nil ->
-          meta = system.concept_metadata[{concept_type, concept_id}] || %{}
-          %{id: concept_id, concept_type: concept_type, fields: meta}
+    case show(system, cmd["concept_type"], cmd["concept_id"]) do
+      {:ok, data} ->
+        {:ok, data, state}
 
-        concept_type != nil ->
-          Serializer.serialize_concepts(system, concept_type)
-
-        true ->
-          Serializer.serialize_system(system)
-      end
-
-    {:ok, data, state}
+      {:error, {:unknown_concept_type, type_id}} ->
+        {:error, "rule system #{inspect(slug)} has no concept type #{inspect(type_id)}"}
+    end
   end
 
   # Every field but "command" goes to the library as [module] metadata, so
@@ -99,6 +89,26 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Systems do
 
   def handle(%{"command" => cmd}, _state),
     do: {:error, "invalid arguments for command: #{inspect(cmd)}"}
+
+  defp show(system, nil, _concept_id), do: {:ok, Serializer.serialize_system(system)}
+
+  # A type the system doesn't declare is refused, not shown as empty: a
+  # host building a form from it would otherwise build one with no fields.
+  defp show(system, type_id, concept_id) when is_binary(type_id) do
+    with {:ok, concept_type} <- RuleSystems.concept_type(system, type_id) do
+      {:ok, show_type(system, concept_type, concept_id)}
+    end
+  end
+
+  defp show(_system, type_id, _concept_id), do: {:error, {:unknown_concept_type, type_id}}
+
+  defp show_type(system, concept_type, nil),
+    do: Serializer.serialize_concepts(system, concept_type)
+
+  defp show_type(system, %{id: type_id}, concept_id) do
+    meta = system.concept_metadata[{type_id, concept_id}] || %{}
+    %{id: concept_id, concept_type: type_id, fields: meta}
+  end
 
   # The version the library stored, which may be its default rather than
   # anything the user gave, so the CLI never has to know that default. A
@@ -271,8 +281,16 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Systems do
       "rule system #{inspect(slug)} is not modifiable (bundled systems can't be edited). " <>
         "Copy it first: systems copy #{slug}"
 
-  # The only way adding a type stops a system loading: concept files
-  # already used the ID, and were ignored until it was declared.
+  # Its fields or level field the load refuses: the load names every
+  # mistake, so the reply gives them as they are.
+  defp add_concept_type_error_message(slug, _fields, {:invalid_update, {tag, messages}})
+       when tag in [:invalid_schema, :unknown_field_reference] and is_list(messages),
+       do:
+         "cannot add the concept type: rule system #{inspect(slug)} wouldn't load with it: " <>
+           Enum.join(messages, "; ")
+
+  # Otherwise, concept files already used the ID, and were ignored until
+  # it was declared.
   defp add_concept_type_error_message(slug, _fields, {:invalid_update, reason}),
     do:
       "cannot add the concept type: rule system #{inspect(slug)} wouldn't load with it " <>

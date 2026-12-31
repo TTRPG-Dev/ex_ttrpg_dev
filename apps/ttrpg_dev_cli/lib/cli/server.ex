@@ -35,6 +35,17 @@ defmodule ExTTRPGDev.CLI.Server do
       {"command": "systems.delete", "system": "my_homebrew"}
       {"command": "systems.concept_type.add", "system": "my_homebrew", "name": "Feat", "display_template": "{{name}} (Cost: {{cost}})"}
 
+  `systems.show` with a `concept_type` replies with the type's concepts and
+  what a form adding one asks for: its `name`, `level_field` (or null) and
+  `fields`, its schema (see `ExTTRPGDev.CLI.FieldSchema`). A type the
+  system doesn't declare is an error.
+
+      {"status": "ok", "data": {"concept_type": "spell", "name": "Spell",
+        "level_field": "spell_level",
+        "fields": {"school": {"type": "enum", "required": true, "label": "School",
+                              "values": ["abjuration", "..."]}, "...": {}},
+        "concepts": [{"id": "acid_splash", "name": "Acid Splash"}, "..."]}}
+
   ### Characters
 
       {"command": "characters.gen", "system": "dnd_5e_srd"}

@@ -1,6 +1,8 @@
 //! Responses about rule systems: listing, showing, creating, copying and
 //! deleting them, and a concept's detail.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -25,10 +27,37 @@ pub(crate) struct ConceptTypeSummary {
     pub(crate) name: String,
 }
 
+/// A concept type, with its concepts and the schema its concepts' fields
+/// follow.
 #[derive(Deserialize)]
 pub(crate) struct ConceptsList {
     pub(crate) concept_type: String,
+    pub(crate) name: String,
+    /// The field holding its concepts' level, if the type names one.
+    pub(crate) level_field: Option<String>,
+    pub(crate) fields: BTreeMap<String, SchemaField>,
     pub(crate) concepts: Vec<ConceptSummary>,
+}
+
+/// One field of a concept type's schema. The engine leaves out every key
+/// the schema doesn't set, so each is optional or defaults to empty.
+#[derive(Deserialize)]
+pub(crate) struct SchemaField {
+    #[serde(rename = "type")]
+    pub(crate) field_type: String,
+    pub(crate) required: bool,
+    pub(crate) label: Option<String>,
+    pub(crate) min: Option<f64>,
+    pub(crate) max: Option<f64>,
+    #[serde(default)]
+    pub(crate) values: Vec<String>,
+    /// The type a `concept` field names a concept of.
+    pub(crate) concept_type: Option<String>,
+    /// A `list`'s element.
+    pub(crate) of: Option<Box<SchemaField>>,
+    /// A `table`'s keys.
+    #[serde(default)]
+    pub(crate) fields: BTreeMap<String, SchemaField>,
 }
 
 #[derive(Deserialize)]
@@ -91,7 +120,7 @@ pub(crate) struct ConceptFields {
     #[serde(default)]
     pub(crate) contributes: Vec<ContributeEntry>,
     #[serde(default)]
-    pub(crate) choices: std::collections::BTreeMap<String, RequiredChoice>,
+    pub(crate) choices: BTreeMap<String, RequiredChoice>,
 }
 
 #[derive(Deserialize)]

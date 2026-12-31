@@ -47,7 +47,7 @@ pub(crate) static COMMAND_TABLE: &[CommandSpec] = &[
     CommandSpec {
         path: "systems show",
         usage: "systems show <system> [--concept-type <type>]",
-        summary: "Show system info, optionally filtered by concept type",
+        summary: "Show system info, or a concept type's fields and concepts",
         completion: Completion::System,
     },
     CommandSpec {

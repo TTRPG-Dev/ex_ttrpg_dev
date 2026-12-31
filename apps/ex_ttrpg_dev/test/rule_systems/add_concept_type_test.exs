@@ -2,7 +2,7 @@ defmodule ExTTRPGDev.RuleSystems.AddConceptTypeTest do
   # Not async: points the global store root at a fresh directory per test.
   use ExUnit.Case
   import ExUnit.CaptureLog
-  alias ExTTRPGDev.RuleSystem.Field
+  alias ExTTRPGDev.RuleSystem.{Field, RuleModule}
   alias ExTTRPGDev.RuleSystem.Store.FileSystem
   alias ExTTRPGDev.RuleSystems
 
@@ -182,6 +182,58 @@ defmodule ExTTRPGDev.RuleSystems.AddConceptTypeTest do
            ]
 
     assert concept_types("homebrew") == []
+  end
+
+  describe "a level field" do
+    @circle %{"circle" => %{"type" => "integer", "min" => 1}}
+
+    test "is stored as the type's level_field" do
+      assert {:ok, "ritual"} =
+               RuleSystems.add_concept_type("homebrew", %{
+                 "name" => "Ritual",
+                 "level_field" => " circle ",
+                 "fields" => @circle
+               })
+
+      {:ok, module} = RuleSystems.fetch_module("homebrew")
+      assert %{"ritual" => "circle"} = RuleModule.level_fields(module)
+    end
+
+    test "left blank is omitted" do
+      assert {:ok, "ritual"} =
+               RuleSystems.add_concept_type("homebrew", %{
+                 "name" => "Ritual",
+                 "level_field" => " "
+               })
+
+      {:ok, module} = RuleSystems.fetch_module("homebrew")
+      assert RuleModule.level_fields(module) == %{}
+    end
+
+    test "must be an integer field of the type, storing nothing" do
+      for {fields, problem} <- [
+            {nil, "isn't a field of ritual"},
+            {%{"circle" => %{"type" => "string"}},
+             "is a string field of ritual; a level field must be an integer"}
+          ] do
+        assert RuleSystems.add_concept_type("homebrew", %{
+                 "name" => "Ritual",
+                 "level_field" => "circle",
+                 "fields" => fields
+               }) ==
+                 {:error,
+                  {:invalid_update,
+                   {:unknown_field_reference,
+                    [~s|module.toml: ritual's level_field "circle" #{problem}|]}}}
+
+        assert concept_types("homebrew") == []
+      end
+    end
+
+    test "must be a string" do
+      assert {:error, {:invalid_concept_type, {:not_a_string, "level_field", 3}}} =
+               RuleSystems.add_concept_type("homebrew", %{"name" => "Ritual", "level_field" => 3})
+    end
   end
 
   test "refuses bad fields" do

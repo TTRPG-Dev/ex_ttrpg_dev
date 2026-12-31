@@ -137,7 +137,8 @@ ttrpg-dev roll 2d6,1d10
 ```
 ttrpg-dev systems list
 ttrpg-dev systems show dnd_5e_srd
-ttrpg-dev systems show dnd_5e_srd --concept-type skill
+# A concept type's fields (its schema) and its concepts
+ttrpg-dev systems show dnd_5e_srd --concept-type spell
 
 # Scaffold a new, empty local system (prompts for name, version, publisher,
 # family and series), then add concept types and concepts by hand
