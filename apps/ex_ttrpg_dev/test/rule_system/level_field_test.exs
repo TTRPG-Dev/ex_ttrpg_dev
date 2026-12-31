@@ -109,8 +109,9 @@ defmodule ExTTRPGDev.RuleSystem.LevelFieldTest do
   describe "loading" do
     # A system of classes, spells and progressions. `spell_type` is added to
     # the spell [[concept_type]], `spell_fields` is the spell schema and
-    # `concepts` are its concepts, after a level 0 and a level 1 spell.
-    defp load(spell_type, spell_fields, concepts \\ %{}) do
+    # `concepts` are its concepts, after a level 0 and a level 1 spell, and
+    # `prep` is merged into the spell preparation.
+    defp load(spell_type, spell_fields, concepts \\ %{}, prep \\ %{}) do
       Loader.load_source(%Source{
         module: %{
           "module" => @module,
@@ -126,7 +127,7 @@ defmodule ExTTRPGDev.RuleSystem.LevelFieldTest do
               "activate_command" => "prepare",
               "activation_field" => "prepared",
               "schema" => %{"prepared" => %{"type" => "boolean", "default" => false}},
-              "preparation" => %{"mode_field" => "prep_mode"}
+              "preparation" => Map.merge(%{"mode_field" => "prep_mode"}, prep)
             }
           }
         },
@@ -169,6 +170,22 @@ defmodule ExTTRPGDev.RuleSystem.LevelFieldTest do
     test "a type's level field fills in its preparation's" do
       assert {:ok, data} = load(@named, @level, @filtered)
       assert data.inventory_rules.types["spell"].preparation.level_field == "spell_level"
+    end
+
+    test "a preparation comparing levels needs a level field" do
+      max = %{"max_level_field" => "max_spell_level"}
+
+      assert load(%{}, @level, %{}, max) ==
+               {:error,
+                {:unknown_field_reference,
+                 [
+                   "inventory_rules.toml: spell preparation's max_level_field compares " <>
+                     "spell's level, but neither the preparation nor spell (module.toml) " <>
+                     "names a level_field"
+                 ]}}
+
+      assert {:ok, _} = load(@named, @level, %{}, max)
+      assert {:ok, _} = load(%{}, @level, %{}, Map.put(max, "level_field", "spell_level"))
     end
 
     test "a type's level_field must be an integer field of its schema" do

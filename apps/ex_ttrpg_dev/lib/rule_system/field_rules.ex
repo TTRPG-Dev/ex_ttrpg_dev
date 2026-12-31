@@ -117,7 +117,9 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     `from_type`; each of its `label_filters`' `filter_field`: a field of
     its `to_type`;
   - a `[[concept_type]]`'s `level_field`, and an inventory preparation's
-    `level_field`: an `integer` field of the type (the inventory type);
+    `level_field`: an `integer` field of the type (the inventory type); a
+    preparation with `max_level_field` must have one, named or its
+    type's;
   - an inventory preparation pool's `class_filter_field`: a field of the
     inventory type;
   - a roll's `dice_field`: a field of its `target_type`, or a node of
@@ -595,7 +597,18 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   end
 
   # Read from each item concept's metadata, so a field of the inventory
-  # type, and a level field like the type's own.
+  # type, and a level field like the type's own. A max_level_field caps
+  # that level, so without one (named or defaulted) the pools would offer
+  # nothing and every always-prepared concept would read as level 0.
+  defp prep_level_field_errors(type_id, %{level_field: nil, max_level_field: max}, _)
+       when is_binary(max) do
+    [
+      "inventory_rules.toml: #{type_id} preparation's max_level_field compares " <>
+        "#{type_id}'s level, but neither the preparation nor #{type_id} (module.toml) " <>
+        "names a level_field"
+    ]
+  end
+
   defp prep_level_field_errors(type_id, %{level_field: field}, fields_by_type) do
     problem = is_binary(field) && integer_field_problem(fields_by_type, type_id, field)
 

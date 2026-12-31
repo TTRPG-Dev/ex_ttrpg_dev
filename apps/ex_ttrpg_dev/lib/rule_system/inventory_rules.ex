@@ -63,7 +63,8 @@ defmodule ExTTRPGDev.RuleSystem.InventoryRules do
   prepare (`class('wizard').max_spell_level`), compared with each item
   concept's `level_field`. `level_field` is optional: left out, it's the
   inventory type's own `level_field` (see "Level fields" in
-  `ExTTRPGDev.RuleSystem.RuleModule`). Without `max_level_field`, or when
+  `ExTTRPGDev.RuleSystem.RuleModule`); with `max_level_field`, one of the
+  two must name it, or the load fails. Without `max_level_field`, or when
   the concept lacks that node, nothing above level 0 is eligible. A preparation still
   naming `max_level_node`, which this replaced, fails the load with
   `{:invalid_preparation, message}`.
