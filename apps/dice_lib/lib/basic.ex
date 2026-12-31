@@ -1,5 +1,6 @@
 defmodule DiceLib.Basic do
   alias DiceLib.Parsing
+
   @moduledoc """
   Basic rolling functionality
   """

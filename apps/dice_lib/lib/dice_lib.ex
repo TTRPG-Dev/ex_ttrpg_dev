@@ -32,6 +32,7 @@ defmodule DiceLib do
       ** (RuntimeError) Improper dice format. Dice must be given in xdy where x and y are both integers
   """
   def roll(spec), do: Basic.roll(spec)
+
   def roll(spec, options) do
     die_spec = to_die_spec(spec)
 

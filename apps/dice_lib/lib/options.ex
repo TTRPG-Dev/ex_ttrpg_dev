@@ -1,5 +1,6 @@
 defmodule DiceLib.Options do
   alias DiceLib.Basic
+
   @moduledoc """
   Defines what options are available and how they are applied to roll results
   """
@@ -18,6 +19,7 @@ defmodule DiceLib.Options do
     [6, 7, 8]
   """
   def apply_options(results, _die_spec, options) when map_size(options) == 0, do: results
+
   def apply_options(results, die_spec, options) do
     results
     |> reroll(die_spec, options[:reroll])
@@ -37,6 +39,7 @@ defmodule DiceLib.Options do
     [-4, -3, -2]
   """
   def die_mod(results, nil), do: results
+
   def die_mod(results, die_mod) do
     Enum.map(results, fn roll_result -> roll_result + die_mod end)
   end
@@ -54,6 +57,7 @@ defmodule DiceLib.Options do
     [5, 2, 4]
   """
   def drop_lowest(results, nil), do: results
+
   def drop_lowest(results, lowest) when is_integer(lowest) do
     # `--` removes only the first occurrence of each element, so duplicate
     # values are dropped no more times than requested
@@ -84,7 +88,9 @@ defmodule DiceLib.Options do
     ** (ArgumentError) cannot reroll every face of a d2: [1, 2]
   """
   def reroll(results, _die_spec, nil), do: results
-  def reroll(results, die_spec, value) when is_integer(value), do: reroll(results, die_spec, [value])
+
+  def reroll(results, die_spec, value) when is_integer(value),
+    do: reroll(results, die_spec, [value])
 
   def reroll(results, {_number_of_dice, sides}, values) when is_list(values) do
     if Enum.all?(1..sides, &(&1 in values)) do
