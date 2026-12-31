@@ -501,17 +501,21 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     if errors == [], do: :ok, else: {:error, {:unknown_field_reference, errors}}
   end
 
-  # Whether `field` is a structural key, or a field of `type_id` (`:any`:
-  # of some type).
+  # Whether `field` is a structural key a concept may carry, or a field of
+  # `type_id` (`:any`: of some type). `level` is structural but refused as
+  # metadata, so config reading it would read nothing.
   defp declared?(fields_by_type, :any, field) do
-    MapSet.member?(@structural_keys, field) or
+    carried_structural?(field) or
       Enum.any?(fields_by_type, fn {_type_id, fields} -> Map.has_key?(fields, field) end)
   end
 
   defp declared?(fields_by_type, type_id, field) do
-    MapSet.member?(@structural_keys, field) or
+    carried_structural?(field) or
       Map.has_key?(Map.get(fields_by_type, type_id, %{}), field)
   end
+
+  defp carried_structural?(@level_key), do: false
+  defp carried_structural?(field), do: MapSet.member?(@structural_keys, field)
 
   defp character_list_errors(rule_module, declared?) do
     for %{label: label, metadata_key: key} <- rule_module.character_lists,
