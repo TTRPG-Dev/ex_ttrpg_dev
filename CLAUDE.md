@@ -26,9 +26,11 @@ mix coveralls.html --umbrella
 
 ## Architecture
 
-This is an Elixir umbrella project with two independently versioned apps:
+This is an Elixir umbrella project with three independently versioned apps:
 
+- **`apps/dice_lib/`** — Dice library, published to Hex.pm as its own package (`dice_lib`). Parses `XdY` notation and rolls, with per-die options (`die_mod`, `drop_lowest`, `reroll`). Generic: nothing TTRPG-rule-specific. Moved in from TTRPG-Dev/dice_lib with its history (#233); its `ARCHITECTURE.md` describes its modules and is updated when they change.
 - **`apps/ex_ttrpg_dev/`** — Library published to Hex.pm. Core TTRPG utilities: dice rolling, rule system loading/evaluation, character generation and persistence.
+  It depends on dice_lib in-umbrella, but on the Hex release (`~> 0.2`) under `HEX_PUBLISH=true`, since a Hex package can't depend on an umbrella app: dice_lib changes it relies on must be released first.
 - **`apps/ttrpg_dev_cli/`** — Burrito-compiled engine binary (`ttrpg-dev-engine`). Exposes the library over a newline-delimited JSON protocol (`--server` mode) for the Rust frontend.
 - **`cli/`** — Rust CLI frontend (`ttrpg-dev`). reedline-based REPL with history and tab completion. Spawns `ttrpg-dev-engine` as a subprocess.
 
