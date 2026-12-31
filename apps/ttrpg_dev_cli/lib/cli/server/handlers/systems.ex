@@ -281,8 +281,16 @@ defmodule ExTTRPGDev.CLI.Server.Handlers.Systems do
       "rule system #{inspect(slug)} is not modifiable (bundled systems can't be edited). " <>
         "Copy it first: systems copy #{slug}"
 
-  # The only way adding a type stops a system loading: concept files
-  # already used the ID, and were ignored until it was declared.
+  # Its fields or level field the load refuses: the load names every
+  # mistake, so the reply gives them as they are.
+  defp add_concept_type_error_message(slug, _fields, {:invalid_update, {tag, messages}})
+       when tag in [:invalid_schema, :unknown_field_reference] and is_list(messages),
+       do:
+         "cannot add the concept type: rule system #{inspect(slug)} wouldn't load with it: " <>
+           Enum.join(messages, "; ")
+
+  # Otherwise, concept files already used the ID, and were ignored until
+  # it was declared.
   defp add_concept_type_error_message(slug, _fields, {:invalid_update, reason}),
     do:
       "cannot add the concept type: rule system #{inspect(slug)} wouldn't load with it " <>

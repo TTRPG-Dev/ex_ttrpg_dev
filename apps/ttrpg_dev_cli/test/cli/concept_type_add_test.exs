@@ -59,7 +59,14 @@ defmodule ExTTRPGDev.CLI.ConceptTypeAddTest do
                "formulas can only refer to IDs made of ASCII letters, digits and underscores"},
             {%{}, "name is required"},
             {%{"name" => "X", "id" => "x"}, ~s(unknown concept type field: "id")},
-            {%{"name" => 7}, ~s(concept type field "name" must be a string)}
+            {%{"name" => 7}, ~s(concept type field "name" must be a string)},
+            {%{"name" => "Ritual", "fields" => %{"circle" => %{"type" => "money"}}},
+             ~s{cannot add the concept type: rule system "concept_type_test" wouldn't load } <>
+               ~s{with it: schemas/ritual.toml: field "circle": unknown type "money" } <>
+               "(expected one of: string, integer, number, boolean, dice, enum, concept, list, table)"},
+            {%{"name" => "Ritual", "level_field" => "circle"},
+             ~s{cannot add the concept type: rule system "concept_type_test" wouldn't load } <>
+               ~s{with it: module.toml: ritual's level_field "circle" isn't a field of ritual}}
           ] do
         assert add(Map.put(fields, "system", "concept_type_test")).message == message
       end
