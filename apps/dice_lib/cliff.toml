@@ -1,0 +1,79 @@
+# git-cliff configuration for the dice_lib Hex package's CHANGELOG.md, the
+# same as apps/ex_ttrpg_dev/cliff.toml but for dice_lib's paths and tags.
+# https://git-cliff.org/docs/configuration
+#
+# Scoped to apps/dice_lib/ only: changes to the other apps never ship in
+# dice_lib's package. Run from the repo root so `include_paths` resolves
+# against the full tree:
+#
+#   git-cliff --config apps/dice_lib/cliff.toml \
+#     --tag "dice_lib/vX.Y.Z" --unreleased \
+#     --prepend apps/dice_lib/CHANGELOG.md
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to `dice_lib` will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Tracking starts after 0.2.0, the last release made from
+TTRPG-Dev/dice_lib before it moved into the ex_ttrpg_dev umbrella.
+"""
+body = """
+{% if version %}\
+## [{{ version | trim_start_matches(pat="dice_lib/v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## [Unreleased]
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}
+- {{ commit.message | upper_first }}\
+{% if commit.breaking and commit.breaking_description != commit.message %} \
+**Breaking:** {{ commit.breaking_description | replace(from="\n", to=" ") }}\
+{% endif %}
+{% endfor %}
+{% endfor %}\
+"""
+footer = ""
+trim = true
+
+[git]
+# Parse commits per the conventional-commits `type(scope): subject` style
+# already required by this repo's commit conventions.
+conventional_commits = true
+# Drop anything that doesn't parse as a conventional commit (e.g. GitHub's
+# own "Merge pull request #N from ..." commits).
+filter_unconventional = true
+# Drop any conventional commit whose type isn't matched below (e.g. "build:").
+filter_commits = true
+protect_breaking_commits = false
+topo_order = false
+sort_commits = "oldest"
+
+# Only consider commits that touched dice_lib itself. The release
+# workflow's version-bump commit also touches apps/dice_lib/mix.exs (just
+# the version line); the "chore: release" skip rule below drops it.
+include_paths = ["apps/dice_lib/**"]
+
+# Only dice_lib's own tags are release boundaries: the CLI's "vX.Y.Z" and
+# ex_ttrpg_dev's "lib/vX.Y.Z" are separate versioning schemes.
+# dice_lib/v0.2.0 marks the imported 0.2.0 commit, so the history from the
+# old repo is never listed.
+tag_pattern = "^dice_lib/v.*"
+
+commit_parsers = [
+  { message = "^chore: release", skip = true },
+  { message = "^feat", group = "Added" },
+  { message = "^fix", group = "Fixed" },
+  { message = "^docs", group = "Documentation" },
+  { message = "^refactor", group = "Changed" },
+  { message = "^perf", group = "Changed" },
+  { message = "^chore", group = "Changed" },
+  { message = "^test", skip = true },
+  { message = "^style", skip = true },
+  { message = "^ci", skip = true },
+]

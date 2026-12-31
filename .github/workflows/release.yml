@@ -20,6 +20,15 @@ on:
           - patch
           - minor
           - major
+      dice_lib_bump:
+        description: 'Version bump for dice_lib (none = skip Hex.pm release; published before ex_ttrpg_dev)'
+        required: true
+        type: choice
+        options:
+          - none
+          - patch
+          - minor
+          - major
 
 permissions:
   contents: write
@@ -32,6 +41,8 @@ jobs:
       cli_version: ${{ steps.bump.outputs.cli_version }}
       lib_version: ${{ steps.bump.outputs.lib_version }}
       lib_changed: ${{ steps.bump.outputs.lib_changed }}
+      dice_lib_version: ${{ steps.bump.outputs.dice_lib_version }}
+      dice_lib_changed: ${{ steps.bump.outputs.dice_lib_changed }}
       sha: ${{ steps.commit.outputs.sha }}
 
     steps:
@@ -82,6 +93,37 @@ jobs:
             LIB_CHANGED="true"
           fi
 
+          # ---- dice_lib ----
+          DICE_CURRENT=$(grep -m1 'version:' apps/dice_lib/mix.exs | sed 's/.*version: "//;s/".*//')
+          DICE_NEW="$DICE_CURRENT"
+          DICE_CHANGED="false"
+
+          if [ "${{ inputs.dice_lib_bump }}" != "none" ]; then
+            DICE_NEW=$(bump_version "$DICE_CURRENT" "${{ inputs.dice_lib_bump }}")
+            sed -i "0,/version: \"${DICE_CURRENT}\"/s/version: \"${DICE_CURRENT}\"/version: \"${DICE_NEW}\"/" apps/dice_lib/mix.exs
+            DICE_CHANGED="true"
+          fi
+
+          # ---- ex_ttrpg_dev's Hex requirement on dice_lib ----
+          # ex_ttrpg_dev builds against the in-umbrella dice_lib, so a
+          # published ex_ttrpg_dev requires that dice_lib's release line:
+          # "~> 0.Y.0" while dice_lib is 0.x (a minor release may break),
+          # "~> X.0" from 1.0. Only set when ex_ttrpg_dev is released; the
+          # one already on Hex keeps the requirement it was published with.
+          if [ "${{ inputs.lib_bump }}" != "none" ]; then
+            IFS='.' read -r dice_major dice_minor _ <<< "$DICE_NEW"
+            if [ "$dice_major" = "0" ]; then
+              DICE_REQ="~> 0.${dice_minor}.0"
+            else
+              DICE_REQ="~> ${dice_major}.0"
+            fi
+            sed -i -E "s/do: \{:dice_lib, \"[^\"]*\"\}/do: {:dice_lib, \"${DICE_REQ}\"}/" apps/ex_ttrpg_dev/mix.exs
+            grep -q "do: {:dice_lib, \"${DICE_REQ}\"}" apps/ex_ttrpg_dev/mix.exs || {
+              echo "::error::couldn't set ex_ttrpg_dev's dice_lib requirement to ${DICE_REQ} in apps/ex_ttrpg_dev/mix.exs"
+              exit 1
+            }
+          fi
+
           # ---- Bundled rule systems: re-certify library_requirement ----
           # Bundled systems ship with (and are tested against) the library, so a
           # minor/major lib release re-certifies them for the new release line.
@@ -98,9 +140,11 @@ jobs:
           echo "cli_version=$CLI_NEW" >> "$GITHUB_OUTPUT"
           echo "lib_version=$LIB_NEW" >> "$GITHUB_OUTPUT"
           echo "lib_changed=$LIB_CHANGED" >> "$GITHUB_OUTPUT"
+          echo "dice_lib_version=$DICE_NEW" >> "$GITHUB_OUTPUT"
+          echo "dice_lib_changed=$DICE_CHANGED" >> "$GITHUB_OUTPUT"
 
       - name: Install git-cliff
-        if: steps.bump.outputs.lib_changed == 'true'
+        if: steps.bump.outputs.lib_changed == 'true' || steps.bump.outputs.dice_lib_changed == 'true'
         run: |
           curl -fsSL -o /tmp/git-cliff.tar.gz \
             https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-gnu.tar.gz
@@ -116,16 +160,29 @@ jobs:
             --unreleased \
             --prepend apps/ex_ttrpg_dev/CHANGELOG.md
 
+      - name: Update dice_lib changelog
+        if: steps.bump.outputs.dice_lib_changed == 'true'
+        run: |
+          git-cliff \
+            --config apps/dice_lib/cliff.toml \
+            --tag "dice_lib/v${{ steps.bump.outputs.dice_lib_version }}" \
+            --unreleased \
+            --prepend apps/dice_lib/CHANGELOG.md
+
       - name: Commit and push version bumps
         id: commit
         run: |
           git add mix.exs apps/ttrpg_dev_cli/mix.exs cli/Cargo.toml
+          MSG="chore: release ttrpg_dev_cli v${{ steps.bump.outputs.cli_version }}"
 
           if [ "${{ steps.bump.outputs.lib_changed }}" == "true" ]; then
             git add apps/ex_ttrpg_dev/mix.exs apps/ex_ttrpg_dev/CHANGELOG.md apps/ex_ttrpg_dev/priv/system_configs
-            MSG="chore: release ttrpg_dev_cli v${{ steps.bump.outputs.cli_version }}, ex_ttrpg_dev v${{ steps.bump.outputs.lib_version }}"
-          else
-            MSG="chore: release ttrpg_dev_cli v${{ steps.bump.outputs.cli_version }}"
+            MSG="$MSG, ex_ttrpg_dev v${{ steps.bump.outputs.lib_version }}"
+          fi
+
+          if [ "${{ steps.bump.outputs.dice_lib_changed }}" == "true" ]; then
+            git add apps/dice_lib/mix.exs apps/dice_lib/CHANGELOG.md
+            MSG="$MSG, dice_lib v${{ steps.bump.outputs.dice_lib_version }}"
           fi
 
           git commit -m "$MSG"
@@ -140,13 +197,64 @@ jobs:
             git tag "lib/v${{ steps.bump.outputs.lib_version }}"
           fi
 
+          if [ "${{ steps.bump.outputs.dice_lib_changed }}" == "true" ]; then
+            git tag "dice_lib/v${{ steps.bump.outputs.dice_lib_version }}"
+          fi
+
           git push --tags
 
+  # Before ex_ttrpg_dev, which may rely on what this release adds.
+  publish-dice-lib:
+    name: Publish dice_lib to Hex.pm
+    needs: version-bump
+    if: needs.version-bump.outputs.dice_lib_changed == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version-bump.outputs.sha }}
+
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: '1.19.5'
+          otp-version: '28.3.1'
+
+      - name: Restore dependencies cache
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
+          restore-keys: ${{ runner.os }}-mix-
+
+      # dice_lib uses the umbrella's deps and lockfile, so they're fetched
+      # from the root.
+      - name: Install dependencies
+        run: mix deps.get
+
+      - name: Publish to Hex.pm
+        working-directory: apps/dice_lib
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: mix hex.publish --yes
+
+  # After dice_lib's publish when there is one (skipped is fine, failed
+  # isn't), and built and tested against Hex dice_lib before publishing:
+  # that's the gate for relying on dice_lib changes that aren't released.
   publish-hex:
     name: Publish ex_ttrpg_dev to Hex.pm
-    needs: version-bump
-    if: needs.version-bump.outputs.lib_changed == 'true'
+    needs: [version-bump, publish-dice-lib]
+    if: >-
+      always() &&
+      needs.version-bump.result == 'success' &&
+      needs.version-bump.outputs.lib_changed == 'true' &&
+      (needs.publish-dice-lib.result == 'success' || needs.publish-dice-lib.result == 'skipped')
     runs-on: ubuntu-latest
+    env:
+      # A Hex package can't depend on an umbrella app: under HEX_PUBLISH
+      # ex_ttrpg_dev requires dice_lib from Hex (apps/ex_ttrpg_dev/mix.exs).
+      HEX_PUBLISH: 'true'
 
     steps:
       - uses: actions/checkout@v4
@@ -166,9 +274,40 @@ jobs:
           key: ${{ runner.os }}-mix-hex-${{ hashFiles('apps/ex_ttrpg_dev/mix.lock') }}
           restore-keys: ${{ runner.os }}-mix-hex-
 
-      - name: Install dependencies
+      # The requirement the version-bump job set must admit the in-umbrella
+      # dice_lib, so the package requires what it was tested with.
+      - name: Check the dice_lib requirement matches dice_lib's version
         working-directory: apps/ex_ttrpg_dev
-        run: mix deps.get
+        run: |
+          elixir -e '
+            version = "${{ needs.version-bump.outputs.dice_lib_version }}"
+            Mix.start()
+            Mix.Project.in_project(:ex_ttrpg_dev, ".", fn _ ->
+              {:dice_lib, req} = Enum.find(Mix.Project.config()[:deps], &match?({:dice_lib, _}, &1))
+              unless is_binary(req) and Version.match?(version, req) do
+                IO.puts("::error::ex_ttrpg_dev requires dice_lib #{inspect(req)}, which doesn'"'"'t admit #{version}")
+                System.halt(1)
+              end
+            end)
+          '
+
+      # A just-published dice_lib can take a few minutes to reach the
+      # registry index, so this retries before giving up.
+      - name: Install dependencies (dice_lib from Hex)
+        working-directory: apps/ex_ttrpg_dev
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            mix deps.get && grep -q '"dice_lib": {:hex, :dice_lib, "${{ needs.version-bump.outputs.dice_lib_version }}"' mix.lock && exit 0
+            echo "dice_lib ${{ needs.version-bump.outputs.dice_lib_version }} isn't resolvable from Hex yet (attempt $attempt); retrying in 30s"
+            rm -rf deps/dice_lib mix.lock
+            sleep 30
+          done
+          echo "::error::dice_lib ${{ needs.version-bump.outputs.dice_lib_version }} never became available from Hex"
+          exit 1
+
+      - name: Test against Hex dice_lib
+        working-directory: apps/ex_ttrpg_dev
+        run: mix test
 
       - name: Publish to Hex.pm
         working-directory: apps/ex_ttrpg_dev
