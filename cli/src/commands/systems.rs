@@ -59,8 +59,9 @@ fn handle_systems_list(engine: &mut Engine) -> CmdResult {
     Ok(())
 }
 
-/// Without a concept type, shows the system itself; with one, lists that
-/// type's concepts. The two responses have different shapes.
+/// Without a concept type, shows the system itself; with one, that type's
+/// schema (the fields its concepts hold) and its concepts. The two
+/// responses have different shapes.
 fn handle_systems_show(slug: &str, concept_type: Option<&str>, engine: &mut Engine) -> CmdResult {
     let req = Request::SystemsShow {
         system: slug,
