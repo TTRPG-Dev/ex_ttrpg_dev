@@ -202,18 +202,44 @@ defmodule ExTTRPGDev.RuleSystem.LevelFieldTest do
       end
     end
 
-    test "a level filter offering a type without a level_field fails the load" do
-      assert load(%{}, @level, @filtered) ==
+    test "a level filter matching no level 0 concept of a type without a level_field fails the load" do
+      filtered =
+        @filtered
+        |> put_in(["class", "wizard", "choices", "cantrip", "filter", "level"], 2)
+        |> put_in(["character_progression", "wizard_cantrips"], %{
+          "type" => "spell",
+          "filter" => %{"level" => 0}
+        })
+
+      assert load(%{}, @level, filtered) ==
                {:error,
                 {:unknown_field_reference,
                  [
-                   "character_progression('wizard_spells'): filter min_level compares spell's " <>
-                     "level, but spell names no level_field (module.toml)",
-                   "character_progression('wizard_spells'): filter max_level_node compares " <>
-                     "spell's level, but spell names no level_field (module.toml)",
-                   "class('wizard').choices.cantrip: filter level compares spell's level, " <>
-                     "but spell names no level_field (module.toml)"
+                   "character_progression('wizard_spells'): filter min_level = 1 matches no " <>
+                     "spell: spell names no level_field (module.toml), so every spell is level 0",
+                   "class('wizard').choices.cantrip: filter level = 2 matches no spell: spell " <>
+                     "names no level_field (module.toml), so every spell is level 0"
                  ]}}
+    end
+
+    # A progression earns slots level by level only with max_level_node, so
+    # one offering a type without levels (skills, feats) needs it.
+    test "a level filter matching level 0 needs no level field" do
+      filtered = %{
+        "class" => %{
+          "wizard" => %{
+            "choices" => %{"cantrip" => %{"type" => "spell", "filter" => %{"level" => 0}}}
+          }
+        },
+        "character_progression" => %{
+          "bonus_spells" => %{
+            "type" => "spell",
+            "filter" => %{"min_level" => 0, "max_level_node" => "1"}
+          }
+        }
+      }
+
+      assert {:ok, _} = load(%{}, @level, filtered)
     end
 
     test "a concept's level is refused: nothing reads it" do

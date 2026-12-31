@@ -52,7 +52,8 @@ defmodule ExTTRPGDev.RuleSystem.RuleModule do
     the type names it. A candidate without it is level 0. A non-string
     fails the load with `{:invalid_level_field, type_id, value}`; a field
     that isn't an integer field of the type's schema, or a level filter
-    offering a type that names none, fails it with
+    offering a type that names none and matching no level 0 concept
+    (`level` other than 0, `min_level` above 0), fails it with
     `{:unknown_field_reference, messages}` (see
     `ExTTRPGDev.RuleSystem.FieldRules`). `level` itself stays reserved,
     for the class-level and applied-level nodes: a schema can't declare

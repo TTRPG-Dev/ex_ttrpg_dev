@@ -129,7 +129,9 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
     offered, since a filter matches nothing else;
   - a choice's or progression's `filter.level`, and a progression's
     `filter.min_level` and `filter.max_level_node`, read the offered
-    type's `level_field`, which it must name.
+    type's `level_field`. A type naming none has every concept at level 0,
+    so a `level` other than 0 or a `min_level` above 0 matches nothing
+    and fails the load.
 
   ## Errors
 
@@ -172,7 +174,8 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   @rolling_method_type Vocabulary.rolling_method_type()
   @multiclass_key Vocabulary.multiclass_key()
   @roll_type Vocabulary.roll_type()
-  @level_filter_keys ~w(level min_level max_level_node)
+  # max_level_node is a cap, which level 0 always passes.
+  @level_filter_keys ~w(level min_level)
   # Reserved for the class-level and applied-level nodes; a concept's own
   # level is its type's level_field.
   @level_key "level"
@@ -644,8 +647,7 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
 
   # A filter matches a field only when it's a list, so a declared field of
   # another type would offer nothing as quietly as a misspelled one. A
-  # level filter compares the offered type's level field, which the type
-  # must name.
+  # level filter compares the offered type's level field.
   defp filter_errors(%{concept_metadata: concept_metadata}, {fields_by_type, level_fields}) do
     for %Selection{} = selection <- Selections.all(concept_metadata, []),
         filter = selection_filter(selection, concept_metadata),
@@ -665,16 +667,24 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
 
   defp selection_filter(%Selection{filter: filter}, _concept_metadata), do: filter
 
+  # Without a level field every concept of the type is level 0, so only a
+  # filter that can't match 0 is wrong. `min_level = 0` with
+  # `max_level_node` stays: a progression offering a type without levels
+  # (skills, feats) uses max_level_node to earn its slots level by level.
   defp level_filter_errors(%Selection{path: path, type: type_id}, filter, level_fields)
        when is_map(filter) and not is_map_key(level_fields, type_id) do
     for key <- @level_filter_keys,
         Map.has_key?(filter, key),
+        not matches_level_zero?(key, filter[key]),
         do:
-          "#{path}: filter #{key} compares #{type_id}'s level, but #{type_id} names no " <>
-            "level_field (module.toml)"
+          "#{path}: filter #{key} = #{inspect(filter[key])} matches no #{type_id}: " <>
+            "#{type_id} names no level_field (module.toml), so every #{type_id} is level 0"
   end
 
   defp level_filter_errors(_selection, _filter, _level_fields), do: []
+
+  defp matches_level_zero?("level", level), do: level == 0
+  defp matches_level_zero?("min_level", min), do: is_number(min) and min <= 0
 
   # A choice's filter refuses active_in (OptionFilter), so it's read only
   # on progressions.

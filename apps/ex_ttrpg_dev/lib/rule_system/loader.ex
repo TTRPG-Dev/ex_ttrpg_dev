@@ -132,9 +132,10 @@ defmodule ExTTRPGDev.RuleSystem.Loader do
     progression. All subkeys are optional:
     - `"level"` *(integer)* — exact level match; mutually exclusive with
       `"min_level"` / `"max_level_node"`. Each of the three compares the
-      candidate's level field: the offered type must name one
-      (`level_field`, see `ExTTRPGDev.RuleSystem.RuleModule`), or the load
-      fails.
+      candidate's level field (`level_field`, see
+      `ExTTRPGDev.RuleSystem.RuleModule`); on a type naming none every
+      candidate is level 0, and a filter that can't match 0 fails the
+      load.
     - `"min_level"` *(integer)* — minimum level (inclusive).
     - `"max_level_node"` *(expression string)* — expression resolving to the
       maximum allowed level.
