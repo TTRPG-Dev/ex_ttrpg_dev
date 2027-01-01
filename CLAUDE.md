@@ -43,7 +43,8 @@ the umbrella share one version, tagged `vX.Y.Z`), and `lib_bump` and
 `lib/vX.Y.Z` and `dice_lib/vX.Y.Z`, each with a git-cliff changelog
 scoped to its app). dice_lib is published first. A release of
 ex_ttrpg_dev sets its dice_lib requirement to the in-umbrella
-dice_lib's release line (`~> 0.Y.0` while 0.x), then builds and tests
+dice_lib's version or later on its release line (`~> 0.Y.Z` while 0.x),
+then builds and tests
 against Hex dice_lib before publishing, so it fails rather than
 publish a package relying on an unreleased dice_lib. The CI job
 "ex_ttrpg_dev against Hex dice_lib" runs that build on every PR and
