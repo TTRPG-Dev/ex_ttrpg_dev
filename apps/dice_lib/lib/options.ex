@@ -30,6 +30,9 @@ defmodule DiceLib.Options do
   @doc """
   Apply the specified die_mod to each roll in the roll result
 
+  This is added to every die. A flat amount added once, to the total, is
+  a `DiceLib.Dice` value's `modifier` (`"2d6+3"`).
+
   ## Examples
 
     iex> DiceLib.Options.die_mod([1, 2, 3], 5)
