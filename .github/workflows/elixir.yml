@@ -52,6 +52,14 @@ jobs:
         fail-on-error: false
     - name: Run dialyzer
       run: mix dialyzer --format github
+    # The release publishes dice_lib from its own directory, where mix
+    # reads only dice_lib's mix.exs: a path there that resolves from the
+    # umbrella root but not from apps/dice_lib (its config_path did, and
+    # failed the dice_lib 0.3.0 publish) only shows up here. Building the
+    # package is what publishing does before it uploads.
+    - name: Build the dice_lib package
+      working-directory: apps/dice_lib
+      run: mix hex.build --output "$RUNNER_TEMP/dice_lib.tar"
 
   # ex_ttrpg_dev builds against the in-umbrella dice_lib, but is published
   # requiring dice_lib from Hex (HEX_PUBLISH, apps/ex_ttrpg_dev/mix.exs).
