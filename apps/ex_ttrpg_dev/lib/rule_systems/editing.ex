@@ -129,12 +129,13 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
     edit_system(slug, &apply_update(update_fun, &1))
   end
 
-  # update_system/2 for callers inside the library whose edit can refuse:
+  # update_system/2 for callers inside the library whose edit can refuse
+  # (here and ConceptEditing):
   # edit_fun gets the current source and returns {:ok, updated} or
   # {:error, reason}, which is returned as-is with nothing stored. Checks
   # that depend on the current content belong in edit_fun, so they see
   # the same source the update is made from.
-  defp edit_system(slug, edit_fun) do
+  def edit_system(slug, edit_fun) do
     with {:ok, entry, source} <- Installed.resolve(slug, nil),
          :ok <- check_modifiable(entry),
          {:ok, updated} <- edit_fun.(source),
@@ -190,16 +191,21 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
   defp fetch_concept_type_name(_),
     do: {:error, {:invalid_concept_type, {:missing_required_key, "name"}}}
 
-  # Derived as a system slug is, but it must also be a formula identifier
-  # (Expression.identifier?/1), since concepts of the type are referred to
-  # as type('concept').field. That rules out non-ASCII letters, which
-  # slug_from_name/1 keeps.
   defp concept_type_id(name) do
-    id = slug_from_name(name)
+    case formula_id(name) do
+      {:ok, id} -> {:ok, id}
+      {:error, id} -> {:error, {:invalid_concept_type_id, id}}
+    end
+  end
 
-    if Expression.identifier?(id),
-      do: {:ok, id},
-      else: {:error, {:invalid_concept_type_id, id}}
+  # An ID derived as a system slug is, but which must also be a formula
+  # identifier (Expression.identifier?/1), since types and concepts are
+  # referred to as type('concept').field. That rules out non-ASCII
+  # letters, which slug_from_name/1 keeps. {:error, id} carries the
+  # unusable ID, for the caller to wrap.
+  def formula_id(name) do
+    id = slug_from_name(name)
+    if Expression.identifier?(id), do: {:ok, id}, else: {:error, id}
   end
 
   defp put_concept_type(%Source{module: module_map} = source, id, present, schema) do
@@ -222,27 +228,27 @@ defmodule ExTTRPGDev.RuleSystems.Editing do
   # atom key as a string: `:level` would pass the structural-key check
   # (it compares strings) and then fail the next load as "level". So
   # every key, however deep, must already be a string.
-  defp non_string_key(map) when is_map(map) do
+  def non_string_key(map) when is_map(map) do
     Enum.find_value(map, fn
       {key, _value} when not is_binary(key) -> key
       {_key, value} -> non_string_key(value)
     end)
   end
 
-  defp non_string_key(list) when is_list(list), do: Enum.find_value(list, &non_string_key/1)
-  defp non_string_key(_value), do: nil
+  def non_string_key(list) when is_list(list), do: Enum.find_value(list, &non_string_key/1)
+  def non_string_key(_value), do: nil
 
   # A nil setting (JSON null) is one not given, as for name and display
   # template: TOML has no null, so it can't be stored. A nil type is then
   # reported as a missing type by the load check.
-  defp drop_nils(map) when is_map(map) do
+  def drop_nils(map) when is_map(map) do
     for {key, value} <- map, value != nil, into: %{}, do: {key, drop_nils(value)}
   end
 
-  defp drop_nils(list) when is_list(list),
+  def drop_nils(list) when is_list(list),
     do: for(value <- list, value != nil, do: drop_nils(value))
 
-  defp drop_nils(value), do: value
+  def drop_nils(value), do: value
 
   defp put_schema(schemas, _id, nil), do: schemas
   defp put_schema(schemas, id, schema), do: Map.put(schemas, id, schema)
