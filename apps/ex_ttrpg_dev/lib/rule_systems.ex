@@ -541,6 +541,57 @@ defmodule ExTTRPGDev.RuleSystems do
   defdelegate add_concept(slug, type_id, fields), to: ExTTRPGDev.RuleSystems.ConceptEditing
 
   @doc """
+  Changes an existing concept's metadata in a modifiable system, checked
+  against its type's field schema as `add_concept/3` is. `concept` is
+  `{type_id, id}`.
+
+  `fields` is merged into the concept's metadata: each given field
+  replaces that field, and every other field is kept. The same keys are
+  accepted as by `add_concept/3`, and mechanics are refused the same
+  way, so the concept's node fields, `contributes`, `choices` and other
+  mechanics are never changed. A `nil` setting, at any depth, is one not
+  given, so it changes nothing. `"name"` may be given, and changes only
+  the display name: the ID stays, since characters refer to it.
+
+  Options:
+
+  - `:clear` — a list of fields to remove from the concept. A cleared
+    field is checked as a given one is, so a required field, `"name"`
+    or mechanics can't be cleared, and a field can't be both given and
+    cleared.
+
+  The concept is changed where it's defined, whatever the file (if more
+  than one file defines it, in the last, whose metadata the load uses),
+  and other concept files are unchanged. This is an `update_system/2`:
+  the system must still load afterwards, and nothing is stored if it
+  doesn't.
+
+  Returns `{:ok, id}`, or `{:error, reason}`:
+
+  - `{:unknown_concept, {type_id, id}}` if the system has no such
+    concept, and `{:unknown_concept_type, type_id}` if no such type.
+  - `{:invalid_update, {:invalid_metadata, messages}}` for metadata the
+    schema refuses, with every mistake, including a cleared required
+    field.
+  - `{:invalid_concept, reason}` as for `add_concept/3`, and also
+    `{:cannot_clear, "name"}`, `{:cleared_and_set, keys}` (sorted), or
+    `{:not_a_list, :clear, value}`; a cleared key that isn't a string is
+    `{:not_a_string_key, key}`.
+  - `{:not_configured, slug}`, `{:not_modifiable, :clone_required}` or
+    `{:invalid_update, reason}`, as for `update_system/2`.
+
+  ## Examples
+      iex> ExTTRPGDev.RuleSystems.update_concept("dnd_5e_srd", {"equipment", "abacus"}, %{"weight" => 3})
+      {:error, {:not_modifiable, :clone_required}}
+
+      iex> ExTTRPGDev.RuleSystems.update_concept("dnd_5e_srd", {"equipment", "abacus"}, %{}, clear: ["name"])
+      {:error, {:invalid_concept, {:cannot_clear, "name"}}}
+
+  """
+  defdelegate update_concept(slug, concept, fields, opts \\ []),
+    to: ExTTRPGDev.RuleSystems.ConceptEditing
+
+  @doc """
   Removes a system from the store: every installed version of `slug`.
 
   Only modifiable systems can be deleted. A non-modifiable system (every

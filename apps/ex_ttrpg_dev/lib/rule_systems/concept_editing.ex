@@ -1,7 +1,7 @@
 defmodule ExTTRPGDev.RuleSystems.ConceptEditing do
   @moduledoc false
-  # Implementation of RuleSystems.add_concept/3; see the documentation
-  # there. Edits go through Editing.edit_system/2, so the system must be
+  # Implementation of RuleSystems.add_concept/3 and update_concept/4; see
+  # the documentation there. Edits go through Editing.edit_system/2, so the system must be
   # modifiable and must still load, and the schema check is the load's.
 
   alias ExTTRPGDev.RuleSystem.{Source, Vocabulary}
@@ -22,6 +22,72 @@ defmodule ExTTRPGDev.RuleSystems.ConceptEditing do
          {:ok, id} <- concept_id(fields["name"]),
          :ok <- Editing.edit_system(slug, &put_new_concept(&1, type_id, id, fields)) do
       {:ok, id}
+    end
+  end
+
+  # The name is optional on an update (the ID never changes with it), but
+  # a given one is held to add_concept/3's rules. Clearing it is refused:
+  # every concept added here has one.
+  def update_concept(slug, {_type_id, id} = ref, fields, opts) when is_map(fields) do
+    clear = Keyword.get(opts, :clear, [])
+
+    with {:ok, fields} <- given_fields(fields),
+         {:ok, fields} <- trim_given_name(fields),
+         :ok <- check_clear(clear, fields),
+         :ok <- Editing.edit_system(slug, &update_existing(&1, ref, {fields, clear})) do
+      {:ok, id}
+    end
+  end
+
+  defp trim_given_name(%{"name" => _} = fields), do: trim_name(fields)
+  defp trim_given_name(fields), do: {:ok, fields}
+
+  defp check_clear(clear, fields) when is_list(clear) do
+    cond do
+      key = Enum.find(clear, &(not is_binary(&1))) ->
+        {:error, {:invalid_concept, {:not_a_string_key, key}}}
+
+      "name" in clear ->
+        {:error, {:invalid_concept, {:cannot_clear, "name"}}}
+
+      (both = Enum.sort(Enum.filter(Enum.uniq(clear), &Map.has_key?(fields, &1)))) != [] ->
+        {:error, {:invalid_concept, {:cleared_and_set, both}}}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp check_clear(clear, _fields), do: {:error, {:invalid_concept, {:not_a_list, :clear, clear}}}
+
+  # A cleared key is checked as mechanics as a given one is (with no new
+  # value), so clearing a node field or a structural key is refused too.
+  defp update_existing(%Source{} = source, {type_id, id}, {fields, clear}) do
+    cleared = Map.new(clear, &{&1, nil})
+
+    with :ok <- check_declared(source, type_id),
+         {:ok, file, current} <- fetch_concept(source, type_id, id),
+         :ok <- check_metadata_only(source, type_id, Map.merge(fields, cleared), current) do
+      updated = current |> Map.merge(fields) |> Map.drop(clear)
+      {^file, map} = List.keyfind(source.concepts, file, 0)
+
+      concepts =
+        List.keyreplace(source.concepts, file, 0, {file, put_in_type(map, type_id, id, updated)})
+
+      {:ok, %{source | concepts: concepts}}
+    end
+  end
+
+  # A concept defined in more than one file is loaded with the last
+  # file's metadata, so that's the definition an update changes.
+  defp fetch_concept(source, type_id, id) do
+    case List.last(defining_files(source, type_id, id)) do
+      nil ->
+        {:error, {:unknown_concept, {type_id, id}}}
+
+      file ->
+        {^file, map} = List.keyfind(source.concepts, file, 0)
+        {:ok, file, map[type_id][id]}
     end
   end
 
