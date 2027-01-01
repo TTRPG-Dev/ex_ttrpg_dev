@@ -549,8 +549,11 @@ defmodule ExTTRPGDev.RuleSystems do
   replaces that field, and every other field is kept. The same keys are
   accepted as by `add_concept/3`, and mechanics are refused the same
   way, so the concept's node fields, `contributes`, `choices` and other
-  mechanics are never changed. A `nil` setting, at any depth, is one not
-  given, so it changes nothing. `"name"` may be given, and changes only
+  mechanics are never changed. A field set to `nil` is one not given, so
+  it changes nothing. The merge is of fields only: a given field's value
+  replaces the whole field, a table or list included, so a `nil` inside
+  one is left out of the new value (`%{"cost" => %{"amount" => 2,
+  "note" => nil}}` stores a `cost` without `note`). `"name"` may be given, and changes only
   the display name: the ID stays, since characters refer to it.
 
   Options:

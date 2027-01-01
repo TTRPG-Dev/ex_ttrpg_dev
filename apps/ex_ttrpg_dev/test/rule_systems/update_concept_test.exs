@@ -111,6 +111,37 @@ defmodule ExTTRPGDev.RuleSystems.UpdateConceptTest do
     assert club()["category"] == "weapon"
   end
 
+  # A form sends a table field whole; merging into it would leave no way
+  # to remove one of its keys.
+  test "a given table replaces the whole field, without its nils" do
+    :ok =
+      RuleSystems.update_system("homebrew", fn source ->
+        schemas =
+          put_in(source.schemas, ["equipment", "fields", "cost"], %{
+            "type" => "table",
+            "fields" => %{"amount" => %{"type" => "integer"}, "note" => %{"type" => "string"}}
+          })
+
+        concepts =
+          List.keyreplace(source.concepts, "concepts/armory.toml", 0, {
+            "concepts/armory.toml",
+            put_in(elem(@armory, 1), ["equipment", "club", "cost"], %{
+              "amount" => 1,
+              "note" => "each"
+            })
+          })
+
+        %{source | schemas: schemas, concepts: concepts}
+      end)
+
+    {:ok, "club"} =
+      RuleSystems.update_concept("homebrew", {"equipment", "club"}, %{
+        "cost" => %{"amount" => 2, "note" => nil}
+      })
+
+    assert club()["cost"] == %{"amount" => 2}
+  end
+
   test "a nil setting changes nothing" do
     {:ok, "club"} =
       RuleSystems.update_concept("homebrew", {"equipment", "club"}, %{"weight" => nil})
