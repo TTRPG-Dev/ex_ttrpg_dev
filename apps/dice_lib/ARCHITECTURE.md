@@ -11,7 +11,8 @@ lib/
 ├── dice_lib.ex       # DiceLib — the entrypoint: roll/1, roll/2 with options
 ├── parsing.ex        # DiceLib.Parsing — "XdY" notation to {count, sides}
 ├── basic.ex          # DiceLib.Basic — rolling dice
-└── options.ex        # DiceLib.Options — per-die roll options
+├── options.ex        # DiceLib.Options — per-die roll options
+└── dice.ex           # DiceLib.Dice — dice values: notation, totals, arithmetic
 ```
 
 ### `DiceLib`
@@ -46,6 +47,12 @@ Zero dice roll none (`[]`).
 
 Options applied to one spec's die results, in this order: `reroll` (reroll dice showing the given values), `die_mod` (add to each die), `drop_lowest` (drop the lowest n dice, keeping roll order).
 
+### `DiceLib.Dice`
+
+A dice value: a pool of `{count, sides}` terms, a `multiplier` and a flat `modifier` (`2d6+1d8+3`, `5d4*10`). Parses and prints its own notation, rolls to die results plus a total, and adds and multiplies (`add/2`, `multiply/2`). Independent of the `XdY` pipeline above except for rolling each term with `Basic.roll/2`.
+
+Its `modifier` is added once, to the total; `Options`' `die_mod` is added to each die. The two are documented side by side in its moduledoc.
+
 ## Testing Strategy
 
 - `ExUnit`, with doctests embedded in `@doc` blocks, plus test files for behaviour across modules
@@ -62,4 +69,6 @@ dice_lib has no runtime dependencies.
 
 ## Dice Notation
 
-`NdM`, where `N` is the number of dice and `M` is the number of sides (e.g. `"3d8"`, `"1d20"`). Modifiers and other adjustments are given as options, not in the notation.
+`DiceLib`, `Parsing` and `Basic` take `NdM`, where `N` is the number of dice and `M` is the number of sides (e.g. `"3d8"`, `"1d20"`); per-die adjustments are given as options, not in the notation.
+
+`DiceLib.Dice` takes fuller notation: terms joined by `+` (`2d6+1d8`, count optional as in `d8`), an optional `*multiplier` (`5d4*10`, or `(1d4+1d6)*10` for a pool), and an optional signed modifier (`+3`, `-1`).
