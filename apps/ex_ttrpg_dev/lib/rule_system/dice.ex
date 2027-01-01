@@ -31,19 +31,19 @@ defmodule ExTTRPGDev.RuleSystem.Dice do
 
   ## Arithmetic
 
-  The algebra is closed over what the notation can express:
+  `add/2` and `multiply/2` follow `DiceLib.Dice`'s algebra: integers
+  offset the modifier, dice of the same multiplier pool, and a positive
+  integer scales the rolled total. Anything else is an error.
 
-    * `dice + n`, `n + dice`, `dice - n` — offset the modifier
-    * `dice + dice` — pool the dice, of any sizes (`1d6 + 2d6` is `3d6`;
-      `2d6 + 1d8` is `2d6+1d8`), when both have the same `multiplier`
-    * `dice * n`, `n * dice` — scale the rolled total, for a positive
-      integer `n` (the modifier scales with it, so `(1d4+1) * 10` is
-      `1d4*10+10`)
+  ## dice_lib
 
-  Every `n` must be an integer. Anything else is an error.
+  Parsing, printing, rolling and arithmetic are `DiceLib.Dice`'s; this
+  module converts to and from it. It keeps its own struct because
+  resolved character state holds it, so dice_lib's can change without
+  changing what this library returns.
   """
 
-  alias DiceLib.Basic
+  alias DiceLib.Dice, as: LibDice
 
   @enforce_keys [:terms]
   defstruct [:terms, modifier: 0, multiplier: 1]
@@ -55,11 +55,6 @@ defmodule ExTTRPGDev.RuleSystem.Dice do
           modifier: integer(),
           multiplier: pos_integer()
         }
-
-  @term_notation ~r/\A(\d*)d(\d+)\z/
-  @modifier_notation ~r/\A(.+?)([+-]\d+)\z/
-  @grouped_multiplier_notation ~r/\A\((.+)\)\*(\d+)\z/
-  @multiplier_notation ~r/\A([^()]+)\*(\d+)\z/
 
   @doc """
   Builds a dice value of `count` dice with `sides` sides.
@@ -77,15 +72,7 @@ defmodule ExTTRPGDev.RuleSystem.Dice do
 
   """
   @spec new(term(), term()) :: {:ok, t()} | {:error, String.t()}
-  def new(count, sides)
-      when is_integer(count) and count >= 0 and is_integer(sides) and sides >= 1,
-      do: {:ok, %__MODULE__{terms: [{count, sides}]}}
-
-  def new(count, _sides) when not (is_integer(count) and count >= 0),
-    do: {:error, "dice count must be a non-negative integer, got: #{inspect(count)}"}
-
-  def new(_count, sides),
-    do: {:error, "dice sides must be a positive integer, got: #{inspect(sides)}"}
+  def new(count, sides), do: count |> LibDice.new(sides) |> from_lib()
 
   @doc """
   Parses dice notation into a dice value. A `%Dice{}` is returned as-is, so
@@ -114,82 +101,7 @@ defmodule ExTTRPGDev.RuleSystem.Dice do
   """
   @spec parse(t() | String.t()) :: {:ok, t()} | {:error, String.t()}
   def parse(%__MODULE__{} = dice), do: {:ok, dice}
-
-  def parse(notation) when is_binary(notation) do
-    {body, modifier} = split_modifier(String.trim(notation))
-
-    with {:ok, pool, multiplier} <- split_multiplier(body),
-         {:ok, dice} <- parse_pool(pool),
-         {:ok, dice} <- apply_multiplier(dice, multiplier) do
-      {:ok, %{dice | modifier: modifier}}
-    else
-      _ -> {:error, "invalid dice notation: #{inspect(notation)}"}
-    end
-  end
-
-  def parse(other), do: {:error, "invalid dice notation: #{inspect(other)}"}
-
-  # A trailing signed number is the modifier: "+1d8" can't match because
-  # the term's "d" stops [+-]\d+ from reaching the end.
-  defp split_modifier(notation) do
-    case Regex.run(@modifier_notation, notation, capture: :all_but_first) do
-      [body, modifier] -> {body, String.to_integer(modifier)}
-      nil -> {notation, 0}
-    end
-  end
-
-  # A multiplier applies to the whole pool: "(1d4+1d6)*10", or "5d4*10"
-  # for a single term. "1d4+1d6*10" is rejected rather than guessed at.
-  defp split_multiplier(body) do
-    cond do
-      match = Regex.run(@grouped_multiplier_notation, body, capture: :all_but_first) ->
-        [pool, multiplier] = match
-        {:ok, pool, String.to_integer(multiplier)}
-
-      match = Regex.run(@multiplier_notation, body, capture: :all_but_first) ->
-        [pool, multiplier] = match
-
-        if String.contains?(pool, "+"),
-          do: :error,
-          else: {:ok, pool, String.to_integer(multiplier)}
-
-      true ->
-        {:ok, body, 1}
-    end
-  end
-
-  defp parse_pool(pool) do
-    pool
-    |> String.split("+")
-    |> Enum.reduce_while(:empty, fn term, acc ->
-      with {:ok, dice} <- parse_term(term),
-           {:ok, acc} <- pool_with(acc, dice) do
-        {:cont, acc}
-      else
-        _ -> {:halt, :error}
-      end
-    end)
-    |> case do
-      %__MODULE__{} = dice -> {:ok, dice}
-      _ -> :error
-    end
-  end
-
-  defp parse_term(term) do
-    case Regex.run(@term_notation, term, capture: :all_but_first) do
-      [count, sides] -> new(parse_count(count), String.to_integer(sides))
-      nil -> :error
-    end
-  end
-
-  defp pool_with(:empty, dice), do: {:ok, dice}
-  defp pool_with(acc, dice), do: add(acc, dice)
-
-  defp parse_count(""), do: 1
-  defp parse_count(count), do: String.to_integer(count)
-
-  defp apply_multiplier(dice, 1), do: {:ok, dice}
-  defp apply_multiplier(dice, multiplier), do: multiply(dice, multiplier)
+  def parse(notation), do: notation |> LibDice.parse() |> from_lib()
 
   @doc "Same as `parse/1` but raises `ArgumentError` on invalid notation."
   @spec parse!(t() | String.t()) :: t()
@@ -218,35 +130,7 @@ defmodule ExTTRPGDev.RuleSystem.Dice do
 
   """
   @spec add(t() | integer(), t() | integer()) :: {:ok, t()} | {:error, String.t()}
-  def add(%__MODULE__{} = dice, n) when is_integer(n),
-    do: {:ok, %{dice | modifier: dice.modifier + n}}
-
-  def add(n, %__MODULE__{} = dice) when is_integer(n), do: add(dice, n)
-
-  def add(%__MODULE__{multiplier: multiplier} = a, %__MODULE__{multiplier: multiplier} = b),
-    do: {:ok, %{a | terms: merge_terms(a.terms ++ b.terms), modifier: a.modifier + b.modifier}}
-
-  def add(%__MODULE__{} = a, %__MODULE__{} = b),
-    do: {:error, "cannot add #{a} and #{b}: dice must have the same multiplier"}
-
-  def add(a, b), do: {:error, "cannot add #{describe(a)} and #{describe(b)}"}
-
-  # One term per die size, ordered by size. Zero-count terms (dice(0, 6)
-  # for a character without the class) drop out once there's anything
-  # else in the pool, so 0d6 + 1d8 is 1d8, but a pool of only zero-count
-  # terms keeps them so it still prints as e.g. "0d6".
-  defp merge_terms(terms) do
-    merged =
-      terms
-      |> Enum.group_by(fn {_count, sides} -> sides end, fn {count, _sides} -> count end)
-      |> Enum.map(fn {sides, counts} -> {Enum.sum(counts), sides} end)
-      |> Enum.sort_by(fn {_count, sides} -> sides end)
-
-    case Enum.reject(merged, fn {count, _sides} -> count == 0 end) do
-      [] -> merged
-      nonzero -> nonzero
-    end
-  end
+  def add(a, b), do: LibDice.add(to_lib(a), to_lib(b)) |> from_lib()
 
   @doc """
   Multiplies a dice value's rolled total by a positive integer.
@@ -261,19 +145,7 @@ defmodule ExTTRPGDev.RuleSystem.Dice do
 
   """
   @spec multiply(t() | integer(), t() | integer()) :: {:ok, t()} | {:error, String.t()}
-  def multiply(%__MODULE__{} = dice, n) when is_integer(n) and n >= 1,
-    do: {:ok, %{dice | multiplier: dice.multiplier * n, modifier: dice.modifier * n}}
-
-  def multiply(n, %__MODULE__{} = dice) when is_integer(n) and n >= 1, do: multiply(dice, n)
-
-  def multiply(a, b) do
-    {:error,
-     "cannot multiply #{describe(a)} by #{describe(b)}: " <>
-       "dice can only be multiplied by a positive integer"}
-  end
-
-  defp describe(%__MODULE__{} = dice), do: to_string(dice)
-  defp describe(other), do: inspect(other)
+  def multiply(a, b), do: LibDice.multiply(to_lib(a), to_lib(b)) |> from_lib()
 
   @doc """
   Rolls a dice value (or dice notation).
@@ -299,31 +171,22 @@ defmodule ExTTRPGDev.RuleSystem.Dice do
           rolls_by_term: [%{dice: String.t(), rolls: [pos_integer()]}],
           total: integer()
         }
-  def roll(dice) do
-    %__MODULE__{terms: terms, multiplier: multiplier, modifier: modifier} = parse!(dice)
+  def roll(dice), do: dice |> to_lib() |> LibDice.roll()
 
-    rolls_by_term =
-      Enum.map(terms, fn {count, sides} ->
-        %{dice: "#{count}d#{sides}", rolls: Basic.roll(count, sides)}
-      end)
+  @doc false
+  @spec to_lib(term()) :: term()
+  def to_lib(%__MODULE__{terms: terms, modifier: modifier, multiplier: multiplier}),
+    do: %LibDice{terms: terms, modifier: modifier, multiplier: multiplier}
 
-    rolls = Enum.flat_map(rolls_by_term, & &1.rolls)
-    %{rolls: rolls, rolls_by_term: rolls_by_term, total: Enum.sum(rolls) * multiplier + modifier}
-  end
+  def to_lib(other), do: other
+
+  defp from_lib({:ok, %LibDice{terms: terms, modifier: modifier, multiplier: multiplier}}),
+    do: {:ok, %__MODULE__{terms: terms, modifier: modifier, multiplier: multiplier}}
+
+  defp from_lib({:error, _message} = error), do: error
 
   defimpl String.Chars do
-    def to_string(%{terms: terms, multiplier: multiplier, modifier: modifier}) do
-      pool = Enum.map_join(terms, "+", fn {count, sides} -> "#{count}d#{sides}" end)
-      multiplied(pool, length(terms), multiplier) <> modifier_suffix(modifier)
-    end
-
-    defp multiplied(pool, _term_count, 1), do: pool
-    defp multiplied(pool, 1, multiplier), do: "#{pool}*#{multiplier}"
-    defp multiplied(pool, _term_count, multiplier), do: "(#{pool})*#{multiplier}"
-
-    defp modifier_suffix(0), do: ""
-    defp modifier_suffix(modifier) when modifier > 0, do: "+#{modifier}"
-    defp modifier_suffix(modifier), do: "#{modifier}"
+    def to_string(dice), do: dice |> ExTTRPGDev.RuleSystem.Dice.to_lib() |> Kernel.to_string()
   end
 
   defimpl Jason.Encoder do
