@@ -161,6 +161,30 @@ defmodule ExTTRPGDev.RuleSystems.UpdateConceptTest do
     assert source() == before
   end
 
+  test "a hand-written node under a form key is mechanics too" do
+    :ok =
+      RuleSystems.update_system("homebrew", fn source ->
+        file =
+          {"concepts/odd.toml",
+           %{
+             "equipment" => %{
+               "odd" => %{
+                 "name" => "Odd",
+                 "category" => "weapon",
+                 "hidden" => %{"type" => "accumulator", "base" => "0"}
+               }
+             }
+           }}
+
+        %{source | concepts: source.concepts ++ [file]}
+      end)
+
+    for {fields, clear} <- [{%{"hidden" => true}, []}, {%{}, ["hidden"]}] do
+      assert {:error, {:invalid_concept, {:not_metadata, ["hidden"]}}} =
+               RuleSystems.update_concept("homebrew", {"equipment", "odd"}, fields, clear: clear)
+    end
+  end
+
   test "refuses a bad clear list" do
     for {clear, reason} <- [
           {["name"], {:cannot_clear, "name"}},

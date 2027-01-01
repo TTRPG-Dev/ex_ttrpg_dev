@@ -138,7 +138,8 @@ defmodule ExTTRPGDev.RuleSystems.ConceptEditing do
   # A key is mechanics when it's a structural key a form doesn't set, or
   # when, not being a field the type's schema declares, its new or its
   # current value defines a node (a table with "type" or "formula", as
-  # the loader reads one). Undeclared plain values are left to the load,
+  # the loader reads one). A form key is held to the second rule too: the
+  # loader reads a node table under "hidden" as a node, like any other. Undeclared plain values are left to the load,
   # so they're reported with its "unknown field" message.
   defp check_metadata_only(source, type_id, fields, current) do
     declared = source.schemas |> Map.get(type_id, %{}) |> Map.get("fields", %{})
@@ -151,12 +152,15 @@ defmodule ExTTRPGDev.RuleSystems.ConceptEditing do
 
   defp mechanics?(key, value, current, declared) do
     cond do
-      key in @form_keys -> false
+      key in @form_keys -> defines_node?(value, current, key)
       MapSet.member?(@structural_keys, key) -> true
       Map.has_key?(declared, key) -> false
-      true -> node_like?(value) or node_like?(Map.get(current, key))
+      true -> defines_node?(value, current, key)
     end
   end
+
+  defp defines_node?(value, current, key),
+    do: node_like?(value) or node_like?(Map.get(current, key))
 
   defp node_like?(value),
     do: is_map(value) and (Map.has_key?(value, "type") or Map.has_key?(value, "formula"))

@@ -137,7 +137,9 @@ defmodule ExTTRPGDev.RuleSystems.AddConceptTest do
           {%{"contributes" => [%{"target" => "x", "value" => 1}]}, ["contributes"]},
           {%{"choices" => %{}, "grants" => []}, ["choices", "grants"]},
           {%{"bonus" => %{"type" => "accumulator"}}, ["bonus"]},
-          {%{"total" => %{"formula" => "1 + 1"}}, ["total"]}
+          {%{"total" => %{"formula" => "1 + 1"}}, ["total"]},
+          {%{"hidden" => %{"formula" => "1"}}, ["hidden"]},
+          {%{"pc_available" => %{"type" => "accumulator"}}, ["pc_available"]}
         ] do
       fields = Map.merge(%{"name" => "Club", "category" => "weapon"}, fields)
 
@@ -174,6 +176,17 @@ defmodule ExTTRPGDev.RuleSystems.AddConceptTest do
       })
 
     assert %{"hidden" => true, "pc_available" => false} = metadata("equipment", "secret_blade")
+  end
+
+  test "refuses a hidden that isn't a boolean, with the load's message" do
+    assert {:error, {:invalid_update, {:invalid_metadata, [message]}}} =
+             RuleSystems.add_concept("homebrew", "equipment", %{
+               "name" => "Secret",
+               "category" => "weapon",
+               "hidden" => "true"
+             })
+
+    assert message == ~s|equipment.secret: "hidden" must be true or false, got: "true"|
   end
 
   test "drops nil settings at any depth, as not given" do
