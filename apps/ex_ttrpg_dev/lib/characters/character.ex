@@ -1,6 +1,5 @@
 defmodule ExTTRPGDev.Characters.Character do
   alias __MODULE__
-  alias DiceLib.Basic, as: Dice
 
   alias ExTTRPGDev.Characters.{
     AppliedConcept,
@@ -629,17 +628,15 @@ defmodule ExTTRPGDev.Characters.Character do
 
   defp roll_generated_value(%Node{method: method_id}, rolling_methods) do
     method = resolve_rolling_method(method_id, rolling_methods)
-    rolls = Dice.roll(method.dice)
 
-    rolls =
-      if method.drop == "lowest" do
-        rolls |> Enum.sort() |> tl()
-      else
-        rolls
-      end
-
-    Enum.sum(rolls)
+    method.dice
+    |> DiceLib.roll(roll_options(method.drop))
+    |> Enum.sum()
   end
+
+  # Any other drop value warns at load and is ignored (Loader).
+  defp roll_options("lowest"), do: %{drop_lowest: 1}
+  defp roll_options(_drop), do: %{}
 
   defp resolve_rolling_method(nil, rolling_methods) do
     case Enum.find(rolling_methods, fn {_id, method} -> method.default end) do
