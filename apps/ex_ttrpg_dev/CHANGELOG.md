@@ -6,6 +6,209 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Tracking starts at 0.15.0; earlier releases are not covered here.
+## [0.18.0] - 2027-01-01
+
+### Added
+
+- Progression filter naming one list entry (#222)
+
+- Items record the progression they were picked for (#222)
+
+- Each caster class learns spells through its own progressions (#222)
+
+- Preparation reads the preparing class's own max level (#222)
+
+- A multiclassed caster prepares each class's spells (#222)
+
+- Choices filter their options by level and list entry (#222)
+
+- Items from starting equipment and choices record their source (#222)
+
+- A high elf knows a wizard cantrip, cast with Intelligence (#222)
+
+- A spell attack reads its bonus from the spell's source (#222)
+
+- A grant can give an item, carried while it holds (#316)
+
+- A tiefling's Infernal Legacy, cast with Charisma (#222, #316)
+
+- Resource_actions/2 lists actions and whether each is available
+
+- Applied/2 lists applied concepts with their durations filled in (#359)
+
+- Class features with limited uses are resources (#279)
+
+- Second Wind heals as it's spent (#279)
+
+- A raging condition with Rage's advantage (#279)
+
+- Rage spends a use and applies raging (#279)
+
+- A resource action can add to a temporary pool (#279)
+
+- Spell slots are resources regained on a long rest (#279)
+
+- Pact Magic slots are a resource regained on any rest (#279)
+
+- Eldritch Master regains Pact Magic slots once a day (#279)
+
+- Arcane Recovery regains slots after a short rest (#279)
+
+- Flexible Casting trades sorcery points and slots (#279)
+
+- Indomitable, Cleansing Touch and Stroke of Luck are resources (#363)
+
+- Subclass features with uses between rests are resources (#363)
+
+- Superior Inspiration and Perfect Self recover on rolling initiative (#363)
+
+- Divine Intervention is a rolled action with two lockouts (#363)
+
+- A resource can be unlimited while a formula holds (#362)
+
+- Unlimited rages, Wild Shape and Relentless Rage (#362)
+
+- Read and write schemas/<type_id>.toml in a Source (#284)
+
+- Concept types declare their fields, checked at load (#284)
+
+- Field schemas for every concept type with metadata (#284)
+
+- Config that names a metadata field must name a declared one (#284) **Breaking:** a module.toml or inventory_rules.toml field reference that no schema declares fails the load with {:unknown_field_reference, messages}.
+
+- A multiclass table's granted lists are schema fields (#284) **Breaking:** a key in a class's multiclass table other than prerequisite and choices must be a field of the class type's schema, or the load fails with {:invalid_metadata, messages}.
+
+- RuleSystems.concept_type/2 serves a type's field schema (#284)
+
+- Add_concept_type/2 takes the type's fields (#284)
+
+- Read a single-value field through a concept chain (#284, #250)
+
+- A concept type names its level field (#373)
+
+- Spells hold their level in spell_level (#373) **Breaking:** a dnd_5e_srd spell's level is its `spell_level` field, not `level`.
+
+- Level filters require the offered type's level field (#373) **Breaking:** a level filter needs the offered type to name its level_field in module.toml, and a concept can no longer carry `level`.
+
+- Add_concept_type/2 takes a level_field (#284)
+
+
+### Changed
+
+- Bump to 3.0.0 for per-class spell progressions
+
+- Pass what an activation does as one map
+
+- Move field_includes into a shared OptionFilter (#222)
+
+- Bump to 3.1.0 for racial spells and the spell attack roll
+
+- Bump to 3.2.0 for class feature resources and XP fix
+
+- Bump to 3.3.0 for spell slot resources (#279)
+
+- Bump to 3.4.0 for the rest of the rest-recovered features (#363)
+
+- ResourceRules reads whether a resource is unlimited (#362)
+
+- Bump to 3.5.0 for unlimited resources (#362)
+
+- Remove the deprecated functions (#283) **Breaking:** RuleSystems.list_bundled_systems/0, list_local_systems/0, is_bundled_system?/1, is_local_system?/1, is_configured?/1 and system_path!/1, and Characters.character_file_path!/1, are removed. Use list_bundled_systems!/0, list_local_systems!/0, bundled_system?/1, local_system?/1, configured?/1, system_path/1 and character_file_path/1.
+
+- Remove Duration.counts?/2 (#283) **Breaking:** Characters.Duration.counts?/2 is removed; read a duration's ends_on countdowns directly.
+
+- An applied concept always records its durations (#283) **Breaking:** a saved applied concept without "durations", or with an empty list, no longer loads (`{:invalid_character_data, _}`). AppliedConcept structs must be built with `:durations`.
+
+- A character always records its rule system version (#283) **Breaking:** a saved character without "metadata", or whose metadata has no string "rule_system_version", no longer loads (`{:invalid_character_data, _}`). characters_depending_on/2 no longer counts such characters as depending on every version.
+
+- Applied_concepts, linked_characters and resource_usage are required (#283) **Breaking:** a saved character without "applied_concepts", "linked_characters" or "resource_usage" no longer loads (`{:invalid_character_data, _}`).
+
+- A schema is the only way to declare metadata (#284) **Breaking:** custom_metadata_keys is removed from module.toml and RuleModule. A concept's metadata keys must be structural keys or fields of its type's schema (schemas/<type_id>.toml), or the load fails with
+
+- A structural key where nothing reads it fails the load (#284) **Breaking:** a reserved type's keys on another type, multiclass outside the class_concept_type, levels/ends_on/reduced_on/lasts outside an appliable type, and decisions without fixed_values now fail the load with {:invalid_metadata, messages} instead of logging a warning.
+
+- Bump to 3.6.0 for field schemas (#284)
+
+- RuleModule.granted_keys/2 says what a multiclass table grants (#284)
+
+- Add_concept_type/2 tests get their own file (#284)
+
+- Dice.roll/1 leaves zero dice to dice_lib (#235)
+
+- Dice delegates to DiceLib.Dice (#236)
+
+
+### Documentation
+
+- Coverage audit records spell slots and slot features (#279)
+
+- A Hex package description that says what the library does (#289)
+
+- Drop the FileSystem section on 0.15.0 slugs (#283)
+
+- Describe the kept defaults as the format, not old saves (#283)
+
+- Level fields on types without levels, and a stale example (#373)
+
+
+### Fixed
+
+- Known casters' spells are ready whichever class came first (#222)
+
+- A progression filter that isn't a table fails the load (#222)
+
+- Define the types Preparers' specs name (#222)
+
+- A preparation still naming max_level_node fails the load (#222)
+
+- A class owns what it grants and what its subclass chooses (#222)
+
+- Only items a grant gave are removed when it lapses (#316)
+
+- Characters built or generated carry their granted items (#316)
+
+- One action whose condition fails no longer fails resource_actions/2 (#359)
+
+- Resource_actions/2 agrees with perform/4 on broken maxes (#359)
+
+- A rolled action with a broken max on its outcomes is unavailable (#359)
+
+- Bardic Inspiration and Divine Sense uses are 0 without the class (#279)
+
+- 18th to 20th level take the SRD's experience points
+
+- Dropping to 0 hit points ends a rage (#279)
+
+- A depletes_on event leaves an unlimited resource alone (#362)
+
+- Write creature hit dice as dice notation (#284)
+
+- FieldRules specs take the loader's whole data map (#284)
+
+- Check a preparation's level_field names a declared field (#284)
+
+- A field the schema declares is data, never a node (#284)
+
+- A concept field can't name rolling methods (#284)
+
+- A multiclass table holds only the keys it grants (#284)
+
+- Add_concept_type/2 refuses non-string field keys (#284)
+
+- Add_concept_type/2 drops nil field settings (#284)
+
+- Option filters must name a declared list field (#284)
+
+- SubChoices.options/2 takes a context with more keys (#373)
+
+- Config naming a field can't read level (#373)
+
+- A preparation comparing levels needs a level field (#373)
+
+- A level filter fails only when it can't match level 0 (#373)
+
+- The release's dice_lib requirement starts at dice_lib's version (#234)
+
 ## [0.17.0] - 2026-12-19
 
 ### Added
