@@ -55,9 +55,10 @@ defmodule ExTTRPGDev.MixProject do
   # In-umbrella for development and CI; the published version when
   # publishing to Hex, which can't express an umbrella dependency (it
   # would leave dice_lib out of the package's requirements). The release
-  # workflow sets the requirement to the in-umbrella dice_lib's release
-  # line (`~> 0.Y.0` while dice_lib is 0.x, where a minor release may
-  # break; `~> X.0` from 1.0) and publishes dice_lib first.
+  # workflow sets the requirement to the in-umbrella dice_lib's version or
+  # a later one on its release line (`~> 0.Y.Z` while dice_lib is 0.x,
+  # where a minor release may break; `>= X.Y.Z and < X+1.0.0` from 1.0)
+  # and publishes dice_lib first.
   defp dice_lib_dep do
     if System.get_env("HEX_PUBLISH") == "true",
       do: {:dice_lib, "~> 0.2.0"},

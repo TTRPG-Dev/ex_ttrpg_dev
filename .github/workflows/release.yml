@@ -106,16 +106,19 @@ jobs:
 
           # ---- ex_ttrpg_dev's Hex requirement on dice_lib ----
           # ex_ttrpg_dev builds against the in-umbrella dice_lib, so a
-          # published ex_ttrpg_dev requires that dice_lib's release line:
-          # "~> 0.Y.0" while dice_lib is 0.x (a minor release may break),
-          # "~> X.0" from 1.0. Only set when ex_ttrpg_dev is released; the
-          # one already on Hex keeps the requirement it was published with.
+          # published ex_ttrpg_dev requires that version or a later one on
+          # its release line: "~> 0.Y.Z" while dice_lib is 0.x (a minor
+          # release may break), ">= X.Y.Z and < X+1.0.0" from 1.0. It starts
+          # at the patch, not .0: an earlier patch may lack a fix
+          # ex_ttrpg_dev relies on (#235 removed a zero-dice workaround).
+          # Only set when ex_ttrpg_dev is released; the one already on Hex
+          # keeps the requirement it was published with.
           if [ "${{ inputs.lib_bump }}" != "none" ]; then
-            IFS='.' read -r dice_major dice_minor _ <<< "$DICE_NEW"
+            IFS='.' read -r dice_major _ _ <<< "$DICE_NEW"
             if [ "$dice_major" = "0" ]; then
-              DICE_REQ="~> 0.${dice_minor}.0"
+              DICE_REQ="~> ${DICE_NEW}"
             else
-              DICE_REQ="~> ${dice_major}.0"
+              DICE_REQ=">= ${DICE_NEW} and < $((dice_major + 1)).0.0"
             fi
             sed -i -E "s/do: \{:dice_lib, \"[^\"]*\"\}/do: {:dice_lib, \"${DICE_REQ}\"}/" apps/ex_ttrpg_dev/mix.exs
             grep -q "do: {:dice_lib, \"${DICE_REQ}\"}" apps/ex_ttrpg_dev/mix.exs || {
