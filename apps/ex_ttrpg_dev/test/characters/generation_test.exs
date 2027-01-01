@@ -1,6 +1,7 @@
 defmodule ExTTRPGDevTest.Characters.Generation do
   use ExUnit.Case, async: true
   alias ExTTRPGDev.Characters
+  alias ExTTRPGDev.Characters.Character
   alias ExTTRPGDev.RuleSystems
 
   describe "random_decisions/1" do
@@ -177,6 +178,31 @@ defmodule ExTTRPGDevTest.Characters.Generation do
 
         assert length(skills) == 4
         assert skills == Enum.uniq(skills)
+      end
+    end
+  end
+
+  describe "Character.gen_character!/2 rolling methods" do
+    # The SRD's standard method is 4d6, drop = "lowest". Only one generated
+    # node is kept, so it's the only roll to replay.
+    test "drop = \"lowest\" sums the highest n - 1 dice" do
+      system = RuleSystems.load_system!("dnd_5e_srd")
+      key = {"ability", "strength", "base_score"}
+      assert %{type: :generated} = system.nodes[key]
+
+      nodes = Map.reject(system.nodes, fn {k, n} -> n.type == :generated and k != key end)
+      system = %{system | nodes: nodes}
+
+      for seed <- 1..20 do
+        :rand.seed(:exsplus, seed)
+        %{generated_values: values} = Character.gen_character!(system)
+
+        # Replay: generation draws the name first, then rolls.
+        :rand.seed(:exsplus, seed)
+        _name = Faker.Person.name()
+        rolls = DiceLib.Basic.roll("4d6")
+
+        assert values == %{key => Enum.sum(rolls) - Enum.min(rolls)}
       end
     end
   end
