@@ -179,13 +179,17 @@ defmodule ExTTRPGDev.RuleSystems.ConceptEditing do
 
   # One file per concept, in its type's folder. If a hand-written file
   # already has that path (defining other concepts), the concept is added
-  # to it. Kept in path order, the order Source.read/1 gives.
+  # to it. Paths are compared ignoring case: on a case-insensitive
+  # filesystem (macOS's default) concepts/Equipment/Axe.toml is the same
+  # file, and writing both would keep only one. Kept in path order, the
+  # order Source.read/1 gives.
   defp put_concept_file(concepts, type_id, id, fields) do
     file = Path.join(["concepts", type_id, id <> ".toml"])
+    key = String.downcase(file)
 
-    case List.keyfind(concepts, file, 0) do
-      {^file, map} ->
-        List.keyreplace(concepts, file, 0, {file, put_in_type(map, type_id, id, fields)})
+    case Enum.find(concepts, fn {name, _map} -> String.downcase(name) == key end) do
+      {existing, map} ->
+        List.keyreplace(concepts, existing, 0, {existing, put_in_type(map, type_id, id, fields)})
 
       nil ->
         Enum.sort_by([{file, %{type_id => %{id => fields}}} | concepts], &elem(&1, 0))

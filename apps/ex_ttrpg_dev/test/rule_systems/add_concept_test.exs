@@ -95,6 +95,27 @@ defmodule ExTTRPGDev.RuleSystems.AddConceptTest do
              List.keyfind(source().concepts, "concepts/equipment/club.toml", 0)
   end
 
+  # On a case-insensitive filesystem the two paths are one file.
+  test "a hand-written file whose path differs only in case is the same file" do
+    :ok =
+      RuleSystems.update_system("homebrew", fn source ->
+        file =
+          {"concepts/Equipment/Axe.toml",
+           %{"equipment" => %{"handaxe" => %{"name" => "Handaxe", "category" => "weapon"}}}}
+
+        %{source | concepts: source.concepts ++ [file]}
+      end)
+
+    {:ok, "axe"} =
+      RuleSystems.add_concept("homebrew", "equipment", %{"name" => "Axe", "category" => "weapon"})
+
+    paths = Enum.map(source().concepts, &elem(&1, 0))
+    refute "concepts/equipment/axe.toml" in paths
+
+    assert {_, %{"equipment" => %{"handaxe" => _, "axe" => _}}} =
+             List.keyfind(source().concepts, "concepts/Equipment/Axe.toml", 0)
+  end
+
   test "refuses metadata the schema refuses, with the load's messages, storing nothing" do
     before = source()
 
