@@ -304,17 +304,12 @@ defmodule ExTTRPGDev.RuleSystem.Dice do
 
     rolls_by_term =
       Enum.map(terms, fn {count, sides} ->
-        %{dice: "#{count}d#{sides}", rolls: roll_term(count, sides)}
+        %{dice: "#{count}d#{sides}", rolls: Basic.roll(count, sides)}
       end)
 
     rolls = Enum.flat_map(rolls_by_term, & &1.rolls)
     %{rolls: rolls, rolls_by_term: rolls_by_term, total: Enum.sum(rolls) * multiplier + modifier}
   end
-
-  # DiceLib maps over 1..count, which for a count of 0 is a descending
-  # range of two elements rather than an empty one.
-  defp roll_term(0, _sides), do: []
-  defp roll_term(count, sides), do: Basic.roll(count, sides)
 
   defimpl String.Chars do
     def to_string(%{terms: terms, multiplier: multiplier, modifier: modifier}) do

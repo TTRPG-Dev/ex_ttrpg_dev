@@ -118,6 +118,12 @@ defmodule ExTTRPGDev.RuleSystem.DiceTest do
       assert total == Enum.sum(rolls) + 1
     end
 
+    # dice(ceil(rogue_level / 2), 6) is 0d6 without the class.
+    test "zero dice roll none" do
+      assert %{rolls: [], rolls_by_term: [%{dice: "0d6", rolls: []}], total: 2} =
+               Dice.roll("0d6+2")
+    end
+
     test "multiplies a pool's whole rolled total" do
       assert %{rolls: [1, 1], total: 23} = Dice.roll("(1d1+1d1)*10+3")
     end
