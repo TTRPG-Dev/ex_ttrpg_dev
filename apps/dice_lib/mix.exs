@@ -4,7 +4,7 @@ defmodule DiceLib.MixProject do
   def project do
     [
       app: :dice_lib,
-      version: "0.3.0",
+      version: "0.4.0",
       build_path: "../../_build",
       deps_path: "../../deps",
       lockfile: "../../mix.lock",

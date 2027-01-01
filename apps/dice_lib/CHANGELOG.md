@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Tracking starts after 0.2.0, the last release made from
 TTRPG-Dev/dice_lib before it moved into the ex_ttrpg_dev umbrella.
+## [0.4.0] - 2027-01-01
+
+### Fixed
+
+- Drop config_path, since the umbrella has no config (#233)
+
 ## [0.3.0] - 2027-01-01
 
 ### Added
