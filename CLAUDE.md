@@ -113,6 +113,13 @@ preparation with `max_level_field`. `level` itself is reserved for the class-lev
 nodes, so it's refused as concept metadata. Format: "Level fields" in
 `RuleSystem.RuleModule`.
 
+What a form collects is saved with `RuleSystems.add_concept/3` and
+`update_concept/4` (ConceptEditing; format and errors in their docs):
+metadata only, checked by the load, so errors are a hand-written
+concept's. They never edit mechanics, so a type whose concepts each
+need their own node fields (SRD weapons) can't be added to from a form
+until #385.
+
 `hidden = true` (read by the CLI) keeps a concept off the character sheet,
 for intermediate nodes such as `full_caster_slots`.
 

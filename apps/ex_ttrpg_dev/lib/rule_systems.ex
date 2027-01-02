@@ -491,6 +491,110 @@ defmodule ExTTRPGDev.RuleSystems do
   defdelegate add_concept_type(slug, fields), to: ExTTRPGDev.RuleSystems.Editing
 
   @doc """
+  Adds a concept of a declared type to a modifiable system, checked
+  against the type's field schema (`ExTTRPGDev.RuleSystem.FieldRules`).
+
+  `fields` is the concept's metadata, a map with string keys, at any
+  depth: the fields the type's schema declares, plus the structural keys
+  a form sets, `"name"` (required), `"hidden"` and `"pc_available"`.
+  Mechanics aren't edited here: a structural key other than those three,
+  or a key the schema doesn't declare whose value defines a node (a table
+  with `"type"` or `"formula"`), is refused. A `nil` setting, at any
+  depth, is one not given.
+
+  The concept's ID is derived from its name by `slug_from_name/1`, as a
+  concept type's is by `add_concept_type/2`; the name is stored trimmed.
+  It's written to a file of its own, `concepts/<type_id>/<id>.toml` (the
+  folder-per-type layout the bundled systems use), and the system's
+  other concept files are unchanged. This is an `update_system/2`, so the
+  system must be modifiable and must still load afterwards: the schema
+  check is the load's, so its errors are the ones a hand-written concept
+  gets.
+
+  Returns `{:ok, id}`, or `{:error, reason}`:
+
+  - `{:invalid_update, {:invalid_metadata, messages}}` for metadata the
+    schema refuses (an undeclared field, a wrong value type, a value
+    outside `values` or `min`/`max`, a reference to an undeclared
+    concept, a missing required field), with every mistake.
+  - `{:invalid_concept, reason}` for a missing or blank name
+    (`{:missing_required_key, "name"}`), a name that isn't a string
+    (`{:not_a_string, "name", name}`), a key that isn't a string
+    (`{:not_a_string_key, key}`), or mechanics
+    (`{:not_metadata, keys}`, sorted).
+  - `{:invalid_concept_id, id}` if the derived ID can't be used in a
+    formula (`type('concept').field`), as for `add_concept_type/2`.
+  - `{:unknown_concept_type, type_id}` if the system declares no such
+    type, and `{:concept_exists, {type_id, id}}` if it already has a
+    concept of that type with the derived ID, in any file.
+  - `{:not_configured, slug}`, `{:not_modifiable, :clone_required}` or
+    `{:invalid_update, reason}`, as for `update_system/2`.
+
+  ## Examples
+      iex> ExTTRPGDev.RuleSystems.add_concept("dnd_5e_srd", "equipment", %{"name" => "Longsword +1"})
+      {:error, {:not_modifiable, :clone_required}}
+
+      iex> ExTTRPGDev.RuleSystems.add_concept("dnd_5e_srd", "equipment", %{"category" => "weapon"})
+      {:error, {:invalid_concept, {:missing_required_key, "name"}}}
+
+  """
+  defdelegate add_concept(slug, type_id, fields), to: ExTTRPGDev.RuleSystems.ConceptEditing
+
+  @doc """
+  Changes an existing concept's metadata in a modifiable system, checked
+  against its type's field schema as `add_concept/3` is. `concept` is
+  `{type_id, id}`.
+
+  `fields` is merged into the concept's metadata: each given field
+  replaces that field, and every other field is kept. The same keys are
+  accepted as by `add_concept/3`, and mechanics are refused the same
+  way, so the concept's node fields, `contributes`, `choices` and other
+  mechanics are never changed. A field set to `nil` is one not given, so
+  it changes nothing. The merge is of fields only: a given field's value
+  replaces the whole field, a table or list included, so a `nil` inside
+  one is left out of the new value (`%{"cost" => %{"amount" => 2,
+  "note" => nil}}` stores a `cost` without `note`). `"name"` may be given, and changes only
+  the display name: the ID stays, since characters refer to it.
+
+  Options:
+
+  - `:clear` — a list of fields to remove from the concept. A cleared
+    field is checked as a given one is, so a required field, `"name"`
+    or mechanics can't be cleared, and a field can't be both given and
+    cleared.
+
+  The concept is changed where it's defined, whatever the file (if more
+  than one file defines it, in the last, whose metadata the load uses),
+  and other concept files are unchanged. This is an `update_system/2`:
+  the system must still load afterwards, and nothing is stored if it
+  doesn't.
+
+  Returns `{:ok, id}`, or `{:error, reason}`:
+
+  - `{:unknown_concept, {type_id, id}}` if the system has no such
+    concept, and `{:unknown_concept_type, type_id}` if no such type.
+  - `{:invalid_update, {:invalid_metadata, messages}}` for metadata the
+    schema refuses, with every mistake, including a cleared required
+    field.
+  - `{:invalid_concept, reason}` as for `add_concept/3`, and also
+    `{:cannot_clear, "name"}`, `{:cleared_and_set, keys}` (sorted), or
+    `{:not_a_list, :clear, value}`; a cleared key that isn't a string is
+    `{:not_a_string_key, key}`.
+  - `{:not_configured, slug}`, `{:not_modifiable, :clone_required}` or
+    `{:invalid_update, reason}`, as for `update_system/2`.
+
+  ## Examples
+      iex> ExTTRPGDev.RuleSystems.update_concept("dnd_5e_srd", {"equipment", "abacus"}, %{"weight" => 3})
+      {:error, {:not_modifiable, :clone_required}}
+
+      iex> ExTTRPGDev.RuleSystems.update_concept("dnd_5e_srd", {"equipment", "abacus"}, %{}, clear: ["name"])
+      {:error, {:invalid_concept, {:cannot_clear, "name"}}}
+
+  """
+  defdelegate update_concept(slug, concept, fields, opts \\ []),
+    to: ExTTRPGDev.RuleSystems.ConceptEditing
+
+  @doc """
   Removes a system from the store: every installed version of `slug`.
 
   Only modifiable systems can be deleted. A non-modifiable system (every

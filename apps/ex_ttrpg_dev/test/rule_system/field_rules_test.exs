@@ -298,6 +298,17 @@ defmodule ExTTRPGDev.RuleSystem.FieldRulesTest do
              ]
     end
 
+    test "refuses a hidden that isn't a boolean" do
+      concepts = %{
+        {"equipment", "sword"} => %{"hidden" => "true"},
+        {"equipment", "shield"} => %{"hidden" => true}
+      }
+
+      assert metadata_errors(%{}, concepts) == [
+               ~s|equipment.sword: "hidden" must be true or false, got: "true"|
+             ]
+    end
+
     test "allows a structural key where it's read" do
       module = %{
         rule_module(%{})

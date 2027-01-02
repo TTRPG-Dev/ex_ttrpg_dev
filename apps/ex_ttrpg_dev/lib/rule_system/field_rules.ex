@@ -179,6 +179,7 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
   # Reserved for the class-level and applied-level nodes; a concept's own
   # level is its type's level_field.
   @level_key "level"
+  @hidden_key "hidden"
 
   @types ~w(string integer number boolean dice enum concept list table)
   @type_keys %{
@@ -819,6 +820,12 @@ defmodule ExTTRPGDev.RuleSystem.FieldRules do
       ~s|"level" is read by nothing: a concept's level is the field its type names | <>
         "as level_field (module.toml)"
     ]
+
+  # Read by the engine's sheets as a boolean, on any concept: nothing else
+  # checks it (pc_available is PcAvailability's).
+  defp key_errors(@hidden_key, %{@hidden_key => value}, _type_and_fields, _placement)
+       when not is_boolean(value),
+       do: [~s|"hidden" must be true or false, got: #{inspect(value)}|]
 
   defp key_errors(key, meta, {type_id, fields}, placement) do
     cond do
